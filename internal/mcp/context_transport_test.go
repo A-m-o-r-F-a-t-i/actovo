@@ -15,7 +15,6 @@ import (
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/insertion"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/requesttrace"
 	toolcontract "github.com/A-m-o-r-F-a-t-i/actovo/internal/tool/contract"
-	toolcore "github.com/A-m-o-r-F-a-t-i/actovo/internal/tool/core"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
@@ -67,7 +66,7 @@ func TestContextTransportNegotiationPreservesRulesAndMeasuresSDKResult(t *testin
 	for _, mode := range []string{"full", "summary"} {
 		meta := sdk.Meta{"openai/session": "context-negotiation-" + mode, ContextResponseCapability: map[string]any{"structured": true, "text": mode}}
 		args := map[string]any{}
-		result, err := h.session.CallTool(t.Context(), &sdk.CallToolParams{Name: "agentdock_context", Arguments: args, Meta: meta})
+		result, err := h.session.CallTool(t.Context(), &sdk.CallToolParams{Name: "workspace_context", Arguments: args, Meta: meta})
 		if err != nil || result.IsError {
 			t.Fatalf("%s: result=%+v error=%v", mode, result, err)
 		}
@@ -101,7 +100,7 @@ func TestContextTransportNegotiationRejectsMalformedMetadata(t *testing.T) {
 	if asMap(normal["structuredContent"])["rules"].([]string)[0] != "retain me" || utf8.RuneCountInString(asMap(envelopeBlocks(normal["content"])[0])["text"].(string)) > 512 {
 		t.Fatal("default summary lost its structured body or exceeded the compatibility budget")
 	}
-	failed := responseEnvelope(WithStructuredContext(t.Context()), "agentdock_context", nil, errors.New("fixed failure"))
+	failed := responseEnvelope(WithStructuredContext(t.Context()), "workspace_context", nil, errors.New("fixed failure"))
 	if failed["isError"] != true || !strings.Contains(asMap(envelopeBlocks(failed["content"])[0])["text"].(string), "fixed failure") {
 		t.Fatal("error content lost")
 	}
@@ -110,7 +109,7 @@ func TestContextTransportNegotiationRejectsMalformedMetadata(t *testing.T) {
 func TestContextTransportLargeResponsePreservesFullStructure(t *testing.T) {
 	payload := map[string]any{"rules": []string{strings.Repeat("字", 350000)}, "skills": []any{}}
 	for _, ctx := range []context.Context{t.Context(), WithStructuredContext(t.Context())} {
-		envelope, err := measureContextResponse(ctx, "agentdock_context", responseEnvelope(ctx, "agentdock_context", payload, nil))
+		envelope, err := measureContextResponse(ctx, "workspace_context", responseEnvelope(ctx, "workspace_context", payload, nil))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -130,7 +129,7 @@ func TestContextTransportLargeResponsePreservesFullStructure(t *testing.T) {
 func TestContextTransportProjectionCannotStripBootstrap(t *testing.T) {
 	h := newMCPAppTestHarness(t, config.Config{AgentDockHome: t.TempDir(), AgentDockDefaultDir: t.TempDir()})
 	host := insertion.Transport{HostType: "fixture", OuterCallID: "one", Passthrough: true}
-	final, err := h.server.InvokeProjected(WithStructuredContext(t.Context()), "agentdock_context", map[string]any{}, host, countOnlyProjection, nil)
+	final, err := h.server.InvokeProjected(WithStructuredContext(t.Context()), "workspace_context", map[string]any{}, host, countOnlyProjection, nil)
 	if err != nil || final["isError"] == true {
 		t.Fatalf("context invocation: %v %v", final, err)
 	}
@@ -185,7 +184,7 @@ func TestContextTransportProjectionPanicsPreserveOutcomeAndReceipts(t *testing.T
 
 func TestContextTransportPreDispatchAndEncodeErrorsAreTyped(t *testing.T) {
 	var server *Server
-	_, err := server.InvokeProjected(t.Context(), "agentdock_context", nil, insertion.Transport{}, nil, nil)
+	_, err := server.InvokeProjected(t.Context(), "workspace_context", nil, insertion.Transport{}, nil, nil)
 	var failure *InvocationError
 	if !errors.As(err, &failure) || failure.Stage != "host_validation" || failure.CallID != "" || failure.HandlerDispatched {
 		t.Fatalf("bad validation: %v", err)
@@ -193,7 +192,7 @@ func TestContextTransportPreDispatchAndEncodeErrorsAreTyped(t *testing.T) {
 	h := newMCPAppTestHarness(t, config.Config{AgentDockHome: t.TempDir(), AgentDockDefaultDir: t.TempDir()})
 	ctx, _ := requesttrace.Ensure(t.Context(), "")
 	ctx, pending := app.BeginToolResponse(ctx)
-	_, err = h.server.finishResponse(ctx, "agentdock_context", nil, pending, map[string]any{"content": make(chan int)})
+	_, err = h.server.finishResponse(ctx, "workspace_context", nil, pending, map[string]any{"content": make(chan int)})
 	if !errors.As(err, &failure) || failure.Stage != "response_encode" || failure.Retryable {
 		t.Fatalf("bad encode error: %v", err)
 	}
@@ -206,10 +205,11 @@ func TestModelV2ContextFinalBudgetAndAutomaticPaging(t *testing.T) {
 		t.Fatal(err)
 	}
 	revision := ""
-	args := map[string]any{"force_refresh": true}
+	args := map[string]any{"refresh": true}
+	name := "workspace_context"
 	sequenceComplete := false
 	for index := 0; index < 80; index++ {
-		result, err := h.session.CallTool(t.Context(), &sdk.CallToolParams{Name: "agentdock_context", Arguments: args, Meta: sdk.Meta{"openai/session": "model-v2-context-sequence", ContextResponseCapability: map[string]any{"structured": true, "text": "summary"}}})
+		result, err := h.session.CallTool(t.Context(), &sdk.CallToolParams{Name: name, Arguments: args, Meta: sdk.Meta{"openai/session": "model-v2-context-sequence", ContextResponseCapability: map[string]any{"structured": true, "text": "summary"}}})
 		if err != nil || result.IsError {
 			t.Fatalf("page %d err=%v result=%+v", index, err, result)
 		}
@@ -224,39 +224,22 @@ func TestModelV2ContextFinalBudgetAndAutomaticPaging(t *testing.T) {
 		current, _ := value["context_revision"].(string)
 		if index == 0 {
 			revision = current
-			if value["bootstrap_complete"] != true || value["context_ready"] != true {
-				t.Fatalf("first page did not deliver a usable Bootstrap: %#v", value)
+			if value["bootstrap_complete"] != true || value["context_ready"] != false {
+				t.Fatalf("first page did not distinguish bootstrap and complete context: %#v", value)
 			}
 		} else if current != revision {
 			t.Fatal("Context revision changed during frozen paging")
 		}
 		delivery := asMap(value["delivery"])
 		if value["has_more"] == true {
-			cursor, _ := value["next_cursor"].(string)
-			if delivery["sequence_complete"] != true || delivery["continuation_required"] != false || cursor == "" {
-				t.Fatalf("optional detail continuation is inconsistent: %+v", value)
+			cursor, _ := asMap(delivery["continuation"])["cursor"].(string)
+			if delivery["sequence_complete"] != false || delivery["continuation_required"] != true || cursor == "" {
+				t.Fatalf("inconsistent retained context delivery: %+v", value)
 			}
-			if index == 0 {
-				// A repeated root request must remain distinguishable from an
-				// explicit detail read. It may return a compact shared reference,
-				// but it must never consume this immutable cursor or expose page 2.
-				repeated, repeatErr := h.session.CallTool(t.Context(), &sdk.CallToolParams{Name: "agentdock_context", Arguments: map[string]any{}, Meta: sdk.Meta{"openai/session": "model-v2-context-sequence", ContextResponseCapability: map[string]any{"structured": true, "text": "summary"}}})
-				if repeatErr != nil || repeated.IsError {
-					t.Fatalf("repeated root Context failed: result=%+v err=%v", repeated, repeatErr)
-				}
-				repeatedValue := asMap(repeated.StructuredContent)
-				repeatedDelivery := asMap(repeatedValue["delivery"])
-				repeatedStructured := asMap(repeatedValue["structured_output"])
-				repeatedCursor, _ := repeatedValue["next_cursor"].(string)
-				isReference := repeatedValue["context_delivery"] == "reference" || repeatedValue["context_delivery"] == "shared_reference"
-				if toolcore.IntArg(repeatedDelivery, "page_index", 1) > 1 || repeatedStructured["request_cursor"] == cursor || repeatedCursor != "" && repeatedCursor != cursor || repeatedCursor == "" && !isReference {
-					t.Fatalf("empty Context request silently advanced detail paging: root=%#v pending_cursor=%s", repeatedValue, cursor)
-				}
+			if value["next_cursor"] != nil || asMap(value["structured_output"])["continue_read"] != nil {
+				t.Fatal("retained context exposed the old continuation routes")
 			}
-			actionArgs := asMap(asMap(value["required_action"])["arguments"])
-			if len(actionArgs) != 1 || actionArgs["cursor"] != cursor {
-				t.Fatalf("Context continuation should contain only the immutable cursor: %#v", actionArgs)
-			}
+			name = "continue_tool_result"
 			args = map[string]any{"cursor": cursor}
 			continue
 		}
@@ -269,7 +252,7 @@ func TestModelV2ContextFinalBudgetAndAutomaticPaging(t *testing.T) {
 	if !sequenceComplete {
 		t.Fatal("Context automatic detail paging did not finish")
 	}
-	result, err := h.session.CallTool(t.Context(), &sdk.CallToolParams{Name: "agentdock_context", Arguments: map[string]any{"known_context_revision": revision}, Meta: sdk.Meta{"openai/session": "model-v2-context-sequence", ContextResponseCapability: map[string]any{"structured": true, "text": "summary"}}})
+	result, err := h.session.CallTool(t.Context(), &sdk.CallToolParams{Name: "workspace_context", Arguments: map[string]any{"known_context_revision": revision}, Meta: sdk.Meta{"openai/session": "model-v2-context-sequence", ContextResponseCapability: map[string]any{"structured": true, "text": "summary"}}})
 	if err != nil || result.IsError || asMap(result.StructuredContent)["unchanged"] != true {
 		t.Fatalf("same revision not reused: %+v err=%v", result, err)
 	}

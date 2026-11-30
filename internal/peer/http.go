@@ -50,6 +50,7 @@ type Service struct {
 	provider          Provider
 	mu                sync.Mutex
 	snapshots         map[string]taskSnapshot
+	directory         map[string]directorySnapshot
 }
 
 type taskSnapshot struct {
@@ -61,7 +62,7 @@ type taskSnapshot struct {
 func New(ctx context.Context, cfg config.Config, provider Provider) (*Service, error) {
 	s := &Service{
 		settings: cfg.PeerMonitor, settingsDirectory: filepath.Dir(cfg.SettingsFile), settingsFile: cfg.SettingsFile,
-		mcpToken: cfg.AuthToken, provider: provider, snapshots: make(map[string]taskSnapshot),
+		mcpToken: cfg.AuthToken, provider: provider, snapshots: make(map[string]taskSnapshot), directory: make(map[string]directorySnapshot),
 	}
 	if _, err := os.Stat(s.settingsFile); errors.Is(err, os.ErrNotExist) {
 		s.settingsFile = ""
@@ -225,9 +226,18 @@ func (s *Service) tasks(w http.ResponseWriter, r *http.Request, subject string) 
 			}
 			s.mu.Lock()
 			for key, item := range s.snapshots {
-				if now.After(item.expires) || item.subject == subject {
+				if now.After(item.expires) {
 					delete(s.snapshots, key)
 				}
+			}
+			if len(s.snapshots) >= maxDirectoryCursors {
+				var oldest string
+				for key, item := range s.snapshots {
+					if oldest == "" || item.expires.Before(s.snapshots[oldest].expires) {
+						oldest = key
+					}
+				}
+				delete(s.snapshots, oldest)
 			}
 			s.snapshots[id] = taskSnapshot{rows: rows, subject: subject, query: query, status: status, expires: now.Add(taskSnapshotTTL)}
 			s.mu.Unlock()
@@ -260,11 +270,19 @@ func randomSnapshotID() (string, error) {
 	return hex.EncodeToString(id[:]), err
 }
 
-func (s *Service) conversation(w http.ResponseWriter, r *http.Request, _ string) {
+func (s *Service) conversation(w http.ResponseWriter, r *http.Request, subject string) {
 	view, err := s.provider.PeerConversation(r.Context(), r.PathValue("id"))
 	if err != nil {
 		http.Error(w, "Conversation unavailable", http.StatusNotFound)
 		return
+	}
+	if view.TaskID != "" && view.ThreadID != "" {
+		for _, credential := range s.currentSettings().Credentials {
+			if credential.ID == subject {
+				view.CanInsert = slices.Contains(credential.Scopes, wire.ScopeInsert)
+				break
+			}
+		}
 	}
 	write(w, view)
 }

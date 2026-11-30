@@ -60,7 +60,7 @@ internal static class Program
             // This is the exact pre-fix public handler configuration, with a stale
             // process proxy. A new HttpClient/handler alone cannot recover it.
             using (var legacy = new HttpClient(new SocketsHttpHandler
-                { AllowAutoRedirect = false, ConnectTimeout = TimeSpan.FromSeconds(6) }))
+                { AllowAutoRedirect = false, Proxy = staleProxy, ConnectTimeout = TimeSpan.FromSeconds(6) }))
             {
                 var failed = await RuntimeService.CheckPublicDiscoveryAsync(legacy, ProxyOrigin, CancellationToken.None);
                 Check(!failed.Success && failed.StatusCode is null, "Legacy stale proxy must fail before reaching HTTP.");

@@ -76,6 +76,10 @@ final class WorkbenchWindowController: NSWindowController, NSWindowDelegate, NST
         window.contentViewController = makeShell()
         toolbar.delegate = self
         wireActions()
+        devices.onOpenLocalConversation = { [weak self] id in
+            self?.openTasks()
+            self?.model.selectConversation(id)
+        }
 
         model.onChange = { [weak self] model in
             self?.render(model)

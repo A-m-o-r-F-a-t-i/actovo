@@ -713,6 +713,83 @@ func TestPeerAndRecallCredentialsAndRecallRevisions(t *testing.T) {
 	}
 }
 
+func TestLocalPeerTaskDirectoryMergesPagesAndReportsDeniedSource(t *testing.T) {
+	cfg := testConfig(t)
+	cfg.AuthToken = "local-secret"
+	token := filepath.Join(t.TempDir(), "peer.secret")
+	if err := os.WriteFile(token, []byte("monitor-secret"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	makePeer := func(handler http.HandlerFunc) string {
+		server := httptest.NewServer(handler)
+		t.Cleanup(server.Close)
+		return server.URL
+	}
+	first := makePeer(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer monitor-secret" {
+			http.Error(w, "Expected monitor credential", http.StatusUnauthorized)
+			return
+		}
+		page := wire.TaskPage{Tasks: []wire.Task{{TaskID: "recent", Title: "Recent", UpdatedAt: time.Unix(3, 0)}}}
+		if r.URL.Query().Get("cursor") == "" {
+			page.Snapshot, page.NextCursor = "stable", "next"
+		} else if r.URL.Query().Get("snapshot") == "stable" {
+			page.Tasks = []wire.Task{{TaskID: "old", Title: "Old", UpdatedAt: time.Unix(1, 0)}}
+		}
+		writeJSON(w, page)
+	})
+	second := makePeer(func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(w, wire.TaskPage{Tasks: []wire.Task{{TaskID: "middle", Title: "Middle", UpdatedAt: time.Unix(2, 0)}}})
+	})
+	denied := makePeer(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusForbidden)
+	})
+	cfg.PeerMonitor.Enabled = true
+	cfg.PeerMonitor.Peers = []config.PeerEndpoint{
+		{ID: "first", URL: first, TokenFile: token},
+		{ID: "second", URL: second, TokenFile: token},
+		{ID: "denied", URL: denied, TokenFile: token},
+	}
+	runtime, err := app.NewRuntime(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = runtime.Close() })
+	mux := http.NewServeMux()
+	registerLocalPeerRoutes(mux, runtime.PeerMonitor(), cfg)
+	get := func(q, credential string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest(http.MethodGet, "http://127.0.0.1/v1/peer-tasks?limit=1"+q, nil)
+		r.RemoteAddr = "127.0.0.1:10000"
+		r.Header.Set("Authorization", "Bearer "+credential)
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, r)
+		return w
+	}
+	if got := get("", "monitor-secret"); got.Code != http.StatusUnauthorized {
+		t.Fatalf("monitor credential reached the local directory: %d", got.Code)
+	}
+	var cursor string
+	for _, id := range []string{"recent", "middle", "old"} {
+		q := ""
+		if cursor != "" {
+			q = "&cursor=" + cursor
+			if got := get(q+"&query=changed", "local-secret"); got.Code != http.StatusBadRequest {
+				t.Fatalf("changed filters were accepted: %d", got.Code)
+			}
+		}
+		got := get(q, "local-secret")
+		var page wire.DirectoryPage
+		if err := json.Unmarshal(got.Body.Bytes(), &page); got.Code != http.StatusOK || err != nil ||
+			len(page.Tasks) != 1 || page.Tasks[0].TaskID != id || len(page.Coverage) != 4 || page.Coverage[3].State != "denied" {
+			t.Fatalf("page for %s = %#v, HTTP %d, error %v", id, page, got.Code, err)
+		}
+		cursor = page.NextCursor
+	}
+	if cursor != "" {
+		t.Fatalf("unexpected cursor after all tasks: %s", cursor)
+	}
+}
+
 func TestConfigDocumentRejectsExternalChangesAndPreservesComments(t *testing.T) {
 	cfg := testConfig(t)
 	cfg.SettingsFile = filepath.Join(t.TempDir(), "config.toml")

@@ -30,7 +30,7 @@ func TestContextTransportHTTPResponseAndActivityShareRequestID(t *testing.T) {
 	id := "req_" + strings.Repeat("d", 32)
 	var previousCall, previousConversation string
 	for _, host := range []string{"context-A", "context-B"} {
-		body := `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"agentdock_context","arguments":{},"_meta":{"openai/session":"` + host + `","agentdock/context-response-v1":{"structured":true,"text":"summary"}}}}`
+		body := `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"workspace_context","arguments":{},"_meta":{"openai/session":"` + host + `","agentdock/context-response-v1":{"structured":true,"text":"summary"}}}}`
 		req := newMCPRequest("POST", "/mcp", strings.NewReader(body))
 		req.Header.Set("Authorization", "Bearer "+cfg.AuthToken)
 		req.Header.Set(requesttrace.Header, id)

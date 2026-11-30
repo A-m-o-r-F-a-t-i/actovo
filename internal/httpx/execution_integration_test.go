@@ -134,8 +134,8 @@ func TestExecutionHTTPRealMCPConversationApprovalAndIsolation(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(f.root, "sample.txt"), []byte("readable source content"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	first := f.call(t, "chat-A", "agentdock_context", map[string]any{})
-	second := f.call(t, "chat-B", "agentdock_context", map[string]any{})
+	first := f.call(t, "chat-A", "workspace_context", map[string]any{})
+	second := f.call(t, "chat-B", "workspace_context", map[string]any{})
 	a, b := first["conversation_id"].(string), second["conversation_id"].(string)
 	if a == b || a == "" {
 		t.Fatal("parallel host conversations merged")
@@ -256,7 +256,7 @@ func TestExecutionHTTPControlBoundariesAndPaging(t *testing.T) {
 	if status != 400 {
 		t.Fatalf("full mode without confirmation accepted: %d %+v", status, result)
 	}
-	first := f.call(t, "paging", "agentdock_context", map[string]any{})
+	first := f.call(t, "paging", "workspace_context", map[string]any{})
 	for i := 0; i < 5; i++ {
 		f.call(t, "paging", "list_dir", map[string]any{"path": "."})
 	}

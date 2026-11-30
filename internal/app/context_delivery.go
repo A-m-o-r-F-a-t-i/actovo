@@ -287,9 +287,7 @@ func (r *Runtime) resumeContextOutput(ctx context.Context, p *preparedExecution)
 			"capture":             map[string]any{"state": "complete", "complete": true},
 			"operation":           map[string]any{"state": "completed", "ok": true, "executed": false},
 		}
-		if p.spec.Name == "agentdock_context" {
-			r.refreshContextBootstrapReference(ctx, result, original)
-		}
+		r.refreshContextBootstrapReference(ctx, result, original)
 	}
 	if selected.Delivered && p.spec.Name == "agentdock_context" {
 		r.refreshContextVolatileFacts(ctx, result, selected.ContextWorkdir, p.state.binding)

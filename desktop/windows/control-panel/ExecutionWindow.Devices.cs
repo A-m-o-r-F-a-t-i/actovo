@@ -7,10 +7,15 @@ namespace Actovo.Workbench;
 public partial class ExecutionWindow
 {
     private sealed record PeerDevice(string Id, string Name);
-    private sealed record PeerTask(string ConversationId, string Label);
+    private sealed record PeerTask(string DeviceId, string ConversationId, string TaskId, string Title, string Label);
+    private sealed record PeerInsertionTarget(string Device, string Task, string Conversation, string Thread);
+    private sealed record PeerDraft(string Text, string Submission);
     private sealed record RecallItem(string Path, string Label);
 
+    private readonly Dictionary<PeerInsertionTarget, PeerDraft> _peerDrafts = [];
+    private PeerInsertionTarget? _peerInsertionTarget;
     private CancellationTokenSource? _deviceRequest;
+    private bool _updatingPeerList;
     private string _peerSnapshot = "", _peerCursor = "", _peerQuery = "";
 
     private void LocalTasks_Click(object sender, RoutedEventArgs e)
@@ -54,14 +59,17 @@ public partial class ExecutionWindow
 
     private async Task LoadDevicesAsync()
     {
-        var previous = (PeerDevicesList.SelectedItem as PeerDevice)?.Id;
+        var previous = (PeerDevicesList.SelectedItem as PeerDevice)?.Id ?? "";
         await RunDeviceQueryAsync(async token =>
         {
             var document = await _client.DeviceRequestAsync("/v1/peers", token);
             token.ThrowIfCancellationRequested();
             var rows = Rows(document, "peers").Select(row => new PeerDevice(Field(row, "id"), Field(row, "display_name", Field(row, "id")))).ToArray();
-            PeerDevicesList.ItemsSource = rows;
-            PeerDevicesList.SelectedItem = rows.FirstOrDefault(row => row.Id == previous);
+            PeerDevice[] choices = [new("", "所有设备"), .. rows];
+            _updatingPeerList = true;
+            PeerDevicesList.ItemsSource = choices;
+            PeerDevicesList.SelectedItem = choices.FirstOrDefault(row => row.Id == previous) ?? choices[0];
+            _updatingPeerList = false;
             DeviceDirectoryStatus.Text = document.TryGetProperty("enabled", out var enabled) && enabled.ValueKind == JsonValueKind.True
                 ? rows.Length == 0 ? "尚未配置远程设备" : "选择设备以读取任务"
                 : "设备互联已关闭";
@@ -76,7 +84,7 @@ public partial class ExecutionWindow
 
     private async void PeerDevice_Changed(object sender, SelectionChangedEventArgs e)
     {
-        if (DeviceArea?.Visibility == Visibility.Visible && PeerDevicesList.SelectedItem is PeerDevice) await RefreshDeviceViewAsync();
+        if (!_updatingPeerList && DeviceArea?.Visibility == Visibility.Visible && PeerDevicesList.SelectedItem is PeerDevice) await RefreshDeviceViewAsync();
     }
 
     private Task RefreshDeviceViewAsync() => DeviceViews.SelectedIndex switch
@@ -96,7 +104,7 @@ public partial class ExecutionWindow
     private async Task LoadPeerSummaryAsync()
     {
         PeerConnection.Text = "";
-        if (PeerDevicesList.SelectedItem is not PeerDevice device) return;
+        if (PeerDevicesList.SelectedItem is not PeerDevice { Id.Length: > 0 } device) return;
         await RunDeviceQueryAsync(async token =>
         {
             var view = await _client.DeviceRequestAsync($"/v1/peers/{Escape(device.Id)}/summary", token);
@@ -116,16 +124,42 @@ public partial class ExecutionWindow
             PeerTasksMore.Visibility = Visibility.Collapsed;
             PeerTasksList.ItemsSource = null;
             PeerTaskDetail.Clear();
+            SetPeerComposer(null);
+            PeerCoverage.Text = "";
         }
         if (PeerDevicesList.SelectedItem is not PeerDevice device) return;
         if (!more) _peerQuery = PeerTaskQuery.Text.Trim();
         var query = Escape(_peerQuery);
-        var cursor = more ? $"&snapshot={Escape(_peerSnapshot)}&cursor={Escape(_peerCursor)}" : "";
+        var all = device.Id.Length == 0;
+        var route = all
+            ? "/v1/peer-tasks?limit=50" + (more ? $"&cursor={Escape(_peerCursor)}" : $"&query={query}")
+            : $"/v1/peers/{Escape(device.Id)}/tasks?limit=50&query={query}" +
+              (more ? $"&snapshot={Escape(_peerSnapshot)}&cursor={Escape(_peerCursor)}" : "");
         await RunDeviceQueryAsync(async token =>
         {
-            var view = await _client.DeviceRequestAsync($"/v1/peers/{Escape(device.Id)}/tasks?limit=50&query={query}{cursor}", token);
+            var view = await _client.DeviceRequestAsync(route, token);
             token.ThrowIfCancellationRequested();
-            var rows = Rows(view, "tasks").Select(row => new PeerTask(Field(row, "conversation_id"), $"{Field(row, "title")}   ·   {Field(row, "status")}"));
+            var rows = Rows(view, "tasks").Select(row =>
+            {
+                var title = Field(row, "title");
+                var name = Field(row, "source_id").Length == 0 ? "本机" : Field(row, "source_name");
+                var location = all ? $"   ·   {name}" : "";
+                return new PeerTask(Field(row, "source_id", device.Id), Field(row, "conversation_id"), Field(row, "task_id"), title,
+                    $"{title}   ·   {Field(row, "status")}{location}");
+            });
+            if (all)
+            {
+                var coverage = Rows(view, "coverage").ToArray();
+                var count = coverage.Count(row => Field(row, "state") == "completed");
+                PeerCoverage.Text = $"{count}/{coverage.Length} 台设备已读完";
+                PeerCoverage.ToolTip = string.Join("\n", coverage.Where(row => Field(row, "state") != "completed")
+                    .Select(row => Field(row, "source_name") + "  ·  " + (Field(row, "state") switch
+                    {
+                        "denied" => "无访问权限",
+                        "partial" => "部分任务",
+                        _ => "暂不可达"
+                    })));
+            }
             var current = more && PeerTasksList.ItemsSource is IEnumerable<PeerTask> existing ? existing : [];
             PeerTasksList.ItemsSource = current.Concat(rows).ToArray();
             _peerSnapshot = Field(view, "snapshot");
@@ -137,21 +171,72 @@ public partial class ExecutionWindow
     private async void PeerTask_Changed(object sender, SelectionChangedEventArgs e)
     {
         PeerTaskDetail.Clear();
-        if (PeerDevicesList.SelectedItem is not PeerDevice device || PeerTasksList.SelectedItem is not PeerTask task) return;
+        SetPeerComposer(null);
+        if (PeerTasksList.SelectedItem is not PeerTask task) return;
         if (task.ConversationId.Length == 0)
         {
             PeerTaskDetail.Text = "该任务没有已关联的对话。";
             return;
         }
+        if (task.DeviceId.Length == 0)
+        {
+            LocalTasks_Click(sender, e);
+            await GuardAsync(() => SelectObjectAsync(new ExecutionObject { Id = task.ConversationId, Title = task.Title }));
+            return;
+        }
         await RunDeviceQueryAsync(async token =>
         {
-            var path = $"/v1/peers/{Escape(device.Id)}/conversations/{Escape(task.ConversationId)}";
+            var path = $"/v1/peers/{Escape(task.DeviceId)}/conversations/{Escape(task.ConversationId)}";
             var detail = await _client.DeviceRequestAsync(path, token);
             var calls = await _client.DeviceRequestAsync(path + "/calls", token);
             token.ThrowIfCancellationRequested();
+            if (Field(detail, "task_id") == task.TaskId &&
+                detail.TryGetProperty("can_insert", out var allowed) && allowed.ValueKind == JsonValueKind.True)
+                SetPeerComposer(new PeerInsertionTarget(task.DeviceId, task.TaskId,
+                    task.ConversationId, Field(detail, "thread_id")));
             PeerTaskDetail.Text = Field(detail, "title") + "\n\n" +
                 string.Join("\n", Rows(calls, "calls").Select(row => $"{Field(row, "tool")}   ·   {Field(row, "status")}"));
         });
+    }
+
+    private void SetPeerComposer(PeerInsertionTarget? target)
+    {
+        if (_peerInsertionTarget is { } previous)
+        {
+            var draft = PeerComposerText.Text.Trim();
+            if (draft.Length == 0) _peerDrafts.Remove(previous);
+            else if (!_peerDrafts.TryGetValue(previous, out var saved) || saved.Text != draft)
+                _peerDrafts[previous] = new PeerDraft(draft, Guid.NewGuid().ToString("N"));
+        }
+        _peerInsertionTarget = target;
+        PeerComposer.Visibility = target is null ? Visibility.Collapsed : Visibility.Visible;
+        PeerComposerText.Text = target is not null && _peerDrafts.TryGetValue(target, out var entry) ? entry.Text : "";
+        PeerComposerReceipt.Text = "";
+    }
+
+    private async void SendPeerInsertion_Click(object sender, RoutedEventArgs e)
+    {
+        if (_peerInsertionTarget is not { } target || PeerComposerText.Text.Trim() is not { Length: > 0 } text) return;
+        if (!_peerDrafts.TryGetValue(target, out var draft) || draft.Text != text)
+            _peerDrafts[target] = draft = new PeerDraft(text, Guid.NewGuid().ToString("N"));
+        PeerComposerSend.IsEnabled = false;
+        try
+        {
+            await RunDeviceQueryAsync(async token =>
+            {
+                var reply = await _client.SubmitPeerInsertionAsync(target.Device, target.Task, target.Conversation, target.Thread,
+                    draft.Submission, draft.Text, token);
+                token.ThrowIfCancellationRequested();
+                _peerDrafts.Remove(target);
+                if (_peerInsertionTarget != target) return;
+                if (PeerComposerText.Text.Trim() == draft.Text) PeerComposerText.Clear();
+                PeerComposerReceipt.Text = "已提交 · " + Field(reply, "status");
+            });
+        }
+        finally
+        {
+            PeerComposerSend.IsEnabled = true;
+        }
     }
 
     private async void RecallSearch_Click(object sender, RoutedEventArgs e)

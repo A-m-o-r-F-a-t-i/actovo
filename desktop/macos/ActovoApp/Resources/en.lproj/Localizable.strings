@@ -783,3 +783,12 @@
 "TOML configuration" = "TOML configuration";
 "Tasks" = "Tasks";
 "This task has no linked conversation." = "This task has no linked conversation.";
+"All devices" = "All devices";
+"This device" = "This device";
+"%d of %d devices loaded" = "%d of %d devices loaded";
+"Partial results" = "Partial results";
+"Access denied" = "Access denied";
+"Unavailable" = "Unavailable";
+"Send supplement" = "Send supplement";
+"Supplement the remote task" = "Supplement the remote task";
+"Submitted · %@" = "Submitted · %@";

@@ -10,7 +10,7 @@ import (
 
 func TestExecutionSDKUnknownToolRetainsFailedCall(t *testing.T) {
 	f := newExecutionHTTPFixture(t)
-	first := f.call(t, "unknown-tool-host", "agentdock_context", nil)
+	first := f.call(t, "unknown-tool-host", "workspace_context", nil)
 	conversation := first["conversation_id"].(string)
 	_, err := f.session.CallTool(context.Background(), &sdk.CallToolParams{
 		Meta: sdk.Meta{"openai/session": "unknown-tool-host"},

@@ -48,12 +48,12 @@ func WithStructuredResults(ctx context.Context) context.Context {
 	return context.WithValue(ctx, structuredResultsKey{}, responseTextSummary)
 }
 
-func summaryContext(ctx context.Context) bool {
-	return responseTextMode(ctx, "agentdock_context") == responseTextSummary
+func isContextResponse(name string) bool {
+	return name == "workspace_context" || name == "agentdock_context"
 }
 
 func responseTextMode(ctx context.Context, name string) string {
-	if name == "agentdock_context" {
+	if isContextResponse(name) {
 		if mode, _ := ctx.Value(contextResponseKey{}).(string); mode != "" {
 			return mode
 		}
@@ -110,11 +110,11 @@ func responseEnvelope(ctx context.Context, name string, result any, err error) m
 	if responseTextMode(ctx, name) != responseTextSummary {
 		return envelope
 	}
-	if name != "agentdock_context" || err != nil {
+	if !isContextResponse(name) || err != nil {
 		return compactToolEnvelopeText(name, envelope)
 	}
 	payload := asMap(result)
-	if payload["delivery"] == "reference" {
+	if payload["context_delivery"] == "reference" || payload["context_delivery"] == "shared_reference" {
 		summary, _ := json.Marshal(map[string]any{
 			"message":          "Context revision is unchanged. Reuse the complete context already held by the caller; this response is a compact reference.",
 			"context_revision": payload["context_revision"],
@@ -154,7 +154,7 @@ func responseTrace(ctx context.Context, envelope map[string]any) map[string]any 
 // Measure final SDK CallToolResult JSON, excluding JSON-RPC/HTTP framing.
 // Fixed-point iteration includes the counter's own decimal digits.
 func measureContextResponse(ctx context.Context, name string, envelope map[string]any) (map[string]any, error) {
-	if name != "agentdock_context" {
+	if !isContextResponse(name) {
 		return envelope, nil
 	}
 	output := maps.Clone(envelope)
@@ -176,7 +176,7 @@ func measureContextResponse(ctx context.Context, name string, envelope map[strin
 		textBytes += len(text)
 	}
 	mode := "full"
-	if summaryContext(ctx) && output["isError"] != true {
+	if responseTextMode(ctx, name) == responseTextSummary && output["isError"] != true {
 		mode = "summary"
 	}
 	diagnostics := map[string]any{

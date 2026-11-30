@@ -69,8 +69,8 @@ func connectInstructionClient(t *testing.T, server *Server) *mcpsdk.ClientSessio
 // transport contract tests; initialize carries only the device contract.
 func readMCPInstructionSnapshot(t *testing.T, session *mcpsdk.ClientSession, workdir string) agentinstructions.Snapshot {
 	t.Helper()
-	arguments := map[string]any{"workdir": workdir}
-	result, err := session.CallTool(t.Context(), &mcpsdk.CallToolParams{Name: "agentdock_context", Arguments: arguments})
+	arguments := map[string]any{"path": workdir}
+	result, err := session.CallTool(t.Context(), &mcpsdk.CallToolParams{Name: "workspace_context", Arguments: arguments})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -117,7 +117,7 @@ func TestInstructionBootstrapAndLiveContextThroughMCP(t *testing.T) {
 				t.Fatalf("initialize must carry one stable device contract: %#v", initialized)
 			}
 			initial := initialized.Instructions
-			for _, invariant := range []string{"agentdock_context", "tools/list", "apply_patch", "origin call identity", "response_additions"} {
+			for _, invariant := range []string{"workspace_context", "tools/list", "apply_patch", "origin call identity", "response_additions"} {
 				if !strings.Contains(initial, invariant) {
 					t.Fatalf("startup guidance missing %s", invariant)
 				}
@@ -134,14 +134,15 @@ func TestInstructionBootstrapAndLiveContextThroughMCP(t *testing.T) {
 			writeBootstrapInstructions(t, cfg.AgentDockHome, "global-after-marker")
 			selected := t.TempDir()
 			writeBootstrapInstructions(t, selected, "selected-workspace-marker")
-			result, err := session.CallTool(t.Context(), &mcpsdk.CallToolParams{Name: "agentdock_context", Arguments: map[string]any{"workdir": selected}})
+			metadata := mcpsdk.Meta{"openai/session": "mcp-workspace-selection"}
+			result, err := session.CallTool(t.Context(), &mcpsdk.CallToolParams{Name: "workspace_context", Arguments: map[string]any{"path": selected}, Meta: metadata})
 			if err != nil {
 				t.Fatal(err)
 			}
 			if result.IsError {
 				t.Fatalf("MCP context failed: %#v", result)
 			}
-			encoded, err := json.Marshal(requiredSDKPayload(t, session, result, map[string]any{"workdir": selected}, nil))
+			encoded, err := json.Marshal(requiredSDKPayload(t, session, result, map[string]any{"path": selected}, metadata))
 			if err != nil {
 				t.Fatal(err)
 			}

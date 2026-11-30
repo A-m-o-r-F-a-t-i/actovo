@@ -80,6 +80,11 @@ internal sealed partial class ActivityClient : IDisposable
     internal Task<JsonElement> DeviceRequestAsync(string path, CancellationToken token) =>
         SendAsync<JsonElement>(HttpMethod.Get, path, null, token);
 
+    internal Task<JsonElement> SubmitPeerInsertionAsync(string device, string task, string conversation, string thread,
+        string submission, string text, CancellationToken token) =>
+        SendAsync<JsonElement>(HttpMethod.Post, $"/v1/peers/{Id(device)}/tasks/{Id(task)}/insertions",
+            new { submission_id = submission, conversation_id = conversation, thread_id = thread, text }, token);
+
     internal Task<JsonElement> UpdateConfigAsync(string revision, string toml, CancellationToken token) =>
         SendAsync<JsonElement>(HttpMethod.Put, "/v1/config", new { expected_revision = revision, toml }, token);
 

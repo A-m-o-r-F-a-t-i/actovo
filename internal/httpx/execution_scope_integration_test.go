@@ -21,7 +21,7 @@ func TestExecutionSDKMetadataTwentyCallsAndReconnect(t *testing.T) {
 	}
 	ids := map[string]string{}
 	for _, host := range []string{"metadata-a", "metadata-b"} {
-		ids[host] = f.call(t, host, "agentdock_context", nil)["conversation_id"].(string)
+		ids[host] = f.call(t, host, "workspace_context", nil)["conversation_id"].(string)
 	}
 	// Keep the test concurrent enough to expose crossed request metadata without
 	// turning a correctness check into a 40-request cold-filesystem load test.
@@ -117,7 +117,7 @@ func TestExecutionSDKMetadataTwentyCallsAndReconnect(t *testing.T) {
 func TestExecutionSDKMissingMetadataRemainsUnattributed(t *testing.T) {
 	f := newExecutionHTTPFixture(t)
 	for i := 0; i < 3; i++ {
-		result, err := f.session.CallTool(context.Background(), &sdk.CallToolParams{Name: "agentdock_context", Arguments: map[string]any{}})
+		result, err := f.session.CallTool(context.Background(), &sdk.CallToolParams{Name: "workspace_context", Arguments: map[string]any{}})
 		if err != nil || result.IsError {
 			t.Fatalf("missing metadata request failed: %+v %v", result, err)
 		}
@@ -150,7 +150,8 @@ func TestExecutionSDKMissingMetadataRemainsUnattributed(t *testing.T) {
 func TestExecutionHTTPViewDoesNotBindAndExplicitCurrentTaskDoes(t *testing.T) {
 	f := newExecutionHTTPFixture(t)
 	create := func(host, title string) map[string]any {
-		return f.call(t, host, "task_manage", map[string]any{"action": "create", "title": title, "goal": "Verify current task", "completion_conditions": []string{"verified"}, "steps": []map[string]any{{"id": "check", "title": "Check"}}})
+		f.call(t, host, "load_tool_bundle", map[string]any{"bundle": "task-lifecycle"})
+		return f.call(t, host, "task__create", map[string]any{"title": title, "goal": "Verify current task", "completion_conditions": []string{"verified"}, "steps": []map[string]any{{"id": "check", "title": "Check"}}})
 	}
 	a, b := create("binding-a", "A"), create("binding-b", "B")
 	conversation, taskA, taskB := a["conversation_id"].(string), a["task_id"].(string), b["task_id"].(string)

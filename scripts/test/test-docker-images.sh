@@ -30,7 +30,11 @@ wait_for_healthy() {
   local container="$1"
   local label="$2"
   local health_state=""
-  for attempt in $(seq 1 30); do
+  for attempt in $(seq 1 45); do
+    if [[ "$(docker inspect --format '{{.State.Running}}' "$container")" == "false" ]]; then
+      docker logs "$container"
+      return 1
+    fi
     health_state="$(docker inspect --format '{{.State.Health.Status}}' "$container")"
     printf '%s health[%s]=%s\n' "$label" "$attempt" "$health_state"
     if [[ "$health_state" == "healthy" ]]; then
@@ -154,7 +158,7 @@ docker run --rm -v "$test_volume:/home/actovo/.actovo" "$runtime_image" sh -c '
 docker volume rm -f "$test_volume" >/dev/null
 test_volume=""
 
-runtime_container="$(docker run -d --rm -v "$work_dir/actovo-mcp.secret:/run/secrets/actovo_mcp_token:ro" "$runtime_image")"
+runtime_container="$(docker run -d -v "$work_dir/actovo-mcp.secret:/run/secrets/actovo_mcp_token:ro" "$runtime_image")"
 wait_for_healthy "$runtime_container" runtime
 docker exec "$runtime_container" sh -c 'curl -fsS http://127.0.0.1:8765/healthz >/dev/null'
 docker exec "$runtime_container" sh -c '

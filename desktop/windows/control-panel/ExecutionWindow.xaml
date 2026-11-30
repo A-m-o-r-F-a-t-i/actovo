@@ -308,7 +308,14 @@
                 <Button Content="搜索" Click="PeerTasksSearch_Click"/>
                 <Button x:Name="PeerTasksMore" Content="更多" Click="PeerTasksMore_Click" Visibility="Collapsed"/>
               </WrapPanel>
+              <TextBlock DockPanel.Dock="Top" x:Name="PeerCoverage" Style="{StaticResource MutedText}" TextWrapping="Wrap"/>
               <ListBox x:Name="PeerTasksList" DisplayMemberPath="Label" SelectionChanged="PeerTask_Changed" DockPanel.Dock="Top" Height="180" AutomationProperties.Name="远程任务"/>
+              <DockPanel x:Name="PeerComposer" DockPanel.Dock="Bottom" Margin="0,8,0,0" Visibility="Collapsed">
+                <TextBlock x:Name="PeerComposerReceipt" DockPanel.Dock="Bottom" Style="{StaticResource MutedText}"/>
+                <Button x:Name="PeerComposerSend" DockPanel.Dock="Right" Content="发送补充" Click="SendPeerInsertion_Click"/>
+                <TextBox x:Name="PeerComposerText" AcceptsReturn="True" TextWrapping="Wrap" MinLines="2" MaxLines="4"
+                         MaxLength="8192" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="向远程任务发送补充"/>
+              </DockPanel>
               <TextBox x:Name="PeerTaskDetail" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Margin="0,8,0,0" AutomationProperties.Name="远程任务活动"/>
             </DockPanel>
           </TabItem>

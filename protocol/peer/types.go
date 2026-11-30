@@ -43,7 +43,27 @@ type TaskPage struct {
 	NextCursor string `json:"next_cursor,omitempty"`
 }
 
+type DirectoryTask struct {
+	Task
+	SourceID   string `json:"source_id"`
+	SourceName string `json:"source_name"`
+}
+
+type DirectoryCoverage struct {
+	SourceID   string    `json:"source_id"`
+	SourceName string    `json:"source_name"`
+	State      string    `json:"state"`
+	FetchedAt  time.Time `json:"fetched_at,omitzero"`
+}
+
+type DirectoryPage struct {
+	Tasks      []DirectoryTask     `json:"tasks"`
+	Coverage   []DirectoryCoverage `json:"coverage"`
+	NextCursor string              `json:"next_cursor,omitempty"`
+}
+
 type Conversation struct {
+	CanInsert bool      `json:"can_insert,omitempty"`
 	ID        string    `json:"conversation_id"`
 	Title     string    `json:"title"`
 	TaskID    string    `json:"task_id,omitempty"`

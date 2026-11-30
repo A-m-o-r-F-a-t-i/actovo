@@ -45,14 +45,22 @@ func (s *Store) List(status Status, limit int) ([]Task, error) {
 }
 
 func (s *Store) ListHistory(status Status, limit int, includeArchived bool) ([]Task, error) {
+	if limit <= 0 || limit > 200 {
+		limit = 50
+	}
+	return s.listHistory(status, limit, includeArchived)
+}
+
+func (s *Store) ListDirectory() ([]Task, error) {
+	return s.listHistory("", 0, true)
+}
+
+func (s *Store) listHistory(status Status, limit int, includeArchived bool) ([]Task, error) {
 	release, err := s.acquireStoreLock()
 	if err != nil {
 		return nil, err
 	}
 	defer release()
-	if limit <= 0 || limit > 200 {
-		limit = 50
-	}
 	entries, err := os.ReadDir(s.root)
 	if err != nil {
 		return nil, err
@@ -85,8 +93,13 @@ func (s *Store) ListHistory(status Status, limit int, includeArchived bool) ([]T
 			tasks = append(tasks, task)
 		}
 	}
-	sort.Slice(tasks, func(i, j int) bool { return tasks[i].UpdatedAt.After(tasks[j].UpdatedAt) })
-	if len(tasks) > limit {
+	sort.Slice(tasks, func(i, j int) bool {
+		if tasks[i].UpdatedAt.Equal(tasks[j].UpdatedAt) {
+			return tasks[i].ID < tasks[j].ID
+		}
+		return tasks[i].UpdatedAt.After(tasks[j].UpdatedAt)
+	})
+	if limit > 0 && len(tasks) > limit {
 		tasks = tasks[:limit]
 	}
 	return tasks, nil

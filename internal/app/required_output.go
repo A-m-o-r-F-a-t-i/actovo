@@ -128,7 +128,7 @@ func (r *Runtime) applyRequiredOutputPolicy(p *preparedExecution, result Result)
 	if p.structuredResume != nil && p.structuredResume.Cursor != "" {
 		meta["request_cursor"] = p.structuredResume.Cursor
 	}
-	if retained.SourceURI != "" && requiredSourceReadNeeded(hasMore, retained.SourceComplete, page) {
+	if p.spec.Name != "workspace_context" && retained.SourceURI != "" && requiredSourceReadNeeded(hasMore, retained.SourceComplete, page) {
 		meta["continue_read"] = map[string]any{"tool": "read_file", "arguments": map[string]any{"path": retained.SourceURI, "offset": 0, "limit_chars": 8000}}
 	}
 	if retained.SourceReason != "" {
@@ -137,9 +137,10 @@ func (r *Runtime) applyRequiredOutputPolicy(p *preparedExecution, result Result)
 	if hasMore {
 		cursor, cursorErr := r.newStructuredCursor(retained.ID, structuredPageState{ItemIndex: next})
 		if cursorErr == nil {
-			page["next_cursor"] = cursor
-			if p.spec.Name == "workspace_context" {
+			if p.spec.Name == "workspace_context" && page["required_unit_unavailable"] == nil {
 				page["delivery"] = contextPageDelivery(budget, cursor, false)
+			} else if p.spec.Name != "workspace_context" {
+				page["next_cursor"] = cursor
 			}
 		} else {
 			meta["continuation_unavailable"] = cursorErr.Error()
@@ -150,7 +151,7 @@ func (r *Runtime) applyRequiredOutputPolicy(p *preparedExecution, result Result)
 	}
 	if page["required_unit_unavailable"] != nil {
 		delete(page, "next_cursor")
-		meta["continuation_unavailable"] = "Read the exact retained source to recover this indivisible semantic unit."
+		meta["continuation_unavailable"] = "A retained semantic unit exceeds the page budget."
 	}
 	if p.spec.Name == "mcp_tool_call" {
 		// Recovery is a read of the frozen source, never another dynamic write.

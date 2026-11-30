@@ -25,7 +25,7 @@ func TestContextTransportProtocolErrorsRemainCorrelated(t *testing.T) {
 	handler := loggingMiddleware(mcpEndpointHandler(mcp.NewServer(runtime, cfg), cfg, nil))
 	for _, row := range []struct{ stage, params string }{
 		{"tool_resolution", `{"name":"unknown_fixture","arguments":{}}`},
-		{"mcp_metadata", `{"name":"agentdock_context","arguments":{},"_meta":{"agentdock/context-response-v1":{"structured":false,"text":"summary"}}}`},
+		{"mcp_metadata", `{"name":"workspace_context","arguments":{},"_meta":{"agentdock/context-response-v1":{"structured":false,"text":"summary"}}}`},
 	} {
 		t.Run(row.stage, func(t *testing.T) {
 			req := newMCPRequest("POST", "/mcp", strings.NewReader(`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":`+row.params+`}`))

@@ -24,7 +24,7 @@ func (r *Runtime) PeerTasks(ctx context.Context) ([]wire.Task, error) {
 			targets[conversation.State.ActiveTaskID] = conversation.ID
 		}
 	}
-	tasks, err := r.tasks.ListHistory("", 200, true)
+	tasks, err := r.tasks.ListDirectory()
 	if err != nil {
 		return nil, err
 	}

@@ -22,9 +22,9 @@ func TestContextRevisionDeliveryReusesCompletedRevision(t *testing.T) {
 	}
 	call := func(arguments map[string]any) *sdk.CallToolResult {
 		t.Helper()
-		result, err := h.session.CallTool(t.Context(), &sdk.CallToolParams{Name: "agentdock_context", Arguments: arguments, Meta: meta})
+		result, err := h.session.CallTool(t.Context(), &sdk.CallToolParams{Name: "workspace_context", Arguments: arguments, Meta: meta})
 		if err != nil || result.IsError {
-			t.Fatalf("agentdock_context args=%#v result=%#v err=%v", arguments, result, err)
+			t.Fatalf("workspace_context args=%#v result=%#v err=%v", arguments, result, err)
 		}
 		assertContextMeasurements(t, result)
 		return result
@@ -37,8 +37,8 @@ func TestContextRevisionDeliveryReusesCompletedRevision(t *testing.T) {
 		t.Fatalf("invalid complete context delivery: %#v", fullBody)
 	}
 
-	mismatch := call(map[string]any{"known_context_revision": "ctxrev_" + strings.Repeat("0", 64), "force_refresh": true})
-	mismatchBody := requiredSDKPayload(t, h.session, mismatch, map[string]any{"force_refresh": true}, meta)
+	mismatch := call(map[string]any{"known_context_revision": "ctxrev_" + strings.Repeat("0", 64), "refresh": true})
+	mismatchBody := requiredSDKPayload(t, h.session, mismatch, map[string]any{"refresh": true}, meta)
 	if mismatchBody["context_ready"] != true || mismatchBody["context_revision"] != revision || mismatchBody["rules"] == nil {
 		t.Fatalf("mismatched revision did not return the complete context: %#v", mismatchBody)
 	}
@@ -89,7 +89,7 @@ func TestProjectedContextRevisionDeliveryKeepsAdapterReference(t *testing.T) {
 		t.Helper()
 		result, err := h.server.InvokeProjected(
 			WithStructuredContext(t.Context()),
-			"agentdock_context",
+			"workspace_context",
 			arguments,
 			insertion.Transport{HostType: "fixture", OuterCallID: outerCallID, Passthrough: true},
 			countOnlyProjection,

@@ -65,6 +65,10 @@ func requiredPayload(t *testing.T, first map[string]any, arguments map[string]an
 			if asMap(body["delivery"])["continuation_required"] != true && body["has_more"] != true {
 				return assembled
 			}
+			if cursor, _ := asMap(asMap(body["delivery"])["continuation"])["cursor"].(string); cursor != "" {
+				page = call("continue_tool_result", map[string]any{"cursor": cursor})
+				continue
+			}
 			if cursor, _ := body["next_cursor"].(string); cursor != "" {
 				page = call("agentdock_context", map[string]any{"cursor": cursor})
 				continue
@@ -91,7 +95,7 @@ func requiredSDKPayload(t *testing.T, session *sdk.ClientSession, first *sdk.Cal
 		if err != nil {
 			t.Fatal(err)
 		}
-		if name == "agentdock_context" {
+		if name == "workspace_context" {
 			assertContextMeasurements(t, result)
 		}
 		return normalizedEnvelope(t, result)

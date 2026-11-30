@@ -118,11 +118,14 @@ func run() error {
 	if err := os.WriteFile(filepath.Join(root, "fixture.txt"), []byte("WB06 fixture 中文 😀 e\u0301\n"), 0600); err != nil {
 		return err
 	}
-	a, err := call("native-fixture-A", "task_manage", map[string]any{"action": "create", "title": "Native Core task", "goal": "Native client verification", "completion_conditions": []string{"verified"}, "steps": []map[string]any{{"id": "S1", "title": "Check client"}}})
+	if _, err := call("native-fixture-A", "load_tool_bundle", map[string]any{"bundle": "task-lifecycle"}); err != nil {
+		return err
+	}
+	a, err := call("native-fixture-A", "task__create", map[string]any{"title": "Native Core task", "goal": "Native client verification", "completion_conditions": []string{"verified"}, "steps": []map[string]any{{"id": "S1", "title": "Check client"}}})
 	if err != nil {
 		return err
 	}
-	b, err := call("native-fixture-B", "agentdock_context", map[string]any{})
+	b, err := call("native-fixture-B", "workspace_context", map[string]any{})
 	if err != nil {
 		return err
 	}

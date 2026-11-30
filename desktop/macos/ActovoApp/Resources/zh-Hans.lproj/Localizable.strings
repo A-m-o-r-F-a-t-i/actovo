@@ -783,3 +783,12 @@
 "TOML configuration" = "TOML 配置";
 "Tasks" = "任务";
 "This task has no linked conversation." = "此任务尚未关联对话。";
+"All devices" = "所有设备";
+"This device" = "本机";
+"%d of %d devices loaded" = "已读完 %d / %d 台设备";
+"Partial results" = "部分任务";
+"Access denied" = "无访问权限";
+"Unavailable" = "暂不可达";
+"Send supplement" = "发送补充";
+"Supplement the remote task" = "向远程任务发送补充";
+"Submitted · %@" = "已提交 · %@";

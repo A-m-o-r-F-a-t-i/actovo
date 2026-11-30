@@ -6,7 +6,23 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
         let id: String
         let title: String
         let detail: String
+        var sourceID = ""
+        var taskID = ""
     }
+
+    private struct InsertionTarget: Hashable {
+        let device: String
+        let conversation: String
+        let task: String
+        let thread: String
+    }
+
+    private struct Draft {
+        let text: String
+        let submission: String
+    }
+
+    var onOpenLocalConversation: ((String) -> Void)?
 
     private let client: WorkbenchAPIClient
     private let devices = NSTableView()
@@ -15,6 +31,13 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
     private let status = WorkbenchUI.label("", font: .systemFont(ofSize: 13), color: WorkbenchPalette.secondaryText, lines: 2)
     private let authority = WorkbenchUI.label("", font: .systemFont(ofSize: 13), color: WorkbenchPalette.secondaryText, lines: 2)
     private let detail = NSTextView()
+    private let composer = WorkbenchUI.stack(.horizontal, spacing: 8)
+    private let composerText = NSTextField()
+    private let composerReceipt = WorkbenchUI.label("", font: .systemFont(ofSize: 13), color: WorkbenchPalette.secondaryText, lines: 1)
+    private lazy var composerSend = WorkbenchUI.button(L10n.text("Send supplement"), target: self, action: #selector(sendInsertion))
+    private var insertionTarget: InsertionTarget?
+    private var drafts: [InsertionTarget: Draft] = [:]
+    private var loadingDevices = false
     private let tabs = NSSegmentedControl(labels: [L10n.text("Tasks"), L10n.text("Connection"), "Recall"], trackingMode: .selectOne, target: nil, action: nil)
     private lazy var search = WorkbenchUI.button(L10n.text("Search"), target: self, action: #selector(searchCurrent))
     private lazy var more = WorkbenchUI.button(L10n.text("More"), target: self, action: #selector(loadMore))
@@ -22,6 +45,7 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
     private var endpoints: [Row] = []
     private var rows: [Row] = []
     private var request: Task<Void, Never>?
+    private let coverage = WorkbenchUI.label("", font: .systemFont(ofSize: 13), color: WorkbenchPalette.secondaryText, lines: 1)
     private var snapshot = ""
     private var nextCursor = ""
     private var activeQuery = ""
@@ -70,6 +94,7 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
         input.addArrangedSubview(search)
         input.addArrangedSubview(more)
         stack.addArrangedSubview(input)
+        stack.addArrangedSubview(coverage)
         stack.addArrangedSubview(resultsScroll)
         resultsScroll.heightAnchor.constraint(equalToConstant: 170).isActive = true
 
@@ -83,9 +108,17 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
         detail.setAccessibilityLabel(L10n.text("Selected result"))
         let detailScroll = scroll(for: detail)
         stack.addArrangedSubview(detailScroll)
+        composerText.placeholderString = L10n.text("Supplement the remote task")
+        composerText.setAccessibilityLabel(L10n.text("Supplement the remote task"))
+        composer.addArrangedSubview(composerText)
+        composer.addArrangedSubview(composerSend)
+        stack.addArrangedSubview(composer)
+        stack.addArrangedSubview(composerReceipt)
+        composer.isHidden = true
+        composerReceipt.isHidden = true
         body.addSubview(stack)
         stack.pinEdges(to: body, insets: NSEdgeInsets(top: 22, left: 28, bottom: 20, right: 28))
-        for arranged in [header as NSView, status, authority, resultsScroll, detailScroll] {
+        for arranged in [header as NSView, status, authority, resultsScroll, detailScroll, composer] {
             arranged.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
         }
         detailScroll.setContentHuggingPriority(.defaultLow, for: .vertical)
@@ -110,21 +143,18 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
             let previous = selected(devices, in: endpoints)?.id
             let value = try await client.get("/v1/peers")
             try Task.checkCancellation()
-            endpoints = (value["peers"].arrayValue ?? []).map {
+            endpoints = [Row(id: "", title: L10n.text("All devices"), detail: "")] + (value["peers"].arrayValue ?? []).map {
                 Row(id: $0.text("id"), title: $0.text("display_name", fallback: $0.text("id")), detail: "")
             }
+            loadingDevices = true
             devices.reloadData()
             if let index = endpoints.firstIndex(where: { $0.id == previous }) {
                 devices.selectRowIndexes(IndexSet(integer: index), byExtendingSelection: false)
             } else {
-                devices.deselectAll(nil)
+                devices.selectRowIndexes(IndexSet(integer: 0), byExtendingSelection: false)
             }
-            if value["enabled"].boolValue != true {
-                detail.string = L10n.text("Peer monitoring is disabled.")
-            } else if endpoints.isEmpty {
-                detail.string = L10n.text("No remote devices are configured.")
-            }
-            if tabs.selectedSegment == 2 { loadAuthority() }
+            loadingDevices = false
+            tabChanged()
         }
     }
 
@@ -184,7 +214,7 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
     func tableViewSelectionDidChange(_ notification: Notification) {
         guard let table = notification.object as? NSTableView else { return }
         if table === devices {
-            tabChanged()
+            if !loadingDevices { tabChanged() }
         } else if let row = selected(results, in: rows) {
             if tabs.selectedSegment == 2 { openRecall(row) } else { openTask(row) }
         }
@@ -209,12 +239,16 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
         rows.removeAll()
         snapshot = ""
         nextCursor = ""
+        showComposer(for: nil)
+        coverage.stringValue = ""
+        coverage.toolTip = nil
         results.reloadData()
     }
 
     private func updateControls() {
         let connection = tabs.selectedSegment == 1
         authority.isHidden = tabs.selectedSegment != 2
+        coverage.isHidden = tabs.selectedSegment != 0
         query.isHidden = connection
         search.isHidden = connection
         resultsScroll.isHidden = connection
@@ -232,14 +266,37 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
     private func loadTasks(append: Bool) {
         guard let device = selected(devices, in: endpoints) else { return }
         if !append { activeQuery = query.stringValue }
-        let items = [URLQueryItem(name: "limit", value: "50"), URLQueryItem(name: "query", value: activeQuery)]
-            + (append ? [URLQueryItem(name: "snapshot", value: snapshot), URLQueryItem(name: "cursor", value: nextCursor)] : [])
+        let all = device.id.isEmpty
+        let path = all ? "/v1/peer-tasks" : "/v1/peers/\(segment(device.id))/tasks"
+        var items = [URLQueryItem(name: "limit", value: "50")]
+        if append {
+            items.append(URLQueryItem(name: "cursor", value: nextCursor))
+            if !all { items.append(URLQueryItem(name: "snapshot", value: snapshot)) }
+        }
+        if !all || !append { items.append(URLQueryItem(name: "query", value: activeQuery)) }
         run { [weak self] in
             guard let self else { return }
-            let value = try await client.get(route("/v1/peers/\(segment(device.id))/tasks", items))
+            let value = try await client.get(route(path, items))
             try Task.checkCancellation()
             rows += (value["tasks"].arrayValue ?? []).map {
-                Row(id: $0.text("conversation_id"), title: $0.text("title") + "   ·   " + $0.text("status"), detail: "")
+                let sourceID = $0.text("source_id", fallback: device.id)
+                let name = sourceID.isEmpty ? L10n.text("This device") : $0.text("source_name")
+                let location = all ? "   ·   " + name : ""
+                return Row(id: $0.text("conversation_id"), title: $0.text("title") + "   ·   " + $0.text("status") + location, detail: "", sourceID: sourceID, taskID: $0.text("task_id"))
+            }
+            if all {
+                let sources = value["coverage"].arrayValue ?? []
+                let complete = sources.filter { $0.text("state") == "completed" }.count
+                coverage.stringValue = L10n.format("%d of %d devices loaded", complete, sources.count)
+                coverage.toolTip = sources.filter { $0.text("state") != "completed" }.map { source in
+                    let label: String
+                    switch source.text("state") {
+                    case "partial": label = L10n.text("Partial results")
+                    case "denied": label = L10n.text("Access denied")
+                    default: label = L10n.text("Unavailable")
+                    }
+                    return source.text("source_name") + "   ·   " + label
+                }.joined(separator: "\n")
             }
             snapshot = value.text("snapshot")
             nextCursor = value.text("next_cursor")
@@ -249,7 +306,7 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
     }
 
     private func loadConnection() {
-        guard let device = selected(devices, in: endpoints) else { return }
+        guard let device = selected(devices, in: endpoints), !device.id.isEmpty else { return }
         run { [weak self] in
             guard let self else { return }
             let value = try await client.get("/v1/peers/\(segment(device.id))/summary")
@@ -264,20 +321,70 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
     }
 
     private func openTask(_ row: Row) {
-        guard let device = selected(devices, in: endpoints) else { return }
+        showComposer(for: nil)
         guard !row.id.isEmpty else {
             detail.string = L10n.text("This task has no linked conversation.")
             return
         }
+        if row.sourceID.isEmpty {
+            onOpenLocalConversation?(row.id)
+            return
+        }
         run { [weak self] in
             guard let self else { return }
-            let path = "/v1/peers/\(segment(device.id))/conversations/\(segment(row.id))"
+            let path = "/v1/peers/\(segment(row.sourceID))/conversations/\(segment(row.id))"
             let conversation = try await client.get(path)
             let calls = try await client.get(path + "/calls")
             try Task.checkCancellation()
+            if conversation["can_insert"].boolValue == true && conversation.text("task_id") == row.taskID {
+                showComposer(for: InsertionTarget(device: row.sourceID, conversation: row.id,
+                    task: row.taskID, thread: conversation.text("thread_id")))
+            }
             detail.string = conversation.text("title") + "\n\n" + (calls["calls"].arrayValue ?? []).map {
                 $0.text("tool") + "   ·   " + $0.text("status")
             }.joined(separator: "\n")
+        }
+    }
+
+    private func showComposer(for target: InsertionTarget?) {
+        if let previous = insertionTarget {
+            let text = composerText.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+            if text.isEmpty {
+                drafts.removeValue(forKey: previous)
+            } else if drafts[previous]?.text != text {
+                drafts[previous] = Draft(text: text, submission: UUID().uuidString)
+            }
+        }
+        insertionTarget = target
+        composerText.stringValue = target.flatMap { drafts[$0]?.text } ?? ""
+        composer.isHidden = target == nil
+        composerReceipt.stringValue = ""
+        composerReceipt.isHidden = true
+    }
+
+    @objc private func sendInsertion() {
+        guard let target = insertionTarget else { return }
+        let text = composerText.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return }
+        let draft = drafts[target].flatMap { $0.text == text ? $0 : nil } ?? Draft(text: text, submission: UUID().uuidString)
+        drafts[target] = draft
+        composerSend.isEnabled = false
+        run { [weak self] in
+            guard let self else { return }
+            defer { composerSend.isEnabled = true }
+            let path = "/v1/peers/\(segment(target.device))/tasks/\(segment(target.task))/insertions"
+            let result = try await client.post(path, body: .object([
+                "submission_id": .string(draft.submission), "conversation_id": .string(target.conversation),
+                "thread_id": .string(target.thread), "text": .string(draft.text)
+            ]))
+            try Task.checkCancellation()
+            drafts.removeValue(forKey: target)
+            guard insertionTarget == target else { return }
+            if composerText.stringValue.trimmingCharacters(in: .whitespacesAndNewlines) == draft.text {
+                composerText.stringValue = ""
+            }
+            composerReceipt.stringValue = L10n.format("Submitted · %@", result.text("status"))
+            composerReceipt.isHidden = false
         }
     }
 

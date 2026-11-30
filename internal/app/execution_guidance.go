@@ -30,12 +30,12 @@ func (r *Runtime) executionGuidance(name string, args map[string]any, state exec
 	if stringArg(result, "status") != "running" || stringArg(result, "session_id") == "" || !(isCommandExecutionTool(name) || name == "session_observe" || name == "session_act") {
 		return nil
 	}
-	arguments := map[string]any{"action": "status", "session_id": result["session_id"]}
+	arguments := map[string]any{"chars": "", "session_id": result["session_id"]}
 	if cursor := result["next_offset"]; cursor != nil {
-		arguments["offset"] = cursor
+		arguments["output_position"] = cursor
 	}
 	if wait := measuredInt(result, "observe_after_ms"); wait != nil && *wait >= 0 {
-		arguments["wait_ms"] = *wait
+		arguments["yield_time_ms"] = *wait
 	}
 	delivery := "explicit_observation"
 	if state.binding.ConversationID != "" && state.binding.SourceOwnerKey != "" {
@@ -44,12 +44,23 @@ func (r *Runtime) executionGuidance(name string, args map[string]any, state exec
 	return map[string]any{"source": "agentdock", "schema_version": 1, "continuation": map[string]any{
 		"kind": "command_session", "session_id": result["session_id"], "completion_delivery": delivery,
 		"recommended_action":  "continue_independent_work",
-		"observe_when_needed": map[string]any{"tool": "session_observe", "arguments": arguments},
+		"observe_when_needed": map[string]any{"tool": writeStdinTool, "arguments": arguments},
 		"text":                "Continue independent work. Observe this exact session only when the next decision requires its result; do not restart the command.",
 	}}
 }
 
 func structuredOutputFollowups(name string, args map[string]any, result Result) []map[string]any {
+	if name == "workspace_context" || name == continueResultTool {
+		delivery := modelObject(result["delivery"])
+		cursor := stringArg(modelObject(delivery["continuation"]), "cursor")
+		if cursor == "" {
+			return nil
+		}
+		return []map[string]any{{
+			"action": "continue_tool_result", "tool": continueResultTool, "arguments": map[string]any{"cursor": cursor},
+			"text": "Read the next page of the retained result.",
+		}}
+	}
 	// Bootstrap already supports routing. Its explicit detail action is not a
 	// conversation-wide prerequisite, and does not need a second guidance copy.
 	if name == "agentdock_context" && result["bootstrap_complete"] == true {

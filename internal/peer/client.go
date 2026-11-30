@@ -23,6 +23,10 @@ import (
 
 const maxPeerResponseBytes = 2 << 20
 
+type responseStatusError int
+
+func (e responseStatusError) Error() string { return fmt.Sprintf("peer returned HTTP %d", int(e)) }
+
 func (s *Service) currentSettings() config.PeerMonitorSettings {
 	if s.settingsFile == "" {
 		return s.settings
@@ -130,7 +134,7 @@ func (s *Service) fetch(ctx context.Context, id, method, route string, query url
 	}
 	defer response.Body.Close()
 	if response.StatusCode != http.StatusOK {
-		return fmt.Errorf("peer returned HTTP %d", response.StatusCode)
+		return responseStatusError(response.StatusCode)
 	}
 	return json.NewDecoder(io.LimitReader(response.Body, maxPeerResponseBytes)).Decode(output)
 }

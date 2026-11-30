@@ -1,7 +1,9 @@
 package httpx
 
 import (
+	"errors"
 	"net/http"
+	"strconv"
 
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/auth"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/config"
@@ -39,6 +41,29 @@ func registerLocalPeerRoutes(mux *http.ServeMux, monitor *peer.Service, cfg conf
 			rows = append(rows, map[string]string{"id": configured.ID, "display_name": configured.DisplayName})
 		}
 		writeJSON(w, map[string]any{"enabled": monitor.Enabled(), "peers": rows})
+	}))
+	mux.HandleFunc("GET /v1/peer-tasks", localControl(cfg, func(w http.ResponseWriter, r *http.Request) {
+		params := r.URL.Query()
+		limit := 50
+		if value := params.Get("limit"); value != "" {
+			parsed, err := strconv.Atoi(value)
+			if err != nil || parsed < 1 || parsed > 100 {
+				writeRuntimeAPIError(w, http.StatusBadRequest, "INVALID_LIMIT", "Invalid task page size")
+				return
+			}
+			limit = parsed
+		}
+		cursor := params.Get("cursor")
+		if cursor != "" && (params.Has("query") || params.Has("status")) {
+			writeRuntimeAPIError(w, http.StatusBadRequest, "CURSOR_WITH_FILTER", "Continue with the cursor and page size")
+			return
+		}
+		result, err := monitor.BrowseTasks(r.Context(), params.Get("query"), params.Get("status"), cursor, limit)
+		if errors.Is(err, peer.ErrDirectoryCursor) {
+			writeRuntimeAPIError(w, http.StatusGone, "CURSOR_EXPIRED", "Refresh the task directory")
+			return
+		}
+		reply(w, result, err)
 	}))
 	mux.HandleFunc("GET /v1/peers/{id}/summary", localControl(cfg, func(w http.ResponseWriter, r *http.Request) {
 		result, err := monitor.FetchSummary(r.Context(), r.PathValue("id"))
