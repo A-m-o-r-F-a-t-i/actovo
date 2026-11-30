@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"time"
 )
 
 func (r *Router) Register(mux *http.ServeMux) {
@@ -141,6 +142,10 @@ func (r *Router) requireScope(scope string, handler func(http.ResponseWriter, *h
 			if err != nil || expected == "" || !hmac.Equal([]byte(token), []byte(expected)) {
 				continue
 			}
+			if !item.ValidAt(time.Now()) {
+				writeError(w, http.StatusUnauthorized, "RECALL_CREDENTIAL_REQUIRED")
+				return
+			}
 			if !slices.Contains(item.Scopes, scope) {
 				writeError(w, http.StatusForbidden, "RECALL_SCOPE_REQUIRED")
 				return
@@ -153,6 +158,10 @@ func (r *Router) requireScope(scope string, handler func(http.ResponseWriter, *h
 			w.Header().Set("Cache-Control", "no-store")
 			if scope == ScopeTasksQuery {
 				q = q.WithContext(context.WithValue(q.Context(), taskCredentialKey{}, taskRequester(item.ID, token)))
+			}
+			if len(item.EntryScopes) > 0 || len(item.EntryKinds) > 0 {
+				access := entryAccess{scopes: item.EntryScopes, kinds: item.EntryKinds}
+				q = q.WithContext(context.WithValue(q.Context(), entryAccessKey{}, access))
 			}
 			handler(w, q, item.ID)
 			return
@@ -173,7 +182,7 @@ func decodeRequest(w http.ResponseWriter, q *http.Request, value any) bool {
 
 func writeResponse(w http.ResponseWriter, result Response, err error) {
 	switch {
-	case errors.Is(err, errTaskScope):
+	case errors.Is(err, errScopeRequired):
 		writeError(w, http.StatusForbidden, err.Error())
 	case errors.Is(err, ErrTaskDirectoryUnavailable):
 		writeError(w, http.StatusServiceUnavailable, err.Error())

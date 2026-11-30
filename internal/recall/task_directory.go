@@ -25,7 +25,6 @@ var (
 	ErrTaskDirectoryUnavailable = errors.New("RECALL_TASK_DIRECTORY_UNAVAILABLE")
 	ErrTaskDirectoryCursor      = errors.New("RECALL_TASK_CURSOR_UNAVAILABLE")
 	ErrInvalidTaskQuery         = errors.New("RECALL_INVALID_TASK_QUERY")
-	errTaskScope                = errors.New("RECALL_SCOPE_REQUIRED")
 )
 
 type TaskQuery struct {
@@ -94,14 +93,15 @@ func (r *Router) taskDirectoryAccess(ctx context.Context, subject string, refres
 	if subject != "" {
 		index := slices.IndexFunc(settings.Credentials, func(credential config.RecallCredential) bool { return credential.ID == subject })
 		if index < 0 {
-			return peer.DirectoryAccess{}, 0, errTaskScope
+			return peer.DirectoryAccess{}, 0, errScopeRequired
 		}
 		credential := settings.Credentials[index]
 		secret, err := r.credential(credential.TokenFile)
 		requester = taskRequester(subject, secret)
 		if err != nil || secret == "" || ctx.Value(taskCredentialKey{}) != requester || !slices.Contains(credential.Scopes, ScopeTasksQuery) ||
+			!credential.ValidAt(time.Now()) ||
 			refresh && !slices.Contains(credential.Scopes, ScopeTasksRefresh) {
-			return peer.DirectoryAccess{}, 0, errTaskScope
+			return peer.DirectoryAccess{}, 0, errScopeRequired
 		}
 		sources = slices.DeleteFunc(sources, func(id string) bool { return !slices.Contains(credential.TaskSources, id) })
 	}

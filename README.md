@@ -22,6 +22,8 @@ The Workbench has native Windows, macOS, and Android clients. Peer connections l
 
 A Peer credential can restrict access to named workspaces through `workspace_ids`. The scope applies to device totals, tasks, remote conversations, and supplements.
 
+Recall credentials can limit knowledge access by `entry_scopes` and `entry_kinds` and expire at the RFC 3339 timestamp in `expires_at`. These limits apply to search, entry reads and writes, version history, restores, and capture submissions. Reviewing the entire inbox, rebuilding the index, or making a snapshot requires unrestricted entry access and the `maintain` scope. Private notes use the separate `private-notes` scope.
+
 Recall indexes accepted knowledge separately from tasks. A configured Recall authority can query task summaries from approved devices. Each Recall credential defines its own allowed sources. Android can connect as a Recall client.
 
 To move a Recall authority, run `actovo recall freeze` on the old host and copy the complete snapshot directory. Use its `manifest_sha256` with `actovo recall import --snapshot <directory> --manifest-sha256 <value>` on a new host with an empty Recall location. Configure the original encryption key on the new host when the store includes private notes. After import, update the endpoint, certificate fingerprint, epoch, and credentials on every client. The old host remains readable.

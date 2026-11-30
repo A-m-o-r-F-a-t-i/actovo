@@ -7,12 +7,14 @@ import (
 	"encoding/json"
 	"encoding/pem"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -657,8 +659,12 @@ func TestPeerAndRecallCredentialsAndRecallRevisions(t *testing.T) {
 		{ID: "project", TokenFile: "project.secret", Scopes: []string{wire.ScopeMonitor, wire.ScopeDetail}, WorkspaceIDs: []string{"wsp_visible"}},
 	}
 	cfg.Recall.Mode = "host"
-	cfg.Recall.Credentials = []config.RecallCredential{{ID: "remote", TokenFile: "recall.secret", Scopes: []string{"read", "write"}}}
-	for file, secret := range map[string]string{"peer.secret": "peer-secret", "project.secret": "project-secret", "recall.secret": "recall-secret"} {
+	cfg.Recall.Credentials = []config.RecallCredential{
+		{ID: "remote", TokenFile: "recall.secret", Scopes: []string{"read", "write"}},
+		{ID: "entries", TokenFile: "entries.secret", Scopes: []string{"read", "write", "maintain", "capture"}, EntryScopes: []string{"project"}, EntryKinds: []string{"markdown"}},
+		{ID: "expired", TokenFile: "expired.secret", Scopes: []string{"read"}, ExpiresAt: time.Unix(1, 0).UTC().Format(time.RFC3339)},
+	}
+	for file, secret := range map[string]string{"peer.secret": "peer-secret", "project.secret": "project-secret", "recall.secret": "recall-secret", "entries.secret": "entries-secret", "expired.secret": "expired-secret"} {
 		if err := os.WriteFile(filepath.Join(filepath.Dir(cfg.SettingsFile), file), []byte(secret), 0600); err != nil {
 			t.Fatal(err)
 		}
@@ -750,6 +756,46 @@ func TestPeerAndRecallCredentialsAndRecallRevisions(t *testing.T) {
 	if _, err := router.Write(ctx, recall.WriteRequest{Path: "project/notes.md", Action: "append", Content: "next", ExpectedRevision: &rev}, "second"); err != recall.ErrRevisionConflict {
 		t.Fatalf("write at wrong revision: %v", err)
 	}
+	check(http.StatusUnauthorized, request(http.MethodGet, "/api/recall/v1/status", "expired-secret", "", "1"))
+	const visible = `{"path":"visible.md","scope":"project","action":"create","content":"shared calibration"}`
+	check(http.StatusOK, request(http.MethodPost, "/api/recall/v1/write", "entries-secret", visible, "1"))
+	for _, input := range []recall.WriteRequest{
+		{Path: "other.card", Kind: "card", Scope: "project", Action: "create", Content: "shared calibration"},
+		{Path: "global.md", Scope: "global", Action: "create", Content: "shared calibration"},
+	} {
+		if _, err := router.Write(ctx, input, ""); err != nil {
+			t.Fatal(err)
+		}
+	}
+	check(http.StatusOK, request(http.MethodGet, "/api/recall/v1/entries?path=visible.md", "entries-secret", "", "1"))
+	check(http.StatusNotFound, request(http.MethodGet, "/api/recall/v1/entries?path=global.md", "entries-secret", "", "1"))
+	check(http.StatusNotFound, request(http.MethodGet, "/api/recall/v1/entries?path=other.card", "entries-secret", "", "1"))
+	for _, query := range []string{`{"query":"shared calibration","max_results":1}`, `{"query":"","max_results":1}`} {
+		response := request(http.MethodPost, "/api/recall/v1/search", "entries-secret", query, "1")
+		check(http.StatusOK, response)
+		var filtered recall.Response
+		if err := json.Unmarshal(response.Body.Bytes(), &filtered); err != nil || len(filtered.Entries) != 1 || filtered.Entries[0].Path != "visible.md" {
+			t.Fatalf("credential must filter before ranking and limiting: %#v, err = %v", filtered, err)
+		}
+	}
+	check(http.StatusForbidden, request(http.MethodPost, "/api/recall/v1/write", "entries-secret", `{"path":"visible.md","scope":"global","action":"replace","preview":true}`, "1"))
+	check(http.StatusForbidden, request(http.MethodPost, "/api/recall/v1/write", "entries-secret", `{"path":"global.md","scope":"project","action":"replace","preview":true}`, "1"))
+	check(http.StatusForbidden, request(http.MethodPost, "/api/recall/v1/inbox/capture", "entries-secret", `{"draft":{"path":"draft.md","scope":"global"}}`, "1"))
+	check(http.StatusOK, request(http.MethodPost, "/api/recall/v1/inbox/capture", "entries-secret", `{"draft":{"path":"draft.md","scope":"project"}}`, "1"))
+	check(http.StatusForbidden, request(http.MethodPost, "/api/recall/v1/inbox/review", "entries-secret", `{"action":"list"}`, "1"))
+	check(http.StatusForbidden, request(http.MethodPost, "/api/recall/v1/maintain", "entries-secret", `{"action":"snapshot"}`, "1"))
+	prior, err := router.Write(ctx, recall.WriteRequest{Path: "visible.md", Scope: "global", Action: "replace", Content: "other scope"}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	check(http.StatusForbidden, request(http.MethodPost, "/api/recall/v1/write", "entries-secret", visible, "1"))
+	history := request(http.MethodPost, "/api/recall/v1/maintain", "entries-secret", `{"action":"versions","path":"visible.md"}`, "1")
+	check(http.StatusOK, history)
+	var versions recall.Response
+	if err := json.Unmarshal(history.Body.Bytes(), &versions); err != nil || len(versions.Versions) != 1 || versions.Versions[0].Scope != "project" {
+		t.Fatalf("credential leaked a historical version: %#v, err = %v", versions.Versions, err)
+	}
+	check(http.StatusNotFound, request(http.MethodPost, "/api/recall/v1/maintain", "entries-secret", fmt.Sprintf(`{"action":"restore","path":"visible.md","revision":%d,"expected_revision":%d}`, prior.StoreRevision, prior.StoreRevision), "1"))
 }
 
 func TestLocalPeerTaskDirectoryMergesPagesAndReportsDeniedSource(t *testing.T) {
@@ -908,7 +954,13 @@ func TestConfigDocumentRejectsExternalChangesAndPreservesComments(t *testing.T) 
 	cfg := testConfig(t)
 	cfg.SettingsFile = filepath.Join(t.TempDir(), "config.toml")
 	service := config.FileService{Path: cfg.SettingsFile}
-	if _, err := service.Save(context.Background(), config.DefaultFileSettings(), 0); err != nil {
+	settings := config.DefaultFileSettings()
+	const expires = "2030-01-02T03:04:05Z"
+	settings.Recall.Credentials = []config.RecallCredential{
+		{ID: "project", TokenFile: "project.secret", Scopes: []string{"read"}, EntryScopes: []string{"project"}, EntryKinds: []string{"markdown"}, ExpiresAt: expires},
+		{ID: "local-reader", TokenFile: "reader.secret", Scopes: []string{"read"}},
+	}
+	if _, err := service.Save(context.Background(), settings, 0); err != nil {
 		t.Fatal(err)
 	}
 	doc, err := service.Document()
@@ -932,6 +984,14 @@ func TestConfigDocumentRejectsExternalChangesAndPreservesComments(t *testing.T) 
 	}
 	if !strings.Contains(final.TOML, "# editor note") || !strings.Contains(final.TOML, "revision = 2 # revision marker") {
 		t.Fatalf("saved document lost comments or version: %s", final.TOML)
+	}
+	saved, err := service.Load()
+	if err != nil || len(saved.Recall.Credentials) != 2 {
+		t.Fatalf("saved scoped credentials = %#v, err = %v", saved.Recall.Credentials, err)
+	}
+	first, second := saved.Recall.Credentials[0], saved.Recall.Credentials[1]
+	if first.ExpiresAt != expires || second.ExpiresAt != "" || !slices.Equal(first.EntryScopes, []string{"project"}) || !slices.Equal(first.EntryKinds, []string{"markdown"}) {
+		t.Fatalf("TOML changed credential restrictions: %#v %#v", first, second)
 	}
 }
 

@@ -79,7 +79,7 @@ func TestProjectedThirdCallPreservesSupplementBeforeFourthAction(t *testing.T) {
 			}
 			committed := false
 			host := insertion.Transport{HostType: "isolated_functions_exec", OuterCallID: "outer_third", Passthrough: true, ContextAcknowledgement: true}
-			result, err := h.server.InvokeProjected(ctx, "session_observe", map[string]any{"action": "list"}, host, project, func(_ context.Context, final map[string]any) error {
+			result, err := h.server.InvokeProjected(ctx, "list_sessions", map[string]any{}, host, project, func(_ context.Context, final map[string]any) error {
 				assertResponseSupplement(t, final, id, "你好，我是帅哥")
 				assertInsertionAttention(t, final)
 				pending := insertionQueueItem(t, h, conversation)
@@ -129,7 +129,7 @@ func TestProjectedThirdCallPreservesSupplementBeforeFourthAction(t *testing.T) {
 						if json.Unmarshal([]byte(line), &event) != nil {
 							continue
 						}
-						if event.Kind == "call.created" && event.ToolName == "session_observe" {
+						if event.Kind == "call.created" && event.ToolName == "list_sessions" {
 							created++
 						}
 						if strings.HasPrefix(event.Kind, "insertion.") {
@@ -158,7 +158,7 @@ func TestProjectedThirdCallPreservesSupplementBeforeFourthAction(t *testing.T) {
 
 func TestUnintegratedProjectionLosesDisplayButNeverEndsDelivery(t *testing.T) {
 	h, ctx, conversation, id := insertionProjectionFixture(t)
-	inner, err := h.server.Invoke(ctx, "session_observe", map[string]any{"action": "list"})
+	inner, err := h.server.Invoke(ctx, "list_sessions", map[string]any{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -180,7 +180,7 @@ func TestUnintegratedProjectionLosesDisplayButNeverEndsDelivery(t *testing.T) {
 		t.Fatalf("manual retry request: %v %v", retried, err)
 	}
 	// The next new business call gets the supplement, without replaying the
-	// original session_observe operation and without creating a new insertion ID.
+	// original list_sessions operation and without creating a new insertion ID.
 	next, err := h.server.Invoke(ctx, "list_dir", map[string]any{"path": h.runtime.Config().AgentDockDefaultDir, "max_entries": 1})
 	if err != nil {
 		t.Fatal(err)
@@ -221,7 +221,7 @@ func TestProjectedFailuresNeverFabricateContextCommit(t *testing.T) {
 			if stage == "no_commit" {
 				commit = nil
 			}
-			tool, args := "session_observe", map[string]any{"action": "list"}
+			tool, args := "list_sessions", map[string]any{}
 			if stage == "business_error" {
 				tool, args = "read_file", map[string]any{"path": filepath.Join(h.runtime.Config().AgentDockDefaultDir, "missing.txt")}
 			}

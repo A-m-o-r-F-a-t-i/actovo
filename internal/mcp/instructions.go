@@ -17,13 +17,13 @@ Reuse existing workspace, session, cursor, revision, and retained-source identit
 Do not start parallel duplicate Context requests. A shared or unchanged Context reference
 is terminal for that request unless its explicit detail cursor is needed.
 
-Use ACTOVO host tools directly. Discover device MCP tools through the device MCP directory. An incomplete, stale, or cache-only catalog does not
-prove that a capability is unavailable.
-
-Resolve an exact tool name before using semantic tool search. When discovery returns one
-resolved tool with its input schema and next_call, invoke it directly; do not repeat search
-or inspect. Do not replace a managed MCP call with shell, bridge HTTP, private endpoints,
-raw RPC, source execution, process scans, or port scans. Discovery never executes a business tool.
+Use ACTOVO host tools directly. For device MCP, list a known server with device_mcp_list_tools
+or find a capability with device_mcp_search_tools. Describe the selected server and tool with
+device_mcp_describe_tools to obtain the current input schema. Call device_mcp_call with those
+exact names, business arguments, and the schema digest when available. Reuse a valid schema.
+An incomplete, stale, or cache-only catalog does not prove that a capability is unavailable.
+Do not replace a managed MCP call with shell, bridge HTTP, private endpoints, raw RPC,
+source execution, process scans, or port scans. Discovery never executes a business tool.
 
 Load a required built-in bundle with load_tool_bundle, then refresh tools/list before
 retrying the original call. A registry change does not prove the host has refreshed.

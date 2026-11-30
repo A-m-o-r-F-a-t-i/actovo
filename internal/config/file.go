@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/fs/atomicfile"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/fs/filelock"
@@ -132,9 +133,20 @@ type RecallSettings struct {
 
 type RecallCredential struct {
 	TaskSources []string `toml:"task_sources,omitempty"`
+	EntryScopes []string `toml:"entry_scopes,omitempty"`
+	EntryKinds  []string `toml:"entry_kinds,omitempty"`
+	ExpiresAt   string   `toml:"expires_at,omitempty"`
 	ID          string   `toml:"id"`
 	TokenFile   string   `toml:"token_file"`
 	Scopes      []string `toml:"scopes"`
+}
+
+func (credential RecallCredential) ValidAt(now time.Time) bool {
+	if credential.ExpiresAt == "" {
+		return true
+	}
+	expires, err := time.Parse(time.RFC3339, credential.ExpiresAt)
+	return err == nil && now.Before(expires)
 }
 
 type RecallTaskDirectorySettings struct {
@@ -289,6 +301,18 @@ func (service FileService) RuntimeConfig(settings FileSettings) (Config, error) 
 	if taskDirectory.Enabled && (taskDirectory.SourceConcurrency < 1 || taskDirectory.SourceConcurrency > 16 ||
 		taskDirectory.PageSize < 1 || taskDirectory.PageSize > 100 || taskDirectory.QueryTTLSeconds < 1 || taskDirectory.QueryTTLSeconds > 30 || taskDirectory.IndexRetentionDays < 0 || taskDirectory.IndexRetentionDays > 365) {
 		return Config{}, errors.New("recall.task_directory requires source_concurrency 1..16, page_size 1..100 and query_ttl_seconds 1..30 and index_retention_days 0..365")
+	}
+	for _, credential := range settings.Recall.Credentials {
+		if credential.ExpiresAt != "" {
+			if _, err := time.Parse(time.RFC3339, credential.ExpiresAt); err != nil {
+				return Config{}, fmt.Errorf("recall credential %q expires_at must be RFC3339: %w", credential.ID, err)
+			}
+		}
+		for _, kind := range credential.EntryKinds {
+			if kind != "markdown" && kind != "card" {
+				return Config{}, fmt.Errorf("recall credential %q has invalid entry kind %q", credential.ID, kind)
+			}
+		}
 	}
 	switch settings.Recall.Mode {
 	case "disabled", "host":

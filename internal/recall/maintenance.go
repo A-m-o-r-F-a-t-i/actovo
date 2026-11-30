@@ -46,6 +46,9 @@ func (r *Router) Maintain(ctx context.Context, input MaintenanceRequest, request
 		return result, err
 	}
 	result := Response{Authority: r.store.Authority, Connection: "host"}
+	if _, restricted := restrictedEntries(ctx); restricted && (input.Action == "snapshot" || input.Action == "reindex") {
+		return Response{}, errScopeRequired
+	}
 	var err error
 	switch input.Action {
 	case "versions":
@@ -69,13 +72,18 @@ func (r *Router) Maintain(ctx context.Context, input MaintenanceRequest, request
 func (s *Store) Versions(ctx context.Context, path string) ([]Version, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	rows, err := s.db.QueryContext(ctx, "SELECT version_json FROM versions WHERE path=? ORDER BY revision DESC LIMIT 100", path)
+	query := "SELECT version_json FROM versions WHERE path=? ORDER BY revision DESC"
+	access, restricted := restrictedEntries(ctx)
+	if !restricted {
+		query += " LIMIT 100"
+	}
+	rows, err := s.db.QueryContext(ctx, query, path)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 	versions := []Version{}
-	for rows.Next() {
+	for len(versions) < 100 && rows.Next() {
 		var version Version
 		var raw []byte
 		if err := rows.Scan(&raw); err != nil {
@@ -83,6 +91,9 @@ func (s *Store) Versions(ctx context.Context, path string) ([]Version, error) {
 		}
 		if err := json.Unmarshal(raw, &version); err != nil {
 			return nil, err
+		}
+		if restricted && !access.permits(version.Scope, version.Kind) {
+			continue
 		}
 		versions = append(versions, version)
 	}
@@ -98,6 +109,9 @@ func (s *Store) Restore(ctx context.Context, request MaintenanceRequest, request
 	var version Version
 	if err = json.Unmarshal(raw, &version); err != nil {
 		return nil, err
+	}
+	if access, restricted := restrictedEntries(ctx); restricted && !access.permits(version.Scope, version.Kind) {
+		return nil, ErrEntryNotFound
 	}
 	if version.Action == "delete" {
 		return nil, errors.New("select a version with content")

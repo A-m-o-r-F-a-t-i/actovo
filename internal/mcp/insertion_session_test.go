@@ -56,7 +56,7 @@ func TestSDKInitializedHostReceiptsAndCapabilityRefusal(t *testing.T) {
 				t.Fatal(err)
 			}
 			id := queued["insertion"].(insertion.PublicItem).ID
-			delivered, err := call("session_observe", map[string]any{"action": "list"}, "delivery-outer", nil)
+			delivered, err := call("list_sessions", map[string]any{}, "delivery-outer", nil)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -70,7 +70,7 @@ func TestSDKInitializedHostReceiptsAndCapabilityRefusal(t *testing.T) {
 				t.Fatalf("wrong initialized stage: %+v", item)
 			}
 			receipt := map[string]any{"stage": "outer_forwarded", "outer_call_id": "delivery-outer", "receipts": supplementReceipts(t, delivered)["receipts"]}
-			forwarded, err := call("session_observe", map[string]any{"action": "list"}, "forward-receipt", receipt)
+			forwarded, err := call("list_sessions", map[string]any{}, "forward-receipt", receipt)
 			if !supported {
 				if err == nil {
 					t.Fatalf("uninitialized capability was accepted: %v", forwarded)
@@ -87,7 +87,7 @@ func TestSDKInitializedHostReceiptsAndCapabilityRefusal(t *testing.T) {
 				t.Fatalf("forwarding overclaimed context commit: %+v", item)
 			}
 			receipt["stage"] = "context_committed"
-			committed, err := call("session_observe", map[string]any{"action": "list"}, "context-receipt", receipt)
+			committed, err := call("list_sessions", map[string]any{}, "context-receipt", receipt)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -95,7 +95,7 @@ func TestSDKInitializedHostReceiptsAndCapabilityRefusal(t *testing.T) {
 			if item = insertionQueueItem(t, h, conversation); item.Status != "acknowledged" || item.AcknowledgedBy != "host_context_committed" || item.OuterCallID != "delivery-outer" {
 				t.Fatalf("host receipt lost: %+v", item)
 			}
-			again, err := call("session_observe", map[string]any{"action": "list"}, "last", receipt)
+			again, err := call("list_sessions", map[string]any{}, "last", receipt)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -106,7 +106,7 @@ func TestSDKInitializedHostReceiptsAndCapabilityRefusal(t *testing.T) {
 
 func TestBusinessArgumentsCannotDeclareReceiptCapability(t *testing.T) {
 	h, ctx, conversation, id := insertionProjectionFixture(t)
-	result, err := h.server.Invoke(ctx, "session_observe", map[string]any{"action": "list"})
+	result, err := h.server.Invoke(ctx, "list_sessions", map[string]any{})
 	if err != nil {
 		t.Fatal(err)
 	}

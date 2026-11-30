@@ -37,6 +37,9 @@ func (r *Router) Inbox(ctx context.Context, input CaptureRequest, requestID stri
 	}
 	var err error
 	result := Response{Authority: r.store.Authority, Connection: "host"}
+	if _, restricted := restrictedEntries(ctx); restricted && input.Action != "submit" {
+		return Response{}, errScopeRequired
+	}
 	switch input.Action {
 	case "list":
 		result.Inbox, err = r.store.listCaptures(ctx)
@@ -87,6 +90,17 @@ func (s *Store) capture(ctx context.Context, input WriteRequest, requestID strin
 	draft, err := normalizeCapture(input)
 	if err != nil {
 		return nil, err
+	}
+	if access, restricted := restrictedEntries(ctx); restricted {
+		current, err := s.find(ctx, draft.Path)
+		if err != nil && !errors.Is(err, ErrEntryNotFound) {
+			return nil, err
+		}
+		scope, kind := proposedEntryScope(draft, current)
+		if !access.permits(scope, kind) || err == nil && !access.permits(current.Scope, current.Kind) {
+			return nil, errScopeRequired
+		}
+		draft.Scope, draft.Kind = scope, kind
 	}
 	raw, err := json.Marshal(draft)
 	if err != nil {

@@ -162,7 +162,7 @@ func TestContextTransportProjectionPanicsPreserveOutcomeAndReceipts(t *testing.T
 			} else {
 				commit = func(context.Context, map[string]any) error { panic("secret callback detail") }
 			}
-			final, err := h.server.InvokeProjected(ctx, "session_observe", map[string]any{"action": "list"}, insertion.Transport{HostType: "fixture", OuterCallID: "panic", Passthrough: true, ContextAcknowledgement: true}, project, commit)
+			final, err := h.server.InvokeProjected(ctx, "list_sessions", map[string]any{}, insertion.Transport{HostType: "fixture", OuterCallID: "panic", Passthrough: true, ContextAcknowledgement: true}, project, commit)
 			var failure *InvocationError
 			if !errors.As(err, &failure) || failure.Stage != stage || failure.CallID == "" || !requesttrace.ValidID(failure.RequestID) || failure.Retryable || !failure.HandlerDispatched {
 				t.Fatalf("missing failure facts: %+v %v", failure, err)

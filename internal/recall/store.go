@@ -12,6 +12,7 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -27,6 +28,7 @@ const maxSearchResults = 100
 var ErrRevisionConflict = errors.New("RECALL_REVISION_CONFLICT")
 var ErrEntryNotFound = errors.New("RECALL_ENTRY_NOT_FOUND")
 var ErrRequestConflict = errors.New("RECALL_REQUEST_CONFLICT")
+var errScopeRequired = errors.New("RECALL_SCOPE_REQUIRED")
 var searchWord = regexp.MustCompile(`[\pL\pN_]+`)
 
 type Authority struct {
@@ -90,6 +92,40 @@ type Store struct {
 	root      string
 	db        *sql.DB
 	mu        sync.RWMutex
+}
+
+type entryAccessKey struct{}
+
+type entryAccess struct {
+	scopes []string
+	kinds  []string
+}
+
+func restrictedEntries(ctx context.Context) (entryAccess, bool) {
+	access, restricted := ctx.Value(entryAccessKey{}).(entryAccess)
+	return access, restricted
+}
+
+func (a entryAccess) permits(scope, kind string) bool {
+	return (len(a.scopes) == 0 || slices.Contains(a.scopes, scope)) &&
+		(len(a.kinds) == 0 || slices.Contains(a.kinds, kind))
+}
+
+func proposedEntryScope(input WriteRequest, current Entry) (string, string) {
+	scope, kind := current.Scope, current.Kind
+	if scope == "" {
+		scope = "global"
+	}
+	if input.Scope != "" {
+		scope = input.Scope
+	}
+	if kind == "" {
+		kind = input.Kind
+		if kind == "" {
+			kind = "markdown"
+		}
+	}
+	return scope, kind
 }
 
 func Open(ctx context.Context, stateRoot string) (*Store, error) {
@@ -195,15 +231,29 @@ func (s *Store) Search(ctx context.Context, input SearchRequest) ([]Entry, error
 	limit = min(limit, maxSearchResults)
 	words := searchWord.FindAllString(input.Query, 24)
 	cond := "WHERE (? = '' OR e.scope=?) AND (? = '' OR ? = 'all' OR e.kind=?)"
+	args := []any{input.Scope, input.Scope, input.Kind, input.Kind, input.Kind}
+	access, _ := restrictedEntries(ctx)
+	for _, filter := range []struct {
+		column string
+		values []string
+	}{{"e.scope", access.scopes}, {"e.kind", access.kinds}} {
+		if len(filter.values) == 0 {
+			continue
+		}
+		cond += " AND " + filter.column + " IN (" + strings.Repeat("?,", len(filter.values)-1) + "?)"
+		for _, value := range filter.values {
+			args = append(args, value)
+		}
+	}
 	query := "SELECT e.id,e.path,e.kind,e.scope,e.title,e.revision,e.updated_at,'' FROM entries e " + cond + " ORDER BY e.revision DESC LIMIT ?"
-	args := []any{input.Scope, input.Scope, input.Kind, input.Kind, input.Kind, limit}
 	if len(words) > 0 {
 		for i := range words {
 			words[i] = "\"" + words[i] + "\""
 		}
 		query = "SELECT e.id,e.path,e.kind,e.scope,e.title,e.revision,e.updated_at,snippet(entry_search,2,'[',']',' … ',24) FROM entry_search JOIN entries e ON e.id=entry_search.id " + cond + " AND entry_search MATCH ? ORDER BY bm25(entry_search), e.revision DESC LIMIT ?"
-		args = []any{input.Scope, input.Scope, input.Kind, input.Kind, input.Kind, strings.Join(words, " AND "), limit}
+		args = append(args, strings.Join(words, " AND "))
 	}
+	args = append(args, limit)
 	rows, err := s.db.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, err
@@ -232,6 +282,9 @@ func (s *Store) Read(ctx context.Context, name string) (Entry, error) {
 	entry, err := s.find(ctx, name)
 	if err != nil {
 		return Entry{}, err
+	}
+	if access, restricted := restrictedEntries(ctx); restricted && !access.permits(entry.Scope, entry.Kind) {
+		return Entry{}, ErrEntryNotFound
 	}
 	raw, err := os.ReadFile(s.versionPath(entry))
 	if err != nil {
@@ -282,16 +335,27 @@ func (s *Store) Write(ctx context.Context, input WriteRequest, requestID string)
 	}
 	digest := sha256.Sum256(form)
 	fingerprint := hex.EncodeToString(digest[:])
-	if requestID != "" && !input.Preview {
-		previous, found, err := s.receipt(ctx, requestID, fingerprint)
-		if err != nil || found {
-			return previous, err
-		}
-	}
 	entry, lookupErr := s.find(ctx, input.Path)
 	exists := lookupErr == nil
 	if lookupErr != nil && !errors.Is(lookupErr, ErrEntryNotFound) {
 		return WriteResult{}, lookupErr
+	}
+	scope, kind := proposedEntryScope(input, entry)
+	access, restricted := restrictedEntries(ctx)
+	if restricted && exists && !access.permits(entry.Scope, entry.Kind) {
+		return WriteResult{}, errScopeRequired
+	}
+	if requestID != "" && !input.Preview {
+		previous, found, err := s.receipt(ctx, requestID, fingerprint)
+		if restricted && found && !access.permits(previous.Entry.Scope, previous.Entry.Kind) {
+			return WriteResult{}, errScopeRequired
+		}
+		if err != nil || found {
+			return previous, err
+		}
+	}
+	if restricted && !access.permits(scope, kind) {
+		return WriteResult{}, errScopeRequired
 	}
 	if (input.Action == "create") == exists || input.ExpectedRevision != nil && entry.Revision != *input.ExpectedRevision {
 		return WriteResult{}, ErrRevisionConflict
@@ -312,15 +376,10 @@ func (s *Store) Write(ctx context.Context, input WriteRequest, requestID string)
 		if err != nil {
 			return WriteResult{}, err
 		}
-		entry = Entry{ID: id, Path: input.Path, Kind: "markdown", Scope: "global", Title: path.Base(input.Path)}
-		if input.Kind != "" {
-			entry.Kind = input.Kind
-		}
+		entry = Entry{ID: id, Path: input.Path, Kind: kind, Title: path.Base(input.Path)}
 	}
 	original := entry
-	if input.Scope != "" {
-		entry.Scope = input.Scope
-	}
+	entry.Scope = scope
 	if input.Title != "" {
 		entry.Title = input.Title
 	}
