@@ -1,0 +1,34 @@
+name: Security Boundary Regression
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'internal/fs/securepath/**'
+      - 'internal/plugin/**'
+      - 'internal/skill/**'
+      - 'internal/taskstate/**'
+      - 'internal/tool/skill/**'
+      - 'internal/permission/**'
+      - 'internal/peer/**'
+      - 'internal/recall/**'
+      - 'internal/httpx/**'
+      - '.github/workflows/security-review.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  scope-and-permissions:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Permission and service scope regressions
+        run: |
+          go test -race ./internal/permission -count=1 -timeout=5m
+          go test -race ./internal/httpx -run '^(TestPeerAndRecallCredentialsAndRecallRevisions|TestRecallInboxRequiresExplicitReview)$' -count=1 -timeout=5m

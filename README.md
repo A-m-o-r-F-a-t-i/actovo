@@ -1,5 +1,41 @@
 # ACTOVO Workbench
 
-The first migration pull request will introduce the Core, native clients, and release configuration for ACTOVO 0.0.1.
+English · [简体中文](./README.zh-CN.md)
 
-Source projects [AgentDock Workbench](https://github.com/A-m-o-r-F-a-t-i/AgentDock-Workbench) and [AgentDock](https://github.com/uvwt/agentdock).
+ACTOVO connects MCP clients to devices. Core executes authorized tool calls and records their results. The native Workbench lets users inspect tasks, supply additional instructions, and review approvals.
+
+**ACTOVO 0.0.1 preview is in development.** The project has an independent repository and imports selected AgentDock Workbench data through a separate migration program.
+
+## Build and start Core
+
+1. Build Core with `go build ./cmd/actovo` and build the optional importer with `go build ./cmd/actovo-migrate`.
+2. Use `actovo config path` to locate `config.toml`. Create the file with the output of `actovo config print-default`.
+3. Set `runtime.workspace_root` to your workspace. Configure `server.auth_token_file` before exposing Core over the network.
+4. Run `actovo config validate`, then `actovo serve`. The default MCP endpoint is http://127.0.0.1:8765/mcp.
+5. Add the endpoint to your MCP client as actovo and call `workspace_context`.
+
+Core offers 19 tools by default. Use `load_tool_bundle` for task lifecycle and Recall tools. The `workspace_context` tool selects and reads the current workspace. When a result includes a delivery cursor, use `continue_tool_result` to read the frozen result.
+
+## Device tasks and Recall
+
+The Workbench has native Windows, macOS, and Android clients. Peer connections let a user browse task summaries and open conversations on the device where they run. The target device evaluates each operation, including supplemental instructions.
+
+A Peer credential can restrict access to named workspaces through `workspace_ids`. The scope applies to device totals, tasks, remote conversations, and supplements.
+
+Recall credentials can limit knowledge access by `entry_scopes` and `entry_kinds` and expire at the RFC 3339 timestamp in `expires_at`. These limits apply to search, entry reads and writes, version history, restores, and capture submissions. Reviewing the entire inbox, rebuilding the index, or making a snapshot requires unrestricted entry access and the `maintain` scope. Private notes use the separate `private-notes` scope.
+
+Recall indexes accepted knowledge separately from tasks. A configured Recall authority can query task summaries from approved devices. Each Recall credential defines its own allowed sources. Android can connect as a Recall client.
+
+To move a Recall authority, run `actovo recall freeze` on the old host and copy the complete snapshot directory. Use its `manifest_sha256` with `actovo recall import --snapshot <directory> --manifest-sha256 <value>` on a new host with an empty Recall location. Configure the original encryption key on the new host when the store includes private notes. After import, update the endpoint, certificate fingerprint, epoch, and credentials on every client. The old host remains readable.
+
+## Import selected data
+
+Run `actovo-migrate inspect` with `--source` pointing to the stopped AgentDock Workbench state directory and `--destination` pointing to an empty ACTOVO state directory. Then run `actovo-migrate import` with the same directories and `--selection` pointing to a JSON file containing the chosen categories. The following selection adds one artifact by its path relative to the source artifacts directory.
+
+    {"categories":["settings","tasks","artifacts"],"artifacts":["example.txt"]}
+
+The import report lists new IDs and files that require review. Use `actovo-migrate resume` with the destination and import ID to retrieve the result.
+
+## Source and license
+
+ACTOVO Workbench is based on [AgentDock Workbench](https://github.com/A-m-o-r-F-a-t-i/AgentDock-Workbench). The [migration lineage](./docs/project-lineage.md), [license](./LICENSE), and [notices](./NOTICE) record the source and attribution.

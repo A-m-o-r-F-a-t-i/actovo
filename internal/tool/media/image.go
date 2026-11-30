@@ -1,0 +1,235 @@
+package media
+
+import (
+	"bytes"
+	"image"
+	"image/color"
+	"image/draw"
+	"image/jpeg"
+	"image/png"
+	"io"
+	"math"
+	"strings"
+)
+
+type imageInfo struct {
+	Width  int
+	Height int
+	MIME   string
+}
+
+type imageCrop struct {
+	X      int
+	Y      int
+	Width  int
+	Height int
+}
+
+const (
+	minImageJPEGQuality     = 35
+	imageJPEGQualityStep    = 10
+	imageBudgetSafetyFactor = 0.94
+)
+
+func imageCropFromRequest(request *CropRequest) *imageCrop {
+	if request == nil {
+		return nil
+	}
+	return &imageCrop{X: request.X, Y: request.Y, Width: request.Width, Height: request.Height}
+}
+
+func prepareImageBytes(data []byte, crop *imageCrop, maxBytes, maxWidth, maxHeight int, format string, quality int, autoResize bool) ([]byte, imageInfo, map[string]any, []string, bool) {
+	warnings := []string{}
+	if maxBytes <= 0 {
+		maxBytes = 750000
+	}
+	if maxWidth <= 0 {
+		maxWidth = 1280
+	}
+	if maxHeight <= 0 {
+		maxHeight = 1280
+	}
+	if quality <= 0 {
+		quality = 72
+	}
+	if quality > 95 {
+		quality = 95
+	}
+	if quality < minImageJPEGQuality {
+		quality = minImageJPEGQuality
+	}
+
+	img, inputFormat, err := image.Decode(bytes.NewReader(data))
+	if err != nil {
+		return nil, imageInfo{}, nil, append(warnings, "image decode failed"), false
+	}
+	bounds := img.Bounds()
+	original := map[string]any{"bytes": len(data), "width": bounds.Dx(), "height": bounds.Dy(), "format": inputFormat}
+
+	if crop != nil && crop.Width > 0 && crop.Height > 0 {
+		cropRect := image.Rect(bounds.Min.X+crop.X, bounds.Min.Y+crop.Y, bounds.Min.X+crop.X+crop.Width, bounds.Min.Y+crop.Y+crop.Height).Intersect(bounds)
+		if cropRect.Empty() {
+			warnings = append(warnings, "crop rectangle is outside image bounds; using full image")
+		} else {
+			dst := image.NewRGBA(image.Rect(0, 0, cropRect.Dx(), cropRect.Dy()))
+			draw.Draw(dst, dst.Bounds(), img, cropRect.Min, draw.Src)
+			img = dst
+			bounds = img.Bounds()
+			original["crop"] = map[string]any{"x": crop.X, "y": crop.Y, "width": crop.Width, "height": crop.Height}
+		}
+	}
+
+	if autoResize && maxWidth > 0 && maxHeight > 0 && (bounds.Dx() > maxWidth || bounds.Dy() > maxHeight) {
+		scale := math.Min(float64(maxWidth)/float64(bounds.Dx()), float64(maxHeight)/float64(bounds.Dy()))
+		if scale > 0 && scale < 1 {
+			newW := int(math.Max(1, math.Floor(float64(bounds.Dx())*scale)))
+			newH := int(math.Max(1, math.Floor(float64(bounds.Dy())*scale)))
+			img = resizeBilinear(img, newW, newH)
+			bounds = img.Bounds()
+		}
+	}
+
+	outFormat := strings.ToLower(strings.TrimSpace(format))
+	if outFormat == "" || outFormat == "jpg" {
+		outFormat = "jpeg"
+	}
+	if outFormat != "png" && outFormat != "jpeg" {
+		warnings = append(warnings, "unsupported output format; using jpeg")
+		outFormat = "jpeg"
+	}
+
+	currentQuality := quality
+	for {
+		encoded, info, ok := encodeImageBytes(img, outFormat, currentQuality)
+		if !ok {
+			return nil, imageInfo{}, original, append(warnings, "image encode failed"), false
+		}
+		info.Width, info.Height = img.Bounds().Dx(), img.Bounds().Dy()
+		dimensionsExceeded := info.Width > maxWidth || info.Height > maxHeight
+		bytesExceeded := len(encoded) > maxBytes
+		if !dimensionsExceeded && !bytesExceeded {
+			return encoded, info, original, warnings, true
+		}
+		if !autoResize {
+			if dimensionsExceeded {
+				warnings = append(warnings, "image dimensions exceed max_width/max_height and auto_resize is disabled")
+			}
+			if bytesExceeded {
+				warnings = append(warnings, "encoded image exceeds max_bytes and auto_resize is disabled")
+			}
+			return encoded, info, original, warnings, false
+		}
+		if outFormat == "jpeg" && bytesExceeded && currentQuality > minImageJPEGQuality {
+			currentQuality -= imageJPEGQualityStep
+			if currentQuality < minImageJPEGQuality {
+				currentQuality = minImageJPEGQuality
+			}
+			continue
+		}
+
+		b := img.Bounds()
+		if b.Dx() == 1 && b.Dy() == 1 {
+			warnings = append(warnings, "encoded image still exceeds max_bytes at 1x1")
+			return encoded, info, original, warnings, false
+		}
+		newW, newH := nextImageDimensions(b, len(encoded), maxBytes)
+		img = resizeBilinear(img, newW, newH)
+	}
+}
+
+func nextImageDimensions(bounds image.Rectangle, actualBytes, maxBytes int) (int, int) {
+	width, height := bounds.Dx(), bounds.Dy()
+	scale := imageBudgetSafetyFactor
+	if actualBytes > 0 && maxBytes > 0 {
+		scale = math.Sqrt(float64(maxBytes)/float64(actualBytes)) * imageBudgetSafetyFactor
+	}
+	if scale <= 0 || scale >= 1 || math.IsNaN(scale) || math.IsInf(scale, 0) {
+		scale = imageBudgetSafetyFactor
+	}
+	newWidth := int(math.Max(1, math.Floor(float64(width)*scale)))
+	newHeight := int(math.Max(1, math.Floor(float64(height)*scale)))
+	if newWidth >= width && width > 1 {
+		newWidth = width - 1
+	}
+	if newHeight >= height && height > 1 {
+		newHeight = height - 1
+	}
+	if newWidth == width && newHeight == height {
+		if width > 1 {
+			newWidth--
+		} else if height > 1 {
+			newHeight--
+		}
+	}
+	return newWidth, newHeight
+}
+
+func encodeImageBytes(img image.Image, format string, quality int) ([]byte, imageInfo, bool) {
+	var out bytes.Buffer
+	bounds := img.Bounds()
+	switch format {
+	case "png":
+		if err := png.Encode(&out, img); err != nil && err != io.ErrClosedPipe {
+			return nil, imageInfo{}, false
+		}
+		return out.Bytes(), imageInfo{Width: bounds.Dx(), Height: bounds.Dy(), MIME: "image/png"}, true
+	default:
+		if err := jpeg.Encode(&out, img, &jpeg.Options{Quality: quality}); err != nil {
+			return nil, imageInfo{}, false
+		}
+		return out.Bytes(), imageInfo{Width: bounds.Dx(), Height: bounds.Dy(), MIME: "image/jpeg"}, true
+	}
+}
+
+func identifyImage(data []byte) (imageInfo, error) {
+	cfg, format, err := image.DecodeConfig(bytes.NewReader(data))
+	if err != nil {
+		return imageInfo{}, err
+	}
+	mimeType := "image/" + format
+	if format == "jpg" {
+		mimeType = "image/jpeg"
+	}
+	return imageInfo{Width: cfg.Width, Height: cfg.Height, MIME: mimeType}, nil
+}
+
+func resizeBilinear(src image.Image, width, height int) *image.RGBA {
+	bounds := src.Bounds()
+	srcW, srcH := bounds.Dx(), bounds.Dy()
+	dst := image.NewRGBA(image.Rect(0, 0, width, height))
+	for y := 0; y < height; y++ {
+		fy := float64(y) * float64(srcH-1) / math.Max(1, float64(height-1))
+		y0 := int(math.Floor(fy))
+		y1 := minInt(y0+1, srcH-1)
+		wy := fy - float64(y0)
+		for x := 0; x < width; x++ {
+			fx := float64(x) * float64(srcW-1) / math.Max(1, float64(width-1))
+			x0 := int(math.Floor(fx))
+			x1 := minInt(x0+1, srcW-1)
+			wx := fx - float64(x0)
+			dst.Set(x, y, mixColors(src.At(bounds.Min.X+x0, bounds.Min.Y+y0), src.At(bounds.Min.X+x1, bounds.Min.Y+y0), src.At(bounds.Min.X+x0, bounds.Min.Y+y1), src.At(bounds.Min.X+x1, bounds.Min.Y+y1), wx, wy))
+		}
+	}
+	return dst
+}
+
+func mixColors(c00, c10, c01, c11 color.Color, wx, wy float64) color.Color {
+	r00, g00, b00, a00 := c00.RGBA()
+	r10, g10, b10, a10 := c10.RGBA()
+	r01, g01, b01, a01 := c01.RGBA()
+	r11, g11, b11, a11 := c11.RGBA()
+	return color.RGBA64{R: uint16(mixChannel(r00, r10, r01, r11, wx, wy)), G: uint16(mixChannel(g00, g10, g01, g11, wx, wy)), B: uint16(mixChannel(b00, b10, b01, b11, wx, wy)), A: uint16(mixChannel(a00, a10, a01, a11, wx, wy))}
+}
+
+func mixChannel(c00, c10, c01, c11 uint32, wx, wy float64) uint32 {
+	top := float64(c00)*(1-wx) + float64(c10)*wx
+	bottom := float64(c01)*(1-wx) + float64(c11)*wx
+	return uint32(top*(1-wy) + bottom*wy)
+}
+
+func minInt(a, b int) int {
+	if a < b {
+		return a
+	}
+	return b
+}

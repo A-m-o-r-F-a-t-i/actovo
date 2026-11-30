@@ -1,0 +1,1162 @@
+package httpx
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"encoding/pem"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"filippo.io/age"
+	"github.com/A-m-o-r-F-a-t-i/actovo/internal/app"
+	"github.com/A-m-o-r-F-a-t-i/actovo/internal/auth"
+	"github.com/A-m-o-r-F-a-t-i/actovo/internal/config"
+	"github.com/A-m-o-r-F-a-t-i/actovo/internal/mcp"
+	"github.com/A-m-o-r-F-a-t-i/actovo/internal/recall"
+	"github.com/A-m-o-r-F-a-t-i/actovo/internal/taskstate"
+	wire "github.com/A-m-o-r-F-a-t-i/actovo/protocol/peer"
+)
+
+func testConfig(t *testing.T) config.Config {
+	t.Helper()
+	root := t.TempDir()
+	cfg := config.Config{AgentDockDefaultDir: root, AgentDockHome: filepath.Join(root, ".actovo")}
+	if err := cfg.Normalize(); err != nil {
+		t.Fatalf("Normalize() error = %v", err)
+	}
+	return cfg
+}
+
+func newMCPRequest(method, target string, body io.Reader) *http.Request {
+	request := httptest.NewRequest(method, target, body)
+	request.Header.Set("Content-Type", "application/json")
+	request.Header.Set("Accept", "application/json, text/event-stream")
+	return request
+}
+
+func TestHTTPServerHasDefensiveConnectionLimits(t *testing.T) {
+	handler := http.HandlerFunc(func(http.ResponseWriter, *http.Request) {})
+	server := newHTTPServer("127.0.0.1:0", handler)
+	if server.Addr != "127.0.0.1:0" || server.Handler == nil {
+		t.Fatalf("server = %#v", server)
+	}
+	if server.ReadHeaderTimeout != 10*time.Second || server.ReadTimeout != 15*time.Second || server.IdleTimeout != 60*time.Second {
+		t.Fatalf("timeouts = header:%s read:%s idle:%s", server.ReadHeaderTimeout, server.ReadTimeout, server.IdleTimeout)
+	}
+	if server.MaxHeaderBytes != 1<<20 {
+		t.Fatalf("MaxHeaderBytes = %d, want %d", server.MaxHeaderBytes, 1<<20)
+	}
+}
+
+func TestMCPEndpointNotificationReturnsAcceptedWithEmptyBody(t *testing.T) {
+	cfg := testConfig(t)
+	runtime, err := app.NewRuntime(cfg)
+	if err != nil {
+		t.Fatalf("new runtime: %v", err)
+	}
+	handler := mcpEndpointHandler(mcp.NewServer(runtime, cfg), cfg, auth.NewOAuthStore())
+
+	req := newMCPRequest(http.MethodPost, "/mcp", strings.NewReader(`{"jsonrpc":"2.0","method":"notifications/initialized","params":{}}`))
+	recorder := httptest.NewRecorder()
+	handler.ServeHTTP(recorder, req)
+
+	if recorder.Code != http.StatusAccepted {
+		t.Fatalf("status = %d, want %d", recorder.Code, http.StatusAccepted)
+	}
+	if body := recorder.Body.String(); body != "" {
+		t.Fatalf("body = %q, want empty", body)
+	}
+}
+
+func TestMCPEndpointRejectsTrailingJSONValue(t *testing.T) {
+	cfg := testConfig(t)
+	runtime, err := app.NewRuntime(cfg)
+	if err != nil {
+		t.Fatalf("new runtime: %v", err)
+	}
+	handler := mcpEndpointHandler(mcp.NewServer(runtime, cfg), cfg, auth.NewOAuthStore())
+	body := `{"jsonrpc":"2.0","id":1,"method":"ping"} {"jsonrpc":"2.0","id":2,"method":"ping"}`
+	recorder := httptest.NewRecorder()
+	handler.ServeHTTP(recorder, newMCPRequest(http.MethodPost, "/mcp", strings.NewReader(body)))
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d", recorder.Code, http.StatusOK)
+	}
+	if !strings.Contains(recorder.Body.String(), `"code":-32700`) || !strings.Contains(recorder.Body.String(), "exactly one JSON value") {
+		t.Fatalf("response = %s", recorder.Body.String())
+	}
+}
+
+func TestMCPEndpointRejectsOversizedBody(t *testing.T) {
+	cfg := testConfig(t)
+	runtime, err := app.NewRuntime(cfg)
+	if err != nil {
+		t.Fatalf("new runtime: %v", err)
+	}
+	handler := mcpEndpointHandler(mcp.NewServer(runtime, cfg), cfg, auth.NewOAuthStore())
+	body := `{"jsonrpc":"2.0","id":1,"method":"ping"}` + strings.Repeat(" ", (1<<20)+1)
+	recorder := httptest.NewRecorder()
+	handler.ServeHTTP(recorder, newMCPRequest(http.MethodPost, "/mcp", strings.NewReader(body)))
+	if recorder.Code != http.StatusRequestEntityTooLarge {
+		t.Fatalf("status = %d, want %d; response=%s", recorder.Code, http.StatusRequestEntityTooLarge, recorder.Body.String())
+	}
+	if !strings.Contains(recorder.Body.String(), "request body exceeds 1048576 bytes") {
+		t.Fatalf("response = %s", recorder.Body.String())
+	}
+}
+
+func TestRuntimeAPIRequiresBearerWhenConfigured(t *testing.T) {
+	cfg := testConfig(t)
+	cfg.AuthToken = "secret-token"
+	runtime, err := app.NewRuntime(cfg)
+	if err != nil {
+		t.Fatalf("new runtime: %v", err)
+	}
+	handler := runtimeAPIHandler(runtime, cfg, auth.NewOAuthStore())
+
+	req := httptest.NewRequest(http.MethodGet, "/internal/runtime/status", nil)
+	recorder := httptest.NewRecorder()
+	handler.ServeHTTP(recorder, req)
+	if recorder.Code != http.StatusUnauthorized {
+		t.Fatalf("status = %d, want %d", recorder.Code, http.StatusUnauthorized)
+	}
+}
+
+func TestRuntimeAPIStatusWithBearer(t *testing.T) {
+	cfg := testConfig(t)
+	cfg.AuthToken = "secret-token"
+	runtime, err := app.NewRuntime(cfg)
+	if err != nil {
+		t.Fatalf("new runtime: %v", err)
+	}
+	handler := runtimeAPIHandler(runtime, cfg, auth.NewOAuthStore())
+
+	req := httptest.NewRequest(http.MethodGet, "/internal/runtime/status", nil)
+	req.Header.Set("Authorization", "Bearer secret-token")
+	recorder := httptest.NewRecorder()
+	handler.ServeHTTP(recorder, req)
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d; body=%s", recorder.Code, http.StatusOK, recorder.Body.String())
+	}
+	body := recorder.Body.String()
+	if !strings.Contains(body, `"source":"agentdock-api"`) {
+		t.Fatalf("body missing source: %s", body)
+	}
+	if strings.Contains(body, "secret-token") {
+		t.Fatalf("status response leaked token: %s", body)
+	}
+}
+
+func TestRuntimeAPISkillsNoAuthWhenUnconfigured(t *testing.T) {
+	cfg := testConfig(t)
+	runtime, err := app.NewRuntime(cfg)
+	if err != nil {
+		t.Fatalf("new runtime: %v", err)
+	}
+	handler := runtimeAPIHandler(runtime, cfg, auth.NewOAuthStore())
+
+	req := httptest.NewRequest(http.MethodGet, "/internal/runtime/skills", nil)
+	recorder := httptest.NewRecorder()
+	handler.ServeHTTP(recorder, req)
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d; body=%s", recorder.Code, http.StatusOK, recorder.Body.String())
+	}
+	if !strings.Contains(recorder.Body.String(), `"skills"`) {
+		t.Fatalf("body missing skills: %s", recorder.Body.String())
+	}
+}
+
+func TestRuntimeAPIRejectsInvalidTaskQuery(t *testing.T) {
+	cfg := testConfig(t)
+	runtime, err := app.NewRuntime(cfg)
+	if err != nil {
+		t.Fatalf("new runtime: %v", err)
+	}
+	handler := runtimeAPIHandler(runtime, cfg, auth.NewOAuthStore())
+	tests := []struct {
+		name string
+		url  string
+		code string
+	}{
+		{name: "non-integer limit", url: "/internal/runtime/tasks?limit=many", code: "INVALID_LIMIT"},
+		{name: "negative limit", url: "/internal/runtime/tasks?limit=-1", code: "INVALID_LIMIT"},
+		{name: "excessive limit", url: "/internal/runtime/tasks?limit=201", code: "INVALID_LIMIT"},
+		{name: "invalid status", url: "/internal/runtime/tasks?status=paused", code: "INVALID_STATUS"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			recorder := httptest.NewRecorder()
+			handler.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, test.url, nil))
+			if recorder.Code != http.StatusBadRequest {
+				t.Fatalf("status = %d, want %d; body=%s", recorder.Code, http.StatusBadRequest, recorder.Body.String())
+			}
+			if !strings.Contains(recorder.Body.String(), `"code":"`+test.code+`"`) {
+				t.Fatalf("body missing code %s: %s", test.code, recorder.Body.String())
+			}
+		})
+	}
+}
+
+func TestRuntimeAPIDeletesOnlySelectedTask(t *testing.T) {
+	cfg := testConfig(t)
+	runtime, err := app.NewRuntime(cfg)
+	if err != nil {
+		t.Fatalf("new runtime: %v", err)
+	}
+	createTask := func(title string) string {
+		t.Helper()
+		created, err := runtime.Call(context.Background(), "task_manage", map[string]any{
+			"action":                "create",
+			"title":                 title,
+			"goal":                  "Verify Runtime API task deletion",
+			"steps":                 []map[string]any{{"id": "verify", "title": "Verify deletion"}},
+			"completion_conditions": []string{"only the selected task is deleted"},
+		})
+		if err != nil {
+			t.Fatalf("create task: %v", err)
+		}
+		taskID, _ := created["task_id"].(string)
+		if taskID == "" {
+			t.Fatalf("created task missing id: %#v", created)
+		}
+		return taskID
+	}
+	deletedTaskID := createTask("Delete me")
+	keptTaskID := createTask("Keep me")
+
+	handler := runtimeAPIHandler(runtime, cfg, auth.NewOAuthStore())
+	if _, err := runtime.RuntimeManagementBatch(context.Background(), "task", app.BatchRequest{IDs: []string{deletedTaskID}, Action: "trash"}); err != nil {
+		t.Fatal(err)
+	}
+	recorder := httptest.NewRecorder()
+	request := httptest.NewRequest(http.MethodDelete, "/internal/runtime/tasks/"+deletedTaskID, nil)
+	request.RemoteAddr = "127.0.0.1:12000"
+	request.Host = "127.0.0.1"
+	handler.ServeHTTP(recorder, request)
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("delete status = %d, want %d; body=%s", recorder.Code, http.StatusOK, recorder.Body.String())
+	}
+	var payload struct {
+		Action      string `json:"action"`
+		TaskID      string `json:"task_id"`
+		DeletedTask struct {
+			Title string `json:"title"`
+		} `json:"deleted_task"`
+	}
+	if err := json.Unmarshal(recorder.Body.Bytes(), &payload); err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
+	if payload.Action != "delete" || payload.TaskID != deletedTaskID || payload.DeletedTask.Title != "Delete me" {
+		t.Fatalf("unexpected delete response: %#v", payload)
+	}
+
+	deletedRecorder := httptest.NewRecorder()
+	handler.ServeHTTP(deletedRecorder, httptest.NewRequest(http.MethodGet, "/internal/runtime/tasks/"+deletedTaskID, nil))
+	if deletedRecorder.Code != http.StatusNotFound || !strings.Contains(deletedRecorder.Body.String(), `"code":"TASK_NOT_FOUND"`) {
+		t.Fatalf("deleted task lookup status=%d body=%s", deletedRecorder.Code, deletedRecorder.Body.String())
+	}
+	keptRecorder := httptest.NewRecorder()
+	handler.ServeHTTP(keptRecorder, httptest.NewRequest(http.MethodGet, "/internal/runtime/tasks/"+keptTaskID, nil))
+	if keptRecorder.Code != http.StatusOK {
+		t.Fatalf("kept task lookup status=%d body=%s", keptRecorder.Code, keptRecorder.Body.String())
+	}
+}
+
+func TestRuntimeAPIUnknownRouteReturnsNotFound(t *testing.T) {
+	cfg := testConfig(t)
+	runtime, err := app.NewRuntime(cfg)
+	if err != nil {
+		t.Fatalf("new runtime: %v", err)
+	}
+	handler := runtimeAPIHandler(runtime, cfg, auth.NewOAuthStore())
+	recorder := httptest.NewRecorder()
+	handler.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/internal/runtime/unknown", nil))
+	if recorder.Code != http.StatusNotFound {
+		t.Fatalf("status = %d, want %d; body=%s", recorder.Code, http.StatusNotFound, recorder.Body.String())
+	}
+	if !strings.Contains(recorder.Body.String(), `"code":"NOT_FOUND"`) {
+		t.Fatalf("body missing NOT_FOUND code: %s", recorder.Body.String())
+	}
+}
+
+func TestRuntimeAPIMethodContract(t *testing.T) {
+	cfg := testConfig(t)
+	runtime, err := app.NewRuntime(cfg)
+	if err != nil {
+		t.Fatalf("new runtime: %v", err)
+	}
+	handler := runtimeAPIHandler(runtime, cfg, auth.NewOAuthStore())
+	tests := []struct {
+		method string
+		path   string
+		status int
+		allow  string
+	}{
+		{method: http.MethodGet, path: "/internal/runtime/status", status: http.StatusOK},
+		{method: http.MethodPost, path: "/internal/runtime/capabilities", status: http.StatusOK},
+		{method: http.MethodPost, path: "/internal/runtime/status", status: http.StatusMethodNotAllowed, allow: "GET"},
+		{method: http.MethodPost, path: "/internal/runtime/tasks/tsk_1234567890abcdef", status: http.StatusMethodNotAllowed, allow: "GET, DELETE"},
+		{method: http.MethodDelete, path: "/internal/runtime/tasks", status: http.StatusMethodNotAllowed, allow: "GET, POST"},
+		{method: http.MethodDelete, path: "/internal/runtime/capabilities", status: http.StatusMethodNotAllowed, allow: "GET, POST"},
+	}
+	for _, test := range tests {
+		t.Run(test.method+" "+test.path, func(t *testing.T) {
+			recorder := httptest.NewRecorder()
+			handler.ServeHTTP(recorder, httptest.NewRequest(test.method, test.path, nil))
+			if recorder.Code != test.status {
+				t.Fatalf("status = %d, want %d; body=%s", recorder.Code, test.status, recorder.Body.String())
+			}
+			if got := recorder.Header().Get("Allow"); got != test.allow {
+				t.Fatalf("Allow = %q, want %q", got, test.allow)
+			}
+		})
+	}
+}
+
+func TestAgentDockContextRequiresBearerEvenOnLoopback(t *testing.T) {
+	cfg := testConfig(t)
+	cfg.Host = "127.0.0.1"
+	cfg.AuthToken = "secret-token"
+	runtime, err := app.NewRuntime(cfg)
+	if err != nil {
+		t.Fatalf("new runtime: %v", err)
+	}
+	handler := agentDockContextHandler(mcp.NewServer(runtime, cfg), cfg, auth.NewOAuthStore())
+
+	req := httptest.NewRequest(http.MethodGet, "/capabilities/context", nil)
+	recorder := httptest.NewRecorder()
+	handler.ServeHTTP(recorder, req)
+	if recorder.Code != http.StatusUnauthorized {
+		t.Fatalf("status = %d, want %d", recorder.Code, http.StatusUnauthorized)
+	}
+}
+
+func TestAgentDockContextAcceptsBearer(t *testing.T) {
+	cfg := testConfig(t)
+	cfg.AuthToken = "secret-token"
+	runtime, err := app.NewRuntime(cfg)
+	if err != nil {
+		t.Fatalf("new runtime: %v", err)
+	}
+	handler := agentDockContextHandler(mcp.NewServer(runtime, cfg), cfg, auth.NewOAuthStore())
+
+	req := httptest.NewRequest(http.MethodGet, "/capabilities/context", nil)
+	req.Header.Set("Authorization", "Bearer secret-token")
+	recorder := httptest.NewRecorder()
+	handler.ServeHTTP(recorder, req)
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d; body=%s", recorder.Code, http.StatusOK, recorder.Body.String())
+	}
+}
+
+func TestServerURLAloneDoesNotRequireAuthOrDeclareOAuth(t *testing.T) {
+	cfg := testConfig(t)
+	cfg.OAuthServerURL = "https://agentdock.example.com"
+	runtime, err := app.NewRuntime(cfg)
+	if err != nil {
+		t.Fatalf("new runtime: %v", err)
+	}
+	handler := mcpEndpointHandler(mcp.NewServer(runtime, cfg), cfg, auth.NewOAuthStore())
+
+	req := newMCPRequest(http.MethodPost, "/mcp", strings.NewReader(`{"jsonrpc":"2.0","method":"notifications/initialized","params":{}}`))
+	recorder := httptest.NewRecorder()
+	handler.ServeHTTP(recorder, req)
+	if recorder.Code != http.StatusAccepted {
+		t.Fatalf("status = %d, want %d; body=%s", recorder.Code, http.StatusAccepted, recorder.Body.String())
+	}
+
+	card := serverCard(cfg, httptest.NewRequest(http.MethodGet, "/.well-known/mcp.json", nil))
+	authInfo := card["auth"].(map[string]any)
+	if authInfo["type"] != "none" {
+		t.Fatalf("auth type = %v, want none", authInfo["type"])
+	}
+}
+
+func TestServerCardDeclaresOAuthOnlyWhenOAuthEnabled(t *testing.T) {
+	cfg := testConfig(t)
+	cfg.OAuthEnabled = true
+	cfg.OAuthServerURL = "https://agentdock.example.com"
+	card := serverCard(cfg, httptest.NewRequest(http.MethodGet, "/.well-known/mcp.json", nil))
+	authInfo := card["auth"].(map[string]any)
+	if authInfo["type"] != "oauth2" {
+		t.Fatalf("auth type = %v, want oauth2", authInfo["type"])
+	}
+	if authInfo["authorizationUrl"] != "https://agentdock.example.com/oauth/authorize" {
+		t.Fatalf("authorizationUrl = %v", authInfo["authorizationUrl"])
+	}
+	metadata := oauthMetadata(cfg, httptest.NewRequest(http.MethodGet, "/.well-known/oauth-authorization-server", nil))
+	if metadata["issuer"] != "https://agentdock.example.com" {
+		t.Fatalf("issuer = %v", metadata["issuer"])
+	}
+	if metadata["token_endpoint"] != "https://agentdock.example.com/oauth/token" {
+		t.Fatalf("token_endpoint = %v", metadata["token_endpoint"])
+	}
+	if metadata["registration_endpoint"] != "https://agentdock.example.com/register" {
+		t.Fatalf("registration_endpoint = %v", metadata["registration_endpoint"])
+	}
+}
+
+func TestOAuthMetadataUsesPublicPKCEClients(t *testing.T) {
+	cfg := testConfig(t)
+	cfg.OAuthEnabled = true
+	cfg.OAuthServerURL = "https://agentdock.example.com"
+
+	metadata := oauthMetadata(cfg, httptest.NewRequest(http.MethodGet, "/.well-known/oauth-authorization-server", nil))
+	methods, ok := metadata["token_endpoint_auth_methods_supported"].([]string)
+	if !ok || len(methods) != 1 || methods[0] != "none" {
+		t.Fatalf("auth methods = %#v, want none", metadata["token_endpoint_auth_methods_supported"])
+	}
+	if supported, ok := metadata["resource_indicators_supported"].(bool); !ok || !supported {
+		t.Fatalf("resource_indicators_supported = %#v", metadata["resource_indicators_supported"])
+	}
+	grantTypes, ok := metadata["grant_types_supported"].([]string)
+	if !ok || !containsString(grantTypes, "authorization_code") || !containsString(grantTypes, "refresh_token") {
+		t.Fatalf("grant_types_supported = %#v", metadata["grant_types_supported"])
+	}
+}
+
+func TestClientAuthenticationFailureReasonRequiresRegisteredPublicClient(t *testing.T) {
+	t.Setenv("ACTOVO_OAUTH_TOKEN_SECRET", "token-secret")
+	redirectURI := "https://client.example/callback"
+	store := auth.NewOAuthStore()
+	clientID, err := store.RegisterClient(
+		"test client",
+		[]string{redirectURI},
+		[]string{"authorization_code", "refresh_token"},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	request := func(values url.Values) *http.Request {
+		r := httptest.NewRequest(http.MethodPost, "/oauth/token", strings.NewReader(values.Encode()))
+		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		return r
+	}
+	validValues := url.Values{"client_id": {clientID}, "redirect_uri": {redirectURI}}
+	if reason := clientAuthenticationFailureReason(request(validValues), "authorization_code", store); reason != "" {
+		t.Fatalf("registered public client rejected: %s", reason)
+	}
+
+	withAuthorization := request(validValues)
+	withAuthorization.Header.Set("Authorization", "Bearer redacted")
+	if reason := clientAuthenticationFailureReason(withAuthorization, "authorization_code", store); reason != "authorization_header_present" {
+		t.Fatalf("authorization header reason = %q", reason)
+	}
+
+	withEmptySecretValues := url.Values{"client_id": {clientID}, "redirect_uri": {redirectURI}, "client_secret": {""}}
+	if reason := clientAuthenticationFailureReason(request(withEmptySecretValues), "authorization_code", store); reason != "client_secret_present" {
+		t.Fatalf("empty client_secret field reason = %q", reason)
+	}
+
+	unknownClientValues := url.Values{"client_id": {"unknown-client"}, "redirect_uri": {redirectURI}}
+	if reason := clientAuthenticationFailureReason(request(unknownClientValues), "authorization_code", store); reason != "client_id_unregistered" {
+		t.Fatalf("unknown client reason = %q", reason)
+	}
+
+	wrongRedirectValues := url.Values{"client_id": {clientID}, "redirect_uri": {"https://other.example/callback"}}
+	if reason := clientAuthenticationFailureReason(request(wrongRedirectValues), "authorization_code", store); reason != "redirect_uri_mismatch" {
+		t.Fatalf("redirect mismatch reason = %q", reason)
+	}
+}
+
+func TestBearerChallengeReferencesPathSpecificResourceMetadata(t *testing.T) {
+	cfg := testConfig(t)
+	cfg.OAuthEnabled = true
+	cfg.OAuthServerURL = "https://agentdock.example.com"
+	recorder := httptest.NewRecorder()
+	request := newMCPRequest(http.MethodPost, "/mcp", nil)
+	setBearerChallenge(recorder, cfg, request, false)
+	want := `Bearer resource_metadata="https://agentdock.example.com/.well-known/oauth-protected-resource/mcp"`
+	if got := recorder.Header().Get("WWW-Authenticate"); got != want {
+		t.Fatalf("WWW-Authenticate = %q, want %q", got, want)
+	}
+	recorder = httptest.NewRecorder()
+	setBearerChallenge(recorder, cfg, request, true)
+	want = `Bearer resource_metadata="https://agentdock.example.com/.well-known/oauth-protected-resource/mcp", error="invalid_token"`
+	if got := recorder.Header().Get("WWW-Authenticate"); got != want {
+		t.Fatalf("invalid-token WWW-Authenticate = %q, want %q", got, want)
+	}
+}
+
+func TestFixedWindowLimiterResetsAfterWindow(t *testing.T) {
+	limiter := newFixedWindowLimiter(2, time.Minute)
+	now := time.Now()
+	if !limiter.Allow("client", now) || !limiter.Allow("client", now) {
+		t.Fatal("limiter rejected requests within allowance")
+	}
+	if limiter.Allow("client", now) {
+		t.Fatal("limiter accepted request above allowance")
+	}
+	if !limiter.Allow("client", now.Add(time.Minute)) {
+		t.Fatal("limiter did not reset after its window")
+	}
+}
+
+func TestRegisterOAuthRoutesExposesOnlyCanonicalEndpoints(t *testing.T) {
+	cfg := testConfig(t)
+	cfg.OAuthEnabled = true
+	cfg.OAuthServerURL = "https://agentdock.example.com"
+	mux := http.NewServeMux()
+	registerOAuthRoutes(mux, cfg, auth.NewOAuthStore())
+
+	canonical := []struct {
+		path       string
+		wantStatus int
+	}{
+		{path: "/.well-known/oauth-authorization-server", wantStatus: http.StatusOK},
+		{path: "/.well-known/oauth-protected-resource/mcp", wantStatus: http.StatusOK},
+		{path: "/register", wantStatus: http.StatusMethodNotAllowed},
+		{path: "/oauth/authorize", wantStatus: http.StatusBadRequest},
+		{path: "/oauth/token", wantStatus: http.StatusMethodNotAllowed},
+	}
+	for _, endpoint := range canonical {
+		recorder := httptest.NewRecorder()
+		mux.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, endpoint.path, nil))
+		if recorder.Code != endpoint.wantStatus {
+			t.Fatalf("canonical endpoint %s status = %d, want %d", endpoint.path, recorder.Code, endpoint.wantStatus)
+		}
+	}
+
+	for _, oldPath := range []string{
+		"/authorize",
+		"/token",
+		"/.well-known/openid-configuration",
+		"/.well-known/oauth-protected-resource",
+		"/mcp/.well-known/oauth-protected-resource",
+	} {
+		recorder := httptest.NewRecorder()
+		mux.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, oldPath, nil))
+		if recorder.Code != http.StatusNotFound {
+			t.Fatalf("old OAuth endpoint %s status = %d, want %d", oldPath, recorder.Code, http.StatusNotFound)
+		}
+	}
+}
+
+func TestOAuthMetadataEndpointsAllowGetAndHead(t *testing.T) {
+	cfg := oauthTestConfig(t)
+	mux := http.NewServeMux()
+	registerOAuthRoutes(mux, cfg, auth.NewOAuthStore())
+	for _, path := range []string{
+		"/.well-known/oauth-authorization-server",
+		"/.well-known/oauth-protected-resource/mcp",
+	} {
+		getResponse := httptest.NewRecorder()
+		mux.ServeHTTP(getResponse, httptest.NewRequest(http.MethodGet, path, nil))
+		if getResponse.Code != http.StatusOK || getResponse.Header().Get("Content-Type") != "application/json" || getResponse.Body.Len() == 0 {
+			t.Fatalf("GET %s status=%d Content-Type=%q bodyLen=%d", path, getResponse.Code, getResponse.Header().Get("Content-Type"), getResponse.Body.Len())
+		}
+
+		headResponse := httptest.NewRecorder()
+		mux.ServeHTTP(headResponse, httptest.NewRequest(http.MethodHead, path, nil))
+		if headResponse.Code != http.StatusOK || headResponse.Header().Get("Content-Type") != "application/json" || headResponse.Body.Len() != 0 {
+			t.Fatalf("HEAD %s status=%d Content-Type=%q bodyLen=%d", path, headResponse.Code, headResponse.Header().Get("Content-Type"), headResponse.Body.Len())
+		}
+
+		postResponse := httptest.NewRecorder()
+		mux.ServeHTTP(postResponse, httptest.NewRequest(http.MethodPost, path, nil))
+		if postResponse.Code != http.StatusMethodNotAllowed || postResponse.Header().Get("Allow") != "GET, HEAD" {
+			t.Fatalf("POST %s status=%d Allow=%q", path, postResponse.Code, postResponse.Header().Get("Allow"))
+		}
+	}
+}
+
+func TestRegisterOAuthRoutesDoesNothingWhenOAuthDisabled(t *testing.T) {
+	cfg := testConfig(t)
+	cfg.OAuthServerURL = "https://agentdock.example.com"
+	mux := http.NewServeMux()
+	registerOAuthRoutes(mux, cfg, auth.NewOAuthStore())
+
+	for _, path := range []string{
+		"/.well-known/oauth-authorization-server",
+		"/.well-known/oauth-protected-resource/mcp",
+		"/register",
+		"/oauth/authorize",
+		"/oauth/token",
+	} {
+		recorder := httptest.NewRecorder()
+		mux.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, path, nil))
+		if recorder.Code != http.StatusNotFound {
+			t.Fatalf("disabled OAuth endpoint %s status = %d, want %d", path, recorder.Code, http.StatusNotFound)
+		}
+	}
+}
+
+func TestAuthorizedOAuthFalseWhenOAuthDisabled(t *testing.T) {
+	cfg := testConfig(t)
+	cfg.OAuthServerURL = "https://agentdock.example.com"
+	t.Setenv("ACTOVO_OAUTH_TOKEN_SECRET", "token-secret")
+	req := newMCPRequest(http.MethodGet, "/mcp", nil)
+	req.Header.Set("Authorization", "Bearer disabled-oauth-token")
+	if authorizedOAuth(req, cfg, auth.NewOAuthStore()) {
+		t.Fatalf("authorizedOAuth() = true when OAuth is disabled")
+	}
+}
+
+func TestServeHTTPStopsCleanlyWhenContextIsCanceled(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	server := newHTTPServer("127.0.0.1:0", http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	done := make(chan error, 1)
+	go func() { done <- serveHTTP(ctx, server) }()
+	time.Sleep(20 * time.Millisecond)
+	cancel()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatalf("serveHTTP() error = %v", err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("serveHTTP did not stop after context cancellation")
+	}
+}
+
+func TestRequestRemoteIPOnlyTrustsConfiguredProxyChain(t *testing.T) {
+	tests := []struct {
+		name       string
+		remoteAddr string
+		forwarded  string
+		trusted    []string
+		want       string
+	}{
+		{name: "untrusted direct peer ignores spoofed header", remoteAddr: "198.51.100.10:443", forwarded: "203.0.113.99", trusted: []string{"127.0.0.0/8"}, want: "198.51.100.10"},
+		{name: "trusted proxy uses nearest untrusted hop", remoteAddr: "127.0.0.1:1234", forwarded: "203.0.113.9, 10.1.2.3", trusted: []string{"127.0.0.0/8", "10.0.0.0/8"}, want: "203.0.113.9"},
+		{name: "attacker prefix cannot replace nearest client", remoteAddr: "127.0.0.1:1234", forwarded: "192.0.2.123, 198.51.100.25", trusted: []string{"127.0.0.0/8"}, want: "198.51.100.25"},
+		{name: "invalid chain falls back to direct proxy", remoteAddr: "127.0.0.1:1234", forwarded: "bad-value", trusted: []string{"127.0.0.0/8"}, want: "127.0.0.1"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodPost, "http://agent.test/oauth/authorize", nil)
+			req.RemoteAddr = test.remoteAddr
+			req.Header.Set("X-Forwarded-For", test.forwarded)
+			if got := requestRemoteIP(req, config.Config{TrustedProxyCIDRs: test.trusted}); got != test.want {
+				t.Fatalf("requestRemoteIP() = %q, want %q", got, test.want)
+			}
+		})
+	}
+}
+
+func TestPeerAndRecallCredentialsAndRecallRevisions(t *testing.T) {
+	cfg := testConfig(t)
+	ctx := context.Background()
+	cfg.AuthToken = "mcp-secret"
+	cfg.SettingsFile = filepath.Join(t.TempDir(), "config.toml")
+	cfg.PeerMonitor.Enabled = true
+	cfg.PeerMonitor.Credentials = []config.PeerCredential{
+		{ID: "remote", TokenFile: "peer.secret", Scopes: []string{wire.ScopeMonitor}},
+		{ID: "project", TokenFile: "project.secret", Scopes: []string{wire.ScopeMonitor, wire.ScopeDetail}, WorkspaceIDs: []string{"wsp_visible"}},
+	}
+	cfg.Recall.Mode = "host"
+	cfg.Recall.Credentials = []config.RecallCredential{
+		{ID: "remote", TokenFile: "recall.secret", Scopes: []string{"read", "write"}},
+		{ID: "entries", TokenFile: "entries.secret", Scopes: []string{"read", "write", "maintain", "capture"}, EntryScopes: []string{"project"}, EntryKinds: []string{"markdown"}},
+		{ID: "expired", TokenFile: "expired.secret", Scopes: []string{"read"}, ExpiresAt: time.Unix(1, 0).UTC().Format(time.RFC3339)},
+	}
+	for file, secret := range map[string]string{"peer.secret": "peer-secret", "project.secret": "project-secret", "recall.secret": "recall-secret", "entries.secret": "entries-secret", "expired.secret": "expired-secret"} {
+		if err := os.WriteFile(filepath.Join(filepath.Dir(cfg.SettingsFile), file), []byte(secret), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	runtime, err := app.NewRuntime(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = runtime.Close() })
+	router := runtime.RecallRouter()
+	status, err := router.Status(ctx)
+	if err != nil || status.ID == "" || status.Epoch != 1 {
+		t.Fatalf("authority = %#v, err = %v", status, err)
+	}
+	mux := http.NewServeMux()
+	runtime.PeerMonitor().Register(mux)
+	router.Register(mux)
+	request := func(method, target, token, body string, epoch string) *httptest.ResponseRecorder {
+		t.Helper()
+		input := httptest.NewRequest(method, target, strings.NewReader(body))
+		input.RemoteAddr = "127.0.0.1:17111"
+		input.Header.Set("Authorization", "Bearer "+token)
+		input.Header.Set("X-Recall-Authority", status.ID)
+		input.Header.Set("X-Recall-Epoch", epoch)
+		input.Header.Set("Idempotency-Key", "request-one")
+		result := httptest.NewRecorder()
+		mux.ServeHTTP(result, input)
+		return result
+	}
+	check := func(code int, result *httptest.ResponseRecorder) {
+		t.Helper()
+		if result.Code != code {
+			t.Fatalf("HTTP status = %d, want %d, body = %s", result.Code, code, result.Body)
+		}
+	}
+	check(http.StatusOK, request(http.MethodGet, "/api/peer/v1/summary", "peer-secret", "", "1"))
+	check(http.StatusForbidden, request(http.MethodGet, "/api/peer/v1/conversations/private", "peer-secret", "", "1"))
+	check(http.StatusUnauthorized, request(http.MethodGet, "/api/peer/v1/summary", "recall-secret", "", "1"))
+	check(http.StatusUnauthorized, request(http.MethodGet, "/api/recall/v1/status", "peer-secret", "", "1"))
+	check(http.StatusUnauthorized, request(http.MethodGet, "/api/recall/v1/status", "mcp-secret", "", "1"))
+	check(http.StatusConflict, request(http.MethodGet, "/api/recall/v1/status", "recall-secret", "", "2"))
+	store, err := taskstate.New(filepath.Join(cfg.AgentDockHome, "tasks"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, item := range []struct{ title, workspace string }{{"Visible first", "wsp_visible"}, {"Visible second", "wsp_visible"}, {"Other project", "wsp_other"}} {
+		task, err := store.Create(item.title, "Verify peer project scope", []string{"Task is recorded"}, []taskstate.TaskStepInput{{ID: "check", Title: "Check summary"}}, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := store.SetWorkspace(task.ID, item.workspace); err != nil {
+			t.Fatal(err)
+		}
+	}
+	project := request(http.MethodGet, "/api/peer/v1/summary", "project-secret", "", "1")
+	check(http.StatusOK, project)
+	var summary wire.Summary
+	if err := json.Unmarshal(project.Body.Bytes(), &summary); err != nil || summary.TaskCount != 2 {
+		t.Fatalf("project summary = %+v, err = %v", summary, err)
+	}
+	const tasksPath = "/api/peer/v1/devices/self/tasks"
+	pageResponse := request(http.MethodGet, tasksPath+"?limit=1", "project-secret", "", "1")
+	check(http.StatusOK, pageResponse)
+	var page wire.TaskPage
+	if err := json.Unmarshal(pageResponse.Body.Bytes(), &page); err != nil || len(page.Tasks) != 1 || page.Tasks[0].WorkspaceID != "wsp_visible" || page.NextCursor == "" {
+		t.Fatalf("project task page = %+v, err = %v", page, err)
+	}
+	continuation := url.Values{"snapshot": {page.Snapshot}, "cursor": {page.NextCursor}}
+	check(http.StatusOK, request(http.MethodGet, tasksPath+"?"+continuation.Encode(), "project-secret", "", "1"))
+	if err := os.WriteFile(filepath.Join(filepath.Dir(cfg.SettingsFile), "project.secret"), []byte("rotated-secret"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	check(http.StatusGone, request(http.MethodGet, tasksPath+"?"+continuation.Encode(), "rotated-secret", "", "1"))
+	const create = `{"path":"project/notes.md","action":"create","content":"ACTOVO tungsten calibration"}`
+	check(http.StatusOK, request(http.MethodPost, "/api/recall/v1/write", "recall-secret", strings.TrimSuffix(create, "}")+`,"preview":true}`, "1"))
+	check(http.StatusNotFound, request(http.MethodGet, "/api/recall/v1/entries?path=project%2Fnotes.md", "recall-secret", "", "1"))
+	check(http.StatusOK, request(http.MethodPost, "/api/recall/v1/write", "recall-secret", create, "1"))
+	retry := request(http.MethodPost, "/api/recall/v1/write", "recall-secret", create, "1")
+	check(http.StatusOK, retry)
+	var duplicate recall.Response
+	if err := json.Unmarshal(retry.Body.Bytes(), &duplicate); err != nil || duplicate.Write == nil || !duplicate.Write.Duplicate || duplicate.StoreRevision != 1 {
+		t.Fatalf("retry = %#v, err = %v", duplicate, err)
+	}
+	found, err := router.Search(ctx, recall.SearchRequest{Query: "tungsten calibration", IncludeSnippet: true})
+	if err != nil || len(found.Entries) != 1 || found.Entries[0].Path != "project/notes.md" || found.Entries[0].Snippet == "" {
+		t.Fatalf("search = %#v, err = %v", found, err)
+	}
+	rev := uint64(0)
+	if _, err := router.Write(ctx, recall.WriteRequest{Path: "project/notes.md", Action: "append", Content: "next", ExpectedRevision: &rev}, "second"); err != recall.ErrRevisionConflict {
+		t.Fatalf("write at wrong revision: %v", err)
+	}
+	check(http.StatusUnauthorized, request(http.MethodGet, "/api/recall/v1/status", "expired-secret", "", "1"))
+	const visible = `{"path":"visible.md","scope":"project","action":"create","content":"shared calibration"}`
+	check(http.StatusOK, request(http.MethodPost, "/api/recall/v1/write", "entries-secret", visible, "1"))
+	for _, input := range []recall.WriteRequest{
+		{Path: "other.card", Kind: "card", Scope: "project", Action: "create", Content: "shared calibration"},
+		{Path: "global.md", Scope: "global", Action: "create", Content: "shared calibration"},
+	} {
+		if _, err := router.Write(ctx, input, ""); err != nil {
+			t.Fatal(err)
+		}
+	}
+	check(http.StatusOK, request(http.MethodGet, "/api/recall/v1/entries?path=visible.md", "entries-secret", "", "1"))
+	check(http.StatusNotFound, request(http.MethodGet, "/api/recall/v1/entries?path=global.md", "entries-secret", "", "1"))
+	check(http.StatusNotFound, request(http.MethodGet, "/api/recall/v1/entries?path=other.card", "entries-secret", "", "1"))
+	for _, query := range []string{`{"query":"shared calibration","max_results":1}`, `{"query":"","max_results":1}`} {
+		response := request(http.MethodPost, "/api/recall/v1/search", "entries-secret", query, "1")
+		check(http.StatusOK, response)
+		var filtered recall.Response
+		if err := json.Unmarshal(response.Body.Bytes(), &filtered); err != nil || len(filtered.Entries) != 1 || filtered.Entries[0].Path != "visible.md" {
+			t.Fatalf("credential must filter before ranking and limiting: %#v, err = %v", filtered, err)
+		}
+	}
+	check(http.StatusForbidden, request(http.MethodPost, "/api/recall/v1/write", "entries-secret", `{"path":"visible.md","scope":"global","action":"replace","preview":true}`, "1"))
+	check(http.StatusForbidden, request(http.MethodPost, "/api/recall/v1/write", "entries-secret", `{"path":"global.md","scope":"project","action":"replace","preview":true}`, "1"))
+	check(http.StatusForbidden, request(http.MethodPost, "/api/recall/v1/inbox/capture", "entries-secret", `{"draft":{"path":"draft.md","scope":"global"}}`, "1"))
+	check(http.StatusOK, request(http.MethodPost, "/api/recall/v1/inbox/capture", "entries-secret", `{"draft":{"path":"draft.md","scope":"project"}}`, "1"))
+	check(http.StatusForbidden, request(http.MethodPost, "/api/recall/v1/inbox/review", "entries-secret", `{"action":"list"}`, "1"))
+	check(http.StatusForbidden, request(http.MethodPost, "/api/recall/v1/maintain", "entries-secret", `{"action":"snapshot"}`, "1"))
+	prior, err := router.Write(ctx, recall.WriteRequest{Path: "visible.md", Scope: "global", Action: "replace", Content: "other scope"}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	check(http.StatusForbidden, request(http.MethodPost, "/api/recall/v1/write", "entries-secret", visible, "1"))
+	history := request(http.MethodPost, "/api/recall/v1/maintain", "entries-secret", `{"action":"versions","path":"visible.md"}`, "1")
+	check(http.StatusOK, history)
+	var versions recall.Response
+	if err := json.Unmarshal(history.Body.Bytes(), &versions); err != nil || len(versions.Versions) != 1 || versions.Versions[0].Scope != "project" {
+		t.Fatalf("credential leaked a historical version: %#v, err = %v", versions.Versions, err)
+	}
+	check(http.StatusNotFound, request(http.MethodPost, "/api/recall/v1/maintain", "entries-secret", fmt.Sprintf(`{"action":"restore","path":"visible.md","revision":%d,"expected_revision":%d}`, prior.StoreRevision, prior.StoreRevision), "1"))
+}
+
+func TestLocalPeerTaskDirectoryMergesPagesAndReportsDeniedSource(t *testing.T) {
+	cfg := testConfig(t)
+	cfg.AuthToken = "local-secret"
+	token := filepath.Join(t.TempDir(), "peer.secret")
+	if err := os.WriteFile(token, []byte("monitor-secret"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"reader", "other"} {
+		if err := os.WriteFile(filepath.Join(filepath.Dir(token), name), []byte(name+"-recall-secret"), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	makePeer := func(handler http.HandlerFunc) string {
+		server := httptest.NewServer(handler)
+		t.Cleanup(server.Close)
+		return server.URL
+	}
+	first := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer monitor-secret" {
+			http.Error(w, "Expected monitor credential", http.StatusUnauthorized)
+			return
+		}
+		page := wire.TaskPage{Tasks: []wire.Task{{TaskID: "recent", Title: "Recent", UpdatedAt: time.Unix(3, 0)}}}
+		if r.URL.Query().Get("cursor") == "" {
+			page.Snapshot, page.NextCursor = "stable", "next"
+		} else if r.URL.Query().Get("snapshot") == "stable" {
+			page.Tasks = []wire.Task{{TaskID: "old", Title: "Old", UpdatedAt: time.Unix(1, 0)}}
+		}
+		writeJSON(w, page)
+	}))
+	t.Cleanup(first.Close)
+	firstCertificate := first.Certificate()
+	trustFile := filepath.Join(filepath.Dir(token), "peer-trust.pem")
+	if err := os.WriteFile(trustFile, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: firstCertificate.Raw}), 0600); err != nil {
+		t.Fatal(err)
+	}
+	fingerprint := sha256.Sum256(firstCertificate.Raw)
+	second := makePeer(func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(w, wire.TaskPage{Tasks: []wire.Task{{TaskID: "middle", Title: "Middle", UpdatedAt: time.Unix(2, 0)}}})
+	})
+	denied := makePeer(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusForbidden)
+	})
+	cfg.PeerMonitor.Enabled = true
+	cfg.PeerMonitor.Peers = []config.PeerEndpoint{
+		{ID: "first", URL: first.URL, TokenFile: token, TrustCertificateFile: trustFile, Fingerprint: hex.EncodeToString(fingerprint[:])},
+		{ID: "second", URL: second, TokenFile: token},
+		{ID: "denied", URL: denied, TokenFile: token},
+	}
+	cfg.Recall.Mode = "host"
+	cfg.Recall.TaskDirectory = config.RecallTaskDirectorySettings{
+		Enabled: true, PageSize: 1, IndexRetentionDays: 7, Sources: []string{"first", "second"},
+	}
+	cfg.Recall.Credentials = []config.RecallCredential{
+		{ID: "reader", TokenFile: filepath.Join(filepath.Dir(token), "reader"), Scopes: []string{recall.ScopeTasksQuery}, TaskSources: []string{"first"}},
+		{ID: "other", TokenFile: filepath.Join(filepath.Dir(token), "other"), Scopes: []string{recall.ScopeTasksQuery}, TaskSources: []string{"first", "second"}},
+	}
+	runtime, err := app.NewRuntime(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = runtime.Close() })
+	mux := http.NewServeMux()
+	registerLocalPeerRoutes(mux, runtime.PeerMonitor(), cfg)
+	get := func(q, credential string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest(http.MethodGet, "http://127.0.0.1/v1/peer-tasks?limit=1"+q, nil)
+		r.RemoteAddr = "127.0.0.1:10000"
+		r.Header.Set("Authorization", "Bearer "+credential)
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, r)
+		return w
+	}
+	if got := get("", "monitor-secret"); got.Code != http.StatusUnauthorized {
+		t.Fatalf("monitor credential reached the local directory: %d", got.Code)
+	}
+	var cursor string
+	for _, id := range []string{"recent", "middle", "old"} {
+		q := ""
+		if cursor != "" {
+			q = "&cursor=" + cursor
+			if got := get(q+"&query=changed", "local-secret"); got.Code != http.StatusBadRequest {
+				t.Fatalf("changed filters were accepted: %d", got.Code)
+			}
+		}
+		got := get(q, "local-secret")
+		var page wire.DirectoryPage
+		if err := json.Unmarshal(got.Body.Bytes(), &page); got.Code != http.StatusOK || err != nil ||
+			len(page.Tasks) != 1 || page.Tasks[0].TaskID != id || len(page.Coverage) != 4 || page.Coverage[3].State != "denied" {
+			t.Fatalf("page for %s = %#v, HTTP %d, error %v", id, page, got.Code, err)
+		}
+		cursor = page.NextCursor
+	}
+	if cursor != "" {
+		t.Fatalf("unexpected cursor after all tasks: %s", cursor)
+	}
+
+	router := runtime.RecallRouter()
+	router.Register(mux)
+	identity, err := router.Status(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	recallRequest := func(method, path, body, credential string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest(method, "http://127.0.0.1/api/recall/v1/"+path, strings.NewReader(body))
+		r.RemoteAddr = "127.0.0.1:10000"
+		r.Header.Set("Authorization", "Bearer "+credential)
+		r.Header.Set("X-Recall-Authority", identity.ID)
+		r.Header.Set("X-Recall-Epoch", "1")
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, r)
+		return w
+	}
+	directory := recallRequest(http.MethodGet, "tasks", "", "reader-recall-secret")
+	var response recall.Response
+	if err := json.Unmarshal(directory.Body.Bytes(), &response); directory.Code != http.StatusOK || err != nil ||
+		response.TaskDirectory == nil || len(response.TaskDirectory.Coverage) != 1 ||
+		response.TaskDirectory.Coverage[0].SourceID != "first" || response.TaskDirectory.NextCursor == "" {
+		t.Fatalf("scoped directory = %#v, HTTP %d, error %v", response, directory.Code, err)
+	}
+	continuation := "tasks?cursor=" + response.TaskDirectory.NextCursor
+	coverage := "task-queries/" + response.TaskDirectory.QueryRevision + "/coverage"
+	if got := recallRequest(http.MethodGet, coverage, "", "other-recall-secret"); got.Code != http.StatusGone {
+		t.Fatalf("query coverage crossed Recall credentials: HTTP %d", got.Code)
+	}
+	if got := recallRequest(http.MethodGet, continuation, "", "other-recall-secret"); got.Code != http.StatusGone {
+		t.Fatalf("directory cursor crossed Recall credentials: HTTP %d", got.Code)
+	}
+	if got := recallRequest(http.MethodGet, continuation, "", "reader-recall-secret"); got.Code != http.StatusOK || !strings.Contains(got.Body.String(), "Old") {
+		t.Fatalf("authorized Recall continuation: HTTP %d, body = %s", got.Code, got.Body)
+	}
+	report := recallRequest(http.MethodGet, coverage, "", "reader-recall-secret")
+	var coverageResponse recall.Response
+	if err := json.Unmarshal(report.Body.Bytes(), &coverageResponse); report.Code != http.StatusOK || err != nil ||
+		coverageResponse.TaskDirectory == nil || len(coverageResponse.TaskDirectory.Tasks) != 0 ||
+		coverageResponse.TaskDirectory.QueryRevision != response.TaskDirectory.QueryRevision ||
+		coverageResponse.TaskDirectory.CoverageTotals != (wire.DirectoryCoverageTotals{Requested: 1, Completed: 1}) {
+		t.Fatalf("coverage after last page = %#v, HTTP %d, error %v", coverageResponse, report.Code, err)
+	}
+	if got := recallRequest(http.MethodPost, "task-queries", `{"refresh":true}`, "reader-recall-secret"); got.Code != http.StatusForbidden {
+		t.Fatalf("query scope allowed refresh: HTTP %d", got.Code)
+	}
+	first.Close()
+	cached := recallRequest(http.MethodGet, "tasks?query=Recent", "", "reader-recall-secret")
+	response = recall.Response{}
+	if err := json.Unmarshal(cached.Body.Bytes(), &response); cached.Code != http.StatusOK || err != nil ||
+		response.TaskDirectory == nil || len(response.TaskDirectory.Tasks) != 1 ||
+		response.TaskDirectory.Tasks[0].Freshness != "cached" || response.TaskDirectory.Coverage[0].FetchedAt.IsZero() ||
+		response.TaskDirectory.CoverageTotals != (wire.DirectoryCoverageTotals{Requested: 1, Unavailable: 1, Cached: 1}) {
+		t.Fatalf("offline directory = %#v, HTTP %d, error %v", response, cached.Code, err)
+	}
+}
+
+func TestConfigDocumentRejectsExternalChangesAndPreservesComments(t *testing.T) {
+	cfg := testConfig(t)
+	cfg.SettingsFile = filepath.Join(t.TempDir(), "config.toml")
+	service := config.FileService{Path: cfg.SettingsFile}
+	settings := config.DefaultFileSettings()
+	const expires = "2030-01-02T03:04:05Z"
+	settings.Recall.Credentials = []config.RecallCredential{
+		{ID: "project", TokenFile: "project.secret", Scopes: []string{"read"}, EntryScopes: []string{"project"}, EntryKinds: []string{"markdown"}, ExpiresAt: expires},
+		{ID: "local-reader", TokenFile: "reader.secret", Scopes: []string{"read"}},
+	}
+	if _, err := service.Save(context.Background(), settings, 0); err != nil {
+		t.Fatal(err)
+	}
+	doc, err := service.Document()
+	if err != nil {
+		t.Fatal(err)
+	}
+	draft := strings.Replace(doc.TOML, "revision = 1", "revision = 1 # revision marker", 1)
+	if err := os.WriteFile(service.Path, []byte("# edited externally\n"+doc.TOML), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := service.SaveDocument(context.Background(), doc.Revision, draft); !errors.Is(err, config.ErrSettingsConflict) {
+		t.Fatalf("stale save = %v", err)
+	}
+	current, err := service.Document()
+	if err != nil {
+		t.Fatal(err)
+	}
+	final, err := service.SaveDocument(context.Background(), current.Revision, "# editor note\n"+draft)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(final.TOML, "# editor note") || !strings.Contains(final.TOML, "revision = 2 # revision marker") {
+		t.Fatalf("saved document lost comments or version: %s", final.TOML)
+	}
+	saved, err := service.Load()
+	if err != nil || len(saved.Recall.Credentials) != 2 {
+		t.Fatalf("saved scoped credentials = %#v, err = %v", saved.Recall.Credentials, err)
+	}
+	first, second := saved.Recall.Credentials[0], saved.Recall.Credentials[1]
+	if first.ExpiresAt != expires || second.ExpiresAt != "" || !slices.Equal(first.EntryScopes, []string{"project"}) || !slices.Equal(first.EntryKinds, []string{"markdown"}) {
+		t.Fatalf("TOML changed credential restrictions: %#v %#v", first, second)
+	}
+}
+
+func TestRecallMaintainsHistoryAndPrivateCiphertext(t *testing.T) {
+	cfg := testConfig(t)
+	cfg.Recall.Mode = "host"
+	cfg.Recall.PrivateKeyFile = filepath.Join(t.TempDir(), "notes.key")
+	identity, err := age.GenerateX25519Identity()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(cfg.Recall.PrivateKeyFile, []byte(identity.String()), 0600); err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	router, err := recall.NewRouter(ctx, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = router.Close() })
+	first, err := router.Write(ctx, recall.WriteRequest{Path: "m.md", Action: "create", Content: "First revision"}, "one")
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := router.Write(ctx, recall.WriteRequest{Path: "m.md", Action: "replace", Content: "Second revision", ExpectedRevision: &first.StoreRevision}, "two")
+	if err != nil {
+		t.Fatal(err)
+	}
+	restored, err := router.Maintain(ctx, recall.MaintenanceRequest{Path: "m.md", Action: "restore", Revision: first.StoreRevision, ExpectedRevision: &second.StoreRevision}, "three")
+	if err != nil || restored.StoreRevision != 3 {
+		t.Fatalf("result = %#v, err = %v", restored, err)
+	}
+	history, err := router.Maintain(ctx, recall.MaintenanceRequest{Path: "m.md", Action: "versions"}, "")
+	if err != nil || len(history.Versions) != 3 {
+		t.Fatalf("history = %#v, err = %v", history, err)
+	}
+	if _, err := router.Maintain(ctx, recall.MaintenanceRequest{Action: "reindex"}, ""); err != nil {
+		t.Fatal(err)
+	}
+	found, err := router.Search(ctx, recall.SearchRequest{Query: "First"})
+	if err != nil || len(found.Entries) != 1 {
+		t.Fatalf("search = %#v, err = %v", found, err)
+	}
+	zero := uint64(0)
+	const plaintext = "this private message stays encrypted"
+	written, err := router.PrivateNote(ctx, recall.PrivateRequest{Action: "write", Path: "notes/one", Title: "Confidential", Content: plaintext, ExpectedRevision: &zero})
+	if err != nil || written.Private == nil || written.Private.Note == nil {
+		t.Fatalf("write = %#v, err = %v", written, err)
+	}
+	read, err := router.PrivateNote(ctx, recall.PrivateRequest{Action: "read", Path: "notes/one"})
+	if err != nil || read.Private == nil || read.Private.Content != plaintext {
+		t.Fatalf("read = %#v, err = %v", read, err)
+	}
+	entries, err := router.PrivateNote(ctx, recall.PrivateRequest{Action: "search", Query: "notes/"})
+	if err != nil || len(entries.Private.Entries) != 1 || entries.Private.Content != "" || entries.Private.Title != "" {
+		t.Fatalf("private search = %#v, err = %v", entries, err)
+	}
+	snapshot, err := router.Maintain(ctx, recall.MaintenanceRequest{Action: "snapshot"}, "")
+	if err != nil || snapshot.Snapshot == nil {
+		t.Fatalf("snapshot = %#v, err = %v", snapshot, err)
+	}
+	raw, err := os.ReadFile(filepath.Join(cfg.AgentDockHome, "recall", "snapshots", snapshot.Snapshot.ID, "private-notes", written.Private.Note.ID+"-4.age"))
+	if err != nil || strings.Contains(string(raw), plaintext) || strings.Contains(string(raw), "Confidential") || !strings.HasPrefix(string(raw), "age-encryption.org/v1") {
+		t.Fatalf("snapshot note ciphertext invalid, err = %v", err)
+	}
+	store, err := recall.Open(ctx, cfg.AgentDockHome)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = store.Close() })
+	transfer, err := store.FreezeForTransfer(ctx)
+	if err != nil || transfer.StoreRevision != 4 {
+		t.Fatalf("transfer = %+v, err = %v", transfer, err)
+	}
+	if repeated, err := store.FreezeForTransfer(ctx); err != nil || repeated.ID != transfer.ID {
+		t.Fatalf("repeated freeze = %+v, err = %v", repeated, err)
+	}
+	if status, err := router.Status(ctx); err != nil || !status.Frozen {
+		t.Fatalf("host did not expose persisted freeze: %+v %v", status, err)
+	}
+	late := recall.WriteRequest{Path: "late.md", Action: "create", Content: "archive cannot diverge"}
+	if _, err := router.Write(ctx, late, "late"); !errors.Is(err, recall.ErrAuthorityFrozen) {
+		t.Fatalf("write to frozen authority = %v", err)
+	}
+	if _, err := router.Inbox(ctx, recall.CaptureRequest{Action: "submit", Draft: &late}, "late"); !errors.Is(err, recall.ErrAuthorityFrozen) {
+		t.Fatalf("capture to frozen authority = %v", err)
+	}
+	if _, err := router.PrivateNote(ctx, recall.PrivateRequest{Action: "write", Path: "notes/late"}); !errors.Is(err, recall.ErrAuthorityFrozen) {
+		t.Fatalf("private write to frozen authority = %v", err)
+	}
+	if existing, err := router.Read(ctx, "m.md"); err != nil || existing.Entry.Content != "First revision" {
+		t.Fatalf("archive read = %+v, err = %v", existing, err)
+	}
+	path := filepath.Join(cfg.AgentDockHome, "recall", "snapshots", transfer.ID)
+	destination := t.TempDir()
+	if _, err := recall.ImportSnapshot(ctx, destination, path, recall.ImportOptions{ManifestDigest: "unexpected"}); err == nil {
+		t.Fatal("changed manifest identity was accepted")
+	}
+	if _, err := recall.ImportSnapshot(ctx, destination, path, recall.ImportOptions{ManifestDigest: transfer.ManifestDigest}); !errors.Is(err, recall.ErrPrivateKeyUnavailable) {
+		t.Fatalf("import with missing private key = %v", err)
+	}
+	options := recall.ImportOptions{ManifestDigest: transfer.ManifestDigest, PrivateKeyFile: cfg.Recall.PrivateKeyFile}
+	imported, err := recall.ImportSnapshot(ctx, destination, path, options)
+	if err != nil || imported.Authority.ID != transfer.Authority.ID || imported.Epoch != transfer.Epoch+1 || imported.StoreRevision != transfer.StoreRevision {
+		t.Fatalf("imported = %+v, err = %v", imported, err)
+	}
+	if _, err := recall.ImportSnapshot(ctx, destination, path, options); err == nil {
+		t.Fatal("an existing authority was overwritten")
+	}
+	newConfig := cfg
+	newConfig.AgentDockHome = destination
+	newRouter, err := recall.NewRouter(ctx, newConfig)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = newRouter.Close() })
+	if found, err := newRouter.Search(ctx, recall.SearchRequest{Query: "First"}); err != nil || found.Frozen || len(found.Entries) != 1 || found.Epoch != imported.Epoch {
+		t.Fatalf("new authority search = %+v, err = %v", found, err)
+	}
+	if read, err := newRouter.PrivateNote(ctx, recall.PrivateRequest{Action: "read", Path: "notes/one"}); err != nil || read.Private.Content != plaintext {
+		t.Fatalf("new authority private read failed: %v", err)
+	}
+	if written, err := newRouter.Write(ctx, late, "late"); err != nil || written.StoreRevision != 5 {
+		t.Fatalf("new authority write = %+v, err = %v", written, err)
+	}
+	options.Recovery = true
+	if recovered, err := recall.ImportSnapshot(ctx, t.TempDir(), path, options); err != nil || recovered.Authority.ID == transfer.Authority.ID {
+		t.Fatalf("recovered = %+v, err = %v", recovered, err)
+	}
+}
+
+func TestRecallInboxRequiresExplicitReview(t *testing.T) {
+	cfg := testConfig(t)
+	cfg.Recall.Mode = "host"
+	ctx := context.Background()
+	router, err := recall.NewRouter(ctx, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = router.Close() })
+	proposal := recall.CaptureRequest{Action: "submit", Draft: &recall.WriteRequest{Path: "inbox/record.md", Title: "Review me", Content: "separate from the indexed library"}}
+	first, err := router.Inbox(ctx, proposal, "submit-once")
+	if err != nil || first.Capture == nil || first.StoreRevision != 0 {
+		t.Fatalf("capture = %#v err=%v", first, err)
+	}
+	again, err := router.Inbox(ctx, proposal, "submit-once")
+	if err != nil || again.Capture == nil || again.Capture.ID != first.Capture.ID {
+		t.Fatalf("retry = %#v err=%v", again, err)
+	}
+	if _, err := router.Read(ctx, proposal.Draft.Path); !errors.Is(err, recall.ErrEntryNotFound) {
+		t.Fatalf("candidate was indexed before being accepted: %v", err)
+	}
+	list, err := router.Inbox(ctx, recall.CaptureRequest{Action: "list"}, "")
+	if err != nil || len(list.Inbox) != 1 || list.Inbox[0].Draft.Content != "" {
+		t.Fatalf("inbox=%#v err=%v", list, err)
+	}
+	accept := recall.CaptureRequest{Action: "accept", ID: first.Capture.ID}
+	for i := 0; i < 2; i++ {
+		result, err := router.Inbox(ctx, accept, "")
+		if err != nil || result.Capture == nil || result.Capture.State != "accepted" || result.StoreRevision != 1 {
+			t.Fatalf("accept = %#v err=%v", result, err)
+		}
+	}
+	stored, err := router.Read(ctx, proposal.Draft.Path)
+	if err != nil || stored.Entry == nil || stored.Entry.Content != proposal.Draft.Content {
+		t.Fatalf("read=%#v err=%v", stored, err)
+	}
+}

@@ -1,0 +1,41 @@
+# ACTOVO Workbench
+
+[English](./README.md) · 简体中文
+
+ACTOVO 将 MCP 客户端连接到设备。Core 执行获准的工具调用并记录结果，原生工作台提供任务查看、补充指令和审批入口。
+
+**ACTOVO 0.0.1 预览版正在开发。** ACTOVO 使用独立仓库，通过迁移程序导入选定的 AgentDock Workbench 数据。
+
+## 构建并启动 Core
+
+1. 用 `go build ./cmd/actovo` 构建 Core。用 `go build ./cmd/actovo-migrate` 构建迁移程序。
+2. 用 `actovo config path` 查找 `config.toml` 的位置，并按 `actovo config print-default` 的输出创建配置。
+3. 将 `runtime.workspace_root` 指向工作区。对网络开放 Core 前，通过 `server.auth_token_file` 指定凭据文件。
+4. 用 `actovo config validate` 验证配置，再运行 `actovo serve`。默认 MCP 端点为 http://127.0.0.1:8765/mcp。
+5. 在 MCP 客户端中将服务注册为 actovo，然后调用 `workspace_context`。
+
+Core 默认提供 19 个工具。用 `load_tool_bundle` 加载任务生命周期和 Recall 工具。通过 `workspace_context` 选择工作区并读取规则。结果带有交付游标时，用 `continue_tool_result` 继续读取同一次调用已经保留的结果。
+
+## 设备任务与 Recall
+
+Windows、macOS 和 Android 提供原生工作台。通过 Peer 连接可浏览任务摘要，并在任务所属设备上打开对话。补充指令由目标设备按当前任务和授权处理。
+
+可在 Peer 凭据的 `workspace_ids` 中指定可访问的工作区。设备汇总、任务列表、远程对话和补充操作都会检查这一范围。
+
+Recall 凭据可用 `entry_scopes` 和 `entry_kinds` 限定知识条目范围，在 `expires_at` 写入 RFC 3339 格式的字符串设定失效时间。限制覆盖搜索、读写、历史版本、恢复和候选提交。审阅整个收件箱、重建索引和创建快照需要完整条目访问权限及 `maintain` 授权。私密笔记使用独立的 `private-notes` 授权。
+
+Recall 为已接受的知识建立独立索引。Recall 主机可按授权范围查询设备任务，每份 Recall 凭据都单独指定可见来源。Android 可作为 Recall 客户端连接。
+
+切换 Recall 主机时，在旧主机运行 `actovo recall freeze`。复制命令返回的完整快照目录，将 `manifest_sha256` 作为 `actovo recall import --snapshot <目录> --manifest-sha256 <值>` 的参数。新主机须配置为 `host`，且数据目录里尚无 Recall 库。有私密笔记时，通过新主机的密钥引用提供原密钥。导入后，在各客户端更新新主机地址、证书指纹、epoch 和凭据。旧主机继续提供只读查询。
+
+## 导入选定数据
+
+用 `actovo-migrate inspect` 检查已停止的 AgentDock Workbench 数据目录。通过 `--source` 指定源目录，通过 `--destination` 指定空的 ACTOVO 数据目录。随后运行 `actovo-migrate import`，沿用这两个目录，并通过 `--selection` 传入所选类别的 JSON 文件。以下选择还指定了一个附件，路径相对于源目录的 artifacts 文件夹。
+
+    {"categories":["settings","tasks","artifacts"],"artifacts":["example.txt"]}
+
+导入报告列出新生成的标识和待审文件。用 `actovo-migrate resume` 指定目标目录和导入 ID 可读取导入结果。
+
+## 来源与许可证
+
+ACTOVO Workbench 源自 [AgentDock Workbench](https://github.com/A-m-o-r-F-a-t-i/AgentDock-Workbench)。仓库保存了[迁移来源](./docs/project-lineage.md)、[许可证](./LICENSE)和[署名说明](./NOTICE)。

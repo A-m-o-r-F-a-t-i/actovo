@@ -45,3 +45,8 @@ __pycache__/
 
 # IDE
 /.idea
+
+/mobile/android/.gradle/
+/mobile/android/app/.cxx/
+/mobile/android/app/build/
+/mobile/android/local.properties

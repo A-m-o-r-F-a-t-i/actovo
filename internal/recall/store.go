@@ -1,0 +1,577 @@
+package recall
+
+import (
+	"context"
+	"crypto/sha256"
+	"database/sql"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"path"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/A-m-o-r-F-a-t-i/actovo/internal/fs/atomicfile"
+	"github.com/A-m-o-r-F-a-t-i/actovo/internal/fs/filelock"
+	_ "modernc.org/sqlite"
+)
+
+const maxEntryBytes = 1 << 20
+const maxSearchResults = 100
+
+var ErrRevisionConflict = errors.New("RECALL_REVISION_CONFLICT")
+var ErrEntryNotFound = errors.New("RECALL_ENTRY_NOT_FOUND")
+var ErrRequestConflict = errors.New("RECALL_REQUEST_CONFLICT")
+var errScopeRequired = errors.New("RECALL_SCOPE_REQUIRED")
+var searchWord = regexp.MustCompile(`[\pL\pN_]+`)
+
+type Authority struct {
+	ID         string `json:"authority_id"`
+	Epoch      uint64 `json:"authority_epoch"`
+	DeviceName string `json:"authority_device_name"`
+}
+
+type Entry struct {
+	ID        string    `json:"id"`
+	Path      string    `json:"path"`
+	Kind      string    `json:"kind"`
+	Scope     string    `json:"scope"`
+	Title     string    `json:"title"`
+	Revision  uint64    `json:"revision"`
+	UpdatedAt time.Time `json:"updated_at"`
+	Citation  string    `json:"citation"`
+	Snippet   string    `json:"snippet,omitempty"`
+	Content   string    `json:"content,omitempty"`
+}
+
+type SearchRequest struct {
+	Query          string `json:"query"`
+	Scope          string `json:"scope,omitempty"`
+	Kind           string `json:"kind,omitempty"`
+	MaxResults     int    `json:"max_results,omitempty"`
+	IncludeSnippet bool   `json:"include_snippet,omitempty"`
+}
+
+type WriteRequest struct {
+	Path             string  `json:"path"`
+	Kind             string  `json:"kind,omitempty"`
+	Scope            string  `json:"scope,omitempty"`
+	Title            string  `json:"title,omitempty"`
+	Content          string  `json:"content,omitempty"`
+	Old              string  `json:"old,omitempty"`
+	New              string  `json:"new,omitempty"`
+	Action           string  `json:"action"`
+	ExpectedRevision *uint64 `json:"expected_revision,omitempty"`
+	Preview          bool    `json:"preview,omitempty"`
+}
+
+type WriteResult struct {
+	Entry         Entry  `json:"entry"`
+	Action        string `json:"action"`
+	Preview       bool   `json:"preview"`
+	Duplicate     bool   `json:"duplicate,omitempty"`
+	Committed     bool   `json:"committed"`
+	StoreRevision uint64 `json:"store_revision"`
+}
+
+type pendingWrite struct {
+	Result      WriteResult `json:"result"`
+	Body        string      `json:"body,omitempty"`
+	RequestID   string      `json:"request_id,omitempty"`
+	Fingerprint string      `json:"fingerprint,omitempty"`
+}
+
+type Store struct {
+	Authority Authority
+	root      string
+	db        *sql.DB
+	mu        sync.RWMutex
+}
+
+type entryAccessKey struct{}
+
+type entryAccess struct {
+	scopes []string
+	kinds  []string
+}
+
+func restrictedEntries(ctx context.Context) (entryAccess, bool) {
+	access, restricted := ctx.Value(entryAccessKey{}).(entryAccess)
+	return access, restricted
+}
+
+func (a entryAccess) permits(scope, kind string) bool {
+	return (len(a.scopes) == 0 || slices.Contains(a.scopes, scope)) &&
+		(len(a.kinds) == 0 || slices.Contains(a.kinds, kind))
+}
+
+func proposedEntryScope(input WriteRequest, current Entry) (string, string) {
+	scope, kind := current.Scope, current.Kind
+	if scope == "" {
+		scope = "global"
+	}
+	if input.Scope != "" {
+		scope = input.Scope
+	}
+	if kind == "" {
+		kind = input.Kind
+		if kind == "" {
+			kind = "markdown"
+		}
+	}
+	return scope, kind
+}
+
+func Open(ctx context.Context, stateRoot string) (*Store, error) {
+	root := filepath.Join(stateRoot, "recall")
+	unlock, err := filelock.Acquire(ctx, filepath.Join(stateRoot, "recall-initialize.lock"))
+	if err != nil {
+		return nil, err
+	}
+	defer unlock()
+	for _, directory := range []string{"documents", "cards", "index", "journal", "snapshots", "exports"} {
+		if err := os.MkdirAll(filepath.Join(root, directory), 0700); err != nil {
+			return nil, err
+		}
+	}
+	release, err := filelock.Acquire(ctx, filepath.Join(root, "write.lock"))
+	if err != nil {
+		return nil, err
+	}
+	defer release()
+	authority, err := loadAuthority(root)
+	if err != nil {
+		return nil, err
+	}
+	db, err := sql.Open("sqlite", filepath.Join(root, "index", "recall.db"))
+	if err != nil {
+		return nil, err
+	}
+	db.SetMaxOpenConns(1)
+	store := &Store{Authority: authority, root: root, db: db}
+	if err := store.initialize(ctx); err != nil {
+		_ = db.Close()
+		return nil, err
+	}
+	return store, nil
+}
+
+func loadAuthority(root string) (Authority, error) {
+	filename := filepath.Join(root, "authority.json")
+	raw, err := os.ReadFile(filename)
+	if errors.Is(err, os.ErrNotExist) {
+		id, randomErr := randomID()
+		if randomErr != nil {
+			return Authority{}, randomErr
+		}
+		name, _ := os.Hostname()
+		authority := Authority{ID: id, Epoch: 1, DeviceName: name}
+		if err := writeJSON(filename, authority); err != nil {
+			return Authority{}, err
+		}
+		return authority, nil
+	}
+	if err != nil {
+		return Authority{}, err
+	}
+	var authority Authority
+	if err := json.Unmarshal(raw, &authority); err != nil {
+		return Authority{}, err
+	}
+	if authority.ID == "" || authority.Epoch == 0 {
+		return Authority{}, errors.New("invalid Recall authority")
+	}
+	return authority, nil
+}
+
+func (s *Store) initialize(ctx context.Context) error {
+	for _, statement := range []string{
+		"PRAGMA busy_timeout=5000",
+		"PRAGMA journal_mode=WAL",
+		"CREATE TABLE IF NOT EXISTS entries (id TEXT PRIMARY KEY, path TEXT NOT NULL UNIQUE, kind TEXT NOT NULL, scope TEXT NOT NULL, title TEXT NOT NULL, revision INTEGER NOT NULL, updated_at TEXT NOT NULL)",
+		"CREATE TABLE IF NOT EXISTS inbox (id TEXT PRIMARY KEY, request_id TEXT NOT NULL UNIQUE, state TEXT NOT NULL, created_at TEXT NOT NULL, draft BLOB NOT NULL)",
+		"CREATE TABLE IF NOT EXISTS private_notes (id TEXT PRIMARY KEY, path TEXT NOT NULL UNIQUE, revision INTEGER NOT NULL, deleted BOOLEAN NOT NULL)",
+		"CREATE TABLE IF NOT EXISTS versions (path TEXT NOT NULL, revision INTEGER NOT NULL, version_json BLOB NOT NULL, PRIMARY KEY(path,revision))",
+		"CREATE VIRTUAL TABLE IF NOT EXISTS entry_search USING fts5(id UNINDEXED, title, body, tokenize='unicode61')",
+		"CREATE TABLE IF NOT EXISTS store_state (id INTEGER PRIMARY KEY CHECK (id=1), revision INTEGER NOT NULL)",
+		"INSERT OR IGNORE INTO store_state VALUES (1, 0)",
+		"CREATE TABLE IF NOT EXISTS task_directory (requester TEXT NOT NULL, src TEXT NOT NULL, task TEXT NOT NULL, title_norm TEXT NOT NULL, status TEXT NOT NULL, updated INTEGER NOT NULL, fetch_started INTEGER NOT NULL, query_id TEXT NOT NULL, summary BLOB NOT NULL, PRIMARY KEY(requester,src,task))",
+		"CREATE INDEX IF NOT EXISTS task_directory_age ON task_directory(fetch_started)",
+		"CREATE TABLE IF NOT EXISTS task_directory_revoked (requester TEXT NOT NULL, src TEXT NOT NULL, revoked INTEGER NOT NULL, PRIMARY KEY(requester,src))",
+		"CREATE TABLE IF NOT EXISTS write_receipts (request_id TEXT PRIMARY KEY, fingerprint TEXT NOT NULL, result_json BLOB NOT NULL)",
+	} {
+		if _, err := s.db.ExecContext(ctx, statement); err != nil {
+			return err
+		}
+	}
+	return s.recover(ctx)
+}
+
+func (s *Store) Close() error { return s.db.Close() }
+
+func (s *Store) Revision(ctx context.Context) (uint64, error) {
+	var revision uint64
+	err := s.db.QueryRowContext(ctx, "SELECT revision FROM store_state WHERE id=1").Scan(&revision)
+	return revision, err
+}
+
+func (s *Store) Search(ctx context.Context, input SearchRequest) ([]Entry, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	limit := input.MaxResults
+	if limit <= 0 {
+		limit = 20
+	}
+	limit = min(limit, maxSearchResults)
+	words := searchWord.FindAllString(input.Query, 24)
+	cond := "WHERE (? = '' OR e.scope=?) AND (? = '' OR ? = 'all' OR e.kind=?)"
+	args := []any{input.Scope, input.Scope, input.Kind, input.Kind, input.Kind}
+	access, _ := restrictedEntries(ctx)
+	for _, filter := range []struct {
+		column string
+		values []string
+	}{{"e.scope", access.scopes}, {"e.kind", access.kinds}} {
+		if len(filter.values) == 0 {
+			continue
+		}
+		cond += " AND " + filter.column + " IN (" + strings.Repeat("?,", len(filter.values)-1) + "?)"
+		for _, value := range filter.values {
+			args = append(args, value)
+		}
+	}
+	query := "SELECT e.id,e.path,e.kind,e.scope,e.title,e.revision,e.updated_at,'' FROM entries e " + cond + " ORDER BY e.revision DESC LIMIT ?"
+	if len(words) > 0 {
+		for i := range words {
+			words[i] = "\"" + words[i] + "\""
+		}
+		query = "SELECT e.id,e.path,e.kind,e.scope,e.title,e.revision,e.updated_at,snippet(entry_search,2,'[',']',' … ',24) FROM entry_search JOIN entries e ON e.id=entry_search.id " + cond + " AND entry_search MATCH ? ORDER BY bm25(entry_search), e.revision DESC LIMIT ?"
+		args = append(args, strings.Join(words, " AND "))
+	}
+	args = append(args, limit)
+	rows, err := s.db.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	result := []Entry{}
+	for rows.Next() {
+		var entry Entry
+		var updated string
+		if err := rows.Scan(&entry.ID, &entry.Path, &entry.Kind, &entry.Scope, &entry.Title, &entry.Revision, &updated, &entry.Snippet); err != nil {
+			return nil, err
+		}
+		entry.UpdatedAt, _ = time.Parse(time.RFC3339Nano, updated)
+		entry.Citation = s.citation(entry)
+		if !input.IncludeSnippet {
+			entry.Snippet = ""
+		}
+		result = append(result, entry)
+	}
+	return result, rows.Err()
+}
+
+func (s *Store) Read(ctx context.Context, name string) (Entry, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	entry, err := s.find(ctx, name)
+	if err != nil {
+		return Entry{}, err
+	}
+	if access, restricted := restrictedEntries(ctx); restricted && !access.permits(entry.Scope, entry.Kind) {
+		return Entry{}, ErrEntryNotFound
+	}
+	raw, err := os.ReadFile(s.versionPath(entry))
+	if err != nil {
+		return Entry{}, err
+	}
+	entry.Content = string(raw)
+	return entry, nil
+}
+
+func (s *Store) find(ctx context.Context, name string) (Entry, error) {
+	var entry Entry
+	var updated string
+	err := s.db.QueryRowContext(ctx, "SELECT id,path,kind,scope,title,revision,updated_at FROM entries WHERE path=?", name).
+		Scan(&entry.ID, &entry.Path, &entry.Kind, &entry.Scope, &entry.Title, &entry.Revision, &updated)
+	if errors.Is(err, sql.ErrNoRows) {
+		return Entry{}, ErrEntryNotFound
+	}
+	if err != nil {
+		return Entry{}, err
+	}
+	entry.UpdatedAt, _ = time.Parse(time.RFC3339Nano, updated)
+	entry.Citation = s.citation(entry)
+	return entry, nil
+}
+
+func (s *Store) Write(ctx context.Context, input WriteRequest, requestID string) (WriteResult, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	release, err := filelock.Acquire(ctx, filepath.Join(s.root, "write.lock"))
+	if err != nil {
+		return WriteResult{}, err
+	}
+	defer release()
+	if !input.Preview {
+		if err := s.requireWritable(); err != nil {
+			return WriteResult{}, err
+		}
+	}
+	if err := s.recover(ctx); err != nil {
+		return WriteResult{}, err
+	}
+	if err := validateWrite(input); err != nil {
+		return WriteResult{}, err
+	}
+	form, err := json.Marshal(input)
+	if err != nil {
+		return WriteResult{}, err
+	}
+	digest := sha256.Sum256(form)
+	fingerprint := hex.EncodeToString(digest[:])
+	entry, lookupErr := s.find(ctx, input.Path)
+	exists := lookupErr == nil
+	if lookupErr != nil && !errors.Is(lookupErr, ErrEntryNotFound) {
+		return WriteResult{}, lookupErr
+	}
+	scope, kind := proposedEntryScope(input, entry)
+	access, restricted := restrictedEntries(ctx)
+	if restricted && exists && !access.permits(entry.Scope, entry.Kind) {
+		return WriteResult{}, errScopeRequired
+	}
+	if requestID != "" && !input.Preview {
+		previous, found, err := s.receipt(ctx, requestID, fingerprint)
+		if restricted && found && !access.permits(previous.Entry.Scope, previous.Entry.Kind) {
+			return WriteResult{}, errScopeRequired
+		}
+		if err != nil || found {
+			return previous, err
+		}
+	}
+	if restricted && !access.permits(scope, kind) {
+		return WriteResult{}, errScopeRequired
+	}
+	if (input.Action == "create") == exists || input.ExpectedRevision != nil && entry.Revision != *input.ExpectedRevision {
+		return WriteResult{}, ErrRevisionConflict
+	}
+	revision, err := s.Revision(ctx)
+	if err != nil {
+		return WriteResult{}, err
+	}
+	var previous string
+	if exists {
+		content, err := os.ReadFile(s.versionPath(entry))
+		if err != nil {
+			return WriteResult{}, err
+		}
+		previous = string(content)
+	} else {
+		id, err := randomID()
+		if err != nil {
+			return WriteResult{}, err
+		}
+		entry = Entry{ID: id, Path: input.Path, Kind: kind, Title: path.Base(input.Path)}
+	}
+	original := entry
+	entry.Scope = scope
+	if input.Title != "" {
+		entry.Title = input.Title
+	}
+	body := input.Content
+	switch input.Action {
+	case "append":
+		body = previous + input.Content
+	case "patch":
+		if input.Old == "" || strings.Count(previous, input.Old) != 1 {
+			return WriteResult{}, ErrRevisionConflict
+		}
+		body = strings.Replace(previous, input.Old, input.New, 1)
+	case "delete":
+		body = ""
+	}
+	if len(body) > maxEntryBytes {
+		return WriteResult{}, errors.New("Recall entry exceeds its size limit")
+	}
+	result := WriteResult{Action: input.Action, Preview: input.Preview, StoreRevision: revision, Entry: entry}
+	if exists && input.Action != "delete" && body == previous && entry.Title == original.Title && entry.Scope == original.Scope {
+		result.Duplicate = true
+		if requestID != "" && !input.Preview {
+			raw, err := json.Marshal(result)
+			if err != nil {
+				return WriteResult{}, err
+			}
+			if _, err := s.db.ExecContext(ctx, "INSERT INTO write_receipts VALUES (?,?,?)", requestID, fingerprint, raw); err != nil {
+				return WriteResult{}, err
+			}
+		}
+		return result, nil
+	}
+	entry.Revision = revision + 1
+	entry.UpdatedAt = time.Now().UTC()
+	entry.Citation = s.citation(entry)
+	result.Entry = entry
+	if input.Preview {
+		return result, nil
+	}
+	result.Committed, result.StoreRevision = true, entry.Revision
+	pending := pendingWrite{Result: result, Body: body, RequestID: requestID, Fingerprint: fingerprint}
+	if err := writeJSON(s.journalPath(), pending); err != nil {
+		return WriteResult{}, err
+	}
+	if err := s.commit(ctx, pending); err != nil {
+		return WriteResult{}, err
+	}
+	return result, nil
+}
+
+func validateWrite(input WriteRequest) error {
+	if input.Path == "" || input.Path == "." || path.Clean(input.Path) != input.Path ||
+		path.IsAbs(input.Path) || strings.HasPrefix(input.Path, "../") || input.Path == ".." ||
+		strings.ContainsAny(input.Path, "\\:\x00") || len(input.Path) > 512 {
+		return errors.New("Recall path must be a relative document path")
+	}
+	switch input.Action {
+	case "create", "replace", "append", "patch", "delete":
+	default:
+		return errors.New("unsupported Recall write action")
+	}
+	if input.Kind != "" && input.Kind != "markdown" && input.Kind != "card" {
+		return errors.New("Recall kind must be markdown or card")
+	}
+	return nil
+}
+
+func (s *Store) receipt(ctx context.Context, id, fingerprint string) (WriteResult, bool, error) {
+	var recorded string
+	var raw []byte
+	err := s.db.QueryRowContext(ctx, "SELECT fingerprint,result_json FROM write_receipts WHERE request_id=?", id).Scan(&recorded, &raw)
+	if errors.Is(err, sql.ErrNoRows) {
+		return WriteResult{}, false, nil
+	}
+	if err != nil {
+		return WriteResult{}, false, err
+	}
+	if recorded != fingerprint {
+		return WriteResult{}, false, ErrRequestConflict
+	}
+	var result WriteResult
+	err = json.Unmarshal(raw, &result)
+	result.Duplicate = true
+	return result, true, err
+}
+
+func (s *Store) recover(ctx context.Context) error {
+	raw, err := os.ReadFile(s.journalPath())
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	var pending pendingWrite
+	if err := json.Unmarshal(raw, &pending); err != nil {
+		return err
+	}
+	current, err := s.Revision(ctx)
+	if err != nil {
+		return err
+	}
+	if current >= pending.Result.StoreRevision {
+		return os.Remove(s.journalPath())
+	}
+	return s.commit(ctx, pending)
+}
+
+func (s *Store) commit(ctx context.Context, pending pendingWrite) error {
+	entry := pending.Result.Entry
+	filename := s.contentPath(entry)
+	deleted := pending.Result.Action == "delete"
+	if deleted {
+		if err := os.Remove(filename); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
+	} else {
+		if err := atomicfile.Write(filename, []byte(pending.Body), 0600); err != nil {
+			return err
+		}
+		if err := atomicfile.Write(s.versionPath(entry), []byte(pending.Body), 0600); err != nil {
+			return err
+		}
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.ExecContext(ctx, "DELETE FROM entry_search WHERE id=?", entry.ID); err != nil {
+		return err
+	}
+	if deleted {
+		if _, err := tx.ExecContext(ctx, "DELETE FROM entries WHERE id=?", entry.ID); err != nil {
+			return err
+		}
+	} else {
+		if _, err := tx.ExecContext(ctx, "INSERT INTO entries VALUES (?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET scope=excluded.scope,title=excluded.title,revision=excluded.revision,updated_at=excluded.updated_at",
+			entry.ID, entry.Path, entry.Kind, entry.Scope, entry.Title, entry.Revision, entry.UpdatedAt.Format(time.RFC3339Nano)); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, "INSERT INTO entry_search VALUES (?,?,?)", entry.ID, entry.Title, pending.Body); err != nil {
+			return err
+		}
+	}
+	version, err := json.Marshal(Version{Entry: entry, Action: pending.Result.Action})
+	if err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, "INSERT INTO versions VALUES (?,?,?)", entry.Path, entry.Revision, version); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, "UPDATE store_state SET revision=? WHERE id=1", entry.Revision); err != nil {
+		return err
+	}
+	if pending.RequestID != "" {
+		raw, err := json.Marshal(pending.Result)
+		if err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, "INSERT INTO write_receipts VALUES (?,?,?)", pending.RequestID, pending.Fingerprint, raw); err != nil {
+			return err
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	return os.Remove(s.journalPath())
+}
+
+func (s *Store) versionPath(entry Entry) string {
+	return filepath.Join(s.root, "journal", fmt.Sprintf("%s-%d.md", entry.ID, entry.Revision))
+}
+
+func (s *Store) contentPath(entry Entry) string {
+	dir := "documents"
+	if entry.Kind == "card" {
+		dir = "cards"
+	}
+	return filepath.Join(s.root, dir, entry.ID+".md")
+}
+
+func (s *Store) citation(entry Entry) string {
+	return fmt.Sprintf("recall://%s/%s?revision=%d", s.Authority.ID, entry.ID, entry.Revision)
+}
+
+func (s *Store) journalPath() string { return filepath.Join(s.root, "journal", "pending.json") }
+
+func writeJSON(filename string, value any) error {
+	raw, err := json.Marshal(value)
+	if err != nil {
+		return err
+	}
+	return atomicfile.Write(filename, raw, 0600)
+}

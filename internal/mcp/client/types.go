@@ -1,0 +1,184 @@
+package client
+
+import (
+	"fmt"
+	"maps"
+	"regexp"
+	"strings"
+)
+
+const (
+	TransportStreamableHTTP = "streamable_http"
+	TransportStdio          = "stdio"
+	defaultTimeoutMS        = 30000
+	maxTimeoutMS            = 300000
+)
+
+var (
+	serverNamePattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)
+	headerNamePattern = regexp.MustCompile(`^[!#$%&'*+.^_` + "`" + `|~0-9A-Za-z-]+$`)
+	envNamePattern    = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
+)
+
+type ServerConfig struct {
+	Lazy          bool   `json:"lazy,omitempty"`
+	RecoverySkill string `json:"recovery_skill,omitempty"`
+	SourceType    string `json:"-"`
+	PluginName    string `json:"-"`
+	DisplayName   string `json:"-"`
+	StorageKey    string `json:"-"`
+
+	PluginVersion   string `json:"-"`
+	catalogSource   *pluginCatalogSource
+	revision        string
+	overrideSource  string
+	overlayRevision uint64
+	// Package data are mapped by the plugin loader, never written to the native registry.
+	PluginRoot     string            `json:"-"`
+	PluginData     string            `json:"-"`
+	PackageEnv     map[string]string `json:"-"`
+	PackageHeaders map[string]string `json:"-"`
+	Name           string            `json:"name"`
+	Description    string            `json:"description"`
+	Transport      string            `json:"transport"`
+	URL            string            `json:"url,omitempty"`
+	Command        string            `json:"command,omitempty"`
+	Args           []string          `json:"args,omitempty"`
+	Cwd            string            `json:"cwd,omitempty"`
+	HeaderEnv      map[string]string `json:"header_env,omitempty"`
+	EnvFromEnv     map[string]string `json:"env_from_env,omitempty"`
+	RuntimeEnv     map[string]string `json:"-"`
+	Enabled        bool              `json:"enabled"`
+	TimeoutMS      int               `json:"timeout_ms,omitempty"`
+}
+
+type Tool struct {
+	StandardMetadata map[string]any `json:"metadata,omitempty"`
+	Name             string         `json:"name"`
+	Title            string         `json:"title,omitempty"`
+	Description      string         `json:"description,omitempty"`
+	InputSchema      map[string]any `json:"inputSchema"`
+	OutputSchema     map[string]any `json:"outputSchema,omitempty"`
+	Annotations      map[string]any `json:"annotations,omitempty"`
+	inputValidator   *toolInputValidator
+}
+
+type ToolSummary struct {
+	Scope             string         `json:"scope,omitempty"`
+	Origin            string         `json:"origin,omitempty"`
+	InvokeVia         string         `json:"invoke_via,omitempty"`
+	SourceType        string         `json:"source_type,omitempty"`
+	PluginName        string         `json:"plugin_name,omitempty"`
+	Name              string         `json:"name"`
+	QualifiedName     string         `json:"qualified_name"`
+	Title             string         `json:"title,omitempty"`
+	Description       string         `json:"description,omitempty"`
+	Server            string         `json:"server"`
+	ServerFingerprint string         `json:"server_fingerprint,omitempty"`
+	CatalogRevision   string         `json:"catalog_revision,omitempty"`
+	SchemaDigest      string         `json:"schema_digest,omitempty"`
+	AnnotationsDigest string         `json:"annotations_digest,omitempty"`
+	Annotations       map[string]any `json:"annotations,omitempty"`
+}
+
+type CatalogState struct {
+	State                string `json:"state"`
+	CatalogRevision      string `json:"catalog_revision"`
+	ServerRevision       string `json:"server_revision"`
+	RefreshedAt          string `json:"refreshed_at,omitempty"`
+	RefreshAttempted     bool   `json:"refresh_attempted"`
+	RefreshErrorCode     string `json:"refresh_error_code,omitempty"`
+	AbsenceAuthoritative bool   `json:"absence_authoritative"`
+	Lazy                 bool   `json:"lazy,omitempty"`
+}
+
+type ServerSummary struct {
+	CatalogState CatalogState `json:"catalog_state"`
+	SourceType   string       `json:"source_type,omitempty"`
+	PluginName   string       `json:"plugin_name,omitempty"`
+	DisplayName  string       `json:"display_name,omitempty"`
+
+	Revision          string `json:"revision"`
+	OverrideSource    string `json:"override_source"`
+	ToolCountKnown    bool   `json:"tool_count_known"`
+	ServerVersion     string `json:"server_version,omitempty"`
+	LastGoodAvailable bool   `json:"last_good_available,omitempty"`
+	Name              string `json:"name"`
+	Description       string `json:"description"`
+	Transport         string `json:"transport"`
+	Plugin            string `json:"plugin,omitempty"`
+	Enabled           bool   `json:"enabled"`
+	Status            string `json:"status"`
+	ToolCount         int    `json:"tool_count"`
+	LastError         string `json:"last_error,omitempty"`
+	LastErrorCode     string `json:"last_error_code,omitempty"`
+	RefreshedAt       string `json:"refreshed_at,omitempty"`
+}
+
+type Error struct {
+	Code      string
+	Message   string
+	Retryable bool
+	Details   map[string]any
+	Cause     error
+}
+
+func (e *Error) Error() string { return e.Message }
+func (e *Error) Unwrap() error { return e.Cause }
+
+func newError(code, message string, retryable bool, details map[string]any, cause error) *Error {
+	if details == nil {
+		details = map[string]any{}
+	}
+	return &Error{Code: code, Message: message, Retryable: retryable, Details: details, Cause: cause}
+}
+
+func normalizeServerConfig(cfg ServerConfig) ServerConfig {
+	cfg.Name = strings.TrimSpace(cfg.Name)
+	cfg.Description = strings.TrimSpace(cfg.Description)
+	cfg.RecoverySkill = strings.TrimSpace(cfg.RecoverySkill)
+	cfg.Transport = strings.ToLower(strings.TrimSpace(cfg.Transport))
+	cfg.URL = strings.TrimSpace(cfg.URL)
+	cfg.Command = strings.TrimSpace(cfg.Command)
+	cfg.Cwd = strings.TrimSpace(cfg.Cwd)
+	if cfg.TimeoutMS == 0 {
+		cfg.TimeoutMS = defaultTimeoutMS
+	}
+	cfg.Args = append([]string(nil), cfg.Args...)
+	cfg.HeaderEnv = cloneStringMap(cfg.HeaderEnv)
+	cfg.EnvFromEnv = cloneStringMap(cfg.EnvFromEnv)
+	cfg.RuntimeEnv = cloneStringMap(cfg.RuntimeEnv)
+	cfg.PackageEnv = maps.Clone(cfg.PackageEnv)
+	cfg.PackageHeaders = maps.Clone(cfg.PackageHeaders)
+	return cfg
+}
+
+// NormalizeServerConfig applies the same canonicalization used by the
+// standalone dynamic MCP registry. Heavy-plugin manifests use it before
+// exposing their embedded server definitions to the runtime.
+func NormalizeServerConfig(cfg ServerConfig) ServerConfig {
+	return normalizeServerConfig(cfg)
+}
+
+func cloneStringMap(input map[string]string) map[string]string {
+	if len(input) == 0 {
+		return nil
+	}
+	out := make(map[string]string, len(input))
+	for key, value := range input {
+		out[strings.TrimSpace(key)] = strings.TrimSpace(value)
+	}
+	return out
+}
+
+func qualifiedToolName(server, tool string) string {
+	return server + ":" + tool
+}
+
+func splitQualifiedToolName(name string) (string, string, error) {
+	server, tool, ok := strings.Cut(strings.TrimSpace(name), ":")
+	if !ok || strings.TrimSpace(server) == "" || strings.TrimSpace(tool) == "" {
+		return "", "", fmt.Errorf("MCP tool name must use <server>:<tool>")
+	}
+	return strings.TrimSpace(server), strings.TrimSpace(tool), nil
+}

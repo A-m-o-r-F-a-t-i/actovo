@@ -1,0 +1,331 @@
+package command
+
+import (
+	"context"
+	"errors"
+	"maps"
+	"os"
+	"os/exec"
+	"runtime"
+	"sort"
+	"strings"
+	"time"
+
+	"github.com/A-m-o-r-F-a-t-i/actovo/internal/config"
+	"github.com/A-m-o-r-F-a-t-i/actovo/internal/envstore"
+	"github.com/A-m-o-r-F-a-t-i/actovo/internal/tool/command/session"
+	toolcore "github.com/A-m-o-r-F-a-t-i/actovo/internal/tool/core"
+	"github.com/A-m-o-r-F-a-t-i/actovo/internal/workspace"
+)
+
+type commandInvocation struct {
+	command      string
+	shell        string
+	workdir      string
+	env          []string
+	external     session.ExternalFactory
+	build        session.CommandFactory
+	execution    session.ExecutionContext
+	skillRelease func()
+}
+
+func (invocation commandInvocation) start(ctx context.Context, timeout time.Duration, prepare session.PrepareFunc) (*session.Session, session.PreparationStatus, error) {
+	if invocation.external != nil {
+		return session.StartExternal(ctx, timeout, invocation.external)
+	}
+	// exec_command's public tty flag means "keep stdin open". It must not
+	// silently switch the Windows process backend to ConPTY: that path creates
+	// the shell itself and bypasses the pipe-backed CREATE_NO_WINDOW contract.
+	// Explicit terminal emulation remains an internal Session capability.
+	if invocation.build != nil {
+		return session.StartCommandWithTTY(ctx, invocation.build, timeout, false, prepare)
+	}
+	return session.StartWithShellTTY(ctx, invocation.shell, invocation.command, invocation.workdir, invocation.env, timeout, false, prepare)
+}
+
+func (svc *Service) acquireSkill(ctx context.Context, skillRef, originCallID string) (SkillLease, error) {
+	skillRef = strings.TrimSpace(skillRef)
+	if skillRef == "" {
+		if originCallID != "" {
+			return SkillLease{}, toolError("MCP_RECOVERY_SKILL_REQUIRED", "origin_call_id requires a declared recovery Skill", "validation")
+		}
+		return SkillLease{}, nil
+	}
+	if svc.resolveSkill == nil {
+		return SkillLease{}, toolError("SKILL_CONTEXT_INVALID", "Skill resolver is unavailable", "runtime")
+	}
+	lease, err := svc.resolveSkill(ctx, skillRef)
+	if err != nil {
+		return SkillLease{}, skillPreparationError(err)
+	}
+	if lease.Release == nil {
+		lease.Release = func() {}
+	}
+	if strings.TrimSpace(lease.Name) == "" || strings.TrimSpace(lease.Root) == "" {
+		lease.Release()
+		return SkillLease{}, toolErrorDetails("SKILL_CONTEXT_INVALID", "resolved Skill context is incomplete", "runtime", map[string]any{"skill_ref": skillRef})
+	}
+	if lease.AuthorizeRecovery != nil {
+		if err = lease.AuthorizeRecovery(ctx, originCallID); err != nil {
+			lease.Release()
+			return SkillLease{}, err
+		}
+	} else if originCallID != "" {
+		lease.Release()
+		return SkillLease{}, toolError("MCP_RECOVERY_SKILL_REQUIRED", "Selected Skill does not declare a recovery MCP server", "validation")
+	}
+	return lease, nil
+}
+
+// Skill resolution precedes recovery authorization and invocation.start for
+// native and WSL commands. Only this boundary proves the requested command did
+// not execute; a later start or remote backend error must keep its own outcome.
+func skillPreparationError(cause error) *ToolError {
+	code, message, category := "COMMAND_PREPARATION_FAILED", cause.Error(), "runtime"
+	details := map[string]any{}
+	var declared *ToolError
+	if errors.As(cause, &declared) {
+		code, message, category = declared.Code, declared.Message, declared.Category
+		maps.Copy(details, declared.Details)
+	} else if errors.Is(cause, context.DeadlineExceeded) {
+		code = "COMMAND_PREPARATION_TIMEOUT"
+	}
+	details["execution_performed"] = false
+	details["effect_state"] = "none"
+	details["retry_safe"] = false
+	return toolcore.NewErrorCause(code, message, category, details, cause)
+}
+
+// Native and WSL commands select the same managed environment. The caller
+// retains ownership of the content lease and releases it on validation failure.
+func applySkillEnvironment(lease *SkillLease, request ExecRequest) error {
+	if request.SkillEnv == "" {
+		return nil
+	}
+	if request.SkillRef != "" && lease.EnvName == "" {
+		return toolError("SKILL_CONTEXT_CONFLICT", "a shared, workspace or Plugin Skill cannot borrow managed Skill credentials", "validation")
+	}
+	if lease.EnvName != "" && lease.EnvName != request.SkillEnv {
+		return toolError("SKILL_CONTEXT_CONFLICT", "skill and skill_env must agree", "validation")
+	}
+	lease.EnvName = request.SkillEnv
+	return nil
+}
+
+func (svc *Service) newHostCommandInvocation(ctx context.Context, request ExecRequest) (commandInvocation, error) {
+	lease, err := svc.acquireSkill(ctx, request.SkillRef, request.OriginCallID)
+	if err != nil {
+		return commandInvocation{}, err
+	}
+	releaseOnError := true
+	defer func() {
+		if releaseOnError && lease.Release != nil {
+			lease.Release()
+		}
+	}()
+
+	if err := applySkillEnvironment(&lease, request); err != nil {
+		return commandInvocation{}, err
+	}
+	workdir, err := svc.resolveHostCommandWorkdir(request.Workdir, lease.Root)
+	if err != nil {
+		return commandInvocation{}, err
+	}
+	info, err := os.Stat(workdir)
+	if err != nil {
+		return commandInvocation{}, err
+	}
+	if !info.IsDir() {
+		return commandInvocation{}, toolError("NOT_A_DIRECTORY", "workdir is not a directory", "validation")
+	}
+	runtimeEnv := cloneRuntimeEnv(lease.RuntimeEnv)
+	expectedDataDir := ""
+	if lease.EnvName != "" {
+		expectedDataDir, err = config.SkillDataDir(svc.config(), lease.EnvName)
+		if err != nil {
+			return commandInvocation{}, toolErrorDetails("SKILL_DATA_DIR_INVALID", "resolve managed Skill data directory", "runtime", map[string]any{
+				"skill": lease.EnvName, "reason": err.Error(),
+			})
+		}
+		if runtimeEnv == nil {
+			runtimeEnv = map[string]string{}
+		}
+		runtimeEnv[config.SkillDataDirEnvKey] = expectedDataDir
+	}
+	pluginDataDir := ""
+	if lease.PluginName != "" {
+		pluginDataDir, err = config.PluginDataDir(svc.config(), lease.PluginName)
+		if err != nil {
+			return commandInvocation{}, err
+		}
+		if runtimeEnv == nil {
+			runtimeEnv = map[string]string{}
+		}
+		runtimeEnv[config.PluginDataDirEnvKey] = pluginDataDir
+	}
+	commandEnv, err := svc.commandEnvWithRuntime(lease.EnvName, request.Env, runtimeEnv)
+	if err != nil {
+		return commandInvocation{}, err
+	}
+	if expectedDataDir != "" {
+		if _, err := svc.ensureManagedSkillDataDir(lease.EnvName); err != nil {
+			return commandInvocation{}, err
+		}
+	}
+	if pluginDataDir != "" {
+		if err := svc.ensurePluginDataDir(lease.PluginName); err != nil {
+			return commandInvocation{}, err
+		}
+	}
+	releaseOnError = false
+	return commandInvocation{
+		command: request.Cmd, shell: svc.config().WindowsCommandShell, workdir: workdir, env: commandEnv, skillRelease: lease.Release,
+		execution: session.ExecutionContext{Runtime: runtime.GOOS, Workdir: workdir},
+	}, nil
+}
+
+func (svc *Service) resolveHostCommandWorkdir(requested, skillDir string) (string, error) {
+	if raw := strings.TrimSpace(requested); raw != "" {
+		resolved, err := svc.ws.ResolveExisting(raw)
+		if err != nil {
+			return "", err
+		}
+		return resolved.Abs, nil
+	}
+	if skillDir != "" {
+		return skillDir, nil
+	}
+	resolved, err := svc.ws.ResolveExisting(".")
+	if err != nil {
+		return "", err
+	}
+	return resolved.Abs, nil
+}
+
+func (svc *Service) commandEnvOverrides(skillName string, extra map[string]string) (map[string]string, error) {
+	overrides := map[string]string{}
+	if skillName != "" {
+		values, err := svc.envs.Load(envstore.Scope{Kind: envstore.ScopeSkill, Name: skillName})
+		if err != nil {
+			return nil, toolErrorDetails("SKILL_ENV_INVALID", "load Skill environment", "validation", map[string]any{"skill": skillName, "reason": err.Error()})
+		}
+		for key, value := range values {
+			if config.IsReservedCommandEnvironmentKey(key) {
+				return nil, toolErrorDetails("SKILL_ENV_INVALID", reservedSkillEnvironmentError(key).Error(), "validation", map[string]any{"skill": skillName, "key": key})
+			}
+			setPlatformCommandEnv(overrides, key, value)
+		}
+	}
+	for key, value := range extra {
+		if err := envstore.ValidateKey(key); err != nil {
+			return nil, toolErrorDetails("INVALID_ENV_NAME", err.Error(), "validation", map[string]any{"key": key})
+		}
+		if config.IsReservedCommandEnvironmentKey(key) {
+			return nil, toolErrorDetails("INVALID_ENV_NAME", reservedSkillEnvironmentError(key).Error(), "validation", map[string]any{"key": key})
+		}
+		setPlatformCommandEnv(overrides, key, value)
+	}
+	return overrides, nil
+}
+
+func buildWSLCommandArgs(distribution, workdir, command string) []string {
+	args := make([]string, 0, 8)
+	if distribution != "" {
+		args = append(args, "--distribution", distribution)
+	}
+	if workdir != "" {
+		args = append(args, "--cd", workdir)
+	}
+	return append(args, "--exec", "bash", "-lc", command)
+}
+
+func buildWSLProcessEnv(base []string, forwarded map[string]string) []string {
+	values := make(map[string]string, len(base)+len(forwarded)+1)
+	names := make(map[string]string, len(base)+len(forwarded)+1)
+	for _, entry := range base {
+		key, value, ok := strings.Cut(entry, "=")
+		if !ok || key == "" {
+			continue
+		}
+		normalized := strings.ToUpper(key)
+		names[normalized] = key
+		values[normalized] = value
+	}
+
+	wslEnvItems := make([]string, 0, len(forwarded))
+	forwardedNames := map[string]bool{}
+	existingWSLEnv := values["WSLENV"]
+	for key, value := range forwarded {
+		if strings.EqualFold(key, "WSLENV") {
+			existingWSLEnv = value
+			break
+		}
+	}
+	if existingWSLEnv != "" {
+		for _, item := range strings.Split(existingWSLEnv, ":") {
+			item = strings.TrimSpace(item)
+			if item == "" {
+				continue
+			}
+			name := strings.SplitN(item, "/", 2)[0]
+			// Runtime data paths are already converted. Only the runtime may
+			// forward them; inherited flags must not translate or suppress them.
+			if config.IsReservedCommandEnvironmentKey(name) {
+				continue
+			}
+			wslEnvItems = append(wslEnvItems, item)
+			forwardedNames[strings.ToUpper(name)] = true
+		}
+	}
+
+	keys := make([]string, 0, len(forwarded))
+	for key := range forwarded {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		normalized := strings.ToUpper(key)
+		if normalized == "WSLENV" {
+			continue
+		}
+		names[normalized] = key
+		values[normalized] = forwarded[key]
+		if !forwardedNames[normalized] {
+			wslEnvItems = append(wslEnvItems, key)
+			forwardedNames[normalized] = true
+		}
+	}
+	if len(wslEnvItems) > 0 {
+		names["WSLENV"] = "WSLENV"
+		values["WSLENV"] = strings.Join(wslEnvItems, ":")
+	} else {
+		delete(names, "WSLENV")
+		delete(values, "WSLENV")
+	}
+
+	normalizedKeys := make([]string, 0, len(values))
+	for key := range values {
+		normalizedKeys = append(normalizedKeys, key)
+	}
+	sort.Strings(normalizedKeys)
+	result := make([]string, 0, len(normalizedKeys))
+	for _, normalized := range normalizedKeys {
+		result = append(result, names[normalized]+"="+values[normalized])
+	}
+	return result
+}
+
+func windowsPathToWSL(raw string) (string, bool) {
+	return workspace.WindowsPathToWSL(raw)
+}
+
+func newWSLCommandFactory(executable string, args, hostEnv []string, hostWorkdir string) session.CommandFactory {
+	commandArgs := append([]string(nil), args...)
+	commandEnv := append([]string(nil), hostEnv...)
+	return func(ctx context.Context) *exec.Cmd {
+		cmd := exec.CommandContext(ctx, executable, commandArgs...)
+		cmd.Dir = hostWorkdir
+		cmd.Env = commandEnv
+		return cmd
+	}
+}

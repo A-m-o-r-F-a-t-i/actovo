@@ -1,0 +1,87 @@
+package httpx
+
+import (
+	"errors"
+	"net/http"
+
+	"github.com/A-m-o-r-F-a-t-i/actovo/internal/config"
+	"github.com/A-m-o-r-F-a-t-i/actovo/internal/recall"
+)
+
+func registerLocalRecallRoutes(mux *http.ServeMux, authority *recall.Router, cfg config.Config) {
+	reply := func(w http.ResponseWriter, status recall.Response, err error) {
+		switch {
+		case errors.Is(err, recall.ErrDisabled):
+			writeJSON(w, map[string]string{"connection": "disabled"})
+		case errors.Is(err, recall.ErrEntryNotFound):
+			writeRuntimeAPIError(w, http.StatusNotFound, err.Error(), "Recall entry unavailable")
+		case errors.Is(err, recall.ErrRevisionConflict), errors.Is(err, recall.ErrRequestConflict):
+			writeRuntimeAPIError(w, http.StatusConflict, err.Error(), "The Recall record changed")
+		case errors.Is(err, recall.ErrInvalidTaskQuery):
+			writeRuntimeAPIError(w, http.StatusBadRequest, err.Error(), "Use a cursor or query filters")
+		case errors.Is(err, recall.ErrTaskDirectoryCursor):
+			writeRuntimeAPIError(w, http.StatusGone, err.Error(), "Refresh the task directory")
+		case errors.Is(err, recall.ErrTaskDirectoryUnavailable):
+			writeRuntimeAPIError(w, http.StatusServiceUnavailable, err.Error(), "Recall task directory unavailable")
+		case errors.Is(err, recall.ErrAuthorityChanged):
+			writeRuntimeAPIError(w, http.StatusConflict, err.Error(), "Recall authority changed")
+		case errors.Is(err, recall.ErrAuthorityFrozen):
+			writeRuntimeAPIError(w, http.StatusConflict, err.Error(), "Recall authority is read-only after transfer")
+		case err != nil:
+			writeRuntimeAPIError(w, http.StatusBadGateway, "RECALL_HOST_UNAVAILABLE", "Recall authority unavailable")
+		default:
+			writeJSON(w, status)
+		}
+	}
+	mux.HandleFunc("GET /v1/recall/tasks", localControl(cfg, func(w http.ResponseWriter, r *http.Request) {
+		input, err := recall.ParseTaskQuery(r.URL.Query())
+		if err != nil {
+			reply(w, recall.Response{}, err)
+			return
+		}
+		status, err := authority.QueryTasks(r.Context(), "", input)
+		reply(w, status, err)
+	}))
+	mux.HandleFunc("POST /v1/recall/task-queries", localControl(cfg, func(w http.ResponseWriter, r *http.Request) {
+		var input recall.TaskQuery
+		if !decodeExecutionBody(w, r, &input) {
+			return
+		}
+		status, err := authority.QueryTasks(r.Context(), "", input)
+		reply(w, status, err)
+	}))
+	mux.HandleFunc("GET /v1/recall/inbox", localControl(cfg, func(w http.ResponseWriter, r *http.Request) {
+		status, err := authority.Inbox(r.Context(), recall.CaptureRequest{Action: "list"}, "")
+		reply(w, status, err)
+	}))
+	mux.HandleFunc("GET /v1/recall/inbox/{id}", localControl(cfg, func(w http.ResponseWriter, r *http.Request) {
+		status, err := authority.Inbox(r.Context(), recall.CaptureRequest{Action: "read", ID: r.PathValue("id")}, "")
+		reply(w, status, err)
+	}))
+	mux.HandleFunc("POST /v1/recall/inbox/{id}", localControl(cfg, func(w http.ResponseWriter, r *http.Request) {
+		var input recall.CaptureRequest
+		if !decodeExecutionBody(w, r, &input) {
+			return
+		}
+		if input.Action != "accept" && input.Action != "discard" {
+			writeRuntimeAPIError(w, http.StatusBadRequest, "RECALL_INVALID_ARGUMENTS", "Choose accept or discard")
+			return
+		}
+		input.ID = r.PathValue("id")
+		status, err := authority.Inbox(r.Context(), input, "")
+		reply(w, status, err)
+	}))
+	mux.HandleFunc("GET /v1/recall/authority", localControl(cfg, func(w http.ResponseWriter, r *http.Request) {
+		status, err := authority.Status(r.Context())
+		reply(w, status, err)
+	}))
+	mux.HandleFunc("GET /v1/recall/search", localControl(cfg, func(w http.ResponseWriter, r *http.Request) {
+		query := r.URL.Query()
+		status, err := authority.Search(r.Context(), recall.SearchRequest{Query: query.Get("query"), Kind: query.Get("kind"), Scope: query.Get("scope"), IncludeSnippet: true})
+		reply(w, status, err)
+	}))
+	mux.HandleFunc("GET /v1/recall/entry", localControl(cfg, func(w http.ResponseWriter, r *http.Request) {
+		status, err := authority.Read(r.Context(), r.URL.Query().Get("path"))
+		reply(w, status, err)
+	}))
+}

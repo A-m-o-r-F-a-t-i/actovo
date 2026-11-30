@@ -1,0 +1,130 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"os/signal"
+	"syscall"
+
+	"github.com/A-m-o-r-F-a-t-i/actovo/internal/buildinfo"
+	"github.com/A-m-o-r-F-a-t-i/actovo/internal/desktopruntime"
+	"github.com/A-m-o-r-F-a-t-i/actovo/internal/selfupdate"
+)
+
+func main() {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	if err := run(ctx, os.Args[1:], os.Stdout, os.Stderr); err != nil {
+		if !controlErrorReported(err) {
+			fmt.Fprintf(os.Stderr, "actovo: %v\n", err)
+		}
+		os.Exit(commandExitCode(err))
+	}
+}
+
+func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
+	if handled, err := selfupdate.HandleInternalCommand(ctx, args); handled {
+		return err
+	}
+	if len(args) == 1 && (args[0] == "--help" || args[0] == "-h") {
+		return runHelpCommand(nil, stdout)
+	}
+	if len(args) > 0 && args[0] == "help" {
+		return runHelpCommand(args[1:], stdout)
+	}
+	if len(args) > 0 && args[0] == "completion" {
+		return runCompletionCommand(args[1:], stdout)
+	}
+	if len(args) > 0 && args[0] == "logs" {
+		return runLogsCommand(ctx, args[1:], stdout, stderr)
+	}
+	if len(args) == 1 && args[0] == "--version" {
+		printVersionLabel(stdout, "ACTOVO")
+		return nil
+	}
+	if len(args) > 0 && args[0] == "version" {
+		switch {
+		case len(args) == 1:
+			printVersion(stdout)
+			return nil
+		case len(args) == 2 && args[1] == "--json":
+			return json.NewEncoder(stdout).Encode(buildinfo.Current())
+		default:
+			return errors.New("用法：actovo version [--json]")
+		}
+	}
+	if len(args) > 0 && args[0] == "update" {
+		switch {
+		case len(args) == 1:
+			return selfupdate.Run(ctx, stdout)
+		case len(args) == 2 && args[1] == "--check":
+			result, err := selfupdate.Check(ctx)
+			if err != nil {
+				return err
+			}
+			return json.NewEncoder(stdout).Encode(result)
+		case len(args) == 2 && args[1] == "--progress-json":
+			// stdout 是稳定的机器事件流；人类可读日志单独走 stderr，桌面端无需解析文案。
+			return selfupdate.RunWithProgress(ctx, stderr, stdout)
+		case len(args) == 7 && args[1] == "--local-archive" && args[3] == "--checksum" && args[5] == "--target-version":
+			// Setup 在 generation 布局建立后只负责分发离线 Release ZIP；真正的
+			// stage/trial/commit/rollback 仍走与在线更新相同的 Go Update Engine。
+			return selfupdate.RunLocalArchive(ctx, args[2], args[4], args[6], stdout)
+		default:
+			return errors.New("用法：actovo update [--check|--progress-json|--local-archive <zip> --checksum <sha256> --target-version <version>]")
+		}
+	}
+	if len(args) > 0 {
+		switch args[0] {
+		case "status", "task", "activity", "workspace", "conversation", "call", "approval", "permission", "insertion", "doctor":
+			return renderControlCommandError(args[1:], stdout, runControlCommand(ctx, args[0], args[1:], stdout, stderr))
+		}
+	}
+	if len(args) > 0 && args[0] == "service" {
+		return runServiceCommand(ctx, args[1:], stdout, stderr)
+	}
+	if len(args) > 0 && args[0] == "tunnel" {
+		return desktopruntime.RunTunnelCommand(ctx, args[1:], stdout, stderr)
+	}
+	if len(args) > 0 && args[0] == "serve" {
+		return runConfiguredServe(ctx, args[1:], stderr)
+	}
+	if len(args) > 0 && args[0] == "recall" {
+		return runRecallCommand(ctx, args[1:], stdout, stderr)
+	}
+	if len(args) > 1 && args[0] == "config" && args[1] == "set-desktop" {
+		return setDesktopConfig(ctx, args[2:], stdout, stderr)
+	}
+	if len(args) > 1 && args[0] == "config" && isFileConfigCommand(args[1]) {
+		return runFileConfigCommand(args[1], args[2:], stdout, stderr)
+	}
+	if len(args) > 0 && args[0] == "config" {
+		return desktopruntime.RunConfigCommand(ctx, args[1:], stdout, stderr)
+	}
+	if len(args) > 0 && args[0] == "external-agent" {
+		return runExternalAgentCommand(args[1:], stdout, stderr)
+	}
+	if len(args) > 0 && args[0] == "skill" {
+		if isControlSkillCommand(args[1:]) {
+			return renderControlCommandError(args[1:], stdout, runControlCommand(ctx, "skill", args[1:], stdout, stderr))
+		}
+		return runSkillCommand(ctx, args[1:], stdout, stderr)
+	}
+	if len(args) > 0 && args[0] == "plugin" {
+		if isControlPluginCommand(args[1:]) {
+			return renderControlCommandError(args[1:], stdout, runControlCommand(ctx, "plugin", args[1:], stdout, stderr))
+		}
+		return runPluginCommand(ctx, args[1:], stdout, stderr)
+	}
+	if len(args) > 0 && args[0] == "install" {
+		return runInstallCommand(ctx, args[1:], stdout, stderr)
+	}
+	if len(args) > 0 && args[0] == "uninstall" {
+		return runUninstallCommand(ctx, args[1:], stdout, stderr)
+	}
+	return runServer(ctx, args, stderr)
+}

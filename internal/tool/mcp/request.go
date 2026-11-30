@@ -1,0 +1,90 @@
+package mcp
+
+import (
+	"github.com/A-m-o-r-F-a-t-i/actovo/internal/activity"
+	mcpclient "github.com/A-m-o-r-F-a-t-i/actovo/internal/mcp/client"
+)
+
+// ManageRequest 是 mcp_manage 进入动态 MCP capability 后的稳定输入契约。
+type ManageRequest struct {
+	OriginCallID     string                `json:"origin_call_id,omitempty"`
+	Lazy             bool                  `json:"lazy,omitempty"`
+	RecoverySkill    string                `json:"recovery_skill,omitempty"`
+	Patch            mcpclient.ConfigPatch `json:"patch,omitempty"`
+	Scope            string                `json:"scope,omitempty"`
+	ExpectedRevision string                `json:"expected_revision,omitempty"`
+	Action           string                `json:"action"`
+	Name             string                `json:"name,omitempty"`
+	Description      string                `json:"description,omitempty"`
+	Transport        string                `json:"transport,omitempty"`
+	URL              string                `json:"url,omitempty"`
+	Command          string                `json:"command,omitempty"`
+	Args             []string              `json:"args,omitempty"`
+	CWD              string                `json:"cwd,omitempty"`
+	HeaderEnv        map[string]string     `json:"header_env,omitempty"`
+	EnvFromEnv       map[string]string     `json:"env_from_env,omitempty"`
+	Key              string                `json:"key,omitempty"`
+	Value            *string               `json:"value,omitempty"`
+	Enabled          *bool                 `json:"enabled,omitempty"`
+	TimeoutMS        *int                  `json:"timeout_ms,omitempty"`
+}
+
+type SearchRequest struct {
+	Refresh          bool   `json:"refresh,omitempty"`
+	Query            string `json:"query"`
+	Server           string `json:"server,omitempty"`
+	Limit            *int   `json:"limit,omitempty"`
+	Cursor           string `json:"cursor,omitempty"`
+	MaxResponseBytes *int   `json:"max_response_bytes,omitempty"`
+}
+
+type ListRequest struct {
+	Server           string `json:"server"`
+	Refresh          bool   `json:"refresh,omitempty"`
+	ForceFull        bool   `json:"force_full,omitempty"`
+	Cursor           string `json:"cursor,omitempty"`
+	MaxResponseBytes *int   `json:"max_response_bytes,omitempty"`
+}
+
+type InspectRequest struct {
+	Names            []string `json:"names,omitempty"`
+	Name             string   `json:"name,omitempty"`
+	IncludeSchema    *bool    `json:"include_schema,omitempty"`
+	ForceFull        bool     `json:"force_full,omitempty"`
+	Cursor           string   `json:"cursor,omitempty"`
+	MaxResponseBytes *int     `json:"max_response_bytes,omitempty"`
+}
+
+// CallRequest.Arguments 是第三方 MCP 工具 schema 决定的动态叶子，必须保持开放对象。
+type CallRequest struct {
+	activity.Binding  `json:"-"`
+	Name              string         `json:"name"`
+	Arguments         map[string]any `json:"arguments"`
+	InteractionIntent string         `json:"interaction_intent,omitempty"`
+}
+
+type ResultContinueRequest struct {
+	CallID string `json:"call_id"`
+	Cursor string `json:"cursor"`
+}
+
+type ResultRawRequest struct {
+	CallID  string `json:"call_id"`
+	Offset  int    `json:"offset,omitempty"`
+	Limit   int    `json:"limit,omitempty"`
+	Restart bool   `json:"restart,omitempty"`
+}
+
+func intValue(value *int, fallback int) int {
+	if value == nil {
+		return fallback
+	}
+	return *value
+}
+
+func boolValue(value *bool, fallback bool) bool {
+	if value == nil {
+		return fallback
+	}
+	return *value
+}
