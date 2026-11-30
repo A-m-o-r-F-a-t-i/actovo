@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/activity"
+	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 func TestExecutionSDKMetadataTwentyCallsAndReconnect(t *testing.T) {

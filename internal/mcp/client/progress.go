@@ -4,8 +4,8 @@ import (
 	"context"
 	"fmt"
 
-	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/activity"
+	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 // Tokens are transport-owned and unique within this client session. A server

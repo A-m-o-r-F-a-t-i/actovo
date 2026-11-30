@@ -388,28 +388,29 @@ class DeploymentTest(unittest.TestCase):
         self.assertEqual('ok', result['status'])
 
     def test_default_workspace_is_public_and_private_state_has_no_workspace(self):
-        self.assertEqual(self.home / 'storage/shared/Documents/AgentDock/Workspaces', self.workspace)
+        self.assertEqual(self.home / 'storage/shared/Documents/ACTOVO/Workspaces', self.workspace)
         self.assertTrue(self.workspace.is_dir())
         self.assertFalse((self.manager.root / 'workspace').exists())
         command = m.core_launch_command(self.manager.config)
-        self.assertIn('ACTOVO_DEFAULT_DIR=/workspace;', command)
-        self.assertIn('ACTOVO_LEGACY_DEFAULT_DIR=/opt/actovo-workbench/workspace;', command)
-        self.assertIn('ACTOVO_ARTIFACT_ROOT=/artifacts;', command)
-        self.assertIn('ACTOVO_SCRATCH_ROOT=/opt/actovo-workbench/workspace-runtime/scratch;', command)
-        self.assertIn('ACTOVO_CACHE_ROOT=/opt/actovo-workbench/workspace-runtime/cache;', command)
-        self.assertNotIn('ACTOVO_DEFAULT_DIR=/opt/actovo-workbench/workspace;', command)
+        self.assertIn('serve --config /opt/actovo-workbench/config.toml', command)
+        m.write_core_settings(self.manager.root, self.manager.config)
+        config = (self.manager.root / 'config.toml').read_text()
+        self.assertIn('workspace_root = "/workspace"', config)
+        self.assertIn('artifact_root = "/artifacts"', config)
+        self.assertIn('scratch_root = "/opt/actovo-workbench/workspace-runtime/scratch"', config)
+        self.assertIn('cache_root = "/opt/actovo-workbench/workspace-runtime/cache"', config)
 
     def test_config_rejects_private_workspace_and_accepts_shared_workspace(self):
         rejected = self.manager.dispatch('configure', 'private_workspace', {
             'node': {'workspace_root': str(self.home / 'private-workspace')},
         })
         self.assertEqual('failed', rejected['status'])
-        artifacts = self.home / 'storage/shared/Documents/AgentDock/Artifacts'
+        artifacts = self.home / 'storage/shared/Documents/ACTOVO/Artifacts'
         overlapping = self.manager.dispatch('configure', 'overlapping_workspace', {
             'node': {'workspace_root': str(artifacts)},
         })
         self.assertEqual('failed', overlapping['status'])
-        custom = self.home / 'storage/shared/Documents/AgentDock/Custom'
+        custom = self.home / 'storage/shared/Documents/ACTOVO/Custom'
         accepted = self.manager.dispatch('configure', 'public_workspace', {
             'node': {'workspace_root': str(custom)},
         })
@@ -419,7 +420,7 @@ class DeploymentTest(unittest.TestCase):
 
     def test_configure_can_repair_an_inaccessible_current_workspace(self):
         self.manager.config['workspace_root'] = str(self.home / 'private-invalid')
-        replacement = self.home / 'storage/shared/Documents/AgentDock/Repaired'
+        replacement = self.home / 'storage/shared/Documents/ACTOVO/Repaired'
         result = self.manager.dispatch('configure', 'repair_workspace_config', {
             'node': {'workspace_root': str(replacement)},
         })
@@ -475,7 +476,7 @@ class DeploymentTest(unittest.TestCase):
         self.assertFalse((self.workspace / 'scratch').exists())
         self.assertFalse((self.workspace / 'cache').exists())
         self.assertFalse((self.workspace / 'artifacts').exists())
-        artifact_target = self.home / 'storage/shared/Documents/AgentDock/Artifacts' / identity
+        artifact_target = self.home / 'storage/shared/Documents/ACTOVO/Artifacts' / identity
         self.assertEqual(b'firmware', (artifact_target / 'firmware.bin').read_bytes())
         self.assertFalse(legacy.exists())
 
@@ -536,7 +537,7 @@ class DeploymentTest(unittest.TestCase):
         self.assertTrue(result['data']['distro_removed'])
         self.assertFalse(self.manager.state.exists())
         self.assertTrue((self.workspace / 'project.txt').is_file())
-        self.assertEqual(self.home / 'storage/shared/Documents/AgentDock/Artifacts', Path(result['data']['artifact_path']))
+        self.assertEqual(self.home / 'storage/shared/Documents/ACTOVO/Artifacts', Path(result['data']['artifact_path']))
         self.assertEqual([], [path.name for path in tasker.iterdir()])
 
     def test_identical_artifact_with_new_id_preserves_distinct_fallback(self):
@@ -578,7 +579,9 @@ class DeploymentTest(unittest.TestCase):
         manager = self.make(); manager.initialize()
         command = m.core_launch_command(manager.config)
         self.assertEqual(9876, manager.backend.config['port'])
-        self.assertIn('ACTOVO_PORT=9876;', command)
+        self.assertIn('serve --config /opt/actovo-workbench/config.toml', command)
+        m.write_core_settings(manager.root, manager.config)
+        self.assertIn('port = 9876', (manager.root / 'config.toml').read_text())
         self.assertNotIn('cat /opt/actovo-workbench/port', command)
         self.assertEqual('8765', (manager.root / 'port').read_text())
 
@@ -593,7 +596,8 @@ class DeploymentTest(unittest.TestCase):
         self.assertEqual('failed', result['status'])
         manager = self.make()
         self.assertEqual(8765, manager.config['port'])
-        self.assertIn('ACTOVO_PORT=8765;', m.core_launch_command(manager.config))
+        m.write_core_settings(manager.root, manager.config)
+        self.assertIn('port = 8765', (manager.root / 'config.toml').read_text())
 
     def test_restore_does_not_replace_unknown_destination(self):
         self.seed(); self.state['fail_versions'].add('1.1.8')

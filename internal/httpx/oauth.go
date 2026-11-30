@@ -15,11 +15,11 @@ import (
 	"strings"
 	"time"
 
+	"github.com/A-m-o-r-F-a-t-i/actovo/internal/auth"
+	"github.com/A-m-o-r-F-a-t-i/actovo/internal/config"
 	gooauth2 "github.com/go-oauth2/oauth2/v4"
 	oautherrors "github.com/go-oauth2/oauth2/v4/errors"
 	oauthserver "github.com/go-oauth2/oauth2/v4/server"
-	"github.com/A-m-o-r-F-a-t-i/actovo/internal/auth"
-	"github.com/A-m-o-r-F-a-t-i/actovo/internal/config"
 )
 
 const (

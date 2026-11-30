@@ -10,10 +10,10 @@ import (
 	"testing"
 	"time"
 
-	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/agentinstructions"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/app"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/config"
+	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 func writeBootstrapInstructions(t *testing.T, dir, text string) string {

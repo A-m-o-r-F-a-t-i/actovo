@@ -23,7 +23,7 @@ const (
 
 var windowsDesktopArchiveFiles = map[string]os.FileMode{
 	"ACTOVO.Workbench.exe": 0o755,
-	"actovo.ico":      0o644,
+	"actovo.ico":           0o644,
 }
 
 // 新 generation 架构在同一 Release ZIP 中附带稳定入口和 Arbiter。
@@ -33,7 +33,7 @@ var windowsGenerationArchiveFiles = map[string]os.FileMode{
 	"actovo-arbiter.exe":                       0o755,
 	"actovo-shim.exe":                          0o755,
 	"actovo-tray-shim.exe":                     0o755,
-	"wsl-helper/manifest.json":                    0o644,
+	"wsl-helper/manifest.json":                 0o644,
 	"wsl-helper/actovo-wsl-helper-linux-amd64": 0o755,
 	"wsl-helper/actovo-wsl-helper-linux-arm64": 0o755,
 }

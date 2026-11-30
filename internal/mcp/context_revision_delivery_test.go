@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/config"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/insertion"
+	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 func TestContextRevisionDeliveryReusesCompletedRevision(t *testing.T) {

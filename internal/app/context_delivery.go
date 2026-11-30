@@ -160,7 +160,11 @@ func sameContextScope(a, b activity.Binding) bool {
 }
 
 func contextReferenceRequested(args map[string]any) bool {
-	return args["force_refresh"] != true && stringArg(args, "cursor") == "" && stringArg(args, "known_context_revision") != ""
+	return !contextExplicitSelection(args) && args["force_refresh"] != true && args["refresh"] != true && stringArg(args, "cursor") == "" && stringArg(args, "known_context_revision") != ""
+}
+
+func contextExplicitSelection(args map[string]any) bool {
+	return stringArg(args, "workspace_id") != "" || stringArg(args, "path") != "" || stringArg(args, "target_kind") != ""
 }
 
 func contextReferenceResult(result Result) bool {
@@ -353,7 +357,7 @@ func (r *Runtime) discardContextSequences(replacement structuredOutputSnapshot) 
 var errIncompleteContextBuild = errors.New("context build is incomplete")
 
 func bareContextRequest(args map[string]any) bool {
-	return args["force_refresh"] != true && stringArg(args, "cursor") == "" && stringArg(args, "known_context_revision") == ""
+	return !contextExplicitSelection(args) && args["force_refresh"] != true && args["refresh"] != true && stringArg(args, "cursor") == "" && stringArg(args, "known_context_revision") == ""
 }
 
 func (r *Runtime) compactSharedContext(ctx context.Context, original Result, workdir string, binding activity.Binding, info snapshot.Info) Result {
@@ -412,7 +416,8 @@ func (r *Runtime) executeContextHandler(ctx context.Context, p *preparedExecutio
 	if !p.modelOutput {
 		return p.spec.Handler(ctx, r, p.args)
 	}
-	if p.spec.Name != "agentdock_context" || r.contextSnapshots == nil || r.contextSnapshots.complete == nil {
+	if !isContextTool(p.spec.Name) || r.contextSnapshots == nil || r.contextSnapshots.complete == nil ||
+		p.spec.Name == "workspace_context" && (contextExplicitSelection(p.args) || stringArg(p.args, "workdir") != "" || p.args["expected_binding_revision"] != nil) {
 		return p.spec.Handler(ctx, r, p.args)
 	}
 	binding := activity.FromContext(ctx)
@@ -421,8 +426,8 @@ func (r *Runtime) executeContextHandler(ctx context.Context, p *preparedExecutio
 		if err != nil {
 			return p.spec.Handler(ctx, r, p.args)
 		}
-		key := binding.SourceOwnerKey + "|" + binding.ConversationID + "|" + cacheStamp
-		if p.args["force_refresh"] == true {
+		key := p.spec.Name + "|" + binding.SourceOwnerKey + "|" + binding.ConversationID + "|" + cacheStamp
+		if p.args["force_refresh"] == true || p.args["refresh"] == true {
 			key += "|" + binding.CallID
 		}
 		value, info, buildErr := r.contextSnapshots.complete.Get(ctx, key, func(buildCtx context.Context) (Result, error) {

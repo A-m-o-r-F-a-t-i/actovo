@@ -4,8 +4,8 @@ import (
 	"reflect"
 	"testing"
 
-	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/config"
+	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 func TestDisplayToggleKeepsSameConnectionAndBusinessTools(t *testing.T) {

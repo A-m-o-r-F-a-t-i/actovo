@@ -27,11 +27,12 @@ class ProbeTests(unittest.TestCase):
                 if method == "notifications/initialized":
                     self.send_response(202); self.end_headers(); return
                 if method == "initialize": result = {"protocolVersion": "2025-11-25"}
-                elif method == "tools/list": result = {"tools": [{"name": "agentdock_context"}]}
+                elif method == "tools/list": result = {"tools": [{"name": "workspace_context"}]}
                 else:
                     result = {"structuredContent": {"runtime": {"version":"fixture"}, "rules":["private rule"],
                         "skills":[],"instruction_files":{},"workspace":{},"context_diagnostics":{"complete":True},
-                        "agentdock_guidance":{"request_id":self.headers[probe.HEADER],"call_id":"call_fixture"}}}
+                        "bootstrap_complete":True,"context_ready":True,
+                        "request_id":self.headers[probe.HEADER],"call_id":"call_fixture"}}
                     if owner.mode == "tool_error": result["isError"] = True
                 encoded = json.dumps({"jsonrpc":"2.0","id":body["id"],"result":result}).encode()
                 self.send_response(200); self.send_header(probe.HEADER,self.headers[probe.HEADER]); self.end_headers(); self.wfile.write(encoded)

@@ -9,9 +9,9 @@ import (
 	"strconv"
 	"strings"
 
+	toolcore "github.com/A-m-o-r-F-a-t-i/actovo/internal/tool/core"
 	jsonschema "github.com/santhosh-tekuri/jsonschema/v6"
 	"github.com/santhosh-tekuri/jsonschema/v6/kind"
-	toolcore "github.com/A-m-o-r-F-a-t-i/actovo/internal/tool/core"
 )
 
 const inputSchemaResource = "urn:agentdock:tool-input-schema"

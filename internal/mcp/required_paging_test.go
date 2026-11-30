@@ -7,8 +7,8 @@ import (
 	"testing"
 	"unicode/utf8"
 
-	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 	toolcontract "github.com/A-m-o-r-F-a-t-i/actovo/internal/tool/contract"
+	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 // Existing transport assertions inspect the complete contract after consuming

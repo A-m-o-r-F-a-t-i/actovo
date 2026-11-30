@@ -4,8 +4,8 @@ import (
 	"context"
 	"testing"
 
-	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/activity"
+	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 func TestExecutionSDKUnknownToolRetainsFailedCall(t *testing.T) {

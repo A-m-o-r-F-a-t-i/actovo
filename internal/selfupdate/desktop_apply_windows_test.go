@@ -51,8 +51,8 @@ func TestWindowsDesktopUpdateInstallRestoreAndCommit(t *testing.T) {
 		t.Fatal(err)
 	}
 	for name, content := range map[string]string{
-		"ACTOVO.Workbench.exe":      "tray-new",
-		"actovo.ico":           "icon-new",
+		"ACTOVO.Workbench.exe":    "tray-new",
+		"actovo.ico":              "icon-new",
 		windowsDesktopVersionFile: "v0.7.5\n",
 	} {
 		if err := os.WriteFile(filepath.Join(stagedRoot, name), []byte(content), 0o755); err != nil {
@@ -93,8 +93,8 @@ func TestApplyWindowsDesktopOnlyWritesVersionMarker(t *testing.T) {
 	corePath := filepath.Join(binDir, "actovo.exe")
 	trayPath := filepath.Join(binDir, "ACTOVO.Workbench.exe")
 	for path, content := range map[string]string{
-		corePath:                               "core",
-		trayPath:                               "tray-old",
+		corePath:                            "core",
+		trayPath:                            "tray-old",
 		filepath.Join(binDir, "actovo.ico"): "icon-old",
 	} {
 		if err := os.WriteFile(path, []byte(content), 0o755); err != nil {
@@ -119,8 +119,8 @@ func TestApplyWindowsDesktopOnlyWritesVersionMarker(t *testing.T) {
 		t.Fatal(err)
 	}
 	for name, content := range map[string]string{
-		"ACTOVO.Workbench.exe":      "tray-new",
-		"actovo.ico":           "icon-new",
+		"ACTOVO.Workbench.exe":    "tray-new",
+		"actovo.ico":              "icon-new",
 		windowsDesktopVersionFile: "v0.7.5\n",
 	} {
 		if err := os.WriteFile(filepath.Join(stagedRoot, name), []byte(content), 0o755); err != nil {
@@ -148,7 +148,7 @@ func TestWindowsScheduledTaskPath(t *testing.T) {
 	for input, expected := range map[string]string{
 		"ACTOVO":  `\ACTOVO`,
 		`\ACTOVO`: `\ACTOVO`,
-		"":           `\ACTOVO`,
+		"":        `\ACTOVO`,
 	} {
 		if got := windowsScheduledTaskPath(input); got != expected {
 			t.Fatalf("windowsScheduledTaskPath(%q) = %q, want %q", input, got, expected)

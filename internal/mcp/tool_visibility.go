@@ -3,8 +3,8 @@ package mcp
 import (
 	"context"
 
-	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
 	toolcapability "github.com/A-m-o-r-F-a-t-i/actovo/internal/tool/capability"
+	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 func (s *Server) filterBuiltinToolDirectory(ctx context.Context, result mcpsdk.Result) mcpsdk.Result {

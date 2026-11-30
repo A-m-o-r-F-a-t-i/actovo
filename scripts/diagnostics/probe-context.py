@@ -207,7 +207,7 @@ class Probe:
             tools = result.get("tools")
             if not isinstance(tools, list):
                 raise ProbeError("tools_list", "invalid_catalog")
-            found = found or any(isinstance(tool, dict) and tool.get("name") == "agentdock_context" for tool in tools)
+            found = found or any(isinstance(tool, dict) and tool.get("name") == "workspace_context" for tool in tools)
             cursor = result.get("nextCursor", "")
             if not isinstance(cursor, str) or len(cursor) > 4096:
                 raise ProbeError("tools_list", "invalid_cursor")
@@ -215,7 +215,7 @@ class Probe:
                 break
         if not found:
             raise ProbeError("tool_resolution", "context_tool_not_found_in_bounded_catalog")
-        params: dict = {"name": "agentdock_context", "arguments": {"workdir": workdir} if workdir else {}}
+        params: dict = {"name": "workspace_context", "arguments": {"path": workdir} if workdir else {}}
         if summary:
             params["_meta"] = {CAPABILITY: {"structured": True, "text": "summary"}}
         structured: dict = {}
@@ -279,7 +279,7 @@ class Probe:
                     arguments = {"cursor": cursor}
                     if workdir:
                         arguments["workdir"] = workdir
-                    params = {"name": "agentdock_context", "arguments": arguments, "_meta": params.get("_meta", {})}
+                    params = {"name": "workspace_context", "arguments": arguments, "_meta": params.get("_meta", {})}
                     continue
             continuation = page.get("continue_read") or page.get("structured_output", {}).get("continue_read", {})
             arguments = continuation.get("arguments", {})

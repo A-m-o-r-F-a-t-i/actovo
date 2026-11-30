@@ -27,7 +27,7 @@ internal static class ExternalAgentAccessTests
             check(!ExternalAgentAccess.TryNormalizeEndpoint(invalid, out _), "reject unsafe or non-MCP endpoint: " + invalid);
         }
 
-        const string promptTemplate = "Connect {0}. {1} Then call agentdock_context once.";
+        const string promptTemplate = "Connect {0}. {1} Then call workspace_context once.";
         const string oauthInstruction = "Use OAuth discovery.";
         var codex = ExternalAgentAccess.BuildConfiguration(
             ExternalAgentClientKind.Codex,
@@ -37,8 +37,8 @@ internal static class ExternalAgentAccessTests
             oauthInstruction);
         check(codex.Contains("codex mcp add actovo --url \"https://agentdock.example.com/mcp\"", StringComparison.Ordinal),
             "Codex MCP add command");
-        check(codex.Contains("codex mcp login agentdock", StringComparison.Ordinal) &&
-              codex.Contains("[mcp_servers.agentdock]", StringComparison.Ordinal) &&
+        check(codex.Contains("codex mcp login actovo", StringComparison.Ordinal) &&
+              codex.Contains("[mcp_servers.actovo]", StringComparison.Ordinal) &&
               codex.Contains("url = \"https://agentdock.example.com/mcp\"", StringComparison.Ordinal) &&
               !codex.Contains("auth = \"oauth\"", StringComparison.Ordinal),
             "Codex OAuth configuration");
@@ -49,7 +49,7 @@ internal static class ExternalAgentAccessTests
             ExternalAgentAuthMode.OAuth,
             promptTemplate,
             oauthInstruction);
-        check(claude.Contains("claude mcp add --scope user --transport http agentdock \"https://agentdock.example.com/mcp\"", StringComparison.Ordinal),
+        check(claude.Contains("claude mcp add --scope user --transport http actovo \"https://agentdock.example.com/mcp\"", StringComparison.Ordinal),
             "Claude Code HTTP MCP command");
         check(claude.Contains("/mcp", StringComparison.Ordinal) && claude.Contains("Authenticate", StringComparison.Ordinal),
             "Claude Code OAuth guidance");
@@ -62,10 +62,10 @@ internal static class ExternalAgentAccessTests
             oauthInstruction);
         using (var document = JsonDocument.Parse(generic))
         {
-            var agentdock = document.RootElement.GetProperty("mcpServers").GetProperty("agentdock");
-            check(agentdock.GetProperty("type").GetString() == "http", "generic MCP transport");
-            check(agentdock.GetProperty("url").GetString() == publicEndpoint, "generic MCP endpoint");
-            check(!agentdock.TryGetProperty("headers", out _), "OAuth generic MCP omits bearer headers");
+            var actovo = document.RootElement.GetProperty("mcpServers").GetProperty("actovo");
+            check(actovo.GetProperty("type").GetString() == "http", "generic MCP transport");
+            check(actovo.GetProperty("url").GetString() == publicEndpoint, "generic MCP endpoint");
+            check(!actovo.TryGetProperty("headers", out _), "OAuth generic MCP omits bearer headers");
         }
 
         var bearerCodex = ExternalAgentAccess.BuildConfiguration(
@@ -85,7 +85,7 @@ internal static class ExternalAgentAccessTests
             "Use the bearer environment variable.");
         using (var document = JsonDocument.Parse(bearerClaude))
         {
-            var authorization = document.RootElement.GetProperty("mcpServers").GetProperty("agentdock")
+            var authorization = document.RootElement.GetProperty("mcpServers").GetProperty("actovo")
                 .GetProperty("headers").GetProperty("Authorization").GetString();
             check(authorization == "Bearer ${ACTOVO_MCP_BEARER}", "Claude Code bearer environment reference");
         }
@@ -106,7 +106,7 @@ internal static class ExternalAgentAccessTests
             ExternalAgentAuthMode.OAuth,
             promptTemplate,
             oauthInstruction);
-        check(prompt == "Connect https://agentdock.example.com/mcp. Use OAuth discovery. Then call agentdock_context once.",
+        check(prompt == "Connect https://agentdock.example.com/mcp. Use OAuth discovery. Then call workspace_context once.",
             "agent setup prompt substitution");
         check(ExternalAgentAccess.ParseAuthMode("oauth") == ExternalAgentAuthMode.OAuth &&
               ExternalAgentAccess.ParseAuthMode("none") == ExternalAgentAuthMode.None &&

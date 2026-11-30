@@ -135,7 +135,7 @@ Assert-ArchiveRejected -Name 'traversal' -ExpectedMessage 'path' -Mutate {
 
 Assert-ArchiveRejected -Name 'duplicate' -ExpectedMessage 'duplicate' -Mutate {
     param($archive)
-    Add-TestEntry -Archive $archive -Name 'AGENTDOCK.EXE' -Content 'duplicate'
+    Add-TestEntry -Archive $archive -Name 'ACTOVO.EXE' -Content 'duplicate'
 }
 
 foreach ($unsafe in @('..\escape.exe', 'share\..\escape.exe', '\rooted.exe', '\\server\share\file.exe', 'C:\drive.exe', 'share\\empty.exe')) {

@@ -8,11 +8,11 @@ import (
 	"maps"
 	"unicode/utf8"
 
-	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/app"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/buildinfo"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/config"
 	toolcontract "github.com/A-m-o-r-F-a-t-i/actovo/internal/tool/contract"
+	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 // Measure the SDK CallToolResult control JSON. Native image and audio bytes

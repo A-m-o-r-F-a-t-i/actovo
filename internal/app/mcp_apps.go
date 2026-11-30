@@ -10,7 +10,7 @@ type UIBinding struct {
 }
 
 var toolUIBindings = map[string]UIBinding{
-	"agentdock_context":        {ResourceURI: protocol.ContextUIResourceURI},
+	"workspace_context":        {ResourceURI: protocol.ContextUIResourceURI},
 	"apply_patch":              {ResourceURI: protocol.FileChangeUIResourceURI},
 	"task_manage":              {ResourceURI: protocol.TaskProgressUIResourceURI},
 	"acp_session":              {ResourceURI: protocol.ACPStatusUIResourceURI},

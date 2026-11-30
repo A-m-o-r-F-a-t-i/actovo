@@ -14,9 +14,9 @@ import (
 	"testing"
 	"time"
 
-	jsonschema "github.com/santhosh-tekuri/jsonschema/v6"
 	acpruntime "github.com/A-m-o-r-F-a-t-i/actovo/internal/acp"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/config"
+	jsonschema "github.com/santhosh-tekuri/jsonschema/v6"
 )
 
 func assertToolResultMatchestestOutputSchema(t *testing.T, name string, result Result) map[string]any {

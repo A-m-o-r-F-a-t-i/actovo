@@ -202,7 +202,7 @@ func writeTunnelEnvironment(path, mode, target, token string) error {
 	values := map[string]string{
 		"ACTOVO_TUNNEL_MODE":   mode,
 		"ACTOVO_TUNNEL_TARGET": target,
-		"TUNNEL_TOKEN":            token,
+		"TUNNEL_TOKEN":         token,
 	}
 	return atomicfile.Write(path, marshalInstallEnv(values), 0o600)
 }

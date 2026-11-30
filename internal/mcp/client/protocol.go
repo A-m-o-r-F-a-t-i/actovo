@@ -11,14 +11,14 @@ import (
 	"sync"
 	"sync/atomic"
 
-	sdkjsonrpc "github.com/modelcontextprotocol/go-sdk/jsonrpc"
-	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/activity"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/buildinfo"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/config"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/envstore"
 	processcontrol "github.com/A-m-o-r-F-a-t-i/actovo/internal/process"
 	toolcore "github.com/A-m-o-r-F-a-t-i/actovo/internal/tool/core"
+	sdkjsonrpc "github.com/modelcontextprotocol/go-sdk/jsonrpc"
+	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 // go-sdk 公开 jsonrpc 包未导出 ErrRejected，只能通过稳定的 wire code 识别。

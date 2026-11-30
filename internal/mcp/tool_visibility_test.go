@@ -4,9 +4,9 @@ import (
 	"path/filepath"
 	"testing"
 
-	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/config"
 	toolcapability "github.com/A-m-o-r-F-a-t-i/actovo/internal/tool/capability"
+	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 func listToolsForHost(t *testing.T, harness *mcpAppTestHarness, host string) map[string]*mcpsdk.Tool {

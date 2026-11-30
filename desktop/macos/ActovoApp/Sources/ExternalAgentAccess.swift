@@ -24,7 +24,7 @@ enum ExternalAgentAccessError: Error, Equatable {
 }
 
 enum ExternalAgentAccess {
-    static let serverName = "agentdock"
+    static let serverName = "actovo"
     static let bearerEnvironmentVariable = "ACTOVO_MCP_BEARER"
 
     static func authMode(oauthEnabled: Bool, authRequired: Bool) -> ExternalAgentAuthMode {

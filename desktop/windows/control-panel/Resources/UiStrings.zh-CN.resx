@@ -958,7 +958,7 @@
   <data name="ExternalAgentEndpointCopied" xml:space="preserve"><value>MCP 地址已复制。</value></data>
   <data name="ExternalAgentConfigurationCopied" xml:space="preserve"><value>Agent 配置已复制。</value></data>
   <data name="ExternalAgentCopyFailed" xml:space="preserve"><value>复制失败：{0}</value></data>
-  <data name="ExternalAgentSetupPromptTemplate" xml:space="preserve"><value>通过 {0} 的 Streamable HTTP MCP 服务连接 ACTOVO Workbench，并将服务注册为 &quot;agentdock&quot;。{1} 连接后先调用一次 agentdock_context；context_diagnostics.complete=true 时复用已返回的上下文。遵守 AgentDock 的工作区、审批和权限边界，不要把访问凭据写入提示词、日志、聊天记录或项目文件。</value></data>
+  <data name="ExternalAgentSetupPromptTemplate" xml:space="preserve"><value>通过 {0} 的 Streamable HTTP MCP 服务连接 ACTOVO Workbench，并将服务注册为 &quot;actovo&quot;。{1} 连接后先调用一次 workspace_context；context_diagnostics.complete=true 时复用已返回的上下文。遵守 ACTOVO 的工作区、审批和权限边界，不要把访问凭据写入提示词、日志、聊天记录或项目文件。</value></data>
   <data name="ExternalAgentAuthPromptOAuth" xml:space="preserve"><value>使用服务端 OAuth 发现流程，并在客户端要求时完成交互式授权。</value></data>
   <data name="ExternalAgentAuthPromptBearer" xml:space="preserve"><value>从密钥存储或 ACTOVO_MCP_BEARER 环境变量读取现有 AgentDock Bearer 凭据，不要把凭据写入提示词或源码。</value></data>
   <data name="ExternalAgentAuthPromptNone" xml:space="preserve"><value>此回环地址不要求认证。</value></data>

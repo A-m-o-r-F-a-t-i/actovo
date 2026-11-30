@@ -759,7 +759,27 @@
 "Ready · the generated configuration matches the current AgentDock authentication and permission controls." = "已就绪 · 生成的配置与当前 AgentDock 认证及权限控制一致。";
 "MCP endpoint copied." = "MCP 地址已复制。";
 "Agent configuration copied." = "Agent 配置已复制。";
-"Connect to ACTOVO Workbench through the Streamable HTTP MCP server at %@. Register it as \"agentdock\". %@ After connecting, call agentdock_context once, then reuse the returned context while context_diagnostics.complete=true. Respect AgentDock workspace, approval, and permission boundaries. Never copy access credentials into prompts, logs, chat history, or project files." = "通过 %@ 的 Streamable HTTP MCP 服务连接 ACTOVO Workbench，并将服务注册为 \"agentdock\"。%@ 连接后先调用一次 agentdock_context；context_diagnostics.complete=true 时复用已返回的上下文。遵守 AgentDock 的工作区、审批和权限边界，不要把访问凭据写入提示词、日志、聊天记录或项目文件。";
+"Connect to ACTOVO Workbench through the Streamable HTTP MCP server at %@. Register it as \"actovo\". %@ After connecting, call workspace_context once, then reuse the returned context while context_diagnostics.complete=true. Respect ACTOVO workspace, approval, and permission boundaries. Never copy access credentials into prompts, logs, chat history, or project files." = "通过 %@ 的 Streamable HTTP MCP 服务连接 ACTOVO Workbench，并将服务注册为 \"actovo\"。%@ 连接后先调用一次 workspace_context；context_diagnostics.complete=true 时复用已返回的上下文。遵守 ACTOVO 的工作区、审批和权限边界，不要把访问凭据写入提示词、日志、聊天记录或项目文件。";
 "Use the server OAuth discovery flow and complete interactive authorization when requested." = "使用服务端 OAuth 发现流程，并在客户端要求时完成交互式授权。";
 "Read the existing AgentDock bearer credential from a secret store or the ACTOVO_MCP_BEARER environment variable; never embed it in prompts or source files." = "从密钥存储或 ACTOVO_MCP_BEARER 环境变量读取现有 AgentDock Bearer 凭据，不要把凭据写入提示词或源码。";
 "No authentication is required for this loopback endpoint." = "此回环地址不要求认证。";
+
+"Connection" = "连接";
+"Core configuration" = "Core 配置";
+"Devices" = "设备";
+"Devices and Recall" = "设备互联与 Recall";
+"Extensions" = "扩展";
+"Loading" = "正在读取";
+"More" = "更多";
+"No remote devices are configured." = "尚未配置远程设备。";
+"Peer monitoring is disabled." = "设备互联已关闭。";
+"Recall is disabled." = "Recall 已关闭。";
+"Reload" = "重新读取";
+"Results" = "搜索结果";
+"Save changes" = "保存修改";
+"Saved. Peer settings are active." = "已保存。设备互联设置已生效。";
+"Search" = "搜索";
+"Selected result" = "选中的结果";
+"TOML configuration" = "TOML 配置";
+"Tasks" = "任务";
+"This task has no linked conversation." = "此任务尚未关联对话。";

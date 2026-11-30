@@ -20,7 +20,7 @@ internal enum ExternalAgentAuthMode
 
 internal static class ExternalAgentAccess
 {
-    internal const string ServerName = "agentdock";
+    internal const string ServerName = "actovo";
     internal const string BearerEnvironmentVariable = "ACTOVO_MCP_BEARER";
 
     internal static bool TryNormalizeEndpoint(string? value, out string normalizedEndpoint)

@@ -5,10 +5,10 @@ import (
 	"fmt"
 	"reflect"
 
-	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/activity"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/app"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/requesttrace"
+	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 func (s *Server) observeDiscovery(next mcpsdk.MethodHandler) mcpsdk.MethodHandler {

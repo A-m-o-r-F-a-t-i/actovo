@@ -14,9 +14,9 @@ import (
 
 func TestExtractWindowsDesktopUpdateArchive(t *testing.T) {
 	archive := makeWindowsDesktopArchive(t, map[string][]byte{
-		"actovo.exe":      []byte("core"),
+		"actovo.exe":           []byte("core"),
 		"ACTOVO.Workbench.exe": []byte("tray-new"),
-		"actovo.ico":      []byte("icon-new"),
+		"actovo.ico":           []byte("icon-new"),
 	})
 
 	root, err := extractDesktopUpdateArchive(context.Background(), archive, t.TempDir(), "0.7.5")
@@ -24,8 +24,8 @@ func TestExtractWindowsDesktopUpdateArchive(t *testing.T) {
 		t.Fatal(err)
 	}
 	for name, expected := range map[string]string{
-		"ACTOVO.Workbench.exe":      "tray-new",
-		"actovo.ico":           "icon-new",
+		"ACTOVO.Workbench.exe":    "tray-new",
+		"actovo.ico":              "icon-new",
 		windowsDesktopVersionFile: "v0.7.5\n",
 	} {
 		data, err := os.ReadFile(filepath.Join(root, name))
@@ -50,12 +50,12 @@ func TestExtractWindowsDesktopUpdateArchiveRequiresWholeDesktopPayload(t *testin
 
 func TestExtractWindowsDesktopUpdateArchiveKeepsGenerationWSLHelper(t *testing.T) {
 	archive := makeWindowsDesktopArchive(t, map[string][]byte{
-		"ACTOVO.Workbench.exe":                          []byte("tray"),
+		"ACTOVO.Workbench.exe":                     []byte("tray"),
 		"actovo.ico":                               []byte("icon"),
 		"actovo-arbiter.exe":                       []byte("arbiter"),
 		"actovo-shim.exe":                          []byte("shim"),
 		"actovo-tray-shim.exe":                     []byte("tray-shim"),
-		"wsl-helper/manifest.json":                    []byte(`{"protocol_version":"1"}`),
+		"wsl-helper/manifest.json":                 []byte(`{"protocol_version":"1"}`),
 		"wsl-helper/actovo-wsl-helper-linux-amd64": []byte("linux-amd64"),
 		"wsl-helper/actovo-wsl-helper-linux-arm64": []byte("linux-arm64"),
 	})
@@ -65,7 +65,7 @@ func TestExtractWindowsDesktopUpdateArchiveKeepsGenerationWSLHelper(t *testing.T
 		t.Fatal(err)
 	}
 	for relative, expected := range map[string]string{
-		"wsl-helper/manifest.json":                    `{"protocol_version":"1"}`,
+		"wsl-helper/manifest.json":                 `{"protocol_version":"1"}`,
 		"wsl-helper/actovo-wsl-helper-linux-amd64": "linux-amd64",
 		"wsl-helper/actovo-wsl-helper-linux-arm64": "linux-arm64",
 	} {

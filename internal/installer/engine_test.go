@@ -462,12 +462,12 @@ func TestWindowsGenerationLayoutAndManifest(t *testing.T) {
 		t.Fatal(err)
 	}
 	for name, body := range map[string]string{
-		"actovo.exe":                             "core",
-		"ACTOVO.Workbench.exe":                        "tray",
-		"actovo-arbiter.exe":                     "arbiter",
-		"actovo-shim.exe":                        "shim",
-		"actovo-tray-shim.exe":                   "tray-shim",
-		"actovo.ico":                             "icon",
+		"actovo.exe":           "core",
+		"ACTOVO.Workbench.exe": "tray",
+		"actovo-arbiter.exe":   "arbiter",
+		"actovo-shim.exe":      "shim",
+		"actovo-tray-shim.exe": "tray-shim",
+		"actovo.ico":           "icon",
 		"share/agentdock/core-skills/manifest.json": "{}",
 		"wsl-helper/manifest.json":                  "{}",
 	} {
@@ -590,9 +590,9 @@ func TestWindowsRestagesOwnedGenerationForSameVersionRepair(t *testing.T) {
 		t.Fatal(err)
 	}
 	for name, body := range map[string]string{
-		"actovo.exe":         "core-v1",
-		"ACTOVO.Workbench.exe":    "tray-v1",
-		"actovo-arbiter.exe": "arbiter-v1",
+		"actovo.exe":           "core-v1",
+		"ACTOVO.Workbench.exe": "tray-v1",
+		"actovo-arbiter.exe":   "arbiter-v1",
 	} {
 		if err := os.WriteFile(filepath.Join(payload, name), []byte(body), 0o644); err != nil {
 			t.Fatal(err)
@@ -671,9 +671,9 @@ func TestWindowsAttachesOwnedGenerationWithoutPayload(t *testing.T) {
 		t.Fatal(err)
 	}
 	for name, body := range map[string]string{
-		"actovo.exe":         "core-v1",
-		"ACTOVO.Workbench.exe":    "tray-v1",
-		"actovo-arbiter.exe": "arbiter-v1",
+		"actovo.exe":           "core-v1",
+		"ACTOVO.Workbench.exe": "tray-v1",
+		"actovo-arbiter.exe":   "arbiter-v1",
 	} {
 		if err := os.WriteFile(filepath.Join(payload, name), []byte(body), 0o644); err != nil {
 			t.Fatal(err)

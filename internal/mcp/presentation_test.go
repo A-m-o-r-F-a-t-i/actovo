@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
-	protocol "github.com/A-m-o-r-F-a-t-i/actovo/protocol"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/config"
+	protocol "github.com/A-m-o-r-F-a-t-i/actovo/protocol"
+	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 func TestTextOnlyHostSimulationNeverFetchesAdvertisedTemplates(t *testing.T) {

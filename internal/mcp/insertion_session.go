@@ -5,9 +5,9 @@ import (
 	"encoding/json"
 	"errors"
 
-	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/app"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/insertion"
+	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 const insertionCapability = "agentdock/response-additions-v1"

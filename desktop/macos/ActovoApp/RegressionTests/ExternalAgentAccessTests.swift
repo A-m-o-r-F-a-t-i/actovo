@@ -4,7 +4,7 @@ import XCTest
 final class ExternalAgentAccessTests: XCTestCase {
     private let endpoint = "https://agentdock.example.com/mcp"
     private let localEndpoint = "http://127.0.0.1:8765/mcp"
-    private let promptTemplate = "Connect %@. %@ Then call agentdock_context once."
+    private let promptTemplate = "Connect %@. %@ Then call workspace_context once."
     private let oauthInstruction = "Use OAuth discovery."
 
     func testEndpointValidationAndNormalization() {
@@ -36,8 +36,8 @@ final class ExternalAgentAccessTests: XCTestCase {
             authenticationInstruction: oauthInstruction
         )
         XCTAssertTrue(text.contains("codex mcp add actovo --url \"\(endpoint)\""))
-        XCTAssertTrue(text.contains("codex mcp login agentdock"))
-        XCTAssertTrue(text.contains("[mcp_servers.agentdock]"))
+        XCTAssertTrue(text.contains("codex mcp login actovo"))
+        XCTAssertTrue(text.contains("[mcp_servers.actovo]"))
         XCTAssertTrue(text.contains("url = \"\(endpoint)\""))
         XCTAssertFalse(text.contains("auth = \"oauth\""))
         XCTAssertFalse(text.localizedCaseInsensitiveContains("Bearer "))
@@ -52,7 +52,7 @@ final class ExternalAgentAccessTests: XCTestCase {
             agentSetupPromptTemplate: promptTemplate,
             authenticationInstruction: oauthInstruction
         )
-        XCTAssertTrue(text.contains("claude mcp add --scope user --transport http agentdock \"\(endpoint)\""))
+        XCTAssertTrue(text.contains("claude mcp add --scope user --transport http actovo \"\(endpoint)\""))
         XCTAssertTrue(text.contains("/mcp"))
         XCTAssertTrue(text.contains("Authenticate"))
         XCTAssertFalse(text.localizedCaseInsensitiveContains("Bearer "))
@@ -118,7 +118,7 @@ final class ExternalAgentAccessTests: XCTestCase {
         )
         XCTAssertEqual(
             text,
-            "Connect \(endpoint). Use OAuth discovery. Then call agentdock_context once."
+            "Connect \(endpoint). Use OAuth discovery. Then call workspace_context once."
         )
     }
 
@@ -160,6 +160,6 @@ final class ExternalAgentAccessTests: XCTestCase {
         let data = try XCTUnwrap(text.data(using: .utf8))
         let root = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
         let servers = try XCTUnwrap(root["mcpServers"] as? [String: Any])
-        return try XCTUnwrap(servers["agentdock"] as? [String: Any])
+        return try XCTUnwrap(servers["actovo"] as? [String: Any])
     }
 }

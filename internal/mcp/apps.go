@@ -6,9 +6,9 @@ import (
 	"net/url"
 	"strings"
 
-	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
 	protocol "github.com/A-m-o-r-F-a-t-i/actovo/protocol"
 	mcpapps "github.com/A-m-o-r-F-a-t-i/actovo/protocol/mcpapps"
+	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 type appResourceDefinition struct {
@@ -30,10 +30,10 @@ func (s *Server) configuredAppResourceDefinitions() []appResourceDefinition {
 	definitions := []appResourceDefinition{
 		{
 			URI:         protocol.ContextUIResourceURI,
-			Name:        "agentdock-context",
-			Title:       "AgentDock context",
-			Description: "Compact read-only AgentDock capability summary with expandable bootstrap context.",
-			HTML:        mcpapps.HTML("agentdock_context", "AgentDock context"),
+			Name:        "actovo-context",
+			Title:       "ACTOVO workspace context",
+			Description: "Workspace binding, rules, and device capabilities.",
+			HTML:        mcpapps.HTML("agentdock_context", "ACTOVO workspace context"),
 		},
 		{
 			URI:         protocol.TaskProgressUIResourceURI,
@@ -64,15 +64,12 @@ func (s *Server) configuredAppResourceDefinitions() []appResourceDefinition {
 			HTML:        mcpapps.HTML("artifact", "Artifact"),
 		},
 	}
+	definitions = append(definitions, appResourceDefinition{
+		URI: protocol.RecallUIResourceURI, Name: "actovo-recall", Title: "ACTOVO Recall",
+		Description: "Recall entries and write receipts.", HTML: mcpapps.HTML("recall", "Recall"),
+	})
 	if s.cfg.NexusEndpoint != "" {
 		definitions = append(definitions,
-			appResourceDefinition{
-				URI:         protocol.RecallUIResourceURI,
-				Name:        "agentdock-recall",
-				Title:       "AgentDock Recall",
-				Description: "Compact NexusDock Recall write results.",
-				HTML:        mcpapps.HTML("recall", "Recall"),
-			},
 			appResourceDefinition{
 				URI:         protocol.WorkflowUIResourceURI,
 				Name:        "agentdock-workflow",

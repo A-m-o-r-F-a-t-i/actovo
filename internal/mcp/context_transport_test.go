@@ -10,13 +10,13 @@ import (
 	"testing"
 	"unicode/utf8"
 
-	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/app"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/config"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/insertion"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/requesttrace"
 	toolcontract "github.com/A-m-o-r-F-a-t-i/actovo/internal/tool/contract"
 	toolcore "github.com/A-m-o-r-F-a-t-i/actovo/internal/tool/core"
+	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 func assertContextMeasurements(t *testing.T, result *sdk.CallToolResult) {

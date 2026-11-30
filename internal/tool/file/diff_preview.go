@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"strings"
 
-	anchoreddiff "github.com/rogpeppe/go-internal/diff"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/textutil"
+	anchoreddiff "github.com/rogpeppe/go-internal/diff"
 )
 
 const maxDiffOutputBytes = 64 << 20

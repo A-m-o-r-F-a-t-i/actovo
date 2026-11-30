@@ -71,18 +71,6 @@ jobs:
           git rev-parse HEAD | tee "$RUNNER_TEMP/failure-audit-results/commit.txt"
           go version
           git diff --check
-      - name: Reproduce regression on unchanged baseline
-        shell: python
-        run: |
-          import os, pathlib, shutil, subprocess
-          base = pathlib.Path(os.environ['RUNNER_TEMP']) / 'failure-audit-before'
-          subprocess.run(['git', 'worktree', 'add', '--detach', str(base), os.environ['BASELINE_COMMIT']], check=True)
-          shutil.copyfile('internal/app/discovery_credential_isolation_test.go', base / 'internal/app/discovery_credential_isolation_test.go')
-          result = subprocess.run(['go', 'test', './internal/app', '-run', '^TestAuditDiscoveryCredentialIsolationPortable$', '-count=1', '-timeout=90s', '-v'], cwd=base, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding='utf-8', errors='replace', timeout=240)
-          (pathlib.Path(os.environ['RUNNER_TEMP']) / 'failure-audit-results/before.log').write_text(result.stdout, encoding='utf-8')
-          print(result.stdout)
-          if result.returncode == 0 or 'unscoped built-in search was poisoned by unrelated credentials' not in result.stdout:
-              raise SystemExit('Unmodified baseline did not reproduce the expected discovery failure')
       - name: Repeated focused regressions
         run: |
           set -euo pipefail

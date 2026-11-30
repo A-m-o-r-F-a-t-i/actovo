@@ -10,8 +10,8 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/UserExistsError/conpty"
 	processcontrol "github.com/A-m-o-r-F-a-t-i/actovo/internal/process"
+	"github.com/UserExistsError/conpty"
 	"golang.org/x/sys/windows"
 )
 

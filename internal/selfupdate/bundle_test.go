@@ -14,7 +14,7 @@ func TestExtractCoreSkillBundleFromWindowsArchive(t *testing.T) {
 	var archive bytes.Buffer
 	writer := zip.NewWriter(&archive)
 	for name, content := range map[string]string{
-		"actovo.exe":                                      "binary",
+		"actovo.exe":                                         "binary",
 		coreSkillBundlePrefix + "manifest.json":              `{"skills":[]}`,
 		coreSkillBundlePrefix + "packages/example-skill.zip": "package",
 	} {

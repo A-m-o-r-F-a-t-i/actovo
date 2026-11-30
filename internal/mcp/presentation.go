@@ -10,12 +10,12 @@ import (
 	"strings"
 	"time"
 
-	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
 	protocol "github.com/A-m-o-r-F-a-t-i/actovo/protocol"
+	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 const legacyTemplateLifetime = 30 * time.Minute
-const disabledTemplateHTML = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'none'; connect-src 'none'; img-src 'none'; style-src 'none'; form-action 'none'; base-uri 'none'"><title>AgentDock</title></head><body><p>AgentDock 已关闭内嵌界面。本次结果请查看工具文本。</p></body></html>`
+const disabledTemplateHTML = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'none'; connect-src 'none'; img-src 'none'; style-src 'none'; form-action 'none'; base-uri 'none'"><title>ACTOVO</title></head><body><p>ACTOVO 已关闭内嵌界面。本次结果请查看工具文本。</p></body></html>`
 
 type presentationState struct {
 	Mode           string

@@ -3,8 +3,8 @@ package client
 import (
 	"context"
 
-	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/activity"
+	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 // conversationMetadata forwards only the immutable, validated ingress scope.

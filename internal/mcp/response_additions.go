@@ -5,9 +5,9 @@ import (
 	"encoding/json"
 	"maps"
 
-	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/app"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/requesttrace"
+	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 // finishResponse is the one adapter boundary for SDK and direct Bridge calls.
