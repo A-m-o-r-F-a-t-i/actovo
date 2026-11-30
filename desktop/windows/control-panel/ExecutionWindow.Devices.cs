@@ -316,7 +316,8 @@ public partial class ExecutionWindow
             token.ThrowIfCancellationRequested();
             var draft = result.GetProperty("capture").GetProperty("draft");
             RecallCaptureText.Text = Field(draft, "path") + "\n\n" + Field(draft, "content");
-            RecallAccept.IsEnabled = RecallDiscard.IsEnabled = true;
+            var readOnly = result.TryGetProperty("frozen", out var frozen) && frozen.ValueKind == JsonValueKind.True;
+            RecallAccept.IsEnabled = RecallDiscard.IsEnabled = !readOnly;
         });
     }
 

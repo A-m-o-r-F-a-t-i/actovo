@@ -34,13 +34,14 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
     private let authority = WorkbenchUI.label("", font: .systemFont(ofSize: 13), color: WorkbenchPalette.secondaryText, lines: 2)
     private let detail = NSTextView()
     private let composer = WorkbenchUI.stack(.horizontal, spacing: 8)
+    private let review = WorkbenchUI.stack(.horizontal, spacing: 8)
     private let composerText = NSTextField()
     private let composerReceipt = WorkbenchUI.label("", font: .systemFont(ofSize: 13), color: WorkbenchPalette.secondaryText, lines: 1)
     private lazy var composerSend = WorkbenchUI.button(L10n.text("Send supplement"), target: self, action: #selector(sendInsertion))
     private var insertionTarget: InsertionTarget?
     private var drafts: [InsertionTarget: Draft] = [:]
     private var loadingDevices = false
-    private let tabs = NSSegmentedControl(labels: [L10n.text("Tasks"), L10n.text("Connection"), "Recall", L10n.text("Recall tasks")], trackingMode: .selectOne, target: nil, action: nil)
+    private let tabs = NSSegmentedControl(labels: [L10n.text("Tasks"), L10n.text("Connection"), "Recall", L10n.text("Recall tasks"), L10n.text("Capture Inbox")], trackingMode: .selectOne, target: nil, action: nil)
     private lazy var search = WorkbenchUI.button(L10n.text("Search"), target: self, action: #selector(searchCurrent))
     private lazy var more = WorkbenchUI.button(L10n.text("More"), target: self, action: #selector(loadMore))
     private lazy var resultsScroll = scroll(for: results)
@@ -118,6 +119,10 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
         stack.addArrangedSubview(composerReceipt)
         composer.isHidden = true
         composerReceipt.isHidden = true
+        review.addArrangedSubview(WorkbenchUI.button(L10n.text("Accept capture"), target: self, action: #selector(acceptCapture)))
+        review.addArrangedSubview(WorkbenchUI.button(L10n.text("Discard capture"), target: self, action: #selector(discardCapture)))
+        review.isHidden = true
+        stack.addArrangedSubview(review)
         body.addSubview(stack)
         stack.pinEdges(to: body, insets: NSEdgeInsets(top: 22, left: 28, bottom: 20, right: 28))
         for arranged in [header as NSView, status, authority, resultsScroll, detailScroll, composer] {
@@ -218,7 +223,13 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
         if table === devices {
             if !loadingDevices { tabChanged() }
         } else if let row = selected(results, in: rows) {
-            if tabs.selectedSegment == 2 { openRecall(row) } else { openTask(row) }
+            switch tabs.selectedSegment {
+            case 2: openRecall(row)
+            case 4: openCapture(row)
+            default: openTask(row)
+            }
+        } else {
+            review.isHidden = true
         }
     }
 
@@ -233,6 +244,7 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
         switch tabs.selectedSegment {
         case 1: loadConnection()
         case 2: loadAuthority()
+        case 4: loadInbox()
         default: loadTasks(append: false)
         }
     }
@@ -242,6 +254,7 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
         snapshot = ""
         nextCursor = ""
         showComposer(for: nil)
+        review.isHidden = true
         coverage.stringValue = ""
         coverage.toolTip = nil
         results.reloadData()
@@ -249,10 +262,11 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
 
     private func updateControls() {
         let connection = tabs.selectedSegment == 1
-        authority.isHidden = tabs.selectedSegment != 2
+        let inbox = tabs.selectedSegment == 4
+        authority.isHidden = tabs.selectedSegment != 2 && !inbox
         coverage.isHidden = tabs.selectedSegment != 0 && tabs.selectedSegment != 3
-        query.isHidden = connection
-        search.isHidden = connection
+        query.isHidden = connection || inbox
+        search.isHidden = connection || inbox
         resultsScroll.isHidden = connection
         more.isHidden = coverage.isHidden || nextCursor.isEmpty
     }
@@ -444,6 +458,60 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
             let value = try await client.get(route("/v1/recall/entry", [URLQueryItem(name: "path", value: row.id)]))
             try Task.checkCancellation()
             detail.string = value["entry"].text("content")
+        }
+    }
+
+    private func loadInbox() {
+        run { [weak self] in
+            guard let self else { return }
+            let value = try await client.get("/v1/recall/inbox")
+            try Task.checkCancellation()
+            presentInbox(value)
+        }
+    }
+
+    private func presentInbox(_ value: WorkbenchJSON) {
+        review.isHidden = true
+        results.deselectAll(nil)
+        detail.string = ""
+        authority.stringValue = value.text("connection") == "disabled" ? L10n.text("Recall is disabled.") :
+            value["frozen"].boolValue == true ? L10n.text("Read-only archive") : ""
+        rows = (value["inbox"].arrayValue ?? []).map {
+            Row(id: $0.text("id"), title: $0["draft"].text("title", fallback: $0["draft"].text("path")), detail: "")
+        }
+        results.reloadData()
+    }
+
+    private func openCapture(_ row: Row) {
+        review.isHidden = true
+        detail.string = ""
+        run { [weak self] in
+            guard let self else { return }
+            let value = try await client.get("/v1/recall/inbox/" + segment(row.id))
+            try Task.checkCancellation()
+            let draft = value["capture"]["draft"]
+            detail.string = draft.text("path") + "\n\n" + draft.text("content")
+            review.isHidden = value["frozen"].boolValue == true
+        }
+    }
+
+    @objc private func acceptCapture() { resolveCapture("accept") }
+    @objc private func discardCapture() { resolveCapture("discard") }
+
+    private func resolveCapture(_ action: String) {
+        guard !review.isHidden, let row = selected(results, in: rows) else { return }
+        review.isHidden = true
+        run { [weak self] in
+            guard let self else { return }
+            do {
+                _ = try await client.post("/v1/recall/inbox/" + segment(row.id), body: .object(["action": .string(action)]))
+                let value = try await client.get("/v1/recall/inbox")
+                try Task.checkCancellation()
+                presentInbox(value)
+            } catch {
+                if !Task.isCancelled && selected(results, in: rows)?.id == row.id { review.isHidden = false }
+                throw error
+            }
         }
     }
 

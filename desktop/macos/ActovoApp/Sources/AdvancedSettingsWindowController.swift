@@ -369,7 +369,6 @@ final class AdvancedSettingsWindowController: NSWindowController, NSTextFieldDel
     }
 
     func controlTextDidChange(_ obj: Notification) {
-        }
         refreshApplyState()
     }
 

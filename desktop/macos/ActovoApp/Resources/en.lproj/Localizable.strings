@@ -775,6 +775,9 @@
 "Peer monitoring is disabled." = "Peer monitoring is disabled.";
 "Recall is disabled." = "Recall is disabled.";
 "Read-only archive" = "Read-only archive";
+"Capture Inbox" = "Capture Inbox";
+"Accept capture" = "Accept";
+"Discard capture" = "Discard";
 "Reload" = "Reload";
 "Results" = "Results";
 "Save changes" = "Save changes";

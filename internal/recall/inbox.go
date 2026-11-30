@@ -55,7 +55,8 @@ func (r *Router) Inbox(ctx context.Context, input CaptureRequest, requestID stri
 	if err != nil {
 		return Response{}, err
 	}
-	result.StoreRevision, err = r.store.Revision(ctx)
+	status, err := r.Status(ctx)
+	result.StoreRevision, result.Frozen = status.StoreRevision, status.Frozen
 	return result, err
 }
 

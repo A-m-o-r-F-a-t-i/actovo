@@ -775,6 +775,9 @@
 "Peer monitoring is disabled." = "设备互联已关闭。";
 "Recall is disabled." = "Recall 已关闭。";
 "Read-only archive" = "只读归档";
+"Capture Inbox" = "待审收件箱";
+"Accept capture" = "接受";
+"Discard capture" = "丢弃";
 "Reload" = "重新读取";
 "Results" = "搜索结果";
 "Save changes" = "保存修改";
