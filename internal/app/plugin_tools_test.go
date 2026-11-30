@@ -1,0 +1,571 @@
+package app
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	goruntime "runtime"
+	"strings"
+	"testing"
+
+	"github.com/A-m-o-r-F-a-t-i/actovo/internal/config"
+	pluginruntime "github.com/A-m-o-r-F-a-t-i/actovo/internal/plugin"
+	toolplugin "github.com/A-m-o-r-F-a-t-i/actovo/internal/tool/plugin"
+)
+
+const (
+	testPluginSchema = "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json"
+	testMCPSchema    = "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json"
+)
+
+func writeAppPluginForTest(t *testing.T, root, version string) string {
+	t.Helper()
+	source := filepath.Join(root, "demo-plugin")
+	if err := os.MkdirAll(filepath.Join(source, "skills", "plugin-skill", "references"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	writeAppPluginJSON(t, filepath.Join(source, "plugin.json"), map[string]any{
+		"$schema":     testPluginSchema,
+		"name":        "demo.plugin",
+		"version":     version,
+		"description": "Plugin integration test.",
+	})
+	skill := "---\nname: plugin-skill\ndescription: Plugin Skill integration test.\n---\n\n# Plugin Skill\n"
+	if err := os.WriteFile(filepath.Join(source, "skills", "plugin-skill", "SKILL.md"), []byte(skill), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(source, "skills", "plugin-skill", "references", "guide.md"), []byte("plugin-resource-marker\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	writeAppPluginJSON(t, filepath.Join(source, "mcp.json"), map[string]any{
+		"$schema": testMCPSchema,
+		"mcpServers": map[string]any{
+			"remote": map[string]any{
+				"type":    "streamable-http",
+				"url":     "https://example.com/mcp",
+				"headers": map[string]string{"X-Tenant": "public"},
+			},
+		},
+	})
+	return source
+}
+
+func writeAppPluginJSON(t *testing.T, path string, value any) {
+	t.Helper()
+	data, err := json.MarshalIndent(value, "", "  ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	data = append(data, '\n')
+	if err := os.WriteFile(path, data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func newPluginTestRuntime(t *testing.T) (*Runtime, string) {
+	t.Helper()
+	root := t.TempDir()
+	cfg := config.Config{
+		AgentDockDefaultDir: root,
+		AgentDockHome:       filepath.Join(t.TempDir(), ".actovo"),
+	}
+	if err := cfg.Normalize(); err != nil {
+		t.Fatal(err)
+	}
+	runtime, err := newUnrestrictedTestRuntime(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = runtime.Close() })
+	return runtime, root
+}
+
+func reviewAppPluginForTest(t *testing.T, rt *Runtime, source string) pluginruntime.Review {
+	t.Helper()
+	validated, err := rt.Call(t.Context(), "plugin_manage", map[string]any{
+		"action": "validate", "source": source,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	review, ok := validated["review"].(pluginruntime.Review)
+	if !ok || !review.Valid || review.ReviewToken == "" {
+		t.Fatalf("validate = %#v", validated)
+	}
+	return review
+}
+
+func TestPluginComponentsEnterExistingRuntimeAndSkillExecUsesPluginData(t *testing.T) {
+	rt, root := newPluginTestRuntime(t)
+	source := writeAppPluginForTest(t, root, "1.0.0")
+
+	validated, err := rt.Call(context.Background(), "plugin_manage", map[string]any{
+		"action": "validate", "source": source,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	review, ok := validated["review"].(pluginruntime.Review)
+	if !ok || !review.Valid || review.Name != "demo.plugin" {
+		t.Fatalf("validate = %#v", validated)
+	}
+
+	installed, err := rt.Call(context.Background(), "plugin_manage", map[string]any{
+		"action": "install", "source": source, "review_token": review.ReviewToken,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if definition, ok := installed["plugin"].(pluginruntime.Definition); !ok || definition.Name != "demo.plugin" || definition.Version != "1.0.0" {
+		t.Fatalf("install = %#v", installed)
+	}
+
+	contextResult, err := rt.AgentDockContext(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	skill := findContextMap(t, contextResult["skills"], func(item map[string]any) bool {
+		return item["name"] == "plugin-skill" && item["source_type"] == "plugin"
+	})
+	if skill["plugin_name"] != "demo.plugin" {
+		t.Fatalf("Plugin Skill provenance = %#v", skill)
+	}
+	skillRef, _ := skill["skill_ref"].(string)
+	if skillRef != "skill://plugin/demo.plugin/plugin-skill" {
+		t.Fatalf("skill_ref = %q", skillRef)
+	}
+
+	runtimeSkills, err := rt.RuntimeSkills()
+	if err != nil {
+		t.Fatal(err)
+	}
+	runtimeSkill := findContextMap(t, runtimeSkills["skills"], func(item map[string]any) bool {
+		return item["skill_ref"] == skillRef
+	})
+	if runtimeSkill["source_type"] != "plugin" || runtimeSkill["plugin_name"] != "demo.plugin" {
+		t.Fatalf("Runtime Plugin Skill provenance = %#v", runtimeSkill)
+	}
+	runtimeDetail, err := rt.RuntimeSkill(skillRef)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if runtimeDetail["skill_ref"] != skillRef || runtimeDetail["plugin_name"] != "demo.plugin" {
+		t.Fatalf("Runtime Plugin Skill detail = %#v", runtimeDetail)
+	}
+	runtimeFiles, err := rt.RuntimeSkillFiles(skillRef)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if runtimeFiles["skill_ref"] != skillRef {
+		t.Fatalf("Runtime Plugin Skill files = %#v", runtimeFiles)
+	}
+	runtimeFile, err := rt.RuntimeSkillFile(skillRef, "references/guide.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if runtimeFile["skill_ref"] != skillRef || !strings.Contains(fmt.Sprint(runtimeFile["file"]), "plugin-resource-marker") {
+		t.Fatalf("Runtime Plugin Skill file = %#v", runtimeFile)
+	}
+
+	resource, err := rt.Call(context.Background(), "read_file", map[string]any{
+		"path": skillRef + "/references/guide.md",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(fmt.Sprint(resource["content"]), "plugin-resource-marker") {
+		t.Fatalf("Plugin Skill resource = %#v", resource)
+	}
+
+	command := "printf runtime > generated-by-skill.txt && test -n \"$PLUGIN_DATA_DIR\" && test -z \"$SKILL_DATA_DIR\" && printf %s \"$PLUGIN_DATA_DIR\""
+	if goruntime.GOOS == "windows" {
+		command = "Set-Content -LiteralPath 'generated-by-skill.txt' -Value 'runtime' -NoNewline; if (-not $env:PLUGIN_DATA_DIR -or $env:SKILL_DATA_DIR) { exit 1 }; [Console]::Write($env:PLUGIN_DATA_DIR)"
+	}
+	executed, err := rt.Call(context.Background(), "exec_command", map[string]any{
+		"cmd": command, "skill_ref": skillRef, "execution_mode": "sync",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantData, err := config.PluginDataDir(rt.cfg, "demo.plugin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if executed["stdout"] != wantData {
+		t.Fatalf("PLUGIN_DATA_DIR = %#v, want %q", executed["stdout"], wantData)
+	}
+	if _, err := os.Stat(wantData); err != nil {
+		t.Fatalf("Plugin data dir not created: %v", err)
+	}
+	resolvedAfterCommand, releaseRead, err := rt.skills.Acquire(t.Context(), skillRef)
+	if err != nil {
+		t.Fatalf("command writes invalidated the immutable Plugin generation: %v", err)
+	}
+	defer releaseRead()
+	if _, err := os.Stat(filepath.Join(resolvedAfterCommand.Root, "generated-by-skill.txt")); !os.IsNotExist(err) {
+		t.Fatalf("command wrote into the Plugin Skill resource directory: %v", err)
+	}
+
+	_, err = rt.Call(context.Background(), "exec_command", map[string]any{
+		"cmd": commandNoopForTest(), "skill_ref": skillRef,
+		"env": map[string]any{"PLUGIN_DATA_DIR": "override"},
+	})
+	assertToolErrorCode(t, err, "INVALID_ENV_NAME")
+
+	mcp := findContextMap(t, contextResult["dynamic_mcp"], func(item map[string]any) bool {
+		return item["source_type"] == "plugin"
+	})
+	if mcp["plugin_name"] != "demo.plugin" || mcp["name"] != pluginruntime.RuntimeMCPName("demo.plugin", "remote") {
+		t.Fatalf("Plugin MCP provenance = %#v", mcp)
+	}
+}
+
+func TestPluginRecoverySkillRequiresOriginBeforeCommandStarts(t *testing.T) {
+	rt, root := newPluginTestRuntime(t)
+	source := writeAppPluginForTest(t, root, "1.0.0")
+	document := "---\nname: plugin-skill\ndescription: Plugin recovery integration test.\nmetadata:\n  mcp-recovery-server: recovery-test\n---\n\n# Recover the selected MCP server.\n"
+	if err := os.WriteFile(filepath.Join(source, "skills", "plugin-skill", "SKILL.md"), []byte(document), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := rt.Call(t.Context(), "plugin_manage", map[string]any{
+		"action": "install", "source": source, "review_token": reviewAppPluginForTest(t, rt, source).ReviewToken,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	const skillRef = "skill://plugin/demo.plugin/plugin-skill"
+	resolved, release, err := rt.skills.Acquire(t.Context(), skillRef)
+	if err != nil {
+		t.Fatal(err)
+	}
+	release()
+	if resolved.RecoveryMCPServer != "recovery-test" || resolved.PluginGeneration == "" || resolved.PluginPackageDigest == "" {
+		t.Fatalf("Plugin lease lost its recovery declaration or generation identity: %+v", resolved)
+	}
+	runtimeRoot := filepath.Join(rt.cfg.AgentDockHome, "plugins", ".runtime", "demo.plugin")
+	beforeEntries, err := os.ReadDir(runtimeRoot)
+	if err != nil && !os.IsNotExist(err) {
+		t.Fatal(err)
+	}
+	wantRuntimeName := "generation-" + resolved.PluginGeneration
+	if len(beforeEntries) > 1 || len(beforeEntries) == 1 && beforeEntries[0].Name() != wantRuntimeName {
+		t.Fatalf("Plugin Skill runtime cache was not generation-stable: %v", beforeEntries)
+	}
+	command := "printf started > recovery-started.txt"
+	if goruntime.GOOS == "windows" {
+		command = "Set-Content -LiteralPath 'recovery-started.txt' -Value 'started' -NoNewline"
+	}
+	result, err := rt.Call(t.Context(), "exec_command", map[string]any{
+		"cmd": command, "skill_ref": skillRef, "workdir": root, "execution_mode": "sync",
+	})
+	assertToolErrorCode(t, err, "MCP_RECOVERY_ORIGIN_REQUIRED")
+	if result["session_id"] != nil {
+		t.Fatalf("unauthorized recovery returned a command session: %#v", result)
+	}
+	if _, err := os.Stat(filepath.Join(root, "recovery-started.txt")); !os.IsNotExist(err) {
+		t.Fatalf("recovery command ran without its origin: %v", err)
+	}
+	afterEntries, err := os.ReadDir(runtimeRoot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(afterEntries) != 1 || afterEntries[0].Name() != wantRuntimeName {
+		t.Fatalf("rejected recovery left a non-stable or extra command runtime directory: before=%v after=%v", beforeEntries, afterEntries)
+	}
+}
+
+func TestPluginLifecycleKeepsStandaloneMCPAndOwnsMCPEnvironment(t *testing.T) {
+	rt, root := newPluginTestRuntime(t)
+	source := writeAppPluginForTest(t, root, "1.0.0")
+
+	if _, err := rt.Call(context.Background(), "mcp_manage", map[string]any{
+		"action": "add", "name": "standalone", "description": "Standalone MCP",
+		"transport": "streamable_http", "url": "http://127.0.0.1:1/mcp",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := rt.Call(context.Background(), "plugin_manage", map[string]any{
+		"action": "install", "source": source, "review_token": reviewAppPluginForTest(t, rt, source).ReviewToken,
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	runtimeName := pluginruntime.RuntimeMCPName("demo.plugin", "remote")
+	listed, err := rt.Call(context.Background(), "mcp_manage", map[string]any{"action": "list"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	findContextMap(t, listed["servers"], func(item map[string]any) bool {
+		return item["name"] == "standalone" && item["source_type"] == "standalone"
+	})
+	pluginServer := findContextMap(t, listed["servers"], func(item map[string]any) bool {
+		return item["name"] == runtimeName
+	})
+	if pluginServer["plugin_name"] != "demo.plugin" || pluginServer["source_type"] != "plugin" {
+		t.Fatalf("Plugin MCP summary = %#v", pluginServer)
+	}
+
+	if _, err := rt.Call(context.Background(), "mcp_manage", map[string]any{
+		"action": "disable", "name": runtimeName,
+	}); err == nil {
+		t.Fatal("mcp_manage disabled a Plugin-owned MCP")
+	} else {
+		assertToolErrorCode(t, err, "MCP_SERVER_MANAGED_BY_PLUGIN")
+	}
+
+	const secret = "runtime-secret-must-not-be-returned"
+	setResult, err := rt.Call(context.Background(), "mcp_manage", map[string]any{
+		"action": "env_set", "name": runtimeName, "key": "DEMO_TOKEN", "value": secret,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(fmt.Sprint(setResult), secret) {
+		t.Fatalf("Plugin MCP env_set returned secret: %#v", setResult)
+	}
+	envPath := filepath.Join(rt.cfg.AgentDockHome, "env", "mcp", runtimeName+".env")
+	if _, err := os.Stat(envPath); err != nil {
+		t.Fatalf("Plugin MCP env file missing: %v", err)
+	}
+	if _, err := rt.Call(context.Background(), "mcp_manage", map[string]any{
+		"action": "env_set", "name": runtimeName, "key": "PLUGIN_DATA_DIR", "value": "override",
+	}); err == nil {
+		t.Fatal("Plugin MCP reserved runtime env was configurable")
+	} else {
+		assertToolErrorCode(t, err, "VALIDATION_ERROR")
+	}
+
+	if _, err := rt.Call(context.Background(), "plugin_manage", map[string]any{
+		"action": "disable", "name": "demo.plugin",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	contextResult, err := rt.AgentDockContext(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if contextHasMap(contextResult["skills"], func(item map[string]any) bool { return item["source_type"] == "plugin" }) {
+		t.Fatalf("disabled Plugin Skill remained in context: %#v", contextResult["skills"])
+	}
+	if contextHasMap(contextResult["dynamic_mcp"], func(item map[string]any) bool { return item["source_type"] == "plugin" }) {
+		t.Fatalf("disabled Plugin MCP remained in context: %#v", contextResult["dynamic_mcp"])
+	}
+	if !contextHasMap(contextResult["dynamic_mcp"], func(item map[string]any) bool { return item["name"] == "standalone" }) {
+		t.Fatalf("disabling Plugin removed standalone MCP: %#v", contextResult["dynamic_mcp"])
+	}
+
+	if _, err := rt.Call(context.Background(), "plugin_manage", map[string]any{
+		"action": "remove", "name": "demo.plugin",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(envPath); err != nil {
+		t.Fatalf("keep removed Plugin MCP env: %v", err)
+	}
+
+	if _, err := rt.Call(context.Background(), "plugin_manage", map[string]any{
+		"action": "install", "source": source, "review_token": reviewAppPluginForTest(t, rt, source).ReviewToken,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := rt.Call(context.Background(), "mcp_manage", map[string]any{
+		"action": "env_set", "name": runtimeName, "key": "DEMO_TOKEN", "value": secret,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	dataDir, err := config.PluginDataDir(rt.cfg, "demo.plugin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(dataDir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	marker := filepath.Join(dataDir, "user-data.txt")
+	if err := os.WriteFile(marker, []byte("keep me"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := rt.Call(t.Context(), "plugin_manage", map[string]any{"action": "remove", "name": "demo.plugin", "data_policy": "purge"}); err == nil {
+		t.Fatal("unimplemented purge was silently accepted")
+	}
+	if _, err := rt.Call(t.Context(), "plugin_manage", map[string]any{"action": "remove", "name": "demo.plugin"}); err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{envPath, marker} {
+		if _, err := os.Stat(path); err != nil {
+			t.Fatalf("default remove lost user data %s: %v", path, err)
+		}
+	}
+	finalContext, err := rt.AgentDockContext(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !contextHasMap(finalContext["dynamic_mcp"], func(item map[string]any) bool { return item["name"] == "standalone" }) {
+		t.Fatalf("Plugin remove affected standalone MCP: %#v", finalContext["dynamic_mcp"])
+	}
+}
+
+func findContextMap(t *testing.T, value any, match func(map[string]any) bool) map[string]any {
+	t.Helper()
+	data, err := json.Marshal(value)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var items []map[string]any
+	if err := json.Unmarshal(data, &items); err != nil {
+		t.Fatalf("normalize context list: %v; value=%#v", err, value)
+	}
+	for _, item := range items {
+		if match(item) {
+			return item
+		}
+	}
+	t.Fatalf("matching item not found in %#v", value)
+	return nil
+}
+
+func contextHasMap(value any, match func(map[string]any) bool) bool {
+	data, err := json.Marshal(value)
+	if err != nil {
+		return false
+	}
+	var items []map[string]any
+	if err := json.Unmarshal(data, &items); err != nil {
+		return false
+	}
+	for _, item := range items {
+		if match(item) {
+			return true
+		}
+	}
+	return false
+}
+
+func TestPluginUpdateOwnershipPreflightPreservesPreviousPackageAndStandaloneMCP(t *testing.T) {
+	rt, root := newPluginTestRuntime(t)
+
+	v1Root := filepath.Join(root, "v1")
+	if err := os.MkdirAll(v1Root, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	sourceV1 := writeAppPluginForTest(t, v1Root, "1.0.0")
+	if err := os.Remove(filepath.Join(sourceV1, "mcp.json")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := rt.Call(context.Background(), "plugin_manage", map[string]any{
+		"action": "install", "source": sourceV1, "review_token": reviewAppPluginForTest(t, rt, sourceV1).ReviewToken,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	before, err := rt.plugins.Manage(context.Background(), pluginruntimeRequestInspect("demo.plugin"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	beforeDef := before["plugin"].(pluginruntime.Definition)
+	beforePackage, err := pluginruntime.LoadPackage(beforeDef.Path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	beforeDigest := beforePackage.PackageDigest
+
+	collision := pluginruntime.RuntimeMCPName("demo.plugin", "remote")
+	if _, err := rt.Call(context.Background(), "mcp_manage", map[string]any{
+		"action": "add", "name": collision, "description": "Standalone collision",
+		"transport": "streamable_http", "url": "http://127.0.0.1:1/mcp",
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	v2Root := filepath.Join(root, "v2")
+	if err := os.MkdirAll(v2Root, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	sourceV2 := writeAppPluginForTest(t, v2Root, "2.0.0")
+	_, err = rt.Call(context.Background(), "plugin_manage", map[string]any{
+		"action": "update", "name": "demo.plugin", "source": sourceV2, "review_token": reviewAppPluginForTest(t, rt, sourceV2).ReviewToken, "confirmed_source_change": true,
+	})
+	assertToolErrorCode(t, err, "PLUGIN_MEMBER_CONFLICT")
+
+	after, err := rt.Call(context.Background(), "plugin_manage", map[string]any{
+		"action": "inspect", "name": "demo.plugin",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	afterDef := after["plugin"].(pluginruntime.Definition)
+	afterPackage, err := pluginruntime.LoadPackage(afterDef.Path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if afterDef.Version != "1.0.0" || afterPackage.PackageDigest != beforeDigest {
+		t.Fatalf("failed update did not restore v1: %#v", after)
+	}
+	v2Package := filepath.Join(rt.cfg.AgentDockHome, "plugins", "demo.plugin", "2.0.0")
+	if _, statErr := os.Stat(v2Package); !os.IsNotExist(statErr) {
+		t.Fatalf("failed update left v2 package at %s: %v", v2Package, statErr)
+	}
+	listed, err := rt.Call(context.Background(), "mcp_manage", map[string]any{"action": "list"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	standalone := findContextMap(t, listed["servers"], func(item map[string]any) bool {
+		return item["name"] == collision
+	})
+	if standalone["source_type"] != "standalone" {
+		t.Fatalf("standalone MCP was replaced by Plugin ownership: %#v", standalone)
+	}
+}
+
+func pluginruntimeRequestInspect(name string) toolplugin.ManageRequest {
+	return toolplugin.ManageRequest{Action: "inspect", Name: name}
+}
+
+func TestPluginRemovalPreservesHistoricalMCPEnvironmentAfterUpdate(t *testing.T) {
+	rt, root := newPluginTestRuntime(t)
+	v1Root := filepath.Join(root, "purge-v1")
+	if err := os.MkdirAll(v1Root, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	sourceV1 := writeAppPluginForTest(t, v1Root, "1.0.0")
+	if _, err := rt.Call(context.Background(), "plugin_manage", map[string]any{
+		"action": "install", "source": sourceV1, "review_token": reviewAppPluginForTest(t, rt, sourceV1).ReviewToken,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	runtimeName := pluginruntime.RuntimeMCPName("demo.plugin", "remote")
+	if _, err := rt.Call(context.Background(), "mcp_manage", map[string]any{
+		"action": "env_set", "name": runtimeName, "key": "DEMO_TOKEN", "value": "historical-secret",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	envPath := filepath.Join(rt.cfg.AgentDockHome, "env", "mcp", runtimeName+".env")
+	if _, err := os.Stat(envPath); err != nil {
+		t.Fatal(err)
+	}
+
+	v2Root := filepath.Join(root, "purge-v2")
+	if err := os.MkdirAll(v2Root, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	sourceV2 := writeAppPluginForTest(t, v2Root, "2.0.0")
+	if err := os.Remove(filepath.Join(sourceV2, "mcp.json")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := rt.Call(context.Background(), "plugin_manage", map[string]any{
+		"action": "update", "name": "demo.plugin", "source": sourceV2, "review_token": reviewAppPluginForTest(t, rt, sourceV2).ReviewToken, "confirmed_source_change": true,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(envPath); err != nil {
+		t.Fatalf("update unexpectedly removed historical MCP env before explicit purge: %v", err)
+	}
+
+	if _, err := rt.Call(context.Background(), "plugin_manage", map[string]any{
+		"action": "remove", "name": "demo.plugin",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(envPath); err != nil {
+		t.Fatalf("default removal lost historical MCP environment: %v", err)
+	}
+}

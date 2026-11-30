@@ -1,0 +1,624 @@
+name: WB07 Android Candidate
+
+on:
+  push:
+    branches: ["parallel/20260925/android"]
+  pull_request:
+    branches: [main, "fix/20260929-android-reliability", "fix/android-termux-protocol", "feat/android-host-executor", "feat/android-shizuku-provider"]
+    paths:
+      - 'mobile/android/**'
+      - 'scripts/ci/parallel-android/**'
+      - '.github/workflows/parallel-android.yml'
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      source_sha:
+        description: Exact source commit selected by the release workflow
+        type: string
+        required: true
+      core_artifact_name:
+        description: Optional verified Linux ARM64 artifact from the parent release run
+        type: string
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wb07-android-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  SOURCE_SHA: ${{ inputs.source_sha || github.sha }}
+  GRADLE_VERSION: 9.4.1
+  ANDROID_COMPILE_SDK: "37"
+  ANDROID_BUILD_TOOLS: 37.0.0
+
+jobs:
+  contract:
+    name: Source and bridge contracts
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      short_sha: ${{ steps.identity.outputs.short_sha }}
+      product_version: ${{ steps.identity.outputs.product_version }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.SOURCE_SHA }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Record immutable identity
+        id: identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          short_sha="${SOURCE_SHA:0:12}"
+          product_version="$(sed -n 's/^[[:space:]]*const Version = "\([^"]*\)"/\1/p' internal/buildinfo/buildinfo.go)"
+          test -n "$product_version"
+          echo "short_sha=$short_sha" >> "$GITHUB_OUTPUT"
+          echo "product_version=$product_version" >> "$GITHUB_OUTPUT"
+          mkdir -p evidence/contract
+          python3 - <<'PY'
+          import json, os, pathlib
+          pathlib.Path("evidence/contract/identity.json").write_text(json.dumps({
+              "schema_version": 1,
+              "lane": "WB07",
+              "source_sha": os.environ["SOURCE_SHA"],
+              "run_id": os.environ["GITHUB_RUN_ID"],
+              "run_attempt": os.environ["GITHUB_RUN_ATTEMPT"],
+              "branch": os.environ["GITHUB_REF_NAME"],
+              "checkout_exact": True,
+              "publication": False,
+              "production_modified": False
+          }, indent=2) + "\n")
+          PY
+
+      - name: Enforce owned paths
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/parallel/')
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --force origin main:refs/remotes/origin/main
+          base="$(git merge-base "$SOURCE_SHA" refs/remotes/origin/main)"
+          test -n "$base" && git cat-file -e "$base^{commit}"
+          printf 'comparison_base=%s\n' "$base" | tee evidence/contract/comparison-base.txt
+          changed="$(git diff --name-only "$base" "$SOURCE_SHA")"
+          printf '%s\n' "$changed" | tee evidence/contract/changed-files.txt
+          disallowed="$(printf '%s\n' "$changed" | grep -Ev '^(mobile/android/|scripts/ci/parallel-android/|docs/android/|\.github/workflows/parallel-android\.yml$|scripts/governance/inventory\.yaml$)' || true)"
+          test -z "$disallowed" || { printf 'WB07 path violation:\n%s\n' "$disallowed" >&2; exit 1; }
+          if printf '%s\n' "$changed" | grep -Fxq 'scripts/governance/inventory.yaml'; then
+            BASE="$base" python3 - <<'PY'
+          import os
+          from pathlib import Path
+          import re
+          import subprocess
+
+          required = [
+              "scripts/ci/parallel-android/prepare-runner-sdk.sh",
+              "scripts/ci/parallel-android/run-emulator-tests.sh",
+              "scripts/ci/parallel-android/run-gradle-candidate.sh",
+              "scripts/ci/parallel-android/test-runner-sdk.sh",
+              "scripts/ci/parallel-android/test-termux-bridge.sh",
+              "scripts/ci/parallel-android/test_deployment.py",
+          ]
+          base = os.environ["BASE"]
+          diff = subprocess.check_output([
+              "git", "diff", "--unified=0", base, os.environ["SOURCE_SHA"], "--",
+              "scripts/governance/inventory.yaml",
+          ], text=True)
+          removed = [line for line in diff.splitlines() if line.startswith("-") and not line.startswith("---")]
+          if removed:
+              raise SystemExit("WB07 inventory integration may only add Android entries")
+          added_paths = re.findall(r"^\+\s+- path:\s*(\S+)\s*$", diff, re.MULTILINE)
+          if added_paths != required:
+              raise SystemExit(f"unexpected Android inventory paths: {added_paths!r}")
+          current = Path("scripts/governance/inventory.yaml").read_text()
+          for path in required:
+              if current.count(f"- path: {path}") != 1:
+                  raise SystemExit(f"Android inventory path must occur exactly once: {path}")
+          PY
+          fi
+
+      - name: Validate source, bridge and security contracts
+        env:
+          PRODUCT_VERSION: ${{ steps.identity.outputs.product_version }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import json
+          import xml.etree.ElementTree as ET
+          files = list(Path("mobile/android/app/src/main").rglob("*.xml"))
+          if not files:
+              raise SystemExit("no Android XML resources found")
+          for path in files:
+              ET.parse(path)
+
+          android_ns = "{http://schemas.android.com/apk/res/android}"
+          manifest = ET.parse("mobile/android/app/src/main/AndroidManifest.xml").getroot()
+          application = manifest.find("application")
+          if application is None or application.attrib.get(android_ns + "networkSecurityConfig") != "@xml/network_security_config":
+              raise SystemExit("Android application must use the reviewed network security config")
+          if android_ns + "usesCleartextTraffic" in application.attrib:
+              raise SystemExit("manifest-wide cleartext opt-in is forbidden; use exact NSC loopback domains")
+
+          provider = [p for p in application.findall("provider") if p.attrib.get(android_ns + "name") == "rikka.shizuku.ShizukuProvider"]
+          if provider:
+              if len(provider) != 1 or provider[0].attrib.get(android_ns + "permission") != "android.permission.INTERACT_ACROSS_USERS_FULL":
+                  raise SystemExit("Shizuku Provider must retain system-only access protection")
+              if provider[0].attrib.get(android_ns + "authorities") != "${applicationId}.shizuku":
+                  raise SystemExit("Shizuku authority must follow the actual candidate application ID")
+              executor = Path("mobile/android/app/src/main/java/io/github/amorfati/actovo/execution/PhoneExecutor.kt").read_text()
+              if 'preferences.getBoolean("backend_$name", name == "termux_host")' not in executor:
+                  raise SystemExit("Optional Shizuku must not be implicitly enabled")
+
+          network = ET.parse("mobile/android/app/src/main/res/xml/network_security_config.xml").getroot()
+          base = network.find("base-config")
+          if base is None or base.attrib.get("cleartextTrafficPermitted") != "false":
+              raise SystemExit("network security base-config must deny cleartext")
+          cleartext_configs = [
+              value for value in network.findall("domain-config")
+              if value.attrib.get("cleartextTrafficPermitted") == "true"
+          ]
+          if len(cleartext_configs) != 1:
+              raise SystemExit("exactly one cleartext domain-config is allowed")
+          domains = cleartext_configs[0].findall("domain")
+          expected = {"localhost", "127.0.0.1", "[::1]", "[0:0:0:0:0:0:0:1]"}
+          actual = {domain.text.strip() for domain in domains if domain.text}
+          if actual != expected or len(domains) != len(expected):
+              raise SystemExit(f"unexpected cleartext loopback domains: {sorted(actual)!r}")
+          if any(domain.attrib.get("includeSubdomains") != "false" for domain in domains):
+              raise SystemExit("loopback cleartext domains must not include subdomains")
+
+          bootstrap = Path("mobile/android/termux/actovo-workbench-bootstrap.sh").read_text()
+          view_model = Path("mobile/android/app/src/main/java/io/github/amorfati/actovo/ui/WorkbenchViewModel.kt").read_text()
+          if "actovo-core-arm64.tar.gz" not in bootstrap:
+              raise SystemExit("Termux bootstrap must retain the external Core archive contract")
+          if not all(name in view_model for name in ("actovo-core-arm64.tgz", "actovo-core-arm64.tar.gz")):
+              raise SystemExit("Android bridge export must map the APK-safe Core asset to the external archive name")
+          deployment_page = Path("mobile/android/app/src/main/java/io/github/amorfati/actovo/ui/DeploymentPage.kt").read_text()
+          if "ANDROID_CORE_MANIFEST_URL" in deployment_page or "ANDROID_CORE_MANIFEST_SIGNATURE_URL" in deployment_page:
+              raise SystemExit("Android deployment page must not depend on external Core release metadata")
+          PY
+          for script in mobile/android/termux/actovo-workbench mobile/android/termux/*.sh scripts/ci/parallel-android/*.sh; do
+            bash -n "$script"
+          done
+          python3 scripts/ci/parallel-android/test-evidence.py
+          python3 scripts/ci/parallel-android/test_host_executor.py
+          python3 - <<'PY_CHECK'
+          import ast
+          from pathlib import Path
+          for path in list(Path("mobile/android/termux").glob("*.py")) + list(Path("scripts/ci/parallel-android").glob("*.py")):
+              ast.parse(path.read_text(), filename=str(path))
+          PY_CHECK
+          set +e
+          bash scripts/ci/parallel-android/test-termux-bridge.sh 2>&1 | tee evidence/contract/termux-contract.txt
+          bridge_rc=${PIPESTATUS[0]}
+          set -e
+          if [[ "$bridge_rc" != 0 ]]; then
+            python3 - <<'PY_ERROR'
+          from pathlib import Path
+          text = Path("evidence/contract/termux-contract.txt").read_text(errors="replace")[-24000:]
+          escaped = text.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+          print("::error title=Termux deployment regressions::" + escaped)
+          PY_ERROR
+            exit "$bridge_rc"
+          fi
+          bash scripts/ci/parallel-android/test-runner-sdk.sh | tee evidence/contract/runner-sdk-contract.txt
+          git fetch --no-tags origin main:refs/remotes/origin/main
+          base="$(git merge-base "$SOURCE_SHA" refs/remotes/origin/main)"
+          test -n "$base" && git diff --check "$base" "$SOURCE_SHA"
+          grep -F 'compileSdk = 37' mobile/android/app/build.gradle.kts
+          grep -F 'targetSdk = 37' mobile/android/app/build.gradle.kts
+          grep -F 'minSdk = 26' mobile/android/app/build.gradle.kts
+          grep -F 'androidx.test.espresso:espresso-core:3.7.0' mobile/android/app/build.gradle.kts
+          grep -F 'customPermissionEnabled: Boolean = false' mobile/android/app/src/main/java/io/github/amorfati/actovo/model/WorkbenchModels.kt
+          grep -F 'desiredNodeState: String = "stopped"' mobile/android/app/src/main/java/io/github/amorfati/actovo/model/WorkbenchModels.kt
+          if grep -RInE --exclude='Pages.kt' \
+            'BIND_ACCESSIBILITY_SERVICE|SYSTEM_ALERT_WINDOW|android\.permission\.WAKE_LOCK|(^|[^A-Za-z])su[[:space:]]+-c|adb[[:space:]]+shell|MediaPlayer|AudioTrack|setExactAndAllowWhileIdle' \
+            mobile/android/app/src/main mobile/android/termux; then
+            exit 1
+          fi
+          python3 - <<'PY'
+          from pathlib import Path
+          text = Path(".github/workflows/parallel-android.yml").read_text()
+          sensitive_permission = "contents" + ": " + "write"
+          forbidden = [sensitive_permission, "gh" + " release", "git" + " tag", "npm" + " publish", "gradle" + " publish"]
+          hits = [item for item in forbidden if item in text]
+          if hits:
+              raise SystemExit(f"forbidden workflow content: {hits}")
+          PY
+
+      - name: Verify API 37 command-line tools bootstrap
+        env:
+          ANDROID_SYSTEM_IMAGE_API_LEVEL: "37.0"
+        run: bash scripts/ci/parallel-android/prepare-runner-sdk.sh
+
+      - name: Upload contract evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: wb07-android-contract-${{ steps.identity.outputs.short_sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: evidence/contract
+          if-no-files-found: warn
+          retention-days: 14
+
+  core:
+    name: Prepare APK-bundled ARM64 Core
+    needs: contract
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.SOURCE_SHA }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        if: inputs.core_artifact_name == ''
+        with:
+          go-version-file: go.mod
+          cache: true
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v8
+        if: inputs.core_artifact_name != ''
+        with:
+          name: ${{ inputs.core_artifact_name }}
+          path: ${{ runner.temp }}/android-core-input
+      - name: Build native ARM64 Core when no parent artifact was supplied
+        if: inputs.core_artifact_name == ''
+        run: python3 packaging/build-unix-release.py --android-core --os linux --arch arm64 --commit "$SOURCE_SHA" --output "$RUNNER_TEMP/android-core-input"
+      - name: Verify and stage the APK-bundled Core
+        env:
+          PRODUCT_VERSION: ${{ needs.contract.outputs.product_version }}
+        run: |
+          set -euo pipefail
+          mkdir -p evidence/bundled-core
+          python3 - <<'PY'
+          import hashlib, json, os
+          from pathlib import Path
+          root=Path(os.environ['RUNNER_TEMP'])/'android-core-input'
+          archives=[path for path in root.rglob('agentdock_linux_arm64.tar.gz') if path.is_file() and not path.is_symlink()]
+          reports=[path for path in root.rglob('verification-linux-arm64.json') if path.is_file() and not path.is_symlink()]
+          if len(archives)!=1 or len(reports)!=1:
+              raise SystemExit(f'unexpected Linux ARM64 input set: archives={len(archives)} reports={len(reports)}')
+          archive=archives[0]
+          digest=hashlib.sha256(archive.read_bytes()).hexdigest()
+          report=json.loads(reports[0].read_text(encoding='utf-8-sig'))
+          if (report.get('product_name')!='ACTOVO Workbench' or report.get('version')!=os.environ['PRODUCT_VERSION'] or
+                  report.get('commit')!=os.environ['SOURCE_SHA'] or report.get('platform')!='linux/arm64' or
+                  report.get('native_execution')!='passed' or report.get('assets',{}).get(archive.name)!=digest):
+              raise SystemExit('Linux ARM64 Core evidence does not match the Android candidate source')
+          output=Path('evidence/bundled-core/actovo-core-arm64.tar.gz')
+          output.write_bytes(archive.read_bytes())
+          (output.with_name(output.name+'.sha256')).write_text(f'{digest}  {output.name}\n',encoding='utf-8')
+          Path('evidence/bundled-core/verification-bundled-core.json').write_text(json.dumps({
+              'schema_version':1,'product_name':'ACTOVO Workbench','version':os.environ['PRODUCT_VERSION'],
+              'commit':os.environ['SOURCE_SHA'],'platform':'android-core/arm64','source_archive':archive.name,
+              'sha256':digest,'delivery':'embedded in APK'
+          },indent=2)+'\n',encoding='utf-8')
+          PY
+      - uses: actions/upload-artifact@v7
+        with:
+          name: wb07-android-bundled-core-${{ github.run_id }}
+          path: evidence/bundled-core/*
+          if-no-files-found: error
+          retention-days: 30
+
+  build:
+    name: Android lint, unit tests and APKs
+    needs: [contract, core]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    outputs:
+      candidate_artifact: ${{ steps.identity.outputs.candidate_artifact }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.SOURCE_SHA }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Verify identity
+        id: identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          echo "candidate_artifact=wb07-android-apk-${SOURCE_SHA:0:12}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-test-signed" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: wb07-android-bundled-core-${{ github.run_id }}
+          path: ${{ runner.temp }}/android-bundled-core
+      - name: Stage bundled Core as an APK asset
+        run: install -m 0644 "$RUNNER_TEMP/android-bundled-core/actovo-core-arm64.tar.gz" mobile/android/termux/actovo-core-arm64.tgz
+
+      - name: Prepare preinstalled Android SDK
+        run: bash scripts/ci/parallel-android/prepare-runner-sdk.sh
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: ${{ env.GRADLE_VERSION }}
+
+      - name: Lint, unit test and build APKs
+        run: bash scripts/ci/parallel-android/run-gradle-candidate.sh
+
+      - name: Stage test-signed candidates
+        shell: bash
+        run: |
+          set -euo pipefail
+          short_sha="${SOURCE_SHA:0:12}"
+          version="${{ needs.contract.outputs.product_version }}"
+          out="evidence/build/apk"
+          mkdir -p "$out" evidence/build/signing
+          cp mobile/android/app/build/outputs/apk/debug/app-debug.apk "$out/ACTOVO-Workbench-${version}-Android-debug-${short_sha}-test-signed.apk"
+          cp mobile/android/app/build/outputs/apk/release/app-release.apk "$out/ACTOVO-Workbench-${version}-Android-release-shaped-${short_sha}-test-signed.apk"
+          cp mobile/android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk "$out/ACTOVO-Workbench-${version}-Android-instrumentation-${short_sha}-test-signed.apk"
+          (cd "$out" && sha256sum *.apk | sort > SHA256SUMS)
+          apksigner="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1)"
+          for apk in "$out"/*.apk; do
+            "$apksigner" verify --verbose --print-certs "$apk" > "evidence/build/signing/$(basename "$apk").txt"
+          done
+          VERSION="$version" python3 - <<'PY'
+          import json, os, pathlib
+          root = pathlib.Path("evidence/build")
+          (root / "candidate.json").write_text(json.dumps({
+              "schema_version": 1,
+              "lane": "WB07",
+              "product": "ACTOVO Workbench",
+              "product_version": os.environ["VERSION"],
+              "source_sha": os.environ["SOURCE_SHA"],
+              "run_id": os.environ["GITHUB_RUN_ID"],
+              "run_attempt": os.environ["GITHUB_RUN_ATTEMPT"],
+              "signing": "Android debug/test key only",
+              "publication": False,
+              "production_modified": False,
+              "apks": sorted(path.name for path in (root / "apk").glob("*.apk"))
+          }, ensure_ascii=False, indent=2) + "\n")
+          PY
+
+      - name: Collect reports
+        if: always()
+        shell: bash
+        run: |
+          mkdir -p evidence/build/reports
+          for directory in mobile/android/app/build/reports mobile/android/app/build/test-results; do
+            [[ ! -d "$directory" ]] || find "$directory" -maxdepth 4 -type f -print0 | xargs -0 -r cp --parents -t evidence/build/reports
+          done
+          env | grep -E '^(GITHUB_SHA|GITHUB_RUN_ID|GITHUB_RUN_ATTEMPT|RUNNER_OS|RUNNER_ARCH)=' | sort > evidence/build/environment.txt
+
+      - name: Upload APK candidates
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.identity.outputs.candidate_artifact }}
+          path: |
+            evidence/build/apk
+            evidence/build/signing
+            evidence/build/candidate.json
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Upload build diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: wb07-android-build-reports-${{ env.SOURCE_SHA }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: evidence/build
+          if-no-files-found: warn
+          retention-days: 14
+
+  emulator:
+    name: Emulator API ${{ matrix.api }}
+    needs: [contract, core, build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - api: 26
+            runner_api: "26"
+          - api: 33
+            runner_api: "33"
+          - api: 34
+            runner_api: "34"
+          - api: 35
+            runner_api: "35"
+          - api: 37
+            runner_api: "37.0"
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.SOURCE_SHA }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: wb07-android-bundled-core-${{ github.run_id }}
+          path: ${{ runner.temp }}/android-bundled-core
+      - name: Stage bundled Core as an APK-safe asset
+        run: install -m 0644 "$RUNNER_TEMP/android-bundled-core/actovo-core-arm64.tar.gz" mobile/android/termux/actovo-core-arm64.tgz
+
+      - name: Prepare preinstalled Android SDK
+        env:
+          ANDROID_SYSTEM_IMAGE_API_LEVEL: ${{ matrix.runner_api }}
+        run: bash scripts/ci/parallel-android/prepare-runner-sdk.sh
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: ${{ env.GRADLE_VERSION }}
+          cache-read-only: true
+
+      - name: Enable KVM
+        run: '[[ ! -e /dev/kvm ]] || sudo chmod 666 /dev/kvm'
+
+      - name: Initialize emulator evidence
+        env:
+          ANDROID_API_LEVEL: ${{ matrix.api }}
+          ANDROID_SYSTEM_IMAGE_API_LEVEL: ${{ matrix.runner_api }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          evidence="evidence/emulator-api-${ANDROID_API_LEVEL}"
+          mkdir -p "$evidence"
+          python3 - <<'PY'
+          import json, os, pathlib
+          root = pathlib.Path(f"evidence/emulator-api-{os.environ['ANDROID_API_LEVEL']}")
+          (root / "setup.json").write_text(json.dumps({
+              "schema_version": 1,
+              "source_sha": os.environ["SOURCE_SHA"],
+              "run_id": os.environ["GITHUB_RUN_ID"],
+              "run_attempt": os.environ["GITHUB_RUN_ATTEMPT"],
+              "reported_api_level": int(os.environ["ANDROID_API_LEVEL"]),
+              "system_image_api_level": os.environ["ANDROID_SYSTEM_IMAGE_API_LEVEL"],
+              "target": "google_apis",
+              "architecture": "x86_64",
+              "test_started": False
+          }, indent=2) + "\n")
+          PY
+
+      - name: Initialize ADB before emulator cold boot
+        run: timeout --signal=TERM --kill-after=5s 20s "$ANDROID_HOME/platform-tools/adb" start-server
+
+      - name: Run navigation and screenshot tests
+        timeout-minutes: 30
+        uses: ReactiveCircus/android-emulator-runner@v2
+        env:
+          ANDROID_API_LEVEL: ${{ matrix.api }}
+          ANDROID_SYSTEM_IMAGE_API_LEVEL: ${{ matrix.runner_api }}
+        with:
+          api-level: ${{ matrix.runner_api }}
+          system-image-api-level: ${{ matrix.runner_api }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-boot-timeout: 900
+          disk-size: 6000M
+          script: bash scripts/ci/parallel-android/run-emulator-tests.sh
+
+      - name: Collect bounded boot diagnostics on failure
+        if: failure() || cancelled()
+        env:
+          ANDROID_API_LEVEL: ${{ matrix.api }}
+        run: |
+          evidence="evidence/emulator-api-${ANDROID_API_LEVEL}"
+          mkdir -p "$evidence"
+          timeout --signal=TERM --kill-after=5s 15s "$ANDROID_HOME/platform-tools/adb" devices -l >"$evidence/boot-adb-devices.txt" 2>&1 || true
+          timeout --signal=TERM --kill-after=5s 15s "$ANDROID_HOME/platform-tools/adb" shell getprop sys.boot_completed >"$evidence/boot-completed.txt" 2>&1 || true
+      - name: Upload emulator evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: wb07-android-api${{ matrix.api }}-${{ env.SOURCE_SHA }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: evidence/emulator-api-${{ matrix.api }}
+          if-no-files-found: warn
+          retention-days: 14
+
+  evidence:
+    name: Aggregate candidate evidence
+    if: always()
+    needs: [contract, core, build, emulator]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.SOURCE_SHA }}
+          persist-credentials: false
+
+      - name: Write evidence summary
+        env:
+          CONTRACT_RESULT: ${{ needs.contract.result }}
+          CORE_RESULT: ${{ needs.core.result }}
+          BUILD_RESULT: ${{ needs.build.result }}
+          EMULATOR_RESULT: ${{ needs.emulator.result }}
+          CANDIDATE_ARTIFACT: ${{ needs.build.outputs.candidate_artifact }}
+          PRODUCT_VERSION: ${{ needs.contract.outputs.product_version }}
+        shell: bash
+        run: |
+          mkdir -p evidence/summary
+          python3 - <<'PY'
+          import json, os, pathlib
+          pathlib.Path("evidence/summary/evidence.json").write_text(json.dumps({
+              "schema_version": 1,
+              "lane": "WB07",
+              "product": "ACTOVO Workbench",
+              "product_version": os.environ.get("PRODUCT_VERSION", ""),
+              "source_sha": os.environ["SOURCE_SHA"],
+              "run_id": os.environ["GITHUB_RUN_ID"],
+              "run_attempt": os.environ["GITHUB_RUN_ATTEMPT"],
+              "jobs": {
+                  "contract": os.environ.get("CONTRACT_RESULT", "unknown"),
+                  "bundled_core": os.environ.get("CORE_RESULT", "unknown"),
+                  "build": os.environ.get("BUILD_RESULT", "unknown"),
+                  "emulator_api_26_33_34_35_37_matrix": os.environ.get("EMULATOR_RESULT", "unknown")
+              },
+              "candidate_artifact": os.environ.get("CANDIDATE_ARTIFACT", ""),
+              "signing": "test-signed with Android debug key",
+              "physical_arm64_termux": "not run; shell contract only",
+              "android_core_delivery": "bundled inside the APK",
+              "duration_runs": {"30_minutes": "not run", "2_hours": "not run", "8_hours": "not run"},
+              "merge": False,
+              "tag": False,
+              "release": False,
+              "publication": False,
+              "production_modified": False
+          }, ensure_ascii=False, indent=2) + "\n")
+          PY
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wb07-android-evidence-${{ env.SOURCE_SHA }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: evidence/summary
+          if-no-files-found: error
+          retention-days: 14
+
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: wb07-android-api*-${{ env.SOURCE_SHA }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: evidence/inputs/matrix
+      - uses: actions/download-artifact@v8
+        with:
+          name: ${{ needs.build.outputs.candidate_artifact }}
+          path: evidence/inputs/candidate
+      - name: Require every Android job and its actual evidence
+        env:
+          CONTRACT_RESULT: ${{ needs.contract.result }}
+          CORE_RESULT: ${{ needs.core.result }}
+          BUILD_RESULT: ${{ needs.build.result }}
+          EMULATOR_RESULT: ${{ needs.emulator.result }}
+          PRODUCT_VERSION: ${{ needs.contract.outputs.product_version }}
+        run: |
+          set -euo pipefail
+          test "$CONTRACT_RESULT" = success
+          test "$CORE_RESULT" = success
+          test "$BUILD_RESULT" = success
+          test "$EMULATOR_RESULT" = success
+          python3 scripts/ci/parallel-android/verify-evidence.py --input evidence/inputs --output evidence/verified --version "$PRODUCT_VERSION" --sha "$SOURCE_SHA" --run-id "$GITHUB_RUN_ID" --attempt "$GITHUB_RUN_ATTEMPT"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: workbench-android-${{ github.run_id }}
+          path: evidence/verified/*
+          if-no-files-found: error
+          retention-days: 30

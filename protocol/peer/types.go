@@ -1,0 +1,80 @@
+package peer
+
+import "time"
+
+const Version = 1
+
+const (
+	ScopeMonitor = "peer.monitor"
+	ScopeDetail  = "peer.detail"
+	ScopeInsert  = "peer.interact.insert"
+	ScopeStop    = "peer.interact.stop"
+)
+
+type Identity struct {
+	DeviceID        string `json:"device_id"`
+	DisplayName     string `json:"display_name"`
+	Platform        string `json:"platform"`
+	Architecture    string `json:"architecture"`
+	PublicKey       string `json:"public_key"`
+	ProtocolVersion int    `json:"protocol_version"`
+}
+
+type Summary struct {
+	Identity
+	CoreVersion string    `json:"core_version"`
+	TaskCount   int       `json:"task_count"`
+	ActiveCount int       `json:"active_count"`
+	UpdatedAt   time.Time `json:"updated_at"`
+}
+
+type Task struct {
+	DeviceID       string    `json:"device_id"`
+	TaskID         string    `json:"task_id"`
+	ConversationID string    `json:"conversation_id,omitempty"`
+	Title          string    `json:"title"`
+	Status         string    `json:"status"`
+	UpdatedAt      time.Time `json:"updated_at"`
+}
+
+type TaskPage struct {
+	Tasks      []Task `json:"tasks"`
+	Snapshot   string `json:"snapshot"`
+	NextCursor string `json:"next_cursor,omitempty"`
+}
+
+type Conversation struct {
+	ID        string    `json:"conversation_id"`
+	Title     string    `json:"title"`
+	TaskID    string    `json:"task_id,omitempty"`
+	ThreadID  string    `json:"thread_id,omitempty"`
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
+type Call struct {
+	ID        string    `json:"id"`
+	Tool      string    `json:"tool"`
+	Title     string    `json:"title"`
+	Status    string    `json:"status"`
+	UpdatedAt time.Time `json:"updated_at"`
+	Sequence  uint64    `json:"sequence"`
+}
+
+type ConversationCalls struct {
+	Calls      []Call `json:"calls"`
+	NextBefore uint64 `json:"next_before,omitempty"`
+	Latest     uint64 `json:"latest"`
+	HasMore    bool   `json:"has_more"`
+}
+
+type Insertion struct {
+	SubmissionID   string `json:"submission_id"`
+	ConversationID string `json:"conversation_id"`
+	ThreadID       string `json:"thread_id"`
+	Text           string `json:"text"`
+}
+
+type InsertionReceipt struct {
+	ID     string `json:"insertion_id"`
+	Status string `json:"status"`
+}

@@ -1,0 +1,317 @@
+package config
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"net"
+	"net/url"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/A-m-o-r-F-a-t-i/actovo/internal/fs/atomicfile"
+	"github.com/A-m-o-r-F-a-t-i/actovo/internal/fs/filelock"
+	"github.com/pelletier/go-toml/v2"
+)
+
+const SettingsSchemaVersion = 1
+const ConfigFileName = "config.toml"
+
+var ErrSettingsConflict = errors.New("configuration revision changed")
+
+type FileSettings struct {
+	Product       string                 `toml:"product"`
+	SchemaVersion int                    `toml:"schema_version"`
+	Revision      uint64                 `toml:"revision"`
+	Runtime       RuntimeSettings        `toml:"runtime"`
+	Server        ServerSettings         `toml:"server"`
+	Execution     ExecutionSettings      `toml:"execution"`
+	Permissions   PermissionFileSettings `toml:"permissions"`
+	PeerMonitor   PeerMonitorSettings    `toml:"peer_monitor"`
+	Recall        RecallSettings         `toml:"recall"`
+	Interconnect  InterconnectSettings   `toml:"interconnect"`
+}
+
+type RuntimeSettings struct {
+	StateRoot     string `toml:"state_root,omitempty"`
+	WorkspaceRoot string `toml:"workspace_root,omitempty"`
+	ArtifactRoot  string `toml:"artifact_root,omitempty"`
+	ScratchRoot   string `toml:"scratch_root,omitempty"`
+	CacheRoot     string `toml:"cache_root,omitempty"`
+	LogLevel      string `toml:"log_level"`
+}
+
+type ServerSettings struct {
+	Host              string   `toml:"host"`
+	Port              int      `toml:"port"`
+	Stdio             bool     `toml:"stdio"`
+	TokenFile         string   `toml:"auth_token_file,omitempty"`
+	OAuthEnabled      bool     `toml:"oauth_enabled"`
+	OAuthServerURL    string   `toml:"oauth_server_url,omitempty"`
+	TrustedProxyCIDRs []string `toml:"trusted_proxy_cidrs,omitempty"`
+	MCPAppsEnabled    bool     `toml:"mcp_apps_enabled"`
+}
+
+type ExecutionSettings struct {
+	Shell              string            `toml:"windows_shell,omitempty"`
+	ContextTimeoutMS   int               `toml:"context_timeout_ms"`
+	InstructionsFile   string            `toml:"instructions_file,omitempty"`
+	LoadProjectRules   bool              `toml:"load_project_rules"`
+	CommandEnvironment map[string]string `toml:"command_environment,omitempty"`
+}
+
+type PermissionFileSettings struct {
+	SafeDefaults SystemProtection `toml:"safe_defaults"`
+}
+
+type SystemProtection struct {
+	ProtectVolumeRootWipe         *bool `toml:"protect_volume_root_wipe,omitempty"`
+	ProtectSystemDiskFormat       *bool `toml:"protect_system_disk_format,omitempty"`
+	ProtectRawDiskWrite           *bool `toml:"protect_raw_disk_write,omitempty"`
+	ProtectMultiVolumeDestruction *bool `toml:"protect_multi_volume_destruction,omitempty"`
+}
+
+type InterconnectSettings struct {
+	Address            string `toml:"address,omitempty"`
+	TLSCertificateFile string `toml:"tls_certificate_file,omitempty"`
+	TLSKeyFile         string `toml:"tls_key_file,omitempty"`
+}
+
+type PeerMonitorSettings struct {
+	DisplayName       string           `toml:"display_name,omitempty"`
+	Credentials       []PeerCredential `toml:"credentials,omitempty"`
+	Peers             []PeerEndpoint   `toml:"peers,omitempty"`
+	Enabled           bool             `toml:"enabled"`
+	MaxPeers          int              `toml:"max_peers"`
+	BackgroundSummary bool             `toml:"background_summary"`
+}
+
+type PeerCredential struct {
+	ID        string   `toml:"id"`
+	TokenFile string   `toml:"token_file"`
+	Scopes    []string `toml:"scopes"`
+}
+
+type PeerEndpoint struct {
+	ID          string `toml:"id"`
+	DisplayName string `toml:"display_name"`
+	URL         string `toml:"url"`
+	Fingerprint string `toml:"fingerprint,omitempty"`
+	TokenFile   string `toml:"token_file"`
+}
+
+type RecallSettings struct {
+	PrivateKeyFile       string             `toml:"private_key_file,omitempty"`
+	AuthorityID          string             `toml:"authority_id,omitempty"`
+	AuthorityEpoch       uint64             `toml:"authority_epoch,omitempty"`
+	Credentials          []RecallCredential `toml:"credentials,omitempty"`
+	Mode                 string             `toml:"mode"`
+	AuthorityURL         string             `toml:"authority_url,omitempty"`
+	AuthorityFingerprint string             `toml:"authority_fingerprint,omitempty"`
+	CredentialFile       string             `toml:"credential_file,omitempty"`
+}
+
+type RecallCredential struct {
+	ID        string   `toml:"id"`
+	TokenFile string   `toml:"token_file"`
+	Scopes    []string `toml:"scopes"`
+}
+
+type FileService struct {
+	Path string
+}
+
+func DefaultFileSettings() FileSettings {
+	volume, system, raw, multiple := true, true, true, true
+	return FileSettings{
+		Product:       "actovo",
+		SchemaVersion: SettingsSchemaVersion,
+		Revision:      1,
+		Runtime:       RuntimeSettings{LogLevel: "info"},
+		Server:        ServerSettings{Host: "127.0.0.1", Port: 8765},
+		Execution:     ExecutionSettings{ContextTimeoutMS: 5000, LoadProjectRules: true},
+		Permissions: PermissionFileSettings{SafeDefaults: SystemProtection{
+			ProtectVolumeRootWipe: &volume, ProtectSystemDiskFormat: &system,
+			ProtectRawDiskWrite: &raw, ProtectMultiVolumeDestruction: &multiple,
+		}},
+		PeerMonitor: PeerMonitorSettings{MaxPeers: 16},
+		Recall:      RecallSettings{Mode: "disabled"},
+	}
+}
+
+func ResolveSettingsFile(explicit string) (string, error) {
+	resolved := strings.TrimSpace(explicit)
+	if resolved == "" {
+		resolved = strings.TrimSpace(os.Getenv("ACTOVO_CONFIG"))
+	}
+	if resolved != "" {
+		return filepath.Abs(resolved)
+	}
+	root, err := bootstrapStateRoot()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(root, ConfigFileName), nil
+}
+
+func bootstrapStateRoot() (string, error) {
+	if root := strings.TrimSpace(os.Getenv("ACTOVO_HOME")); root != "" {
+		return filepath.Abs(root)
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(home, ".actovo"), nil
+}
+
+func (service FileService) read() ([]byte, error) {
+	file, err := os.Open(service.Path)
+	if err != nil {
+		return nil, err
+	}
+	defer file.Close()
+	data, err := io.ReadAll(io.LimitReader(file, MaxSettingsBytes+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(data) > MaxSettingsBytes {
+		return nil, errors.New("TOML settings exceed the size limit")
+	}
+	return data, nil
+}
+
+func (service FileService) Load() (FileSettings, error) {
+	data, err := service.read()
+	if err != nil {
+		return FileSettings{}, err
+	}
+	return service.decode(data)
+}
+
+func (service FileService) decode(data []byte) (FileSettings, error) {
+	settings := DefaultFileSettings()
+	decoder := toml.NewDecoder(bytes.NewReader(data)).DisallowUnknownFields()
+	if err := decoder.Decode(&settings); err != nil {
+		var failure *toml.DecodeError
+		if errors.As(err, &failure) {
+			line, column := failure.Position()
+			return FileSettings{}, fmt.Errorf("%s:%d:%d: %w", service.Path, line, column, err)
+		}
+		return FileSettings{}, fmt.Errorf("%s: %w", service.Path, err)
+	}
+	return settings, nil
+}
+
+func (service FileService) Save(ctx context.Context, settings FileSettings, expected uint64) (FileSettings, error) {
+	release, err := filelock.Acquire(ctx, service.Path+".lock")
+	if err != nil {
+		return FileSettings{}, err
+	}
+	defer release()
+	current, err := service.Load()
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return FileSettings{}, err
+	}
+	if current.Revision != expected {
+		return FileSettings{}, ErrSettingsConflict
+	}
+	settings.Revision = expected + 1
+	if _, err = service.RuntimeConfig(settings); err != nil {
+		return FileSettings{}, err
+	}
+	out, err := toml.Marshal(settings)
+	if err != nil {
+		return FileSettings{}, err
+	}
+	if err = atomicfile.Write(service.Path, out, 0600); err != nil {
+		return FileSettings{}, err
+	}
+	return settings, nil
+}
+
+func (service FileService) RuntimeConfig(settings FileSettings) (Config, error) {
+	if settings.Product != "actovo" || settings.SchemaVersion != SettingsSchemaVersion || settings.Revision == 0 {
+		return Config{}, fmt.Errorf("unsupported settings schema or revision in %s", service.Path)
+	}
+	if settings.Execution.ContextTimeoutMS < 100 || settings.Execution.ContextTimeoutMS > 30000 {
+		return Config{}, errors.New("execution.context_timeout_ms must be in 100..30000")
+	}
+	if settings.PeerMonitor.MaxPeers < 1 || len(settings.PeerMonitor.Peers) > settings.PeerMonitor.MaxPeers {
+		return Config{}, errors.New("peer_monitor.max_peers must be positive and cover all configured peers")
+	}
+	if settings.Interconnect.Address != "" {
+		if _, _, err := net.SplitHostPort(settings.Interconnect.Address); err != nil {
+			return Config{}, fmt.Errorf("interconnect.address: %w", err)
+		}
+		if settings.Interconnect.TLSCertificateFile == "" || settings.Interconnect.TLSKeyFile == "" {
+			return Config{}, errors.New("interconnect requires a TLS certificate and key file")
+		}
+		settings.Interconnect.TLSCertificateFile = service.ResolveReference(settings.Interconnect.TLSCertificateFile)
+		settings.Interconnect.TLSKeyFile = service.ResolveReference(settings.Interconnect.TLSKeyFile)
+	}
+	switch settings.Recall.Mode {
+	case "disabled", "host":
+	case "client":
+		endpoint, err := url.Parse(settings.Recall.AuthorityURL)
+		if err != nil || endpoint.Scheme != "https" || endpoint.Host == "" ||
+			strings.TrimSpace(settings.Recall.AuthorityFingerprint) == "" || strings.TrimSpace(settings.Recall.CredentialFile) == "" ||
+			settings.Recall.AuthorityID == "" || settings.Recall.AuthorityEpoch == 0 {
+			return Config{}, errors.New("recall client requires HTTPS, fingerprint, credential file, authority ID and epoch")
+		}
+	default:
+		return Config{}, errors.New("recall.mode must be disabled, host or client")
+	}
+	stateRoot := settings.Runtime.StateRoot
+	if stateRoot == "" {
+		var err error
+		stateRoot, err = bootstrapStateRoot()
+		if err != nil {
+			return Config{}, err
+		}
+	}
+	runtime := Config{
+		SettingsFile: service.Path, AgentDockHome: stateRoot, AgentDockDefaultDir: settings.Runtime.WorkspaceRoot,
+		AgentDockArtifactRoot: settings.Runtime.ArtifactRoot, AgentDockScratchRoot: settings.Runtime.ScratchRoot,
+		AgentDockCacheRoot: settings.Runtime.CacheRoot, LogLevel: settings.Runtime.LogLevel,
+		Host: settings.Server.Host, Port: settings.Server.Port, Stdio: settings.Server.Stdio,
+		OAuthEnabled: settings.Server.OAuthEnabled, OAuthServerURL: settings.Server.OAuthServerURL,
+		MCPAppsEnabled: settings.Server.MCPAppsEnabled, TrustedProxyCIDRs: settings.Server.TrustedProxyCIDRs,
+		ContextTimeoutMS: settings.Execution.ContextTimeoutMS, WindowsCommandShell: settings.Execution.Shell,
+		InstructionsFile: settings.Execution.InstructionsFile, AgentsAutoLoadDisabled: !settings.Execution.LoadProjectRules,
+		CommandEnvFromEnv: settings.Execution.CommandEnvironment,
+		SystemProtection:  settings.Permissions.SafeDefaults, PeerMonitor: settings.PeerMonitor, Recall: settings.Recall,
+		Interconnect: settings.Interconnect,
+	}
+	if tokenFile := strings.TrimSpace(settings.Server.TokenFile); tokenFile != "" {
+		if !filepath.IsAbs(tokenFile) {
+			tokenFile = filepath.Join(filepath.Dir(service.Path), tokenFile)
+		}
+		token, err := os.ReadFile(tokenFile)
+		if err != nil {
+			return Config{}, fmt.Errorf("load server.auth_token_file: %w", err)
+		}
+		runtime.AuthToken = strings.TrimSpace(string(token))
+		if runtime.AuthToken == "" {
+			return Config{}, errors.New("server.auth_token_file is empty")
+		}
+	}
+	if err := runtime.normalize(false); err != nil {
+		return Config{}, err
+	}
+	return runtime, runtime.ValidateAuth()
+}
+
+func (service FileService) ResolveReference(filename string) string {
+	if filepath.IsAbs(filename) {
+		return filename
+	}
+	return filepath.Join(filepath.Dir(service.Path), filename)
+}
+
+func DefaultSettingsTOML() ([]byte, error) {
+	return toml.Marshal(DefaultFileSettings())
+}

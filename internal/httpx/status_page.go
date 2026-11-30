@@ -1,0 +1,259 @@
+package httpx
+
+import (
+	_ "embed"
+	"html/template"
+	"log/slog"
+	"net/http"
+	"strconv"
+	"strings"
+
+	"github.com/A-m-o-r-F-a-t-i/actovo/internal/buildinfo"
+	"github.com/A-m-o-r-F-a-t-i/actovo/internal/config"
+	"github.com/A-m-o-r-F-a-t-i/actovo/internal/mcp"
+)
+
+const (
+	agentDockRepositoryURL    = "https://github.com/A-m-o-r-F-a-t-i/actovo"
+	agentDockReleasesURL      = agentDockRepositoryURL + "/releases"
+	agentDockDocumentationURL = agentDockRepositoryURL + "/tree/main/docs"
+	statusPageCSP             = "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'"
+)
+
+// 状态页保持完全自包含，避免公开入口依赖第三方静态资源或额外前端构建链路。
+//
+//go:embed status_page.html
+var statusPageHTML string
+
+var statusPageTemplate = template.Must(template.New("status-page").Parse(statusPageHTML))
+
+type statusPageText struct {
+	Lang              string
+	Subtitle          string
+	Online            string
+	ReadyTitle        string
+	ReadyDescription  string
+	Version           string
+	System            string
+	Capabilities      string
+	Tools             string
+	MCPReady          string
+	Auth              string
+	Enabled           string
+	Disabled          string
+	None              string
+	Token             string
+	OAuthAndToken     string
+	MCPEndpoint       string
+	Copy              string
+	Copied            string
+	CopyFailed        string
+	EndpointHint      string
+	Resources         string
+	Repository        string
+	RepositoryDesc    string
+	Releases          string
+	ReleasesDesc      string
+	Documentation     string
+	DocumentationDesc string
+	OpenSource        string
+	License           string
+}
+
+var statusPageEnglish = statusPageText{
+	Lang:              "en",
+	Subtitle:          "AI Agent task and execution workbench",
+	Online:            "Online",
+	ReadyTitle:        "Workbench instance is ready.",
+	ReadyDescription:  "This ACTOVO Workbench instance is online and ready to expose local tools, tasks, and execution capabilities through MCP.",
+	Version:           "Version",
+	System:            "System",
+	Capabilities:      "Capabilities",
+	Tools:             "Tools",
+	MCPReady:          "Ready",
+	Auth:              "Auth",
+	Enabled:           "Enabled",
+	Disabled:          "Disabled",
+	None:              "None",
+	Token:             "Token",
+	OAuthAndToken:     "OAuth + Token",
+	MCPEndpoint:       "MCP Endpoint",
+	Copy:              "Copy",
+	Copied:            "Copied",
+	CopyFailed:        "Copy failed",
+	EndpointHint:      "Use this endpoint to connect ACTOVO Workbench with an MCP client.",
+	Resources:         "Resources",
+	Repository:        "GitHub Repository",
+	RepositoryDesc:    "Source code, releases and issue tracking.",
+	Releases:          "Releases",
+	ReleasesDesc:      "Download platform packages and review release notes.",
+	Documentation:     "Documentation",
+	DocumentationDesc: "Architecture, permissions, installation and development notes for this fork.",
+	OpenSource:        "ACTOVO Workbench · Open Source",
+	License:           "MIT License",
+}
+
+var statusPageChinese = statusPageText{
+	Lang:              "zh-CN",
+	Subtitle:          "AI Agent 任务与执行工作台",
+	Online:            "在线",
+	ReadyTitle:        "工作台实例已就绪。",
+	ReadyDescription:  "当前 ACTOVO Workbench 实例在线，可通过 MCP 提供本机工具、任务与执行能力。",
+	Version:           "版本",
+	System:            "系统",
+	Capabilities:      "能力",
+	Tools:             "工具",
+	MCPReady:          "就绪",
+	Auth:              "鉴权",
+	Enabled:           "已启用",
+	Disabled:          "未启用",
+	None:              "无",
+	Token:             "访问令牌",
+	OAuthAndToken:     "OAuth + 访问令牌",
+	MCPEndpoint:       "MCP 端点",
+	Copy:              "复制",
+	Copied:            "已复制",
+	CopyFailed:        "复制失败",
+	EndpointHint:      "使用此端点将 ACTOVO Workbench 连接到 MCP 客户端。",
+	Resources:         "资源",
+	Repository:        "GitHub 仓库",
+	RepositoryDesc:    "源代码、版本发布与问题反馈。",
+	Releases:          "版本发布",
+	ReleasesDesc:      "下载安装包并查看版本说明。",
+	Documentation:     "项目文档",
+	DocumentationDesc: "查看本分支的架构、权限、安装与开发说明。",
+	OpenSource:        "ACTOVO Workbench · 开源",
+	License:           "MIT 许可证",
+}
+
+type statusPageData struct {
+	Text             statusPageText
+	Version          string
+	Platform         string
+	ToolCount        int
+	MCPEndpoint      string
+	ACPEnabled       bool
+	ACPStatus        string
+	RecallEnabled    bool
+	RecallStatus     string
+	AuthEnabled      bool
+	AuthStatus       string
+	RepositoryURL    string
+	ReleasesURL      string
+	DocumentationURL string
+}
+
+func statusPageHandler(server *mcp.Server, cfg config.Config) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/" {
+			http.NotFound(w, r)
+			return
+		}
+		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+			w.Header().Set("Allow", http.MethodGet+", "+http.MethodHead)
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+
+		text := preferredStatusPageText(r.Header.Get("Accept-Language"))
+		build := buildinfo.Current()
+		recallEnabled := cfg.Recall.Mode == "host" || cfg.Recall.Mode == "client"
+		authEnabled := cfg.AuthRequired()
+		data := statusPageData{
+			Text:             text,
+			Version:          build.Version,
+			Platform:         build.Platform,
+			ToolCount:        len(server.ToolNames()),
+			MCPEndpoint:      issuerFor(cfg, r) + "/mcp",
+			ACPEnabled:       cfg.ACPEnabled,
+			ACPStatus:        enabledLabel(text, cfg.ACPEnabled),
+			RecallEnabled:    recallEnabled,
+			RecallStatus:     enabledLabel(text, recallEnabled),
+			AuthEnabled:      authEnabled,
+			AuthStatus:       authLabel(text, cfg),
+			RepositoryURL:    agentDockRepositoryURL,
+			ReleasesURL:      agentDockReleasesURL,
+			DocumentationURL: agentDockDocumentationURL,
+		}
+
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.Header().Set("Vary", "Accept-Language")
+		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("Referrer-Policy", "no-referrer")
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("X-Frame-Options", "DENY")
+		w.Header().Set("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+		w.Header().Set("Content-Security-Policy", statusPageCSP)
+		if r.Method == http.MethodHead {
+			w.WriteHeader(http.StatusOK)
+			return
+		}
+		if err := statusPageTemplate.Execute(w, data); err != nil {
+			slog.Warn("render status page failed", "error", err)
+		}
+	}
+}
+
+func preferredStatusPageText(header string) statusPageText {
+	bestLanguage := "en"
+	bestQuality := -1.0
+
+	for _, raw := range strings.Split(header, ",") {
+		parts := strings.Split(strings.TrimSpace(raw), ";")
+		language := strings.ToLower(strings.TrimSpace(parts[0]))
+		if language != "en" && !strings.HasPrefix(language, "en-") && language != "zh" && !strings.HasPrefix(language, "zh-") {
+			continue
+		}
+
+		quality := 1.0
+		for _, parameter := range parts[1:] {
+			key, value, ok := strings.Cut(strings.TrimSpace(parameter), "=")
+			if !ok || !strings.EqualFold(strings.TrimSpace(key), "q") {
+				continue
+			}
+			parsed, err := strconv.ParseFloat(strings.TrimSpace(value), 64)
+			if err != nil {
+				quality = 0
+			} else {
+				quality = parsed
+			}
+			break
+		}
+		if quality <= 0 || quality <= bestQuality {
+			continue
+		}
+
+		bestQuality = quality
+		if language == "zh" || strings.HasPrefix(language, "zh-") {
+			bestLanguage = "zh"
+		} else {
+			bestLanguage = "en"
+		}
+	}
+
+	if bestLanguage == "zh" {
+		return statusPageChinese
+	}
+	return statusPageEnglish
+}
+
+func enabledLabel(text statusPageText, enabled bool) string {
+	if enabled {
+		return text.Enabled
+	}
+	return text.Disabled
+}
+
+func authLabel(text statusPageText, cfg config.Config) string {
+	hasToken := strings.TrimSpace(cfg.AuthToken) != ""
+	if cfg.OAuthEnabled && hasToken {
+		return text.OAuthAndToken
+	}
+	if cfg.OAuthEnabled {
+		return "OAuth"
+	}
+	if hasToken {
+		return text.Token
+	}
+	return text.None
+}

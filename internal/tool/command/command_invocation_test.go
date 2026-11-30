@@ -1,0 +1,167 @@
+package command
+
+import (
+	"context"
+	"reflect"
+	"testing"
+
+	"github.com/A-m-o-r-F-a-t-i/actovo/internal/config"
+)
+
+func TestBuildWSLCommandArgsKeepsCommandAsOneArgument(t *testing.T) {
+	args := buildWSLCommandArgs(
+		"Ubuntu",
+		"/mnt/d/Project/synapse",
+		`printf '%s' "$TOKEN"`,
+	)
+	want := []string{
+		"--distribution", "Ubuntu",
+		"--cd", "/mnt/d/Project/synapse",
+		"--exec", "bash", "-lc", `printf '%s' "$TOKEN"`,
+	}
+	if !reflect.DeepEqual(args, want) {
+		t.Fatalf("buildWSLCommandArgs() = %#v, want %#v", args, want)
+	}
+}
+
+func TestBuildWSLCommandArgsUsesDefaultDistributionWithoutEmptyFlags(t *testing.T) {
+	args := buildWSLCommandArgs("", "~", "pwd")
+	want := []string{"--cd", "~", "--exec", "bash", "-lc", "pwd"}
+	if !reflect.DeepEqual(args, want) {
+		t.Fatalf("buildWSLCommandArgs() = %#v, want %#v", args, want)
+	}
+}
+
+func TestBuildWSLProcessEnvForwardsValuesWithoutPuttingThemInArgs(t *testing.T) {
+	env := buildWSLProcessEnv(
+		[]string{"PATH=C:\\Windows\\System32", "PROGRAMDATA=C:\\ProgramData", "SYSTEMDRIVE=C:", "WSLENV=EXISTING/p", "existing=old"},
+		map[string]string{"TOKEN": "forwarded value", "EXISTING": "new"},
+	)
+	want := []string{
+		"EXISTING=new",
+		"PATH=C:\\Windows\\System32",
+		"PROGRAMDATA=C:\\ProgramData",
+		"SYSTEMDRIVE=C:",
+		"TOKEN=forwarded value",
+		"WSLENV=EXISTING/p:TOKEN",
+	}
+	if !reflect.DeepEqual(env, want) {
+		t.Fatalf("buildWSLProcessEnv() = %#v, want %#v", env, want)
+	}
+}
+
+func TestBuildWSLProcessEnvForwardsConvertedSkillDataDir(t *testing.T) {
+	converted, ok := windowsPathToWSL(`C:\Users\a\.actovo\skill-data\demo-skill`)
+	if !ok {
+		t.Fatal("Skill data Host path did not convert to WSL")
+	}
+	env := buildWSLProcessEnv(
+		[]string{"PATH=C:\\Windows\\System32"},
+		map[string]string{config.SkillDataDirEnvKey: converted},
+	)
+	want := []string{
+		"PATH=C:\\Windows\\System32",
+		"SKILL_DATA_DIR=/mnt/c/Users/a/.actovo/skill-data/demo-skill",
+		"WSLENV=SKILL_DATA_DIR",
+	}
+	if !reflect.DeepEqual(env, want) {
+		t.Fatalf("buildWSLProcessEnv() = %#v, want %#v", env, want)
+	}
+}
+
+func TestBuildWSLProcessEnvProtectsRuntimeDataPathForwarding(t *testing.T) {
+	for _, key := range []string{config.PluginDataDirEnvKey, config.SkillDataDirEnvKey} {
+		t.Run(key, func(t *testing.T) {
+			for _, explicit := range []bool{false, true} {
+				forwarded := map[string]string{key: "/mnt/c/private/data"}
+				base := []string{"WSLENV=CUSTOM/p:" + key + "/pw"}
+				if explicit {
+					forwarded["WSLENV"] = "CUSTOM/p:" + key + "/pw"
+				}
+				values := commandEnvValues(buildWSLProcessEnv(base, forwarded))
+				if values[key] != "/mnt/c/private/data" || values["WSLENV"] != "CUSTOM/p:"+key {
+					t.Fatalf("runtime path forwarding changed (explicit=%v): %#v", explicit, values)
+				}
+			}
+		})
+	}
+}
+
+func TestBuildWSLProcessEnvDoesNotForwardBaseOnlyVariables(t *testing.T) {
+	env := buildWSLProcessEnv(
+		[]string{"HOST_ONLY=host-value"},
+		nil,
+	)
+	want := []string{"HOST_ONLY=host-value"}
+	if !reflect.DeepEqual(env, want) {
+		t.Fatalf("buildWSLProcessEnv() = %#v, want %#v", env, want)
+	}
+}
+
+func TestBuildWSLProcessEnvHonorsExplicitWSLEnv(t *testing.T) {
+	env := buildWSLProcessEnv(
+		[]string{"CUSTOM=base", "WSLENV=OLD"},
+		map[string]string{"WSLENV": "CUSTOM/u", "TOKEN": "forwarded"},
+	)
+	want := []string{"CUSTOM=base", "TOKEN=forwarded", "WSLENV=CUSTOM/u:TOKEN"}
+	if !reflect.DeepEqual(env, want) {
+		t.Fatalf("buildWSLProcessEnv() = %#v, want %#v", env, want)
+	}
+}
+
+func TestBuildWSLProcessEnvPreservesExplicitHostWindowsForwarding(t *testing.T) {
+	env := buildWSLProcessEnv(
+		[]string{"PROGRAMDATA=C:\\ProgramData", "WSLENV=PROGRAMDATA/p"},
+		nil,
+	)
+	want := []string{"PROGRAMDATA=C:\\ProgramData", "WSLENV=PROGRAMDATA/p"}
+	if !reflect.DeepEqual(env, want) {
+		t.Fatalf("buildWSLProcessEnv() = %#v, want %#v", env, want)
+	}
+}
+
+func TestWindowsPathToWSL(t *testing.T) {
+	tests := []struct {
+		name string
+		path string
+		want string
+		ok   bool
+	}{
+		{name: "反斜杠盘符路径", path: `D:\Project\synapse`, want: "/mnt/d/Project/synapse", ok: true},
+		{name: "正斜杠盘符路径", path: `C:/Users/a`, want: "/mnt/c/Users/a", ok: true},
+		{name: "扩展盘符路径", path: `\\?\E:\Work`, want: "/mnt/e/Work", ok: true},
+		{name: "盘符根目录", path: `F:\`, want: "/mnt/f", ok: true},
+		{name: "Linux 路径", path: `/home/a/project`, ok: false},
+		{name: "相对路径", path: `Project\synapse`, ok: false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, ok := windowsPathToWSL(tt.path)
+			if got != tt.want || ok != tt.ok {
+				t.Fatalf("windowsPathToWSL(%q) = (%q, %v), want (%q, %v)", tt.path, got, ok, tt.want, tt.ok)
+			}
+		})
+	}
+}
+
+func TestWSLCommandFactoryPreservesHostProcessSettings(t *testing.T) {
+	factory := newWSLCommandFactory(
+		`C:\Windows\System32\wsl.exe`,
+		[]string{"--exec", "bash", "-lc", "pwd"},
+		[]string{"PATH=C:\\Windows\\System32"},
+		`C:\Users\a\ACTOVO`,
+	)
+	cmd := factory(context.Background())
+	if cmd.Path != `C:\Windows\System32\wsl.exe` {
+		t.Fatalf("cmd.Path = %q", cmd.Path)
+	}
+	if !reflect.DeepEqual(cmd.Args[1:], []string{"--exec", "bash", "-lc", "pwd"}) {
+		t.Fatalf("cmd.Args = %#v", cmd.Args)
+	}
+	if !reflect.DeepEqual(cmd.Env, []string{"PATH=C:\\Windows\\System32"}) {
+		t.Fatalf("cmd.Env = %#v", cmd.Env)
+	}
+	if cmd.Dir != `C:\Users\a\ACTOVO` {
+		t.Fatalf("cmd.Dir = %q", cmd.Dir)
+	}
+}

@@ -1,0 +1,545 @@
+package app
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync/atomic"
+	"testing"
+
+	"github.com/A-m-o-r-F-a-t-i/actovo/internal/config"
+	skillstate "github.com/A-m-o-r-F-a-t-i/actovo/internal/skill/state"
+	tooltask "github.com/A-m-o-r-F-a-t-i/actovo/internal/tool/task"
+)
+
+func TestAgentDockContextToolReturnsStructuredRuntimeIndex(t *testing.T) {
+	home := t.TempDir()
+	setUserHomeForTest(t, home)
+	writeCommonSkillForTest(t, filepath.Join(home, ".agents", "skills"), "demo-skill", "demo-skill", "Lower-priority common Skill.")
+
+	cfg := config.Config{
+		AgentDockDefaultDir: t.TempDir(),
+		AgentDockHome:       filepath.Join(t.TempDir(), ".actovo"),
+	}
+	if err := cfg.Normalize(); err != nil {
+		t.Fatalf("Normalize() error = %v", err)
+	}
+	rt, err := newUnrestrictedTestRuntime(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	installDocumentSkillForTest(t, rt, "demo-skill", "1.0.0", "Use this Skill for context index tests.")
+
+	result, err := rt.Call(context.Background(), "agentdock_context", map[string]any{})
+	if err != nil {
+		t.Fatalf("agentdock_context call failed: %v", err)
+	}
+	if _, legacy := result["context"]; legacy {
+		t.Fatalf("agentdock_context still exposes legacy Markdown context: %#v", result)
+	}
+	var got capabilityContext
+	if err := remarshal(result, &got); err != nil {
+		t.Fatal(err)
+	}
+	var demo *capabilitySkillItem
+	for index := range got.Skills {
+		if got.Skills[index].Name == "demo-skill" {
+			demo = &got.Skills[index]
+			break
+		}
+	}
+	if demo == nil || demo.Description != "Use this Skill for context index tests." ||
+		demo.File != "skill://managed/demo-skill/SKILL.md" || demo.SkillRef != "skill://managed/demo-skill" ||
+		demo.SourceType != "managed" {
+		t.Fatalf("structured Skill index missing demo-skill: %#v", got.Skills)
+	}
+	if got.CommonSkills == nil || got.CommonSkills.Total != 1 || len(got.CommonSkills.Items) != 1 {
+		t.Fatalf("common Skill index = %#v", got.CommonSkills)
+	}
+	commonDemo := got.CommonSkills.Items[0]
+	if commonDemo.Name != "demo-skill" || commonDemo.Description != "Lower-priority common Skill." ||
+		commonDemo.File != "skill://shared/demo-skill/SKILL.md" || commonDemo.SkillRef != "skill://shared/demo-skill" ||
+		commonDemo.SourceType != "shared" {
+		t.Fatalf("common Skill index missing duplicate demo-skill: %#v", got.CommonSkills)
+	}
+	if got.DynamicMCP == nil || got.WorkflowTemplates == nil || got.Rules == nil {
+		t.Fatalf("required structured context fields must be arrays: %#v", got)
+	}
+	if got.Runtime == nil || got.Runtime.Version == "" || got.Runtime.BuildCommit == "" || got.Runtime.BuildDate == "" || got.Runtime.OS == "" || got.Runtime.Arch == "" || got.Runtime.PathModel != config.PathModel {
+		t.Fatalf("runtime context is incomplete: %#v", got.Runtime)
+	}
+	if got.Runtime.AgentDockHome != cfg.AgentDockHome || got.Runtime.AgentDockDefaultDir != cfg.AgentDockDefaultDir || got.Runtime.DefaultCWD != "." {
+		t.Fatalf("runtime paths = %#v", got.Runtime)
+	}
+	definition, ok := rt.ToolDefinition("agentdock_context")
+	if !ok {
+		t.Fatal("agentdock_context definition missing")
+	}
+	rootProperties, _ := definition.ValidationOutputSchema["properties"].(map[string]any)
+	runtimeSchema, _ := rootProperties["runtime"].(map[string]any)
+	runtimeProperties, _ := runtimeSchema["properties"].(map[string]any)
+	for _, field := range []string{"build_commit", "build_date"} {
+		if runtimeProperties[field] == nil {
+			t.Fatalf("agentdock_context output schema missing runtime.%s", field)
+		}
+	}
+	rules := strings.Join(got.Rules, "\n")
+	for _, want := range []string{
+		"两个独立命名空间",
+		"裸名称不得送入 mcp_tool_search 或 mcp_tool_inspect",
+		"同名项是不同来源候选",
+		"skill_ref",
+		"common_skills.truncated=true",
+		"task_manage checkpoint",
+	} {
+		if !strings.Contains(rules, want) {
+			t.Fatalf("context rules missing %q: %s", want, rules)
+		}
+	}
+	for _, removed := range []string{"skill_read", "skill_run"} {
+		if strings.Contains(rules, removed) {
+			t.Fatalf("context rules still reference removed tool %q: %s", removed, rules)
+		}
+	}
+}
+
+func createContextTaskForWorkspace(t *testing.T, rt *Runtime, title, workspaceID string) string {
+	t.Helper()
+	result, err := rt.taskTools.Manage(context.Background(), tooltask.ManageRequest{
+		Action: "create", Title: title, Goal: "verify compact context",
+		WorkspaceID: workspaceID, CompletionConditions: []string{"verified"},
+		Steps: []tooltask.StepRequest{{ID: "verify", Title: "Verify"}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	taskID, _ := result["task_id"].(string)
+	if taskID == "" {
+		t.Fatalf("task creation returned no id: %#v", result)
+	}
+	return taskID
+}
+
+func TestAgentDockContextReturnsOnlySelectedWorkspaceTasks(t *testing.T) {
+	root := t.TempDir()
+	selectedRoot := filepath.Join(root, "selected")
+	otherRoot := filepath.Join(root, "other")
+	for _, path := range []string{selectedRoot, otherRoot} {
+		if err := os.MkdirAll(path, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cfg := config.Config{AgentDockDefaultDir: selectedRoot, AgentDockHome: filepath.Join(root, ".actovo")}
+	if err := cfg.Normalize(); err != nil {
+		t.Fatal(err)
+	}
+	rt, err := newUnrestrictedTestRuntime(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = rt.Close() })
+
+	selected, err := rt.workspaceRegistry.EnsureRoot(context.Background(), selectedRoot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	other, err := rt.workspaceRegistry.EnsureRoot(context.Background(), otherRoot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, title := range []string{"selected alpha", "selected beta"} {
+		createContextTaskForWorkspace(t, rt, title, selected.ID)
+	}
+	for index := 0; index < 6; index++ {
+		createContextTaskForWorkspace(t, rt, "unrelated task "+string(rune('A'+index)), other.ID)
+	}
+
+	result, err := rt.Call(context.Background(), "agentdock_context", map[string]any{"workdir": selectedRoot})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got capabilityContext
+	if err := remarshal(result, &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.Tasks == nil || got.Tasks.ActiveCount != 8 || got.Tasks.ReturnedCount != 2 || !got.Tasks.Truncated {
+		t.Fatalf("selected workspace task index = %#v", got.Tasks)
+	}
+	for _, item := range got.Tasks.Items {
+		if item.WorkspaceID != selected.ID || strings.Contains(item.Title, "unrelated") {
+			t.Fatalf("context leaked unrelated task: %#v", item)
+		}
+	}
+	encoded, err := json.Marshal(result)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(encoded), "unrelated task") {
+		t.Fatalf("context payload retained unrelated task details: %s", encoded)
+	}
+}
+
+func TestAgentDockContextExposesShortACPOrientationWhenEnabled(t *testing.T) {
+	disabled := config.Config{
+		AgentDockDefaultDir: t.TempDir(),
+		AgentDockHome:       filepath.Join(t.TempDir(), ".actovo"),
+	}
+	if err := disabled.Normalize(); err != nil {
+		t.Fatal(err)
+	}
+	disabledRuntime, err := newUnrestrictedTestRuntime(disabled)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = disabledRuntime.Close() })
+
+	disabledResult, err := disabledRuntime.Call(context.Background(), "agentdock_context", map[string]any{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var disabledContext capabilityContext
+	if err := remarshal(disabledResult, &disabledContext); err != nil {
+		t.Fatal(err)
+	}
+	if disabledContext.ACP != nil {
+		t.Fatalf("context should omit ACP while disabled: %#v", disabledContext.ACP)
+	}
+
+	executable, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	root := t.TempDir()
+	enabled := config.Config{
+		AgentDockDefaultDir: root,
+		AgentDockHome:       filepath.Join(t.TempDir(), ".actovo"),
+		ACPEnabled:          true,
+		ACPProfiles: []config.ACPProfile{
+			{ID: "helper", Kind: "custom", Command: executable, Enabled: true},
+		},
+		ACPDefaultProfile: "helper",
+	}
+	if err := enabled.Normalize(); err != nil {
+		t.Fatal(err)
+	}
+	enabledRuntime, err := newUnrestrictedTestRuntime(enabled)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = enabledRuntime.Close() })
+
+	enabledResult, err := enabledRuntime.Call(context.Background(), "agentdock_context", map[string]any{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var enabledContext capabilityContext
+	if err := remarshal(enabledResult, &enabledContext); err != nil {
+		t.Fatal(err)
+	}
+	if enabledContext.ACP == nil || !enabledContext.ACP.Enabled || enabledContext.ACP.DefaultProfile != "helper" {
+		t.Fatalf("ACP context = %#v", enabledContext.ACP)
+	}
+	if len(enabledContext.ACP.Profiles) != 1 || enabledContext.ACP.Profiles[0].ID != "helper" || enabledContext.ACP.Profiles[0].Kind != "custom" {
+		t.Fatalf("ACP profiles = %#v", enabledContext.ACP.Profiles)
+	}
+	for _, want := range []string{"Agent Client Protocol", "仅当用户明确要求时使用", "独特见解", "编排任务", "不是动态 MCP", "mcp_tool_*"} {
+		if !strings.Contains(enabledContext.ACP.Description, want) {
+			t.Fatalf("ACP description missing %q: %s", want, enabledContext.ACP.Description)
+		}
+	}
+	combined := enabledContext.ACP.Description + "\n" + strings.Join(enabledContext.Rules, "\n")
+	for _, operational := range []string{"acp_session", "acp_prompt", "acp_interaction", "option_id", "always", "JSON-RPC", "wire protocol"} {
+		if strings.Contains(combined, operational) {
+			t.Fatalf("ACP bootstrap should leave %q to tool descriptions: %s", operational, combined)
+		}
+	}
+}
+
+func TestNexusUnavailableHidesWorkflowTemplateCapability(t *testing.T) {
+	cfg := config.Config{
+		AgentDockDefaultDir: t.TempDir(),
+		AgentDockHome:       filepath.Join(t.TempDir(), ".actovo"),
+	}
+	if err := cfg.Normalize(); err != nil {
+		t.Fatal(err)
+	}
+	rt, err := newUnrestrictedTestRuntime(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	toolNames := strings.Join(rt.ToolNames(), "\n")
+	for _, hiddenTool := range []string{"workflow_template_manage", "evolve", "recall_bootstrap", "recall_search", "recall_read", "recall_write", "recall_maintain"} {
+		if strings.Contains(toolNames, hiddenTool) {
+			t.Fatalf("%s should be hidden without Nexus: %s", hiddenTool, toolNames)
+		}
+	}
+	if !strings.Contains(toolNames, "task_manage") {
+		t.Fatalf("task_manage should remain available without Nexus: %s", toolNames)
+	}
+
+	result, err := rt.Call(context.Background(), "agentdock_context", map[string]any{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got capabilityContext
+	if err := remarshal(result, &got); err != nil {
+		t.Fatal(err)
+	}
+	if len(got.WorkflowTemplates) != 0 || got.Recall != nil {
+		t.Fatalf("Nexus-only context should be absent without Nexus: %#v", got)
+	}
+	rules := strings.Join(got.Rules, "\n")
+	for _, hidden := range []string{"workflow_template_manage", "source_template_ids", "recall_search", "recall_read"} {
+		if strings.Contains(rules, hidden) {
+			t.Fatalf("context rules should hide %q without Nexus: %s", hidden, rules)
+		}
+	}
+	if !strings.Contains(rules, "task_manage") {
+		t.Fatalf("context should keep task_manage without Nexus: %s", rules)
+	}
+}
+
+func TestNexusAvailableExposesWorkflowAndRecallContext(t *testing.T) {
+	rt, _ := newCodeToolsRuntime(t)
+
+	toolNames := strings.Join(rt.ToolNames(), "\n")
+	if !strings.Contains(toolNames, "workflow_template_manage") {
+		t.Fatalf("workflow_template_manage should be available with Nexus: %s", toolNames)
+	}
+
+	result, err := rt.Call(context.Background(), "agentdock_context", map[string]any{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got capabilityContext
+	if err := remarshal(result, &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.Recall == nil || !got.Recall.Enabled {
+		t.Fatalf("Nexus context should declare Recall enabled: %#v", got.Recall)
+	}
+	rules := strings.Join(got.Rules, "\n")
+	for _, want := range []string{"workflow_template_manage match", "source_template_ids", "recall_search", "recall_read"} {
+		if !strings.Contains(rules, want) {
+			t.Fatalf("context rules missing %q with Nexus: %s", want, rules)
+		}
+	}
+}
+
+func TestAgentDockLocalContextSkipsSharedNexusLookups(t *testing.T) {
+	root := t.TempDir()
+	var requests atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests.Add(1)
+		http.Error(w, "unexpected Nexus request", http.StatusInternalServerError)
+	}))
+	t.Cleanup(server.Close)
+
+	cfg := config.Config{
+		AgentDockDefaultDir: root,
+		AgentDockHome:       filepath.Join(root, ".actovo"),
+		NexusEndpoint:       server.URL,
+		NexusDeviceToken:    "test-device-token",
+	}
+	if err := cfg.Normalize(); err != nil {
+		t.Fatal(err)
+	}
+	rt, err := newUnrestrictedTestRuntime(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = rt.Close() })
+
+	result, err := rt.AgentDockLocalContext(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := requests.Load(); got != 0 {
+		t.Fatalf("local-only context made %d Nexus requests", got)
+	}
+	var contextResult capabilityContext
+	if err := remarshal(result, &contextResult); err != nil {
+		t.Fatal(err)
+	}
+	if contextResult.WorkflowTemplates == nil || len(contextResult.WorkflowTemplates) != 0 || contextResult.Recall != nil {
+		t.Fatalf("local-only context leaked shared Nexus data: %#v", contextResult)
+	}
+	if contextResult.Runtime != nil {
+		t.Fatalf("local-only context duplicated Bridge Hello runtime facts: %#v", contextResult.Runtime)
+	}
+	rules := strings.Join(contextResult.Rules, "\n")
+	for _, sharedRule := range []string{"workflow_template_manage", "source_template_ids", "recall_search", "recall_read", "private_note_manage"} {
+		if strings.Contains(rules, sharedRule) {
+			t.Fatalf("local-only context leaked shared rule %q: %s", sharedRule, rules)
+		}
+	}
+	if !strings.Contains(rules, "task_manage checkpoint") {
+		t.Fatalf("local-only context lost device rule: %s", rules)
+	}
+}
+
+func TestCapabilitySkillItemExposesOnlyLightweightIndexFields(t *testing.T) {
+	data, err := json.Marshal(capabilitySkillItem{
+		Name:          "desktop",
+		Description:   "Desktop automation.",
+		File:          "skill://managed/desktop/SKILL.md",
+		SkillRef:      "skill://managed/desktop",
+		SourceType:    "managed",
+		SourceID:      "desktop",
+		ContentDigest: "abc123",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(data)
+	for _, want := range []string{`"name"`, `"description"`, `"file"`, `"skill_ref"`, `"source_type"`, `"source_id"`, `"content_digest"`} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("Skill index JSON missing %s: %s", want, text)
+		}
+	}
+	for _, unwanted := range []string{`"active_version"`, `"updated_at"`, `"operation_count"`, `"version"`, `"path"`, `"manifest"`} {
+		if strings.Contains(text, unwanted) {
+			t.Fatalf("Skill index JSON should not expose %s: %s", unwanted, text)
+		}
+	}
+}
+
+func installDocumentSkillForTest(t *testing.T, rt *Runtime, name, version, description string) string {
+	t.Helper()
+	stateDir, err := config.SkillStateDir(rt.cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	state, err := skillstate.New(stateDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	packageDir, err := state.InstalledPath(name, version)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(packageDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	doc := "---\nname: " + name + "\ndescription: " + description + "\nversion: " + version + "\n---\n\n# Test Skill\n\nFollow the workflow.\n"
+	if err := os.WriteFile(filepath.Join(packageDir, "SKILL.md"), []byte(doc), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := state.Activate(context.Background(), name, version); err != nil {
+		t.Fatal(err)
+	}
+	activeDir, err := state.Resolve(name, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return activeDir
+}
+
+func TestSkillCapabilityIndexOmitsLegacyExecutableSkills(t *testing.T) {
+	cfg := config.Config{
+		AgentDockDefaultDir: t.TempDir(),
+		AgentDockHome:       filepath.Join(t.TempDir(), ".actovo"),
+	}
+	if err := cfg.Normalize(); err != nil {
+		t.Fatal(err)
+	}
+	rt, err := newUnrestrictedTestRuntime(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	installDocumentSkillForTest(t, rt, "document-skill", "1.0.0", "A document-only Skill.")
+
+	stateDir, err := config.SkillStateDir(rt.cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	state, err := skillstate.New(stateDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	legacyDir, err := state.InstalledPath("legacy-skill", "1.0.0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(legacyDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	legacyDoc := "---\nname: legacy-skill\ndescription: A legacy executable Skill.\n---\n\n# Legacy\n"
+	if err := os.WriteFile(filepath.Join(legacyDir, "SKILL.md"), []byte(legacyDoc), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	manifest := `apiVersion: agentdock.dev/v1
+kind: Skill
+metadata:
+  name: legacy-skill
+  version: 1.0.0
+  displayName: Legacy Skill
+  description: A legacy executable Skill.
+spec:
+  entrypoint: run.sh
+  operations:
+    - name: run
+      description: Run the legacy entrypoint.
+      inputSchema: {"type":"object","additionalProperties":false}
+      outputSchema: {"type":"object","additionalProperties":true}
+      timeoutSeconds: 5
+  compatibility:
+    platforms: [darwin]
+    architectures: [arm64]
+    agentdock: ">=1.0.0"
+  permissions:
+    filesystem: []
+    network: []
+    commands: []
+`
+	if err := os.WriteFile(filepath.Join(legacyDir, "agentdock.yaml"), []byte(manifest), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(legacyDir, "run.sh"), []byte("#!/bin/sh\nexit 0\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := state.Activate(context.Background(), "legacy-skill", "1.0.0"); err != nil {
+		t.Fatal(err)
+	}
+
+	items, err := rt.skillCapabilityIndex(false)
+	if err != nil {
+		t.Fatalf("skillCapabilityIndex error = %v", err)
+	}
+	if len(items) != 1 || items[0].Name != "document-skill" {
+		t.Fatalf("legacy executable Skill should be omitted from model index: %#v", items)
+	}
+}
+
+func TestWorkspaceContextSelectsAnEphemeralWorkspace(t *testing.T) {
+	r := executionTestRuntime(t)
+	ctx := WithModelProjection(scopeHost("context-ephemeral"))
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "AGENTS.md"), []byte("Use the ACTOVO workspace rules.\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	selected, err := r.Call(ctx, "workspace_context", map[string]any{"path": dir})
+	if err != nil {
+		t.Fatalf("%v (%#v)", err, err)
+	}
+	binding := modelObject(selected["binding"])
+	workspaceID := stringArg(binding, "workspace_id")
+	if workspaceID == "" || binding["persistent"] != false || selected["binding_updated"] != true {
+		t.Fatalf("an authorized directory was not opened as an ephemeral workspace: %#v", binding)
+	}
+	if r.BuiltinToolVisible(ctx, "agentdock_context") {
+		t.Fatal("the old Context entry point remains in the model directory")
+	}
+	files, err := r.Call(ctx, "read_file", map[string]any{"path": "AGENTS.md"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(stringArg(files, "content"), "ACTOVO workspace rules") {
+		t.Fatal("the subsequent file read did not inherit the workspace")
+	}
+}

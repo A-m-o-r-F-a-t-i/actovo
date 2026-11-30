@@ -1,0 +1,136 @@
+package app
+
+import (
+	"context"
+	"encoding/json"
+	"strings"
+	"testing"
+
+	"github.com/A-m-o-r-F-a-t-i/actovo/internal/activity"
+	"github.com/A-m-o-r-F-a-t-i/actovo/internal/permission"
+)
+
+func TestPreparedMCPSnapshotSummaryPersistsWithoutArgumentsOrSchemas(t *testing.T) {
+	r := executionTestRuntime(t)
+	ctx := scopeHost("prepared-mcp-summary")
+	fixture := newExecutionMCPFixture(t, "write", executionMCPWriteSchema(), map[string]any{"readOnlyHint": false, "destructiveHint": true})
+	if _, err := r.RuntimeMCPManage(ctx, map[string]any{
+		"action":      "add",
+		"name":        "summary",
+		"description": "Prepared-call summary fixture",
+		"transport":   "streamable_http",
+		"url":         fixture.server.URL,
+		"enabled":     true,
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	const privateArgument = "private-approved-argument"
+	result, err := r.Call(ctx, "mcp_tool_call", map[string]any{
+		"name":      "summary:write",
+		"arguments": map[string]any{"value": privateArgument},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stringArg(result, "status") != "pending_approval" || result["executed"] != false {
+		t.Fatalf("expected pending approval, got %+v", result)
+	}
+
+	approvalRaw, err := json.Marshal(result["approval"])
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertPreparedMCPSummaryText(t, string(approvalRaw), privateArgument)
+
+	page, err := r.activity.Query(ctx, activity.Query{CallID: stringArg(result, "call_id")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var parameterSummary string
+	for _, event := range page.Events {
+		if event.Kind == "call.pending" {
+			parameterSummary = event.ParameterSummary
+			break
+		}
+	}
+	if parameterSummary == "" {
+		t.Fatalf("pending activity did not retain prepared-call summary: %+v", page.Events)
+	}
+	assertPreparedMCPSummaryText(t, parameterSummary, privateArgument)
+	var decoded map[string]any
+	if err = json.Unmarshal([]byte(parameterSummary), &decoded); err != nil {
+		t.Fatalf("prepared-call activity summary is not JSON: %v", err)
+	}
+	for _, key := range []string{"qualified_name", "server_fingerprint", "client_generation", "catalog_revision", "tool_schema_digest", "tool_annotations_digest", "prepared_at"} {
+		if _, exists := decoded[key]; !exists {
+			t.Fatalf("prepared-call activity summary is missing %q: %s", key, parameterSummary)
+		}
+	}
+	if fixture.calls.Load() != 0 {
+		t.Fatalf("pending approval dispatched remote MCP call %d times", fixture.calls.Load())
+	}
+	if _, err = r.RuntimeApprovalDecision(context.Background(), stringArg(result, "approval_id"), "reject", false); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func assertPreparedMCPSummaryText(t *testing.T, text, privateArgument string) {
+	t.Helper()
+	for _, required := range []string{"qualified_name", "server_fingerprint", "client_generation", "catalog_revision", "tool_schema_digest", "tool_annotations_digest", "prepared_at"} {
+		if !strings.Contains(text, required) {
+			t.Fatalf("prepared-call summary is missing %q: %s", required, text)
+		}
+	}
+	for _, forbidden := range []string{privateArgument, "properties", "additionalProperties", "readOnlyHint", "destructiveHint"} {
+		if strings.Contains(text, forbidden) {
+			t.Fatalf("prepared-call summary leaked %q: %s", forbidden, text)
+		}
+	}
+}
+
+func TestDeviceMCPFixedRoutesUseExactDigestAndOneCall(t *testing.T) {
+	r, ctx := profileRuntime(t, permission.DefaultSettings(), permission.Full)
+	fixture := newExecutionMCPFixture(t, "write", executionMCPWriteSchema(), nil)
+	if _, err := r.RuntimeMCPManage(ctx, map[string]any{
+		"action": "add", "name": "catalog", "description": "ACTOVO device MCP fixture", "transport": "streamable_http", "url": fixture.server.URL, "enabled": true,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	ctx = WithModelProjection(ctx)
+	list, err := r.Call(ctx, deviceMCPList, map[string]any{"server": "catalog"})
+	if err != nil {
+		t.Fatalf("%v (%#v)", err, err)
+	}
+	rows, ok := list["tools"].([]map[string]any)
+	if !ok || len(rows) != 1 || rows[0]["tool"] != "write" || rows[0]["inputSchema"] != nil {
+		t.Fatalf("unexpected catalog projection: %#v", list["tools"])
+	}
+	details, err := r.Call(ctx, deviceMCPDescribe, map[string]any{"tools": []map[string]any{{"server": "catalog", "tool": "write"}}})
+	if err != nil {
+		t.Fatalf("%v (%#v)", err, err)
+	}
+	described, ok := details["tools"].([]map[string]any)
+	if !ok || len(described) != 1 || described[0]["inputSchema"] == nil {
+		t.Fatalf("missing exact tool schema: %#v", details["tools"])
+	}
+	digest := stringArg(described[0], "schema_digest")
+	call := map[string]any{
+		"server": "catalog", "tool": "write", "arguments": map[string]any{"value": "one"},
+		"expected_schema_digest": "obsolete",
+	}
+	if _, err := r.Call(ctx, deviceMCPCall, call); err == nil || fixture.calls.Load() != 0 {
+		t.Fatalf("schema mismatch was dispatched: %v", err)
+	}
+	call["expected_schema_digest"] = digest
+	out, err := r.Call(ctx, deviceMCPCall, call)
+	if err != nil {
+		t.Fatalf("%v (%#v)", err, err)
+	}
+	result := modelObject(out["canonical_mcp_result"])
+	meta := modelObject(modelObject(result["_meta"])["actovo"])
+	if fixture.calls.Load() != 1 || modelObject(result["structuredContent"])["executed"] != true ||
+		meta["execution_state"] != "succeeded" || meta["server"] != "catalog" {
+		t.Fatalf("unexpected thin result: %#v", out)
+	}
+}

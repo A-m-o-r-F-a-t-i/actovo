@@ -1,0 +1,58 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>ACTOVO.Workbench</AssemblyName>
+    <AssemblyTitle>ACTOVO Workbench</AssemblyTitle>
+    <Product>ACTOVO Workbench</Product>
+    <_VersionSource>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)../../../internal/buildinfo/buildinfo.go'))</_VersionSource>
+    <Version>$([System.Text.RegularExpressions.Regex]::Replace('$(_VersionSource)', '(?s)^.*?const Version = &quot;([^&quot;]+)&quot;.*$', '$1'))</Version>
+    <Description>ACTOVO Workbench Control Panel</Description>
+    <RootNamespace>Actovo.Workbench</RootNamespace>
+    <ApplicationIcon>..\..\..\packaging\windows\assets\actovo.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <AgentDockRuntimeSplit Condition="'$(AgentDockRuntimeSplit)' == ''">false</AgentDockRuntimeSplit>
+    <PublishSingleFile Condition="'$(AgentDockRuntimeSplit)' != 'true'">true</PublishSingleFile>
+    <SelfContained Condition="'$(AgentDockRuntimeSplit)' != 'true'">true</SelfContained>
+    <IncludeNativeLibrariesForSelfExtract Condition="'$(AgentDockRuntimeSplit)' != 'true'">true</IncludeNativeLibrariesForSelfExtract>
+    <DebugType>embedded</DebugType>
+    <InvariantGlobalization>false</InvariantGlobalization>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(AgentDockRuntimeSplit)' == 'true'">
+    <!-- Candidate-only framework-dependent layout. Existing release commands
+         retain the self-contained single-file defaults above. -->
+    <PublishSingleFile>false</PublishSingleFile>
+    <SelfContained>false</SelfContained>
+    <UseAppHost>true</UseAppHost>
+    <PublishTrimmed>false</PublishTrimmed>
+    <PublishReadyToRun>false</PublishReadyToRun>
+    <GenerateRuntimeConfigurationFiles>true</GenerateRuntimeConfigurationFiles>
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Actovo.Workbench.LayoutTests" />
+    <InternalsVisibleTo Include="Actovo.Workbench.NativeTests" />
+    <InternalsVisibleTo Include="Actovo.Workbench.NetworkTests" />
+    <InternalsVisibleTo Include="Actovo.Workbench.GoalNativeTests" />
+    <PackageReference Include="System.Net.Http.WinHttpHandler" Version="10.0.12" />
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="8.0.0" GeneratePathProperty="true" />
+  </ItemGroup>
+  <Target Name="EnsureAgentDockRuntimeSplitProtectedData"
+          AfterTargets="Publish"
+          Condition="'$(AgentDockRuntimeSplit)' == 'true'">
+    <PropertyGroup>
+      <_AgentDockProtectedDataSource>$(PkgSystem_Security_Cryptography_ProtectedData)\lib\net8.0\System.Security.Cryptography.ProtectedData.dll</_AgentDockProtectedDataSource>
+      <_AgentDockProtectedDataDestination>$(PublishDir)System.Security.Cryptography.ProtectedData.dll</_AgentDockProtectedDataDestination>
+    </PropertyGroup>
+    <Error Condition="!Exists('$(_AgentDockProtectedDataSource)')"
+           Text="Runtime-split ProtectedData source assembly was not restored: $(_AgentDockProtectedDataSource)" />
+    <Copy SourceFiles="$(_AgentDockProtectedDataSource)"
+          DestinationFiles="$(_AgentDockProtectedDataDestination)"
+          SkipUnchangedFiles="true"
+          Condition="!Exists('$(_AgentDockProtectedDataDestination)')" />
+  </Target>
+</Project>
