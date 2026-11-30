@@ -872,11 +872,23 @@ func TestLocalPeerTaskDirectoryMergesPagesAndReportsDeniedSource(t *testing.T) {
 		t.Fatalf("scoped directory = %#v, HTTP %d, error %v", response, directory.Code, err)
 	}
 	continuation := "tasks?cursor=" + response.TaskDirectory.NextCursor
+	coverage := "task-queries/" + response.TaskDirectory.QueryRevision + "/coverage"
+	if got := recallRequest(http.MethodGet, coverage, "", "other-recall-secret"); got.Code != http.StatusGone {
+		t.Fatalf("query coverage crossed Recall credentials: HTTP %d", got.Code)
+	}
 	if got := recallRequest(http.MethodGet, continuation, "", "other-recall-secret"); got.Code != http.StatusGone {
 		t.Fatalf("directory cursor crossed Recall credentials: HTTP %d", got.Code)
 	}
 	if got := recallRequest(http.MethodGet, continuation, "", "reader-recall-secret"); got.Code != http.StatusOK || !strings.Contains(got.Body.String(), "Old") {
 		t.Fatalf("authorized Recall continuation: HTTP %d, body = %s", got.Code, got.Body)
+	}
+	report := recallRequest(http.MethodGet, coverage, "", "reader-recall-secret")
+	var coverageResponse recall.Response
+	if err := json.Unmarshal(report.Body.Bytes(), &coverageResponse); report.Code != http.StatusOK || err != nil ||
+		coverageResponse.TaskDirectory == nil || len(coverageResponse.TaskDirectory.Tasks) != 0 ||
+		coverageResponse.TaskDirectory.QueryRevision != response.TaskDirectory.QueryRevision ||
+		coverageResponse.TaskDirectory.CoverageTotals != (wire.DirectoryCoverageTotals{Requested: 1, Completed: 1}) {
+		t.Fatalf("coverage after last page = %#v, HTTP %d, error %v", coverageResponse, report.Code, err)
 	}
 	if got := recallRequest(http.MethodPost, "task-queries", `{"refresh":true}`, "reader-recall-secret"); got.Code != http.StatusForbidden {
 		t.Fatalf("query scope allowed refresh: HTTP %d", got.Code)
@@ -886,7 +898,8 @@ func TestLocalPeerTaskDirectoryMergesPagesAndReportsDeniedSource(t *testing.T) {
 	response = recall.Response{}
 	if err := json.Unmarshal(cached.Body.Bytes(), &response); cached.Code != http.StatusOK || err != nil ||
 		response.TaskDirectory == nil || len(response.TaskDirectory.Tasks) != 1 ||
-		response.TaskDirectory.Tasks[0].Freshness != "cached" || response.TaskDirectory.Coverage[0].FetchedAt.IsZero() {
+		response.TaskDirectory.Tasks[0].Freshness != "cached" || response.TaskDirectory.Coverage[0].FetchedAt.IsZero() ||
+		response.TaskDirectory.CoverageTotals != (wire.DirectoryCoverageTotals{Requested: 1, Unavailable: 1, Cached: 1}) {
 		t.Fatalf("offline directory = %#v, HTTP %d, error %v", response, cached.Code, err)
 	}
 }

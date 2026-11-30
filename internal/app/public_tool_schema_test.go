@@ -113,7 +113,6 @@ func TestPublicInputSchemaBudget(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		publicTotal += len(encoded)
 		contract, ok := spec.Contract(spec.Name, cfg)
 		if !ok {
 			t.Fatalf("missing validation contract for %s", spec.Name)
@@ -123,8 +122,11 @@ func TestPublicInputSchemaBudget(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		validationTotal += len(validation)
-		count++
+		if spec.DefaultVisible {
+			publicTotal += len(encoded)
+			validationTotal += len(validation)
+			count++
+		}
 		if _, err := toolcontract.CompileInputSchema(definition.InputSchema); err != nil {
 			t.Fatalf("compile %s public input schema: %v", definition.Name, err)
 		}

@@ -4,13 +4,9 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
-	"fmt"
-	"net/http"
-	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strconv"
-	"strings"
 	"testing"
 	"time"
 
@@ -93,100 +89,61 @@ func TestRuntimeOutputContractDefaultToolSuccessPaths(t *testing.T) {
 }
 
 func TestRuntimeOutputContractRecallReadMaintain(t *testing.T) {
-	store := map[string]string{
-		"devices/test.md": "---\ntype: test\n---\n\n# Contract\n",
-	}
-	runtime, closeServer := newMemoryTestRuntime(t, store)
-	defer closeServer()
-	defer runtime.Close()
-
-	calls := []struct {
-		name string
-		args map[string]any
-	}{
-		{name: "recall_read", args: map[string]any{"path": "devices/test.md"}},
-		{name: "recall_maintain", args: map[string]any{"action": "list"}},
-	}
-	for _, call := range calls {
-		t.Run(call.name, func(t *testing.T) {
-			result, err := runtime.Call(context.Background(), call.name, call.args)
-			if err != nil {
-				t.Fatal(err)
-			}
-			assertToolResultMatchestestOutputSchema(t, call.name, result)
-		})
-	}
-}
-
-func newMemoryTestRuntime(t *testing.T, store map[string]string) (*Runtime, func()) {
-	t.Helper()
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		if r.Method == http.MethodPost && r.URL.Path == "/v1/recall/search" {
-			var payload map[string]any
-			if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
-				t.Fatal(err)
-			}
-			query := strings.ToLower(strings.TrimSpace(fmt.Sprint(payload["query"])))
-			prefix := ""
-			if raw, ok := payload["prefix"]; ok {
-				prefix = strings.TrimSpace(fmt.Sprint(raw))
-			}
-			excludePrefix := ""
-			if raw, ok := payload["exclude_prefix"]; ok {
-				excludePrefix = strings.TrimSpace(fmt.Sprint(raw))
-			}
-			results := make([]map[string]any, 0, len(store))
-			for path, content := range store {
-				if prefix != "" && !strings.HasPrefix(path, prefix) {
-					continue
-				}
-				if excludePrefix != "" && (path == excludePrefix || strings.HasPrefix(path, excludePrefix+"/")) {
-					continue
-				}
-				if query == "" || strings.Contains(strings.ToLower(path+"\n"+content), query) {
-					results = append(results, map[string]any{"path": path, "score": 1, "snippet": content})
-				}
-			}
-			_ = json.NewEncoder(w).Encode(map[string]any{"ok": true, "query": query, "results": results, "count": len(results)})
-			return
-		}
-		if r.Method == http.MethodGet && r.URL.Path == "/v1/recall" {
-			entries := make([]map[string]any, 0, len(store))
-			for path := range store {
-				entries = append(entries, map[string]any{"path": path, "type": "file"})
-			}
-			_ = json.NewEncoder(w).Encode(map[string]any{"ok": true, "entries": entries, "count": len(entries)})
-			return
-		}
-		path := r.URL.Path[len("/v1/recall/"):]
-		content, ok := store[path]
-		if !ok {
-			http.NotFound(w, r)
-			return
-		}
-		_ = json.NewEncoder(w).Encode(map[string]any{"ok": true, "recall": map[string]any{
-			"path": path, "content": content, "body": content,
-			"frontmatter": map[string]any{"type": "test"}, "size_bytes": len(content),
-		}})
-	}))
 	root := t.TempDir()
 	cfg := config.Config{
 		AgentDockDefaultDir: root,
 		AgentDockHome:       filepath.Join(root, ".actovo"),
-		NexusEndpoint:       server.URL,
-		NexusDeviceToken:    "test-device-token",
+		Recall:              config.RecallSettings{Mode: "host"},
 	}
 	if err := cfg.Normalize(); err != nil {
-		server.Close()
 		t.Fatal(err)
 	}
 	runtime, err := newUnrestrictedTestRuntime(cfg)
 	if err != nil {
-		server.Close()
 		t.Fatal(err)
 	}
-	return runtime, server.Close
+	t.Cleanup(func() { _ = runtime.Close() })
+	const path = "devices/test.md"
+	const content = "# Contract fixture"
+	result, err := runtime.Call(t.Context(), "recall_write", map[string]any{"path": path, "action": "create", "content": content})
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertToolResultMatchestestOutputSchema(t, "recall_write", result)
+	calls := []struct {
+		name string
+		args map[string]any
+	}{
+		{name: "recall_read", args: map[string]any{"path": path}},
+		{name: "recall_maintain", args: map[string]any{"action": "status"}},
+		{name: "recall_maintain", args: map[string]any{"action": "versions", "path": path}},
+		{name: "recall_search", args: map[string]any{"query": "Contract", "include_snippet": true}},
+	}
+	for _, call := range calls {
+		t.Run(call.name, func(t *testing.T) {
+			result, err := runtime.Call(t.Context(), call.name, call.args)
+			if err != nil {
+				t.Fatal(err)
+			}
+			normalized := assertToolResultMatchestestOutputSchema(t, call.name, result)
+			switch call.name {
+			case "recall_read":
+				entry := modelObject(normalized["entry"])
+				if entry["path"] != path || entry["content"] != content || stringArg(entry, "citation") == "" {
+					t.Fatalf("read returned an incomplete entry: %#v", entry)
+				}
+			case "recall_search":
+				entries, _ := normalized["entries"].([]any)
+				if len(entries) != 1 || modelObject(entries[0])["path"] != path || stringArg(modelObject(entries[0]), "citation") == "" {
+					t.Fatalf("search returned incomplete entries: %#v", entries)
+				}
+			case "recall_maintain":
+				if normalized["connection"] != "host" || (call.args["action"] == "versions" && len(normalized["versions"].([]any)) != 1) {
+					t.Fatalf("Recall authority did not return status or revisions: %#v", normalized)
+				}
+			}
+		})
+	}
 }
 
 func TestRuntimeOutputContractACPInfoNormalizesOmittedInitializeFields(t *testing.T) {

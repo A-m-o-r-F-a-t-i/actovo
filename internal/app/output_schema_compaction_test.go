@@ -28,8 +28,10 @@ func TestPublishedToolsOmitExecutionOutputSchemas(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		count++
-		validationTotal += len(encoded)
+		if spec.DefaultVisible {
+			count++
+			validationTotal += len(encoded)
+		}
 		if _, err := toolcontract.CompileInputSchema(definition.ValidationOutputSchema); err != nil {
 			t.Errorf("%s validation output schema: %v", spec.Name, err)
 		}

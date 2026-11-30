@@ -89,12 +89,12 @@ func TestAgentDockContextToolReturnsStructuredRuntimeIndex(t *testing.T) {
 	}
 	rules := strings.Join(got.Rules, "\n")
 	for _, want := range []string{
-		"两个独立命名空间",
-		"裸名称不得送入 mcp_tool_search 或 mcp_tool_inspect",
+		"ACTOVO 内置工具由宿主直接调用",
+		"device_mcp_describe_tools",
 		"同名项是不同来源候选",
 		"skill_ref",
 		"common_skills.truncated=true",
-		"task_manage checkpoint",
+		"task__checkpoint",
 	} {
 		if !strings.Contains(rules, want) {
 			t.Fatalf("context rules missing %q: %s", want, rules)
@@ -259,75 +259,40 @@ func TestAgentDockContextExposesShortACPOrientationWhenEnabled(t *testing.T) {
 	}
 }
 
-func TestNexusUnavailableHidesWorkflowTemplateCapability(t *testing.T) {
-	cfg := config.Config{
-		AgentDockDefaultDir: t.TempDir(),
-		AgentDockHome:       filepath.Join(t.TempDir(), ".actovo"),
-	}
-	if err := cfg.Normalize(); err != nil {
-		t.Fatal(err)
-	}
-	rt, err := newUnrestrictedTestRuntime(cfg)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	toolNames := strings.Join(rt.ToolNames(), "\n")
-	for _, hiddenTool := range []string{"workflow_template_manage", "evolve", "recall_bootstrap", "recall_search", "recall_read", "recall_write", "recall_maintain"} {
-		if strings.Contains(toolNames, hiddenTool) {
-			t.Fatalf("%s should be hidden without Nexus: %s", hiddenTool, toolNames)
-		}
-	}
-	if !strings.Contains(toolNames, "task_manage") {
-		t.Fatalf("task_manage should remain available without Nexus: %s", toolNames)
-	}
-
-	result, err := rt.Call(context.Background(), "agentdock_context", map[string]any{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	var got capabilityContext
-	if err := remarshal(result, &got); err != nil {
-		t.Fatal(err)
-	}
-	if len(got.WorkflowTemplates) != 0 || got.Recall != nil {
-		t.Fatalf("Nexus-only context should be absent without Nexus: %#v", got)
-	}
-	rules := strings.Join(got.Rules, "\n")
-	for _, hidden := range []string{"workflow_template_manage", "source_template_ids", "recall_search", "recall_read"} {
-		if strings.Contains(rules, hidden) {
-			t.Fatalf("context rules should hide %q without Nexus: %s", hidden, rules)
-		}
-	}
-	if !strings.Contains(rules, "task_manage") {
-		t.Fatalf("context should keep task_manage without Nexus: %s", rules)
-	}
-}
-
-func TestNexusAvailableExposesWorkflowAndRecallContext(t *testing.T) {
-	rt, _ := newCodeToolsRuntime(t)
-
-	toolNames := strings.Join(rt.ToolNames(), "\n")
-	if !strings.Contains(toolNames, "workflow_template_manage") {
-		t.Fatalf("workflow_template_manage should be available with Nexus: %s", toolNames)
-	}
-
-	result, err := rt.Call(context.Background(), "agentdock_context", map[string]any{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	var got capabilityContext
-	if err := remarshal(result, &got); err != nil {
-		t.Fatal(err)
-	}
-	if got.Recall == nil || !got.Recall.Enabled {
-		t.Fatalf("Nexus context should declare Recall enabled: %#v", got.Recall)
-	}
-	rules := strings.Join(got.Rules, "\n")
-	for _, want := range []string{"workflow_template_manage match", "source_template_ids", "recall_search", "recall_read"} {
-		if !strings.Contains(rules, want) {
-			t.Fatalf("context rules missing %q with Nexus: %s", want, rules)
-		}
+func TestWorkspaceContextReportsIndependentRecallRole(t *testing.T) {
+	for _, mode := range []string{"disabled", "host"} {
+		t.Run(mode, func(t *testing.T) {
+			cfg := config.Config{
+				AgentDockDefaultDir: t.TempDir(),
+				AgentDockHome:       filepath.Join(t.TempDir(), ".actovo"),
+				Recall:              config.RecallSettings{Mode: mode},
+			}
+			if err := cfg.Normalize(); err != nil {
+				t.Fatal(err)
+			}
+			r, err := newUnrestrictedTestRuntime(cfg)
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = r.Close() })
+			ctx := WithModelProjection(scopeHost("recall-role-" + mode))
+			result, err := r.Call(ctx, "workspace_context", nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			recall := modelObject(result["recall"])
+			if recall["mode"] != mode || recall["enabled"] != (mode == "host") {
+				t.Fatalf("unexpected Recall role: %#v", recall)
+			}
+			for _, removed := range []string{"workflow_template_manage", "evolve", "recall_bootstrap"} {
+				if _, ok := toolSpecByName(removed); ok {
+					t.Fatalf("legacy capability %s was registered", removed)
+				}
+			}
+			if r.BuiltinToolVisible(ctx, "recall_search") || !r.BuiltinToolVisible(ctx, "workspace_context") {
+				t.Fatal("the Recall bundle changed default tool visibility")
+			}
+		})
 	}
 }
 
@@ -378,7 +343,7 @@ func TestAgentDockLocalContextSkipsSharedNexusLookups(t *testing.T) {
 			t.Fatalf("local-only context leaked shared rule %q: %s", sharedRule, rules)
 		}
 	}
-	if !strings.Contains(rules, "task_manage checkpoint") {
+	if !strings.Contains(rules, "task__checkpoint") {
 		t.Fatalf("local-only context lost device rule: %s", rules)
 	}
 }

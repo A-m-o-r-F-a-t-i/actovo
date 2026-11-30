@@ -49,8 +49,8 @@ func TestBuiltinToolBundlesIsolateScopesAndGateRuntimeCalls(t *testing.T) {
 	if runtime.BuiltinToolVisible(ctxA, "mcp_manage") || !runtime.BuiltinToolVisible(ctxA, "read_file") {
 		t.Fatal("trusted scope did not hide only bundled tools")
 	}
-	if !runtime.BuiltinToolVisible(context.Background(), "mcp_manage") {
-		t.Fatal("legacy unscoped client lost the complete tool directory")
+	if runtime.BuiltinToolVisible(context.Background(), "mcp_manage") || !runtime.BuiltinToolVisible(context.Background(), loadToolBundle) {
+		t.Fatal("unscoped directory must retain default tools and hide management bundles")
 	}
 
 	if _, err := runtime.Call(ctxA, "mcp_manage", map[string]any{"action": "list"}); err != nil {
@@ -61,25 +61,25 @@ func TestBuiltinToolBundlesIsolateScopesAndGateRuntimeCalls(t *testing.T) {
 	if !errors.As(err, &toolErr) || toolErr.Code != "TOOL_BUNDLE_REQUIRED" || toolErr.Details["executed"] != false {
 		t.Fatalf("hidden direct call error = %T %#v", err, err)
 	}
-	if toolErr.Details["bundle"] != toolcapability.BundleSystemManagement || toolErr.Details["loader"] != toolcapability.ToolLoad {
+	if toolErr.Details["bundle"] != toolcapability.BundleSystemManagement || toolErr.Details["loader"] != loadToolBundle {
 		t.Fatalf("hidden direct call details = %#v", toolErr.Details)
 	}
 	action := modelObject(toolErr.Details["required_action"])
 	arguments := modelObject(action["arguments"])
-	if action == nil || action["tool"] != toolcapability.ToolLoad || action["category"] != "protocol" ||
-		arguments["action"] != toolcapability.ActionLoad || arguments["name"] != toolcapability.BundleSystemManagement {
+	if action == nil || action["tool"] != loadToolBundle || action["category"] != "protocol" ||
+		len(arguments) != 1 || arguments["bundle"] != toolcapability.BundleSystemManagement {
 		t.Fatalf("hidden direct call has no exact load action: %#v", toolErr.Details)
 	}
 
 	var directoryChanges atomic.Int32
 	runtime.OnBuiltinToolDirectoryChanged(func() { directoryChanges.Add(1) })
-	loaded, err := runtime.Call(ctxA, toolcapability.ToolLoad, map[string]any{
-		"action": toolcapability.ActionLoad, "name": toolcapability.BundleSystemManagement,
+	loaded, err := runtime.Call(WithModelProjection(ctxA), loadToolBundle, map[string]any{
+		"bundle": toolcapability.BundleSystemManagement,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	assertToolResultMatchestestOutputSchema(t, toolcapability.ToolLoad, loaded)
+	assertToolResultMatchestestOutputSchema(t, loadToolBundle, loaded)
 	if loaded["changed"] != true || loaded["directory_changed"] != true || loaded["host_refresh_required"] != true || loaded["required_action"] == nil || loaded["scoped"] != true || directoryChanges.Load() != 1 {
 		t.Fatalf("first load result=%#v notifications=%d", loaded, directoryChanges.Load())
 	}
@@ -95,8 +95,8 @@ func TestBuiltinToolBundlesIsolateScopesAndGateRuntimeCalls(t *testing.T) {
 		t.Fatal("loading system-management revealed artifact publishing")
 	}
 
-	repeated, err := runtime.Call(ctxA, toolcapability.ToolLoad, map[string]any{
-		"action": toolcapability.ActionLoad, "name": toolcapability.BundleSystemManagement,
+	repeated, err := runtime.Call(WithModelProjection(ctxA), loadToolBundle, map[string]any{
+		"bundle": toolcapability.BundleSystemManagement,
 	})
 	if err != nil {
 		t.Fatal(err)

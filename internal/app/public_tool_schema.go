@@ -35,9 +35,6 @@ var executionOverrideTools = map[string]bool{
 	"plugin_manage":       true,
 	"android_device_read": true,
 	"android_device_act":  true,
-	"browser_session":     true,
-	"browser_act":         true,
-	"browser_snapshot":    true,
 }
 
 var inheritedExecutionFields = []string{"task_id", "thread_id", "step_id", "activity_label"}
@@ -49,9 +46,6 @@ var publicToolHiddenFields = map[string][]string{
 	"android_device_act":  {"workspace_id", "retry_of_call_id"},
 	"mcp_tool_call":       {"workspace_id"},
 	"plugin_manage":       {"workspace_id", "retry_of_call_id"},
-	"browser_session":     {"workspace_id"},
-	"browser_act":         {"workspace_id"},
-	"browser_snapshot":    {"workspace_id"},
 }
 
 var publicToolRemovedFields = map[string][]string{

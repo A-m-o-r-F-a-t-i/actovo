@@ -56,13 +56,25 @@ type DirectoryCoverage struct {
 	SourceName string    `json:"source_name"`
 	State      string    `json:"state"`
 	FetchedAt  time.Time `json:"fetched_at,omitzero"`
+	Reason     string    `json:"reason,omitempty"`
+	NextStep   string    `json:"next_step,omitempty"`
+}
+
+type DirectoryCoverageTotals struct {
+	Requested   int `json:"requested"`
+	Completed   int `json:"completed"`
+	Unavailable int `json:"unavailable"`
+	Denied      int `json:"denied"`
+	Partial     int `json:"partial"`
+	Cached      int `json:"cached"`
 }
 
 type DirectoryPage struct {
-	QueryRevision string              `json:"query_revision"`
-	Tasks         []DirectoryTask     `json:"tasks"`
-	Coverage      []DirectoryCoverage `json:"coverage"`
-	NextCursor    string              `json:"next_cursor,omitempty"`
+	QueryRevision  string                  `json:"query_revision"`
+	Tasks          []DirectoryTask         `json:"tasks"`
+	Coverage       []DirectoryCoverage     `json:"coverage"`
+	CoverageTotals DirectoryCoverageTotals `json:"coverage_totals,omitzero"`
+	NextCursor     string                  `json:"next_cursor,omitempty"`
 }
 
 type Conversation struct {

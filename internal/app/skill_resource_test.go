@@ -17,7 +17,7 @@ func TestReadFileDescriptionUsesHostIssuedSkillURI(t *testing.T) {
 	if !ok {
 		t.Fatal("read_file definition is missing")
 	}
-	for _, want := range []string{"host-issued skill://", "agentdock_context", "workspace_context", "do not construct"} {
+	for _, want := range []string{"host-issued skill://", "workspace_context", "Reuse returned Skill URIs"} {
 		if !strings.Contains(definition.Description, want) {
 			t.Fatalf("read_file description missing %q: %s", want, definition.Description)
 		}

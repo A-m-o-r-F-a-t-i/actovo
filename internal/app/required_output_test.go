@@ -44,13 +44,19 @@ func TestContextRequiredOutputUsesServerOwnedBudget(t *testing.T) {
 func TestContextStructuredContinuationUsesOnlyCursor(t *testing.T) {
 	cursor := "scur_1234567890abcdef1234567890abcdef"
 	for _, name := range []string{"agentdock_context", "workspace_context"} {
-		steps := structuredOutputFollowups(name, map[string]any{
-			"workdir": "C:\\workspace", "known_context_revision": "ctxrev_example", "max_response_bytes": 4096,
-		}, Result{
+		result := Result{
 			"has_more": true, "next_cursor": cursor,
 			"structured_output": map[string]any{"minimum_response_bytes": 65536},
-		})
-		if len(steps) != 1 {
+		}
+		wantTool := name
+		if name == "workspace_context" {
+			result = Result{"delivery": requiredPageDelivery(toolcontract.ModelVisibleBodyChars, cursor, false)}
+			wantTool = continueResultTool
+		}
+		steps := structuredOutputFollowups(name, map[string]any{
+			"workdir": "C:\\workspace", "known_context_revision": "ctxrev_example", "max_response_bytes": 4096,
+		}, result)
+		if len(steps) != 1 || steps[0]["tool"] != wantTool {
 			t.Fatalf("%s continuation steps = %#v", name, steps)
 		}
 		arguments := modelObject(steps[0]["arguments"])

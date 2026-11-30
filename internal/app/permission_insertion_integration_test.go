@@ -12,7 +12,7 @@ import (
 func TestRestrictedProfileAcknowledgesOnlyReceivedControlSupplement(t *testing.T) {
 	r := executionTestRuntime(t)
 	host := scopeHost("restricted-insertion")
-	boot, err := r.Call(host, "agentdock_context", nil)
+	boot, err := r.Call(host, "workspace_context", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -29,7 +29,7 @@ func TestRestrictedProfileAcknowledgesOnlyReceivedControlSupplement(t *testing.T
 		t.Fatal(err)
 	}
 	ctx, response := BeginToolResponse(host)
-	if _, err = r.Call(ctx, "session_observe", map[string]any{"action": "list"}); err != nil {
+	if _, err = r.Call(ctx, listSessionsTool, nil); err != nil {
 		t.Fatal(err)
 	}
 	r.FinishToolResponse(ctx, response, true)

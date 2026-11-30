@@ -1,6 +1,7 @@
 package recall
 
 import (
+	"context"
 	"crypto/hmac"
 	"encoding/json"
 	"errors"
@@ -31,6 +32,10 @@ func (r *Router) Register(mux *http.ServeMux) {
 			return
 		}
 		result, err := r.QueryTasks(q.Context(), subject, input)
+		writeResponse(w, result, err)
+	}))
+	mux.HandleFunc("GET /api/recall/v1/task-queries/{queryID}/coverage", r.requireScope(ScopeTasksQuery, func(w http.ResponseWriter, q *http.Request, subject string) {
+		result, err := r.taskCoverage(q.Context(), subject, q.PathValue("queryID"))
 		writeResponse(w, result, err)
 	}))
 	mux.HandleFunc("GET /api/recall/v1/status", r.requireScope("read", func(w http.ResponseWriter, q *http.Request, _ string) {
@@ -146,6 +151,9 @@ func (r *Router) requireScope(scope string, handler func(http.ResponseWriter, *h
 				return
 			}
 			w.Header().Set("Cache-Control", "no-store")
+			if scope == ScopeTasksQuery {
+				q = q.WithContext(context.WithValue(q.Context(), taskCredentialKey{}, taskRequester(item.ID, token)))
+			}
 			handler(w, q, item.ID)
 			return
 		}

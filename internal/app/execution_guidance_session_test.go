@@ -14,7 +14,7 @@ func TestRunningSessionGuidanceUsesBoundedLongPoll(t *testing.T) {
 		"status":           "running",
 		"observe_after_ms": int64(5000),
 	}
-	guidance := runtime.executionGuidance("session_observe", nil, executionObservation{
+	guidance := runtime.executionGuidance("write_stdin", nil, executionObservation{
 		binding: activity.Binding{WorkspaceID: "wsp-fixture"},
 	}, result, false)
 	if guidance["next_required"] != nil {
@@ -26,7 +26,7 @@ func TestRunningSessionGuidanceUsesBoundedLongPoll(t *testing.T) {
 	}
 	observe := continuation["observe_when_needed"].(map[string]any)
 	arguments, _ := observe["arguments"].(map[string]any)
-	if arguments["action"] != "status" || arguments["session_id"] != "session-fixture" || arguments["wait_ms"] != 5000 {
+	if observe["tool"] != "write_stdin" || arguments["chars"] != "" || arguments["session_id"] != "session-fixture" || arguments["yield_time_ms"] != 5000 {
 		t.Fatalf("observe arguments = %#v", arguments)
 	}
 	text, _ := continuation["text"].(string)

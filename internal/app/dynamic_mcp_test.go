@@ -135,7 +135,7 @@ func TestDynamicMCPToolsStaySeparateAndAppearLightweightInContext(t *testing.T) 
 		}
 	}
 	rules := strings.Join(contextData.Rules, "\n")
-	for _, required := range []string{"mcp_tool_search", "mcp_tool_inspect", "mcp_tool_call"} {
+	for _, required := range []string{deviceMCPSearch, deviceMCPDescribe, deviceMCPCall} {
 		if !strings.Contains(rules, required) {
 			t.Fatalf("agentdock_context rules missing %q: %s", required, rules)
 		}

@@ -92,7 +92,18 @@ func recallAuthorityContract(name string, _ config.Config) (ToolContract, bool) 
 		fields["preview"] = booleanProperty
 		required = []string{"path", "action"}
 	}
-	return newToolContract(name, toolcontract.InputObject(fields, required...), toolcontract.OpenObject("Recall authority response.")), true
+	output := toolcontract.OpenObject("Recall authority response.")
+	if name == "recall_search" {
+		entry := toolcontract.OpenObject("Indexed entry and its revision-specific citation.")
+		entry["properties"] = map[string]any{
+			"id": stringProperty, "path": stringProperty, "title": stringProperty,
+			"kind": stringProperty, "scope": stringProperty, "citation": stringProperty,
+			"revision": map[string]any{"type": "integer", "minimum": 1}, "snippet": stringProperty,
+		}
+		entry["required"] = []string{"id", "path", "title", "revision", "citation"}
+		output["properties"] = map[string]any{"entries": map[string]any{"type": "array", "items": entry}}
+	}
+	return newToolContract(name, toolcontract.InputObject(fields, required...), output), true
 }
 
 func recallAuthorityResult(response recall.Response, err error) (Result, error) {

@@ -51,6 +51,7 @@ type Service struct {
 	mu                sync.Mutex
 	snapshots         map[string]taskSnapshot
 	directory         map[string]directorySnapshot
+	directoryCoverage map[string]directorySnapshot
 }
 
 type taskSnapshot struct {
@@ -76,6 +77,7 @@ func New(ctx context.Context, cfg config.Config, provider Provider) (*Service, e
 	s := &Service{
 		settings: cfg.PeerMonitor, settingsDirectory: filepath.Dir(cfg.SettingsFile), settingsFile: cfg.SettingsFile,
 		mcpToken: cfg.AuthToken, provider: provider, snapshots: make(map[string]taskSnapshot), directory: make(map[string]directorySnapshot),
+		directoryCoverage: make(map[string]directorySnapshot),
 	}
 	if _, err := os.Stat(s.settingsFile); errors.Is(err, os.ErrNotExist) {
 		s.settingsFile = ""

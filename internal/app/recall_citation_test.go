@@ -8,22 +8,19 @@ import (
 func TestRecallSearchOutputSchemaDeclaresCitationIdentityWithoutDroppingNativeFields(t *testing.T) {
 	schema := testOutputSchema("recall_search")
 	props := schema["properties"].(map[string]any)
-	for _, field := range []string{"count", "query", "recall_endpoint", "recall_kind", "recall_store", "results"} {
-		if _, ok := props[field]; !ok {
-			t.Fatalf("recall_search output schema missing %q", field)
-		}
+	results, ok := props["entries"].(map[string]any)
+	if !ok {
+		t.Fatal("recall_search output schema missing entries")
 	}
-
-	results := props["results"].(map[string]any)
 	item := results["items"].(map[string]any)
 	itemProps := item["properties"].(map[string]any)
-	for _, field := range []string{"frontmatter", "matched_fields", "matched_terms", "path", "snippet", "id", "title", "url"} {
+	for _, field := range []string{"path", "snippet", "id", "title", "revision", "citation", "kind", "scope"} {
 		if _, ok := itemProps[field]; !ok {
 			t.Fatalf("recall_search result schema missing %q", field)
 		}
 	}
 	required := item["required"].([]string)
-	if strings.Join(required, ",") != "id,title,url" {
+	if strings.Join(required, ",") != "id,path,title,revision,citation" {
 		t.Fatalf("recall_search result required = %#v", required)
 	}
 	if additional, _ := item["additionalProperties"].(bool); !additional {

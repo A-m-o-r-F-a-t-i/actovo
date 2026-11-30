@@ -12,10 +12,19 @@ import (
 // mcpResultActivityParent folds a host projection page under the original
 // MCP call only after the retained activity proves the same execution scope.
 func (r *Runtime) mcpResultActivityParent(ctx context.Context, name string, arguments map[string]any, binding activity.Binding) string {
-	if name != toolmcp.ToolResultContinue {
+	var callID string
+	switch name {
+	case toolmcp.ToolResultContinue:
+		callID = strings.TrimSpace(stringArg(arguments, "call_id"))
+	case continueResultTool:
+		_, snapshot, err := r.retainedCursor(stringArg(arguments, "cursor"))
+		if err != nil || snapshot.Tool != deviceMCPCall {
+			return ""
+		}
+		callID = snapshot.Binding.CallID
+	default:
 		return ""
 	}
-	callID := strings.TrimSpace(stringArg(arguments, "call_id"))
 	parent, ok := r.mcpResultOrigin(ctx, callID, binding)
 	if !ok {
 		return ""
@@ -30,7 +39,7 @@ func (r *Runtime) mcpResultOrigin(ctx context.Context, callID string, binding ac
 	lookupCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
 	defer cancel()
 	parent, err := r.activity.Call(lookupCtx, callID)
-	if err != nil || parent.ToolName != toolmcp.ToolCall || !activity.CallTerminal(parent.Status) {
+	if err != nil || (parent.ToolName != toolmcp.ToolCall && parent.ToolName != deviceMCPCall) || !activity.CallTerminal(parent.Status) {
 		return activity.ExecutionCall{}, false
 	}
 	if parent.SourceOwnerKey != binding.SourceOwnerKey || parent.ConversationID != binding.ConversationID ||

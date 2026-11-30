@@ -13,6 +13,7 @@ import (
 
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/config"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/peer"
+	wire "github.com/A-m-o-r-F-a-t-i/actovo/protocol/peer"
 )
 
 const (
@@ -36,6 +37,8 @@ type TaskQuery struct {
 	Refresh   bool     `json:"refresh,omitempty"`
 }
 
+type taskCredentialKey struct{}
+
 func (r *Router) SetTaskDirectory(directory *peer.Service) {
 	r.taskDirectory = directory
 }
@@ -50,9 +53,37 @@ func (r *Router) QueryTasks(ctx context.Context, subject string, query TaskQuery
 		err := r.remote(ctx, http.MethodPost, "/task-queries", nil, query, "", &result)
 		return result, err
 	}
+	access, pageSize, err := r.taskDirectoryAccess(ctx, subject, query.Refresh)
+	if err != nil {
+		return Response{}, err
+	}
+	access.Selection = query.DeviceIDs
+	limit := query.Limit
+	if limit == 0 {
+		limit = pageSize
+	}
+	result, err := r.taskDirectory.BrowseTaskSources(ctx, access, query.Query, query.Status, query.Cursor, limit)
+	return r.taskDirectoryResponse(ctx, result, err)
+}
+
+func (r *Router) taskCoverage(ctx context.Context, subject, queryID string) (Response, error) {
+	access, _, err := r.taskDirectoryAccess(ctx, subject, false)
+	if err != nil {
+		return Response{}, err
+	}
+	result, err := r.taskDirectory.TaskSourceCoverage(ctx, access, queryID)
+	return r.taskDirectoryResponse(ctx, result, err)
+}
+
+func taskRequester(subject, token string) string {
+	identity := sha256.Sum256([]byte(subject + "\x00" + token))
+	return "client:" + hex.EncodeToString(identity[:])
+}
+
+func (r *Router) taskDirectoryAccess(ctx context.Context, subject string, refresh bool) (peer.DirectoryAccess, int, error) {
 	settings := r.runtimeSettings().Recall
 	if !settings.TaskDirectory.Enabled || r.taskDirectory == nil {
-		return Response{}, ErrTaskDirectoryUnavailable
+		return peer.DirectoryAccess{}, 0, ErrTaskDirectoryUnavailable
 	}
 	policy := settings.TaskDirectory
 	sources := slices.Clone(policy.Sources)
@@ -63,33 +94,28 @@ func (r *Router) QueryTasks(ctx context.Context, subject string, query TaskQuery
 	if subject != "" {
 		index := slices.IndexFunc(settings.Credentials, func(credential config.RecallCredential) bool { return credential.ID == subject })
 		if index < 0 {
-			return Response{}, errTaskScope
+			return peer.DirectoryAccess{}, 0, errTaskScope
 		}
 		credential := settings.Credentials[index]
 		secret, err := r.credential(credential.TokenFile)
-		if err != nil || secret == "" {
-			return Response{}, errTaskScope
-		}
-		identity := sha256.Sum256([]byte(subject + "\x00" + secret))
-		requester = "client:" + hex.EncodeToString(identity[:])
-		if query.Refresh && !slices.Contains(credential.Scopes, ScopeTasksRefresh) {
-			return Response{}, errTaskScope
+		requester = taskRequester(subject, secret)
+		if err != nil || secret == "" || ctx.Value(taskCredentialKey{}) != requester || !slices.Contains(credential.Scopes, ScopeTasksQuery) ||
+			refresh && !slices.Contains(credential.Scopes, ScopeTasksRefresh) {
+			return peer.DirectoryAccess{}, 0, errTaskScope
 		}
 		sources = slices.DeleteFunc(sources, func(id string) bool { return !slices.Contains(credential.TaskSources, id) })
 	}
 	slices.Sort(sources)
 	sources = slices.Compact(sources)
 	retention := time.Duration(policy.IndexRetentionDays) * 24 * time.Hour
-	cache := taskDirectoryCache{db: r.store.db, retention: retention}
-	limit := query.Limit
-	if limit == 0 {
-		limit = policy.PageSize
-	}
-	result, err := r.taskDirectory.BrowseTaskSources(ctx, peer.DirectoryAccess{
-		Requester: requester, Sources: sources, Selection: query.DeviceIDs,
+	return peer.DirectoryAccess{
+		Requester: requester, Sources: sources,
 		Concurrency: policy.SourceConcurrency, TTL: time.Duration(policy.QueryTTLSeconds) * time.Second,
-		Cache: cache, Retention: retention,
-	}, query.Query, query.Status, query.Cursor, limit)
+		Cache: taskDirectoryCache{db: r.store.db, retention: retention}, Retention: retention,
+	}, policy.PageSize, nil
+}
+
+func (r *Router) taskDirectoryResponse(ctx context.Context, result wire.DirectoryPage, err error) (Response, error) {
 	if errors.Is(err, peer.ErrDirectoryCursor) {
 		return Response{}, ErrTaskDirectoryCursor
 	}
@@ -102,10 +128,28 @@ func (r *Router) QueryTasks(ctx context.Context, subject string, query TaskQuery
 		}
 	}
 	for index := range result.Coverage {
-		if result.Coverage[index].SourceID == "" {
-			result.Coverage[index].SourceID = peer.LocalTaskSource
+		item := &result.Coverage[index]
+		if item.SourceID == "" {
+			item.SourceID = peer.LocalTaskSource
+		}
+		switch item.State {
+		case "completed":
+			result.CoverageTotals.Completed++
+		case "denied":
+			result.CoverageTotals.Denied++
+			item.Reason, item.NextStep = "credential_denied", "check_source_permission"
+		case "partial":
+			result.CoverageTotals.Partial++
+		case "cached":
+			result.CoverageTotals.Cached++
+			result.CoverageTotals.Unavailable++
+			item.Reason, item.NextStep = "using_last_available_page", "query_when_source_is_online"
+		case "unavailable":
+			result.CoverageTotals.Unavailable++
+			item.Reason, item.NextStep = "source_unavailable", "query_when_source_is_online"
 		}
 	}
+	result.CoverageTotals.Requested = len(result.Coverage)
 	status, err := r.Status(ctx)
 	status.TaskDirectory = &result
 	return status, err

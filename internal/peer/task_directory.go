@@ -62,14 +62,14 @@ type directorySnapshot struct {
 	sources       []directorySource
 	query, status string
 	expires       time.Time
+	pages         int
 }
 
 func (s *Service) BrowseTasks(ctx context.Context, query, status, cursor string, limit int) (wire.DirectoryPage, error) {
 	return s.BrowseTaskSources(ctx, DirectoryAccess{}, query, status, cursor, limit)
 }
 
-func (s *Service) BrowseTaskSources(ctx context.Context, access DirectoryAccess, query, status, cursor string, limit int) (wire.DirectoryPage, error) {
-	now := time.Now()
+func (s *Service) directoryPeers(access DirectoryAccess) ([]config.PeerEndpoint, bool) {
 	settings := s.currentSettings()
 	peers := s.Peers()
 	if access.Requester != "" {
@@ -77,35 +77,25 @@ func (s *Service) BrowseTaskSources(ctx context.Context, access DirectoryAccess,
 			return !slices.Contains(access.Sources, endpoint.ID) || endpoint.ID == LocalTaskSource
 		})
 	}
+	return peers, settings.Enabled
+}
+
+func (s *Service) BrowseTaskSources(ctx context.Context, access DirectoryAccess, query, status, cursor string, limit int) (wire.DirectoryPage, error) {
+	now := time.Now()
+	peers, network := s.directoryPeers(access)
 	if access.TTL <= 0 {
 		access.TTL = taskSnapshotTTL
 	}
 	if access.Concurrency <= 0 {
 		access.Concurrency = directoryConcurrency
 	}
-	state := directorySnapshot{access: access, peers: peers, query: strings.TrimSpace(query), status: status, expires: now.Add(access.TTL), started: now, network: settings.Enabled}
+	state := directorySnapshot{access: access, peers: peers, query: strings.TrimSpace(query), status: status, expires: now.Add(access.TTL), started: now, network: network}
 	if cursor != "" {
 		s.mu.Lock()
 		previous, found := s.directory[cursor]
 		s.mu.Unlock()
-		if !found || now.After(previous.expires) || !slices.Equal(peers, previous.peers) ||
-			previous.network != settings.Enabled || previous.access.Retention != access.Retention || previous.access.Requester != access.Requester || !slices.Equal(previous.access.Sources, access.Sources) {
+		if !found || !s.directoryAccessValid(ctx, now, previous, access, peers, network) {
 			return wire.DirectoryPage{}, ErrDirectoryCursor
-		}
-		if access.Cache != nil {
-			for _, source := range previous.sources {
-				if source.coverage.SourceID == "" {
-					continue
-				}
-				index := slices.IndexFunc(peers, func(endpoint config.PeerEndpoint) bool { return endpoint.ID == source.coverage.SourceID })
-				if index < 0 || s.directorySourceKey(peers[index]) != source.cacheKey {
-					return wire.DirectoryPage{}, ErrDirectoryCursor
-				}
-				ok, err := access.Cache.CanContinue(ctx, access.Requester, source.cacheKey, previous.started)
-				if err != nil || !ok {
-					return wire.DirectoryPage{}, ErrDirectoryCursor
-				}
-			}
 		}
 		state = previous
 		state.sources = slices.Clone(previous.sources)
@@ -166,31 +156,91 @@ func (s *Service) BrowseTaskSources(ctx context.Context, access DirectoryAccess,
 	}
 	hasMore := false
 	for _, source := range state.sources {
-		page.Coverage = append(page.Coverage, source.coverage)
+		item := source.coverage
+		if item.State == "partial" {
+			item.Reason, item.NextStep = "source_incomplete", "query_again"
+			if source.cursor != "" {
+				item.Reason, item.NextStep = "source_page_pending", "continue_query"
+			}
+		}
+		page.Coverage = append(page.Coverage, item)
 		hasMore = hasMore || len(source.rows) > 0 || source.cursor != ""
 	}
+	state.pages++
 	if hasMore {
 		var err error
 		page.NextCursor, err = randomSnapshotID()
 		if err != nil {
 			return wire.DirectoryPage{}, err
 		}
-		s.mu.Lock()
-		var oldest string
-		for key, snapshot := range s.directory {
-			if now.After(snapshot.expires) {
-				delete(s.directory, key)
-			} else if oldest == "" || snapshot.expires.Before(s.directory[oldest].expires) {
-				oldest = key
-			}
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if hasMore {
+		storeDirectorySnapshot(s.directory, page.NextCursor, state, now)
+	}
+	if access.Requester != "" && s.directoryCoverage[state.queryID].pages <= state.pages {
+		coverage := state
+		coverage.sources = make([]directorySource, len(state.sources))
+		for index, source := range state.sources {
+			coverage.sources[index] = directorySource{coverage: page.Coverage[index], cacheKey: source.cacheKey}
 		}
-		if len(s.directory) >= maxDirectoryCursors {
-			delete(s.directory, oldest)
-		}
-		s.directory[page.NextCursor] = state
-		s.mu.Unlock()
+		storeDirectorySnapshot(s.directoryCoverage, state.queryID, coverage, now)
 	}
 	return page, nil
+}
+
+func (s *Service) TaskSourceCoverage(ctx context.Context, access DirectoryAccess, queryID string) (wire.DirectoryPage, error) {
+	s.mu.Lock()
+	snapshot, found := s.directoryCoverage[queryID]
+	s.mu.Unlock()
+	peers, network := s.directoryPeers(access)
+	if !found || !s.directoryAccessValid(ctx, time.Now(), snapshot, access, peers, network) {
+		return wire.DirectoryPage{}, ErrDirectoryCursor
+	}
+	result := wire.DirectoryPage{QueryRevision: queryID, Tasks: []wire.DirectoryTask{}, Coverage: make([]wire.DirectoryCoverage, 0, len(snapshot.sources))}
+	for _, source := range snapshot.sources {
+		result.Coverage = append(result.Coverage, source.coverage)
+	}
+	return result, nil
+}
+
+func (s *Service) directoryAccessValid(ctx context.Context, now time.Time, previous directorySnapshot, access DirectoryAccess, peers []config.PeerEndpoint, network bool) bool {
+	if now.After(previous.expires) || !slices.Equal(peers, previous.peers) || previous.network != network ||
+		previous.access.Retention != access.Retention || previous.access.Requester != access.Requester || !slices.Equal(previous.access.Sources, access.Sources) {
+		return false
+	}
+	if access.Cache != nil {
+		for _, source := range previous.sources {
+			if source.coverage.SourceID == "" || source.coverage.State == "denied" {
+				continue
+			}
+			index := slices.IndexFunc(peers, func(endpoint config.PeerEndpoint) bool { return endpoint.ID == source.coverage.SourceID })
+			if index < 0 || s.directorySourceKey(peers[index]) != source.cacheKey {
+				return false
+			}
+			allowed, err := access.Cache.CanContinue(ctx, access.Requester, source.cacheKey, previous.started)
+			if err != nil || !allowed {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+func storeDirectorySnapshot(snapshots map[string]directorySnapshot, key string, state directorySnapshot, now time.Time) {
+	var oldest string
+	for id, snapshot := range snapshots {
+		if now.After(snapshot.expires) {
+			delete(snapshots, id)
+		} else if oldest == "" || snapshot.expires.Before(snapshots[oldest].expires) {
+			oldest = id
+		}
+	}
+	if _, exists := snapshots[key]; !exists && len(snapshots) >= maxDirectoryCursors {
+		delete(snapshots, oldest)
+	}
+	snapshots[key] = state
 }
 
 func (s *Service) directorySourceKey(endpoint config.PeerEndpoint) string {

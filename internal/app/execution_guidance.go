@@ -27,7 +27,7 @@ func (r *Runtime) executionGuidance(name string, args map[string]any, state exec
 	if failed || result["already_delivered"] == true || (name == "session_observe" && result["changed"] == false) {
 		return nil
 	}
-	if stringArg(result, "status") != "running" || stringArg(result, "session_id") == "" || !(isCommandExecutionTool(name) || name == "session_observe" || name == "session_act") {
+	if stringArg(result, "status") != "running" || stringArg(result, "session_id") == "" || !(isCommandExecutionTool(name) || isSessionTool(name)) {
 		return nil
 	}
 	arguments := map[string]any{"chars": "", "session_id": result["session_id"]}

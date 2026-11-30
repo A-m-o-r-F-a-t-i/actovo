@@ -163,7 +163,7 @@ func (r *Runtime) agentDockContext(ctx context.Context, summaryOnly bool, workdi
 		DynamicMCP:        dynamicMCP,
 		WorkflowTemplates: []capabilityTemplateItem{},
 		Rules: []string{
-			"ACTOVO 内置工具由宿主直接调用。设备 MCP 通过 device_mcp_list_servers 查看服务，使用 device_mcp_search_tools 定位工具，使用 device_mcp_describe_tools 读取当前参数 Schema，再用返回的 server_id、tool_name 和参数调用 device_mcp_call。",
+			"ACTOVO 内置工具由宿主直接调用。设备 MCP 使用 device_mcp_list_tools 列出指定服务的工具，使用 device_mcp_search_tools 定位工具，使用 device_mcp_describe_tools 读取当前参数 Schema，再用返回的 server、tool 和 arguments 调用 device_mcp_call。",
 			"Skill 选择使用索引返回的 skill_ref/file；同名项是不同来源候选，保持各自作用域。common_skills.truncated=true 表示公共 Skill 索引不完整，不得把未列出的 Skill 判定为不存在。",
 			"仅应用 instruction_files 中 status=loaded 的文件，并按返回顺序叠加；not_found、skipped 和 error 项不视为已应用。",
 			"普通工具继承当前对话的 Workspace、Task 和 Thread。工作区外目标需要显式路径和相应权限。长任务通过 task__resume 恢复匹配任务，使用 task__checkpoint 记录进度。",
