@@ -1,0 +1,16 @@
+ACTOVO
+
+ACTOVO contains code derived from AgentDock Workbench and AgentDock under the
+Apache License, Version 2.0. The original copyright and license notices apply.
+
+AgentDock Workbench
+https://github.com/A-m-o-r-F-a-t-i/AgentDock-Workbench
+Source commit: 82518b9133189823e6adcb51c5d751de17146fe3
+
+AgentDock
+https://github.com/uvwt/agentdock
+
+Selected protocol sources from AgentDock Protocol
+https://github.com/uvwt/agentdock-protocol
+Source commit: 257c54fb223b
+Protocol license: protocol/LICENSE
