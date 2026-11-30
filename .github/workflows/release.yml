@@ -189,8 +189,8 @@ jobs:
           path: |
             dist/macos-app/ACTOVO-Workbench-*-macos-universal.dmg
             dist/macos-app/ACTOVO-Workbench-*-macos-universal.dmg.sha256
-            dist/macos-app/AgentDock-macos-universal.zip
-            dist/macos-app/AgentDock-macos-universal.zip.sha256
+            dist/macos-app/ACTOVO-macos-universal.zip
+            dist/macos-app/ACTOVO-macos-universal.zip.sha256
           if-no-files-found: error
 
   build-windows:
@@ -475,9 +475,9 @@ jobs:
           version="$(go run ./tools/release version)"
           test -f "dist/ACTOVO-Workbench-$version-macos-universal.dmg"
           test -f "dist/ACTOVO-Workbench-$version-macos-universal.dmg.sha256"
-          test -f dist/AgentDock-macos-universal.zip
-          test -f dist/AgentDock-macos-universal.zip.sha256
-          (cd dist && shasum -a 256 -c AgentDock-macos-universal.zip.sha256)
+          test -f dist/ACTOVO-macos-universal.zip
+          test -f dist/ACTOVO-macos-universal.zip.sha256
+          (cd dist && shasum -a 256 -c ACTOVO-macos-universal.zip.sha256)
 
       - name: Publish release
         uses: softprops/action-gh-release@v2
@@ -648,7 +648,7 @@ jobs:
           installer="$RUNNER_TEMP/install.sh"
           dmg_name="ACTOVO-Workbench-${tag#v}-macos-universal.dmg"
           dmg="$RUNNER_TEMP/$dmg_name"
-          zip="$RUNNER_TEMP/AgentDock-macos-universal.zip"
+          zip="$RUNNER_TEMP/ACTOVO-macos-universal.zip"
           zip_dir="$RUNNER_TEMP/agentdock-zip"
           mount_dir="$RUNNER_TEMP/agentdock-dmg"
           dmg_mounted=false
@@ -661,12 +661,12 @@ jobs:
 
           curl -fL "$release_base/$dmg_name" -o "$dmg"
           curl -fL "$release_base/$dmg_name.sha256" -o "$dmg.sha256"
-          curl -fL "$release_base/AgentDock-macos-universal.zip" -o "$zip"
-          curl -fL "$release_base/AgentDock-macos-universal.zip.sha256" -o "$zip.sha256"
+          curl -fL "$release_base/ACTOVO-macos-universal.zip" -o "$zip"
+          curl -fL "$release_base/ACTOVO-macos-universal.zip.sha256" -o "$zip.sha256"
           (
             cd "$RUNNER_TEMP"
             shasum -a 256 -c "$dmg_name.sha256"
-            shasum -a 256 -c AgentDock-macos-universal.zip.sha256
+            shasum -a 256 -c ACTOVO-macos-universal.zip.sha256
           )
           mkdir -p "$zip_dir"
           ditto -x -k "$zip" "$zip_dir"

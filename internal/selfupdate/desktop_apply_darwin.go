@@ -182,7 +182,7 @@ func (update *macOSDesktopUpdate) Finish(ctx context.Context, outcome desktopUpd
 	if err := writeMacOSDesktopUpdateResult(outcome); err != nil {
 		return err
 	}
-	// App Bundle 刚被原子替换后必须经 LaunchServices 启动。直接执行 Contents/MacOS/AgentDock
+	// App Bundle 刚被原子替换后必须经 LaunchServices 启动。直接执行 Contents/MacOS/ACTOVO
 	// 虽然能拉起 GUI，但系统可能还没有登记新版 Bundle；此时 GUI 内重新注册的
 	// SMAppService 会保留无法解析 BundleProgram 的 BTM 记录，Core/Tunnel 随后以 EX_CONFIG 退出。
 	command := exec.CommandContext(ctx, "/usr/bin/open", "-g", update.targetPath, "--args", "--background")

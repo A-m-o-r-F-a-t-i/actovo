@@ -131,6 +131,10 @@ final class ServiceConfigurationController {
         let environmentURL = service.paths.environment
         let originalData = try readPrivateRegularFile(environmentURL)
         let environment = try ManagedEnvironment.load(from: environmentURL)
+        let stateRoot = environment.values["ACTOVO_HOME"].flatMap { $0.isEmpty ? nil : URL(fileURLWithPath: $0, isDirectory: true) }
+            ?? service.paths.stateDirectory
+        let coreURL = stateRoot.appendingPathComponent("config.toml")
+        let originalCore = fileManager.fileExists(atPath: coreURL.path) ? try readPrivateRegularFile(coreURL) : nil
         let replacements = [
             "ACTOVO_PORT": String(settings.port),
             "ACTOVO_LOG_LEVEL": settings.logLevel,
@@ -144,6 +148,14 @@ final class ServiceConfigurationController {
 
         try await service.runInBackground {
             try self.writePrivateAtomically(updatedData, to: environmentURL)
+            if originalCore != nil {
+                do {
+                    try self.saveCoreSettings(settings, to: coreURL)
+                } catch {
+                    try self.writePrivateAtomically(originalData, to: environmentURL)
+                    throw error
+                }
+            }
         }
         guard wasLoaded else { return }
 
@@ -154,6 +166,7 @@ final class ServiceConfigurationController {
             do {
                 try await service.runInBackground {
                     try self.writePrivateAtomically(originalData, to: environmentURL)
+                    if let originalCore { try self.writePrivateAtomically(originalCore, to: coreURL) }
                 }
                 try await service.restart()
             } catch {
@@ -167,6 +180,25 @@ final class ServiceConfigurationController {
                 originalError.localizedDescription
             ))
         }
+    }
+
+    private func saveCoreSettings(_ settings: EditableServiceSettings, to url: URL) throws {
+        let profiles = try JSONSerialization.jsonObject(with: JSONEncoder().encode(settings.acpProfiles))
+        let fields: [String: Any] = [
+            "port": settings.port,
+            "log_level": settings.logLevel,
+            "mcp_apps_enabled": settings.mcpAppsEnabled,
+            "acp_enabled": settings.acpEnabled,
+            "acp_profiles": profiles,
+            "acp_default_profile": settings.acpDefaultProfile,
+        ]
+        let request = try JSONSerialization.data(withJSONObject: fields)
+        let input = service.paths.appSupport.appendingPathComponent(".settings-\(UUID().uuidString).json")
+        defer { try? fileManager.removeItem(at: input) }
+        try writePrivateAtomically(request, to: input)
+        let result = try runProcess(executable: service.paths.binary.path,
+                                    arguments: ["config", "set-desktop", "--config", url.path, "--settings-file", input.path])
+        guard result.status == 0 else { throw ValidationError(result.output.trimmingCharacters(in: .whitespacesAndNewlines)) }
     }
 
     private func readPrivateRegularFile(_ url: URL) throws -> Data {

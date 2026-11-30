@@ -28,7 +28,7 @@ func TestReleaseCatalogPublishesInstallersAndUpdaterPayloads(t *testing.T) {
 		"agentdock_darwin_arm64.tar.gz",
 		"agentdock_windows_amd64.zip",
 		"agentdock_windows_arm64.zip",
-		"AgentDock-macos-universal.zip",
+		"ACTOVO-macos-universal.zip",
 	}
 	for _, name := range updatePayloads {
 		expected[name] = false

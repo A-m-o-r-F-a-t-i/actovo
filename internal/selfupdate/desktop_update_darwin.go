@@ -56,7 +56,7 @@ func desktopUpdateOwnsExecutable(appPath, executable string) bool {
 	if strings.TrimSpace(appPath) == "" || strings.TrimSpace(executable) == "" {
 		return false
 	}
-	expected := filepath.Join(filepath.Clean(appPath), "Contents", "Helpers", "agentdock")
+	expected := filepath.Join(filepath.Clean(appPath), "Contents", "Helpers", "actovo")
 	if resolved, err := filepath.EvalSymlinks(expected); err == nil {
 		expected = resolved
 	}
@@ -200,10 +200,10 @@ func validateMacOSDesktopRuntime(ctx context.Context, appPath, targetVersion str
 	if err := validateMacOSDesktopVersion(ctx, appPath, targetVersion); err != nil {
 		return err
 	}
-	core := filepath.Join(appPath, "Contents", "Helpers", "agentdock")
+	core := filepath.Join(appPath, "Contents", "Helpers", "actovo")
 	cloudflared := filepath.Join(appPath, "Contents", "Helpers", "cloudflared")
 	arbiter := filepath.Join(appPath, "Contents", "Helpers", "actovo-arbiter")
-	menuHelper := filepath.Join(appPath, "Contents", "Helpers", "AgentDockLoginHelper")
+	menuHelper := filepath.Join(appPath, "Contents", "Helpers", "ACTOVOLoginHelper")
 	menuAgent := filepath.Join(appPath, "Contents", "Library", "LaunchAgents", "io.github.amorfati.actovo.menu-login.plist")
 	skillManifest := filepath.Join(appPath, "Contents", "Resources", "core-skills", "manifest.json")
 	for _, path := range []string{core, cloudflared, menuHelper, menuAgent, skillManifest} {
@@ -232,8 +232,8 @@ func validateMacOSDesktopRuntime(ctx context.Context, appPath, targetVersion str
 		value string
 	}{
 		{key: "Label", value: "io.github.amorfati.actovo.menu-login"},
-		{key: "BundleProgram", value: "Contents/Helpers/AgentDockLoginHelper"},
-		{key: "ProgramArguments.0", value: "AgentDockLoginHelper"},
+		{key: "BundleProgram", value: "Contents/Helpers/ACTOVOLoginHelper"},
+		{key: "ProgramArguments.0", value: "ACTOVOLoginHelper"},
 		{key: "RunAtLoad", value: "true"},
 		{key: "LimitLoadToSessionType", value: "Aqua"},
 	} {
@@ -243,7 +243,7 @@ func validateMacOSDesktopRuntime(ctx context.Context, appPath, targetVersion str
 		}
 	}
 	if _, err := plistValue(ctx, menuAgent, "ProgramArguments.1"); err == nil {
-		return errors.New("macOS App 菜单栏登录服务 ProgramArguments 只能包含 AgentDockLoginHelper")
+		return errors.New("macOS App 菜单栏登录服务 ProgramArguments 只能包含 ACTOVOLoginHelper")
 	}
 	for _, forbiddenKey := range []string{"KeepAlive", "ProcessType"} {
 		if _, err := plistValue(ctx, menuAgent, forbiddenKey); err == nil {

@@ -145,7 +145,7 @@ final class MenuLoginAgentController {
     private func validateBundledAgent() throws {
         let appBundle = Bundle.main.bundleURL
         let plist = appBundle.appendingPathComponent("Contents/Library/LaunchAgents/\(menuAgentPlistName)")
-        let helper = appBundle.appendingPathComponent("Contents/Helpers/AgentDockLoginHelper")
+        let helper = appBundle.appendingPathComponent("Contents/Helpers/ACTOVOLoginHelper")
         let fileManager = FileManager.default
 
         var isDirectory: ObjCBool = false

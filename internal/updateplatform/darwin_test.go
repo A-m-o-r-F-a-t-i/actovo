@@ -14,9 +14,9 @@ import (
 )
 
 func TestProcessIDsFromPSOutputPreservesExecutablePathsWithSpaces(t *testing.T) {
-	executable := "/Users/Test User/Applications/ACTOVO.app/Contents/MacOS/AgentDock"
+	executable := "/Users/Test User/Applications/ACTOVO.app/Contents/MacOS/ACTOVO"
 	output := []byte("  123 " + executable + " --background\n" +
-		"  124 /Applications/ACTOVO.app/Contents/MacOS/AgentDock --background\n" +
+		"  124 /Applications/ACTOVO.app/Contents/MacOS/ACTOVO --background\n" +
 		"  125 " + executable + "-helper\n")
 
 	if got := processIDsFromPSOutput(output, executable); !slices.Equal(got, []int{123}) {
@@ -86,7 +86,7 @@ func TestDarwinVerifyTrialTreatsRequiresApprovalAsWarning(t *testing.T) {
 }
 
 func TestMacOSDesignatedRequirementClassification(t *testing.T) {
-	adHoc, err := parseMacOSDesignatedRequirement("Executable=/tmp/ACTOVO.app/Contents/MacOS/AgentDock\n# designated => cdhash H\"52e5516b23b677349b172aac371d864180b9c37c\"\n")
+	adHoc, err := parseMacOSDesignatedRequirement("Executable=/tmp/ACTOVO.app/Contents/MacOS/ACTOVO\n# designated => cdhash H\"52e5516b23b677349b172aac371d864180b9c37c\"\n")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -94,7 +94,7 @@ func TestMacOSDesignatedRequirementClassification(t *testing.T) {
 		t.Fatalf("ad-hoc requirement was not classified as legacy: %q", adHoc)
 	}
 
-	certificate, err := parseMacOSDesignatedRequirement("Executable=/tmp/ACTOVO.app/Contents/MacOS/AgentDock\ndesignated => identifier \"io.github.amorfati.actovo\" and certificate leaf = H\"62bdaeee2f8cda5d0d1de81438825b88ed97c988\"\n")
+	certificate, err := parseMacOSDesignatedRequirement("Executable=/tmp/ACTOVO.app/Contents/MacOS/ACTOVO\ndesignated => identifier \"io.github.amorfati.actovo\" and certificate leaf = H\"62bdaeee2f8cda5d0d1de81438825b88ed97c988\"\n")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -18,10 +18,10 @@ import (
 )
 
 func TestDarwinExecutableFromAppBundle(t *testing.T) {
-	if !darwinExecutableFromAppBundle("/Applications/ACTOVO.app/Contents/Helpers/agentdock") {
+	if !darwinExecutableFromAppBundle("/Applications/ACTOVO.app/Contents/Helpers/actovo") {
 		t.Fatal("App Helper must be treated as SMAppService install")
 	}
-	if !darwinExecutableFromAppBundle(`/Applications/ACTOVO.app/Contents/MacOS/AgentDock`) {
+	if !darwinExecutableFromAppBundle(`/Applications/ACTOVO.app/Contents/MacOS/ACTOVO`) {
 		t.Fatal("App executable must be treated as App Bundle")
 	}
 	if darwinExecutableFromAppBundle(filepath.Join("/Users/me", ".local", "bin", "agentdock")) {

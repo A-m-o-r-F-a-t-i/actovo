@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/fs/atomicfile"
@@ -29,6 +30,7 @@ type FileSettings struct {
 	Runtime       RuntimeSettings        `toml:"runtime"`
 	Server        ServerSettings         `toml:"server"`
 	Execution     ExecutionSettings      `toml:"execution"`
+	ACP           ACPSettings            `toml:"acp"`
 	Permissions   PermissionFileSettings `toml:"permissions"`
 	PeerMonitor   PeerMonitorSettings    `toml:"peer_monitor"`
 	Recall        RecallSettings         `toml:"recall"`
@@ -63,6 +65,14 @@ type ExecutionSettings struct {
 	InstructionsFile   string            `toml:"instructions_file,omitempty"`
 	LoadProjectRules   bool              `toml:"load_project_rules"`
 	CommandEnvironment map[string]string `toml:"command_environment,omitempty"`
+}
+
+type ACPSettings struct {
+	Enabled              bool         `toml:"enabled"`
+	DefaultProfile       string       `toml:"default_profile,omitempty"`
+	MaxConcurrentPrompts int          `toml:"max_concurrent_prompts,omitempty"`
+	InteractionTimeoutMS int          `toml:"interaction_timeout_ms,omitempty"`
+	Profiles             []ACPProfile `toml:"profiles,omitempty"`
 }
 
 type PermissionFileSettings struct {
@@ -310,7 +320,9 @@ func (service FileService) RuntimeConfig(settings FileSettings) (Config, error) 
 		ContextTimeoutMS: settings.Execution.ContextTimeoutMS, WindowsCommandShell: settings.Execution.Shell,
 		InstructionsFile: settings.Execution.InstructionsFile, AgentsAutoLoadDisabled: !settings.Execution.LoadProjectRules,
 		CommandEnvFromEnv: settings.Execution.CommandEnvironment,
-		SystemProtection:  settings.Permissions.SafeDefaults, PeerMonitor: settings.PeerMonitor, Recall: settings.Recall,
+		ACPEnabled:        settings.ACP.Enabled, ACPDefaultProfile: settings.ACP.DefaultProfile, ACPProfiles: slices.Clone(settings.ACP.Profiles),
+		ACPMaxPrompts: settings.ACP.MaxConcurrentPrompts, ACPInteractionMS: settings.ACP.InteractionTimeoutMS,
+		SystemProtection: settings.Permissions.SafeDefaults, PeerMonitor: settings.PeerMonitor, Recall: settings.Recall,
 		Interconnect: settings.Interconnect,
 	}
 	if tokenFile := strings.TrimSpace(settings.Server.TokenFile); tokenFile != "" {
@@ -369,6 +381,10 @@ func (service FileService) InitializeManaged(ctx context.Context, runtime Config
 		Shell: runtime.WindowsCommandShell, ContextTimeoutMS: runtime.ContextTimeoutMS,
 		InstructionsFile: runtime.InstructionsFile, LoadProjectRules: !runtime.AgentsAutoLoadDisabled,
 		CommandEnvironment: runtime.CommandEnvFromEnv,
+	}
+	settings.ACP = ACPSettings{
+		Enabled: runtime.ACPEnabled, DefaultProfile: runtime.ACPDefaultProfile, Profiles: slices.Clone(runtime.ACPProfiles),
+		MaxConcurrentPrompts: runtime.ACPMaxPrompts, InteractionTimeoutMS: runtime.ACPInteractionMS,
 	}
 	if runtime.AuthToken != "" {
 		settings.Server.TokenFile = filepath.Join("credentials", "mcp-bearer")

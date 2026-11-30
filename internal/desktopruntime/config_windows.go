@@ -115,6 +115,23 @@ func platformUpdateConfig(ctx context.Context, request ConfigUpdateRequest) erro
 		}
 	}
 	settingsPath := filepath.Join(runtime.root, "control-panel-settings.json")
+	var coreFile agentconfig.FileService
+	var coreSettings agentconfig.FileSettings
+	var coreBefore fileSnapshot
+	var coreUpdated bool
+	if runtime.manifest.AgentDockHome != "" {
+		coreFile.Path = filepath.Join(runtime.manifest.AgentDockHome, agentconfig.ConfigFileName)
+		coreBefore, err = snapshotFile(coreFile.Path)
+		if err != nil {
+			return err
+		}
+		if coreBefore.exists {
+			coreSettings, err = coreFile.Load()
+			if err != nil {
+				return err
+			}
+		}
+	}
 	tailscaleEnabled, tailscaleCoreRunning := true, true
 	if runtime.mode == "funnel" {
 		state, stateErr := loadTailscaleState(runtime.root)
@@ -154,6 +171,9 @@ func platformUpdateConfig(ctx context.Context, request ConfigUpdateRequest) erro
 	rollback := func(cause error) error {
 		recovery, cancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Minute)
 		defer cancel()
+		if coreUpdated {
+			snapshots = append(snapshots, coreBefore)
+		}
 		if runtime.mode == "funnel" {
 			return rollbackTailscaleConfigUpdate(recovery, request.RuntimeRoot, snapshots, tailscaleCoreRunning, cause)
 		}
@@ -185,6 +205,25 @@ func platformUpdateConfig(ctx context.Context, request ConfigUpdateRequest) erro
 	data = append(data, '\n')
 	if err := atomicfile.Write(settingsPath, data, 0o600); err != nil {
 		return rollback(fmt.Errorf("保存控制面板设置失败: %w", err))
+	}
+	if coreBefore.exists {
+		coreSettings.Server.Port = settings.Port
+		coreSettings.Server.MCPAppsEnabled = settings.MCPAppsEnabled
+		coreSettings.Server.TrustedProxyCIDRs = options.TrustedProxyCIDRs
+		coreSettings.Runtime.LogLevel = settings.LogLevel
+		coreSettings.Runtime.WorkspaceRoot = options.DefaultDir
+		coreSettings.Execution.Shell = options.WindowsCommandShell
+		coreSettings.Execution.InstructionsFile = options.InstructionsFile
+		coreSettings.Execution.LoadProjectRules = options.AgentsAutoLoad
+		coreSettings.Execution.CommandEnvironment = options.CommandEnvFromEnv
+		coreSettings.ACP = agentconfig.ACPSettings{
+			Enabled: settings.ACPEnabled, DefaultProfile: settings.ACPDefaultProfile, Profiles: settings.ACPProfiles,
+			MaxConcurrentPrompts: options.ACPMaxPrompts, InteractionTimeoutMS: options.ACPInteractionMS,
+		}
+		if _, err := coreFile.Save(ctx, coreSettings, coreSettings.Revision); err != nil {
+			return rollback(err)
+		}
+		coreUpdated = true
 	}
 
 	runtime.settings = settings

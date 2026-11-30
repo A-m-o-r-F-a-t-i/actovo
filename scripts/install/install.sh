@@ -440,18 +440,18 @@ case "$(uname -s 2>/dev/null || true)" in
   *) die "当前系统不受 install.sh 支持；Windows 请使用 Setup 或 install.ps1。" ;;
 esac
 ARCH="$(normalize_arch "$(uname -m)")"
-TMP_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/agentdock-bootstrap.XXXXXX")"
+TMP_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/actovo-bootstrap.XXXXXX")"
 
 case "$PLATFORM" in
   linux)
-    INSTALL_ROOT="${ACTOVO_SOURCE_DIR:-/opt/agentdock}"
-    ENV_FILE="${ACTOVO_ENV_FILE:-/etc/agentdock/agentdock.env}"
+    INSTALL_ROOT="${ACTOVO_SOURCE_DIR:-/opt/actovo}"
+    ENV_FILE="${ACTOVO_ENV_FILE:-/etc/actovo/agentdock.env}"
     RUNTIME_ROOT="$(dirname "$ENV_FILE")"
-    DATA_DIR="${ACTOVO_DATA_DIR:-/srv/agentdock}"
+    DATA_DIR="${ACTOVO_DATA_DIR:-/srv/actovo}"
     ACTOVO_HOME_DIR="${INSTALLER_AGENTDOCK_HOME:-$DATA_DIR/.actovo}"
-    ACTOVO_DEFAULT_DIR_VALUE="${INSTALLER_DEFAULT_DIR:-$DATA_DIR/AgentDock}"
-    SERVICE_NAME="${ACTOVO_SERVICE_NAME:-agentdock}"
-    SERVICE_USER="${ACTOVO_SERVICE_USER:-agentdock}"
+    ACTOVO_DEFAULT_DIR_VALUE="${INSTALLER_DEFAULT_DIR:-$DATA_DIR/ACTOVO}"
+    SERVICE_NAME="${ACTOVO_SERVICE_NAME:-actovo}"
+    SERVICE_USER="${ACTOVO_SERVICE_USER:-actovo}"
     SERVICE_MANAGER="$(detect_service_manager)"
     SYSTEMD_DIR="${ACTOVO_SYSTEMD_DIR:-/etc/systemd/system}"
     OPENRC_DIR="${ACTOVO_OPENRC_DIR:-/etc/init.d}"
@@ -460,12 +460,12 @@ case "$PLATFORM" in
     ;;
   darwin)
     INSTALL_ROOT="${ACTOVO_INSTALL_DIR:-$HOME/.local/bin}"
-    RUNTIME_ROOT="${ACTOVO_RUNTIME_ROOT:-$HOME/Library/Application Support/AgentDock}"
-    DATA_DIR="${INSTALLER_DEFAULT_DIR:-${ACTOVO_DEFAULT_DIR:-$HOME/AgentDock}}"
+    RUNTIME_ROOT="${ACTOVO_RUNTIME_ROOT:-$HOME/Library/Application Support/ACTOVO}"
+    DATA_DIR="${INSTALLER_DEFAULT_DIR:-${ACTOVO_DEFAULT_DIR:-$HOME/ACTOVO}}"
     ACTOVO_HOME_DIR="${INSTALLER_AGENTDOCK_HOME:-${ACTOVO_HOME:-$HOME/.actovo}}"
     ACTOVO_DEFAULT_DIR_VALUE="$DATA_DIR"
     LAUNCH_AGENTS_DIR="${ACTOVO_LAUNCH_AGENTS_DIR:-$HOME/Library/LaunchAgents}"
-    STABLE_BINARY="$INSTALL_ROOT/agentdock"
+    STABLE_BINARY="$INSTALL_ROOT/actovo"
     CLOUDFLARED_TARGET="${ACTOVO_CLOUDFLARED_INSTALL_PATH:-$INSTALL_ROOT/cloudflared}"
     DARWIN_CUSTOM_LAYOUT=false
     if [ -n "${ACTOVO_INSTALL_DIR:-}${ACTOVO_RUNTIME_ROOT:-}${ACTOVO_DEFAULT_DIR:-}${ACTOVO_HOME:-}${ACTOVO_LAUNCH_AGENTS_DIR:-}" ]; then
@@ -476,7 +476,7 @@ case "$PLATFORM" in
       LOG_DIR="${ACTOVO_LOG_DIR:-}"
     else
       APP_PATH="${ACTOVO_APP_PATH:-/Applications/ACTOVO.app}"
-      LOG_DIR="${ACTOVO_LOG_DIR:-$HOME/Library/Logs/AgentDock}"
+      LOG_DIR="${ACTOVO_LOG_DIR:-$HOME/Library/Logs/ACTOVO}"
     fi
     ;;
 esac

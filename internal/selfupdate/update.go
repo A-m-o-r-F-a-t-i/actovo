@@ -30,8 +30,8 @@ const (
 	maxReleaseArchiveBytes        = 256 << 20
 	maxDesktopArchiveBytes        = 512 << 20
 	maxExtractedPayloadBytes      = 64 << 20
-	macOSDesktopArchiveName       = "AgentDock-macos-universal.zip"
-	legacyMacOSDesktopArchiveName = "ACTOVO-macos-universal.zip"
+	macOSDesktopArchiveName       = "ACTOVO-macos-universal.zip"
+	legacyMacOSDesktopArchiveName = "AgentDock-macos-universal.zip"
 	coreSkillBundlePrefix         = "share/agentdock/core-skills/"
 )
 

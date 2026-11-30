@@ -42,7 +42,7 @@ def android_public_asset_name(version: str) -> str:
 
 def macos_asset_names(version: str) -> tuple[str,str]:
     dmg=f'ACTOVO-Workbench-{version}-macos-universal.dmg' if tuple(map(int,version.split('.'))) >= (1,1,9) else 'AgentDock-macos-universal.dmg'
-    return dmg,'AgentDock-macos-universal.zip'
+    return dmg,'ACTOVO-macos-universal.zip'
 
 
 def run(*args: str) -> str:
@@ -123,7 +123,7 @@ def public_installers(version: str) -> list[str]:
 
 def public_update_assets() -> list[str]:
     """Return the immutable archives required by the built-in updater."""
-    macos_zip='AgentDock-macos-universal.zip'
+    macos_zip='ACTOVO-macos-universal.zip'
     payloads = [
         f'agentdock_{platform}_{arch}.tar.gz'
         for platform in ['linux','darwin']

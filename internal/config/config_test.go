@@ -581,6 +581,8 @@ func TestManagedConfigInitializationPreservesAnExistingDocument(t *testing.T) {
 	runtime := Config{
 		AgentDockHome: root, AgentDockDefaultDir: t.TempDir(), Host: "127.0.0.1",
 		Port: 9786, AuthToken: "fixture-managed-bearer", LogLevel: "warn", ContextTimeoutMS: 6000,
+		ACPEnabled: true, ACPDefaultProfile: "local-adapter", ACPMaxPrompts: 4, ACPInteractionMS: 2000,
+		ACPProfiles: []ACPProfile{{ID: "local-adapter", Kind: "custom", Enabled: true, Command: filepath.Join(root, "adapter"), EnvFromEnv: map[string]string{"MODEL_CONFIG": "HOST_MODEL_CONFIG"}}},
 	}
 	if err := service.InitializeManaged(t.Context(), runtime); err != nil {
 		t.Fatal(err)
@@ -600,5 +602,8 @@ func TestManagedConfigInitializationPreservesAnExistingDocument(t *testing.T) {
 	active, err := service.RuntimeConfig(settings)
 	if err != nil || active.Port != 9786 || active.AuthToken != "fixture-managed-bearer" || active.SettingsFile != service.Path {
 		t.Fatalf("installed configuration changed during repeated initialization: %v", err)
+	}
+	if !active.ACPEnabled || active.ACPDefaultProfile != "local-adapter" || active.ACPMaxPrompts != 4 || len(active.ACPProfiles) != 1 || active.ACPProfiles[0].EnvFromEnv["MODEL_CONFIG"] != "HOST_MODEL_CONFIG" {
+		t.Fatalf("configured agent profiles did not survive a TOML round trip: %+v", active.EffectiveACPProfiles())
 	}
 }

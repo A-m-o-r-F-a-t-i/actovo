@@ -156,4 +156,15 @@ func TestConfigFileValidateIsReadOnlyAndUsesExplicitPath(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(root, "state")); !os.IsNotExist(err) {
 		t.Fatalf("validating settings created runtime files: %v", err)
 	}
+	prefs := filepath.Join(root, "desktop.json")
+	if err := os.WriteFile(prefs, []byte(`{"port":9880,"log_level":"warn","mcp_apps_enabled":true,"acp_enabled":false}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := run(t.Context(), []string{"config", "set-desktop", "--config", configPath, "--settings-file", prefs}, &bytes.Buffer{}, &bytes.Buffer{}); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(configPath)
+	if err != nil || !bytes.Contains(raw, []byte("port = 9880")) || !bytes.Contains(raw, []byte("revision = 2")) || !bytes.Contains(raw, []byte("mcp_apps_enabled = true")) {
+		t.Fatalf("desktop settings were not saved to the active TOML: %s (%v)", raw, err)
+	}
 }

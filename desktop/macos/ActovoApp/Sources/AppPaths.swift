@@ -12,10 +12,10 @@ struct AppPaths {
         self.appBundle = appBundle
     }
 
-    var binary: URL { appBundle.appendingPathComponent("Contents/Helpers/agentdock") }
+    var binary: URL { appBundle.appendingPathComponent("Contents/Helpers/actovo") }
     var cloudflared: URL { appBundle.appendingPathComponent("Contents/Helpers/cloudflared") }
     var coreSkillBundle: URL { appBundle.appendingPathComponent("Contents/Resources/core-skills") }
-    var appSupport: URL { home.appendingPathComponent("Library/Application Support/AgentDock") }
+    var appSupport: URL { home.appendingPathComponent("Library/Application Support/ACTOVO") }
     var environment: URL { appSupport.appendingPathComponent("agentdock.env") }
     var tunnelEnvironment: URL { appSupport.appendingPathComponent("cloudflared.env") }
     var tunnelTokenStore: URL { appSupport.appendingPathComponent("cloudflare-tunnel-token") }
@@ -26,7 +26,7 @@ struct AppPaths {
     var updateTransaction: URL { appSupport.appendingPathComponent("update/transaction.json") }
     var updateTerminalResult: URL { appSupport.appendingPathComponent("update/result.json") }
     var updateLog: URL { appSupport.appendingPathComponent("update.log") }
-    var logs: URL { home.appendingPathComponent("Library/Logs/AgentDock") }
+    var logs: URL { home.appendingPathComponent("Library/Logs/ACTOVO") }
     var workDirectory: URL { home.appendingPathComponent("ACTOVO") }
     var stateDirectory: URL { home.appendingPathComponent(".actovo") }
 }

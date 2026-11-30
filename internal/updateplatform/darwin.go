@@ -269,7 +269,7 @@ func validateMacOSApp(ctx context.Context, appPath, expectedVersion string) erro
 	if version != updateengine.NormalizeVersion(expectedVersion) {
 		return fmt.Errorf("App version is %s, want %s", version, updateengine.NormalizeVersion(expectedVersion))
 	}
-	core := filepath.Join(appPath, "Contents", "Helpers", "agentdock")
+	core := filepath.Join(appPath, "Contents", "Helpers", "actovo")
 	arbiter := filepath.Join(appPath, "Contents", "Helpers", "actovo-arbiter")
 	for _, path := range []string{core, arbiter} {
 		fileInfo, statErr := os.Lstat(path)

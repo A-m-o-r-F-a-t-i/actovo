@@ -88,8 +88,8 @@ rm -rf \
   "$OUTPUT_DIR/ACTOVO.app" \
   "$OUTPUT_DIR/ACTOVO-Workbench-$VERSION-macos-universal.dmg" \
   "$OUTPUT_DIR/ACTOVO-Workbench-$VERSION-macos-universal.dmg.sha256" \
-  "$OUTPUT_DIR/AgentDock-macos-universal.zip" \
-  "$OUTPUT_DIR/AgentDock-macos-universal.zip.sha256"
+  "$OUTPUT_DIR/ACTOVO-macos-universal.zip" \
+  "$OUTPUT_DIR/ACTOVO-macos-universal.zip.sha256"
 
 IFS=',' read -rA architectures <<< "$ARCH_LIST"
 (( ${#architectures[@]} > 0 )) || die "没有可构建的架构"
@@ -104,7 +104,7 @@ for architecture in "${architectures[@]}"; do
     *) die "不支持的 App 架构：$architecture" ;;
   esac
   release_architectures+=("$release_architecture")
-  binary="$TMP_DIR/AgentDock-$architecture"
+  binary="$TMP_DIR/ACTOVO-$architecture"
   print -- "==> 编译 ACTOVO.app：$architecture"
   xcrun swiftc \
     -swift-version 5 \
@@ -116,7 +116,7 @@ for architecture in "${architectures[@]}"; do
     -o "$binary"
   compiled_binaries+=("$binary")
 
-  login_helper="$TMP_DIR/AgentDockLoginHelper-$architecture"
+  login_helper="$TMP_DIR/ACTOVOLoginHelper-$architecture"
   xcrun swiftc \
     -swift-version 5 \
     -O \
@@ -134,7 +134,7 @@ MACOS_DIR="$CONTENTS_DIR/MacOS"
 RESOURCES_DIR="$CONTENTS_DIR/Resources"
 HELPERS_DIR="$CONTENTS_DIR/Helpers"
 LAUNCH_AGENTS_DIR="$CONTENTS_DIR/Library/LaunchAgents"
-MENU_LOGIN_HELPER="$HELPERS_DIR/AgentDockLoginHelper"
+MENU_LOGIN_HELPER="$HELPERS_DIR/ACTOVOLoginHelper"
 mkdir -p "$MACOS_DIR" "$RESOURCES_DIR" "$HELPERS_DIR" "$LAUNCH_AGENTS_DIR"
 cp "$ROOT_DIR/LICENSE" "$RESOURCES_DIR/LICENSE"
 for localization in en zh-Hans; do
@@ -144,11 +144,11 @@ for localization in en zh-Hans; do
 done
 
 if (( ${#compiled_binaries[@]} == 1 )); then
-  cp -p "$compiled_binaries[1]" "$MACOS_DIR/AgentDock"
+  cp -p "$compiled_binaries[1]" "$MACOS_DIR/ACTOVO"
 else
-  lipo -create "${compiled_binaries[@]}" -output "$MACOS_DIR/AgentDock"
+  lipo -create "${compiled_binaries[@]}" -output "$MACOS_DIR/ACTOVO"
 fi
-chmod 0755 "$MACOS_DIR/AgentDock"
+chmod 0755 "$MACOS_DIR/ACTOVO"
 
 if (( ${#login_helper_binaries[@]} == 1 )); then
   cp -p "$login_helper_binaries[1]" "$MENU_LOGIN_HELPER"
@@ -242,15 +242,15 @@ for release_architecture in "${release_architectures[@]}"; do
 done
 
 if (( ${#helper_core_binaries[@]} == 1 )); then
-  cp -p "$helper_core_binaries[1]" "$HELPERS_DIR/agentdock"
+  cp -p "$helper_core_binaries[1]" "$HELPERS_DIR/actovo"
   cp -p "$helper_cloudflared_binaries[1]" "$HELPERS_DIR/cloudflared"
   cp -p "$helper_arbiter_binaries[1]" "$HELPERS_DIR/actovo-arbiter"
 else
-  lipo -create "${helper_core_binaries[@]}" -output "$HELPERS_DIR/agentdock"
+  lipo -create "${helper_core_binaries[@]}" -output "$HELPERS_DIR/actovo"
   lipo -create "${helper_cloudflared_binaries[@]}" -output "$HELPERS_DIR/cloudflared"
   lipo -create "${helper_arbiter_binaries[@]}" -output "$HELPERS_DIR/actovo-arbiter"
 fi
-chmod 0755 "$HELPERS_DIR/agentdock" "$HELPERS_DIR/cloudflared" "$HELPERS_DIR/actovo-arbiter"
+chmod 0755 "$HELPERS_DIR/actovo" "$HELPERS_DIR/cloudflared" "$HELPERS_DIR/actovo-arbiter"
 find "$CORE_SKILL_BUNDLE" -type d -exec chmod 0755 {} +
 find "$CORE_SKILL_BUNDLE" -type f -exec chmod 0644 {} +
 [[ -f "$CORE_SKILL_BUNDLE/manifest.json" && ! -L "$CORE_SKILL_BUNDLE/manifest.json" ]] || \
@@ -264,10 +264,10 @@ cat > "$LAUNCH_AGENTS_DIR/io.github.amorfati.actovo.core.plist" <<'PLIST'
   <key>Label</key>
   <string>io.github.amorfati.actovo.core</string>
   <key>BundleProgram</key>
-  <string>Contents/Helpers/agentdock</string>
+  <string>Contents/Helpers/actovo</string>
   <key>ProgramArguments</key>
   <array>
-    <string>agentdock</string>
+    <string>actovo</string>
     <string>service</string>
     <string>launch-core</string>
   </array>
@@ -291,10 +291,10 @@ cat > "$LAUNCH_AGENTS_DIR/io.github.amorfati.actovo.tunnel.plist" <<'PLIST'
   <key>Label</key>
   <string>io.github.amorfati.actovo.tunnel</string>
   <key>BundleProgram</key>
-  <string>Contents/Helpers/agentdock</string>
+  <string>Contents/Helpers/actovo</string>
   <key>ProgramArguments</key>
   <array>
-    <string>agentdock</string>
+    <string>actovo</string>
     <string>tunnel</string>
     <string>launch</string>
   </array>
@@ -318,10 +318,10 @@ cat > "$LAUNCH_AGENTS_DIR/io.github.amorfati.actovo.menu-login.plist" <<'PLIST'
   <key>Label</key>
   <string>io.github.amorfati.actovo.menu-login</string>
   <key>BundleProgram</key>
-  <string>Contents/Helpers/AgentDockLoginHelper</string>
+  <string>Contents/Helpers/ACTOVOLoginHelper</string>
   <key>ProgramArguments</key>
   <array>
-    <string>AgentDockLoginHelper</string>
+    <string>ACTOVOLoginHelper</string>
   </array>
   <key>RunAtLoad</key>
   <true/>
@@ -344,7 +344,7 @@ cat > "$CONTENTS_DIR/Info.plist" <<PLIST
   <key>CFBundleDisplayName</key>
   <string>ACTOVO Workbench</string>
   <key>CFBundleExecutable</key>
-  <string>AgentDock</string>
+  <string>ACTOVO</string>
   <key>CFBundleIdentifier</key>
   <string>$BUNDLE_ID</string>
   <key>CFBundleIconFile</key>
@@ -398,7 +398,7 @@ else
   print -- "==> 使用指定身份签名 ACTOVO.app"
 fi
 sign_macos_code "io.github.amorfati.actovo.login-helper" "$MENU_LOGIN_HELPER"
-sign_macos_code "io.github.amorfati.actovo.core" "$HELPERS_DIR/agentdock"
+sign_macos_code "io.github.amorfati.actovo.core" "$HELPERS_DIR/actovo"
 sign_macos_code "io.github.amorfati.actovo.cloudflared" "$HELPERS_DIR/cloudflared"
 sign_macos_code "io.github.amorfati.actovo.arbiter" "$HELPERS_DIR/actovo-arbiter"
 # 嵌套代码先分别签名，再签外层 App。不要用 --deep 做签名操作，否则会重新签
@@ -406,8 +406,8 @@ sign_macos_code "io.github.amorfati.actovo.arbiter" "$HELPERS_DIR/actovo-arbiter
 sign_macos_code "$BUNDLE_ID" "$APP_DIR"
 codesign --verify --deep --strict --verbose=2 "$APP_DIR"
 
-ZIP_PATH="$OUTPUT_DIR/AgentDock-macos-universal.zip"
-print -- "==> 创建 AgentDock App 更新 ZIP"
+ZIP_PATH="$OUTPUT_DIR/ACTOVO-macos-universal.zip"
+print -- "==> 创建 ACTOVO App 更新 ZIP"
 ditto -c -k --keepParent "$APP_DIR" "$ZIP_PATH"
 unzip -tq "$ZIP_PATH" >/dev/null
 (
@@ -421,7 +421,7 @@ mkdir -p "$DMG_STAGE_DIR"
 ditto "$APP_DIR" "$DMG_STAGE_DIR/ACTOVO.app"
 ln -s /Applications "$DMG_STAGE_DIR/Applications"
 
-print -- "==> 创建 AgentDock DMG"
+print -- "==> 创建 ACTOVO DMG"
 hdiutil create \
   -volname "ACTOVO Workbench" \
   -srcfolder "$DMG_STAGE_DIR" \
@@ -437,6 +437,6 @@ hdiutil verify "$DMG_PATH" >/dev/null
 print -- "built: $APP_DIR"
 print -- "zip: $ZIP_PATH"
 print -- "dmg: $DMG_PATH"
-file "$MACOS_DIR/AgentDock"
-file "$HELPERS_DIR/agentdock"
+file "$MACOS_DIR/ACTOVO"
+file "$HELPERS_DIR/actovo"
 file "$HELPERS_DIR/cloudflared"

@@ -33,12 +33,12 @@ def main() -> None:
         raise RuntimeError('Incorrect macOS display identity')
     if info.get('CFBundleShortVersionString')!=version or info.get('CFBundleIdentifier')!='io.github.amorfati.actovo':
         raise RuntimeError('Version or stable application identity changed')
-    for path in ['Contents/MacOS/AgentDock','Contents/Helpers/agentdock','Contents/Helpers/cloudflared','Contents/Helpers/actovo-arbiter','Contents/Helpers/AgentDockLoginHelper']:
+    for path in ['Contents/MacOS/ACTOVO','Contents/Helpers/actovo','Contents/Helpers/cloudflared','Contents/Helpers/actovo-arbiter','Contents/Helpers/ACTOVOLoginHelper']:
         binary=app/path
         if set(run('lipo','-archs',str(binary)).split())!={'arm64','x86_64'}:
             raise RuntimeError(f'Missing universal architecture: {path}')
     run('codesign','--verify','--deep','--strict',str(app))
-    core=json.loads(run(str(app/'Contents/Helpers/agentdock'),'version','--json'))
+    core=json.loads(run(str(app/'Contents/Helpers/actovo'),'version','--json'))
     if (core.get('product_name'),core['version'],core['commit'])!=('ACTOVO Workbench',version,commit[:12]):
         raise RuntimeError('Embedded Core was not built from the verified source')
     dmg=directory/f'ACTOVO-Workbench-{version}-macos-universal.dmg'

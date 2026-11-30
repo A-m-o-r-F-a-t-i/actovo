@@ -50,9 +50,9 @@ class ReleaseGate(unittest.TestCase):
             'ACTOVO-1.1.9-Android-Core-arm64.tar.gz',
             'ACTOVO-1.1.9-Android-Core-arm64.manifest.json',
             'ACTOVO-1.1.9-Android-Core-arm64.manifest.sig',
-            'ACTOVO-Workbench-1.1.9-Android-Core-arm64.tar.gz',
-            'ACTOVO-Workbench-1.1.9-Android-Core-arm64.manifest.json',
-            'ACTOVO-Workbench-1.1.9-Android-Core-arm64.manifest.sig'})
+            'AgentDock-Workbench-1.1.9-Android-Core-arm64.tar.gz',
+            'AgentDock-Workbench-1.1.9-Android-Core-arm64.manifest.json',
+            'AgentDock-Workbench-1.1.9-Android-Core-arm64.manifest.sig'})
         self.assertTrue(set(names).isdisjoint(release.obsolete_public_installers('1.1.9')))
 
     def test_public_release_includes_all_built_in_update_payloads(self):
@@ -63,7 +63,7 @@ class ReleaseGate(unittest.TestCase):
             'agentdock_darwin_arm64.tar.gz','agentdock_darwin_arm64.tar.gz.sha256',
             'agentdock_windows_amd64.zip','agentdock_windows_amd64.zip.sha256',
             'agentdock_windows_arm64.zip','agentdock_windows_arm64.zip.sha256',
-            'AgentDock-macos-universal.zip','AgentDock-macos-universal.zip.sha256',
+            'ACTOVO-macos-universal.zip','ACTOVO-macos-universal.zip.sha256',
         ]
         self.assertEqual(release.public_update_assets(), update_assets)
         published = release.public_release_assets('1.1.9')
@@ -143,8 +143,8 @@ class EnhancedReleaseGate(ReleaseGate):
         self.assertEqual({item['platform'] for item in native},{'windows/amd64','windows/arm64'})
         self.assertTrue(any(item.get('native_installation')=='passed' for item in manifest['validation']))
         workflow=(ROOT/'.github/workflows/workbench-release.yml').read_text()
-        self.assertIn("github.event.forced != true",workflow)
-        self.assertIn("github.event.deleted != true",workflow)
+        self.assertIn('workflow_dispatch:',workflow)
+        self.assertNotIn('push:\n    tags:',workflow)
         self.assertIn('needs: [resolve-source, windows, windows-arm-package, unix, macos-app, android]',workflow)
         self.assertIn('stable_android: ${{ steps.identity.outputs.stable_android }}',workflow)
         self.assertNotIn('if [[ "$stable_android" == true ]]; then',workflow)

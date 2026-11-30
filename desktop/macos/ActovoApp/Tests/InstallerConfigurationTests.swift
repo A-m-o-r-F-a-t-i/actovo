@@ -376,6 +376,8 @@ struct InstallerConfigurationTests {
         defer { try? FileManager.default.removeItem(at: root) }
 
         let paths = AppPaths(home: root)
+        precondition(paths.appSupport == root.appendingPathComponent("Library/Application Support/ACTOVO"))
+        precondition(paths.logs == root.appendingPathComponent("Library/Logs/ACTOVO"))
         try FileManager.default.createDirectory(at: paths.appSupport, withIntermediateDirectories: true)
         let namedEnvironment = """
         ACTOVO_TUNNEL_MODE='named'

@@ -43,10 +43,10 @@ func loadUnixRuntime(runtimeRoot string) (unixRuntimeManifest, string, error) {
 		return unixRuntimeManifest{}, "", errors.New("runtime-root 无效")
 	}
 	home, _ := os.UserHomeDir()
-	agentDockBinary := filepath.Join(home, ".local", "bin", "agentdock")
+	agentDockBinary := filepath.Join(home, ".local", "bin", "actovo")
 	cloudflaredBinary := filepath.Join(home, ".local", "bin", "cloudflared")
-	serviceName := "agentdock"
-	tunnelServiceName := "agentdock-cloudflared"
+	serviceName := "actovo"
+	tunnelServiceName := "actovo-cloudflared"
 	serviceManager := ""
 	executable := ""
 	if resolved, err := os.Executable(); err == nil {

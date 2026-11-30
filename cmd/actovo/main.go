@@ -96,6 +96,9 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 	if len(args) > 0 && args[0] == "recall" {
 		return runRecallCommand(ctx, args[1:], stdout, stderr)
 	}
+	if len(args) > 1 && args[0] == "config" && args[1] == "set-desktop" {
+		return setDesktopConfig(ctx, args[2:], stdout, stderr)
+	}
 	if len(args) > 1 && args[0] == "config" && isFileConfigCommand(args[1]) {
 		return runFileConfigCommand(args[1], args[2:], stdout, stderr)
 	}

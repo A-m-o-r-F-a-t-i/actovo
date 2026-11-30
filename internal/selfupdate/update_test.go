@@ -132,28 +132,28 @@ func TestMacOSDesktopAssetsKeepBrandAndChecksumPaired(t *testing.T) {
 		{
 			name: "prefer restored AgentDock name",
 			assets: []string{
-				"ACTOVO-macos-universal.zip", "ACTOVO-macos-universal.zip.sha256",
 				"AgentDock-macos-universal.zip", "AgentDock-macos-universal.zip.sha256",
+				"ACTOVO-macos-universal.zip", "ACTOVO-macos-universal.zip.sha256",
 			},
-			want: "AgentDock-macos-universal.zip",
+			want: "ACTOVO-macos-universal.zip",
 		},
 		{
 			name:   "accept exact historical ACTOVO pair",
-			assets: []string{"ACTOVO-macos-universal.zip", "ACTOVO-macos-universal.zip.sha256"},
-			want:   "ACTOVO-macos-universal.zip",
+			assets: []string{"AgentDock-macos-universal.zip", "AgentDock-macos-universal.zip.sha256"},
+			want:   "AgentDock-macos-universal.zip",
 		},
 		{
 			name: "do not downgrade when preferred checksum is missing",
 			assets: []string{
-				"AgentDock-macos-universal.zip",
-				"ACTOVO-macos-universal.zip", "ACTOVO-macos-universal.zip.sha256",
+				"ACTOVO-macos-universal.zip",
+				"AgentDock-macos-universal.zip", "AgentDock-macos-universal.zip.sha256",
 			},
-			wantErr: "AgentDock-macos-universal.zip.sha256",
+			wantErr: "ACTOVO-macos-universal.zip.sha256",
 		},
 		{
 			name:    "do not pair different brand names",
-			assets:  []string{"ACTOVO-macos-universal.zip", "AgentDock-macos-universal.zip.sha256"},
-			wantErr: "ACTOVO-macos-universal.zip.sha256",
+			assets:  []string{"AgentDock-macos-universal.zip", "ACTOVO-macos-universal.zip.sha256"},
+			wantErr: "AgentDock-macos-universal.zip.sha256",
 		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
@@ -484,7 +484,7 @@ func TestRunDesktopOnlyDoesNotRequireCoreAsset(t *testing.T) {
 	applied := false
 	err := run(context.Background(), options{
 		CurrentVersion:        "0.7.0",
-		ExecutablePath:        "/Applications/ACTOVO.app/Contents/Helpers/agentdock",
+		ExecutablePath:        "/Applications/ACTOVO.app/Contents/Helpers/actovo",
 		DesktopTargetPath:     "/Applications/ACTOVO.app",
 		DesktopCurrentVersion: "0.7.0",
 		DesktopOnly:           true,

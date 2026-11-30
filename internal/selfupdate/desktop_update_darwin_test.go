@@ -97,7 +97,7 @@ func TestValidateMacOSDesktopRuntimeRejectsUnsafeMenuAgent(t *testing.T) {
 			mutate: func(t *testing.T, plistPath string) {
 				runTestCommand(t, "/usr/bin/plutil", "-insert", "ProgramArguments.1", "-string", "--unexpected", plistPath)
 			},
-			wantError: "ProgramArguments 只能包含 AgentDockLoginHelper",
+			wantError: "ProgramArguments 只能包含 ACTOVOLoginHelper",
 		},
 		{
 			name: "keep alive",
@@ -351,7 +351,7 @@ func writeSignedMacOSAppWithArbiter(t *testing.T, root, version string, includeA
 	if err := os.WriteFile(coreSource, []byte(coreProgram), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	runTestCommand(t, "/usr/bin/xcrun", "clang", "-Os", coreSource, "-o", filepath.Join(helpersDir, "agentdock"))
+	runTestCommand(t, "/usr/bin/xcrun", "clang", "-Os", coreSource, "-o", filepath.Join(helpersDir, "actovo"))
 	cloudflaredBinary := binary
 	if err := os.WriteFile(filepath.Join(helpersDir, "cloudflared"), cloudflaredBinary, 0o755); err != nil {
 		t.Fatal(err)
@@ -361,15 +361,15 @@ func writeSignedMacOSAppWithArbiter(t *testing.T, root, version string, includeA
 			t.Fatal(err)
 		}
 	}
-	if err := os.WriteFile(filepath.Join(helpersDir, "AgentDockLoginHelper"), cloudflaredBinary, 0o755); err != nil {
+	if err := os.WriteFile(filepath.Join(helpersDir, "ACTOVOLoginHelper"), cloudflaredBinary, 0o755); err != nil {
 		t.Fatal(err)
 	}
 	menuAgentPlist := `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
 <key>Label</key><string>io.github.amorfati.actovo.menu-login</string>
-<key>BundleProgram</key><string>Contents/Helpers/AgentDockLoginHelper</string>
-<key>ProgramArguments</key><array><string>AgentDockLoginHelper</string></array>
+<key>BundleProgram</key><string>Contents/Helpers/ACTOVOLoginHelper</string>
+<key>ProgramArguments</key><array><string>ACTOVOLoginHelper</string></array>
 <key>RunAtLoad</key><true/>
 <key>LimitLoadToSessionType</key><string>Aqua</string>
 </dict></plist>
@@ -394,8 +394,8 @@ func writeSignedMacOSAppWithArbiter(t *testing.T, root, version string, includeA
 	if err := os.WriteFile(filepath.Join(contents, "Info.plist"), []byte(plist), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	runTestCommand(t, "/usr/bin/codesign", "--force", "--sign", "-", "--identifier", "io.github.amorfati.actovo.login-helper", filepath.Join(helpersDir, "AgentDockLoginHelper"))
-	runTestCommand(t, "/usr/bin/codesign", "--force", "--sign", "-", "--identifier", "io.github.amorfati.actovo.core", filepath.Join(helpersDir, "agentdock"))
+	runTestCommand(t, "/usr/bin/codesign", "--force", "--sign", "-", "--identifier", "io.github.amorfati.actovo.login-helper", filepath.Join(helpersDir, "ACTOVOLoginHelper"))
+	runTestCommand(t, "/usr/bin/codesign", "--force", "--sign", "-", "--identifier", "io.github.amorfati.actovo.core", filepath.Join(helpersDir, "actovo"))
 	runTestCommand(t, "/usr/bin/codesign", "--force", "--sign", "-", "--identifier", "io.github.amorfati.actovo.cloudflared", filepath.Join(helpersDir, "cloudflared"))
 	if includeArbiter {
 		runTestCommand(t, "/usr/bin/codesign", "--force", "--sign", "-", "--identifier", "io.github.amorfati.actovo.arbiter", filepath.Join(helpersDir, "actovo-arbiter"))
