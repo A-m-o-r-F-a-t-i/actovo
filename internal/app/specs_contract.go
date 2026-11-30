@@ -2,7 +2,6 @@ package app
 
 import (
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/config"
-	"github.com/A-m-o-r-F-a-t-i/actovo/internal/evolution"
 	toolacp "github.com/A-m-o-r-F-a-t-i/actovo/internal/tool/acp"
 	toolcommand "github.com/A-m-o-r-F-a-t-i/actovo/internal/tool/command"
 	toolcontract "github.com/A-m-o-r-F-a-t-i/actovo/internal/tool/contract"
@@ -64,10 +63,6 @@ func taskToolContract(name string, cfg config.Config) (ToolContract, bool) {
 		return ToolContract{}, false
 	}
 	return newToolContract(name, inputSchema, outputSchema), true
-}
-
-func evolutionToolContract(name string, _ config.Config) (ToolContract, bool) {
-	return staticToolContract(name, evolution.InputSchema, evolution.OutputSchema)
 }
 
 func acpToolContract(name string, _ config.Config) (ToolContract, bool) {

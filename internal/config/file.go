@@ -45,14 +45,16 @@ type RuntimeSettings struct {
 }
 
 type ServerSettings struct {
-	Host              string   `toml:"host"`
-	Port              int      `toml:"port"`
-	Stdio             bool     `toml:"stdio"`
-	TokenFile         string   `toml:"auth_token_file,omitempty"`
-	OAuthEnabled      bool     `toml:"oauth_enabled"`
-	OAuthServerURL    string   `toml:"oauth_server_url,omitempty"`
-	TrustedProxyCIDRs []string `toml:"trusted_proxy_cidrs,omitempty"`
-	MCPAppsEnabled    bool     `toml:"mcp_apps_enabled"`
+	Host                         string   `toml:"host"`
+	Port                         int      `toml:"port"`
+	Stdio                        bool     `toml:"stdio"`
+	TokenFile                    string   `toml:"auth_token_file,omitempty"`
+	OAuthEnabled                 bool     `toml:"oauth_enabled"`
+	OAuthAccessTokenTTLSeconds   int64    `toml:"oauth_access_token_ttl_seconds,omitempty"`
+	OAuthAccessTokenNeverExpires bool     `toml:"oauth_access_tokens_never_expire,omitempty"`
+	OAuthServerURL               string   `toml:"oauth_server_url,omitempty"`
+	TrustedProxyCIDRs            []string `toml:"trusted_proxy_cidrs,omitempty"`
+	MCPAppsEnabled               bool     `toml:"mcp_apps_enabled"`
 }
 
 type ExecutionSettings struct {
@@ -227,6 +229,10 @@ func (service FileService) Save(ctx context.Context, settings FileSettings, expe
 		return FileSettings{}, err
 	}
 	defer release()
+	return service.saveLocked(settings, expected)
+}
+
+func (service FileService) saveLocked(settings FileSettings, expected uint64) (FileSettings, error) {
 	current, err := service.Load()
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return FileSettings{}, err
@@ -299,6 +305,7 @@ func (service FileService) RuntimeConfig(settings FileSettings) (Config, error) 
 		AgentDockCacheRoot: settings.Runtime.CacheRoot, LogLevel: settings.Runtime.LogLevel,
 		Host: settings.Server.Host, Port: settings.Server.Port, Stdio: settings.Server.Stdio,
 		OAuthEnabled: settings.Server.OAuthEnabled, OAuthServerURL: settings.Server.OAuthServerURL,
+		OAuthAccessTokenTTLSeconds: settings.Server.OAuthAccessTokenTTLSeconds, OAuthAccessTokenNeverExpires: settings.Server.OAuthAccessTokenNeverExpires,
 		MCPAppsEnabled: settings.Server.MCPAppsEnabled, TrustedProxyCIDRs: settings.Server.TrustedProxyCIDRs,
 		ContextTimeoutMS: settings.Execution.ContextTimeoutMS, WindowsCommandShell: settings.Execution.Shell,
 		InstructionsFile: settings.Execution.InstructionsFile, AgentsAutoLoadDisabled: !settings.Execution.LoadProjectRules,
@@ -334,4 +341,42 @@ func (service FileService) ResolveReference(filename string) string {
 
 func DefaultSettingsTOML() ([]byte, error) {
 	return toml.Marshal(DefaultFileSettings())
+}
+
+func (service FileService) InitializeManaged(ctx context.Context, runtime Config) error {
+	release, err := filelock.Acquire(ctx, service.Path+".lock")
+	if err != nil {
+		return err
+	}
+	defer release()
+	if _, err := service.Load(); err == nil {
+		return nil
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	settings := DefaultFileSettings()
+	settings.Runtime = RuntimeSettings{
+		StateRoot: runtime.AgentDockHome, WorkspaceRoot: runtime.AgentDockDefaultDir,
+		ArtifactRoot: runtime.AgentDockArtifactRoot, ScratchRoot: runtime.AgentDockScratchRoot,
+		CacheRoot: runtime.AgentDockCacheRoot, LogLevel: runtime.LogLevel,
+	}
+	settings.Server = ServerSettings{
+		Host: runtime.Host, Port: runtime.Port, Stdio: runtime.Stdio,
+		OAuthEnabled: runtime.OAuthEnabled, OAuthServerURL: runtime.OAuthServerURL,
+		OAuthAccessTokenTTLSeconds: runtime.OAuthAccessTokenTTLSeconds, OAuthAccessTokenNeverExpires: runtime.OAuthAccessTokenNeverExpires,
+		TrustedProxyCIDRs: runtime.TrustedProxyCIDRs, MCPAppsEnabled: runtime.MCPAppsEnabled,
+	}
+	settings.Execution = ExecutionSettings{
+		Shell: runtime.WindowsCommandShell, ContextTimeoutMS: runtime.ContextTimeoutMS,
+		InstructionsFile: runtime.InstructionsFile, LoadProjectRules: !runtime.AgentsAutoLoadDisabled,
+		CommandEnvironment: runtime.CommandEnvFromEnv,
+	}
+	if runtime.AuthToken != "" {
+		settings.Server.TokenFile = filepath.Join("credentials", "mcp-bearer")
+		if err := atomicfile.Write(service.ResolveReference(settings.Server.TokenFile), []byte(runtime.AuthToken), 0600); err != nil {
+			return err
+		}
+	}
+	_, err = service.saveLocked(settings, 0)
+	return err
 }

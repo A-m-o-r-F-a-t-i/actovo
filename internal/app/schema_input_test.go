@@ -9,7 +9,6 @@ import (
 	toolcommand "github.com/A-m-o-r-F-a-t-i/actovo/internal/tool/command"
 	toolfile "github.com/A-m-o-r-F-a-t-i/actovo/internal/tool/file"
 	toolmcp "github.com/A-m-o-r-F-a-t-i/actovo/internal/tool/mcp"
-	toolrecall "github.com/A-m-o-r-F-a-t-i/actovo/internal/tool/recall"
 )
 
 func TestTaskManageSchemaHidesNexusExtensionsWithoutNexus(t *testing.T) {
@@ -84,8 +83,6 @@ func TestInputSchemaPublishesRuntimeBounds(t *testing.T) {
 		{tool: "view_image", property: "max_bytes", minimum: 1, maximum: 2 * 1024 * 1024},
 		{tool: "view_image", property: "quality", minimum: 35, maximum: 95},
 		{tool: "file_publish", property: "retention_seconds", minimum: 0, maximum: 7 * 24 * 60 * 60},
-		{tool: "private_note_manage", property: "max_results", minimum: 1, maximum: toolrecall.MaxPrivateNoteSearchResults},
-		{tool: "private_note_manage", property: "max_bytes", minimum: 1, maximum: toolrecall.MaxPrivateNoteReadBytes},
 	}
 	for _, test := range tests {
 		t.Run(test.tool+"/"+test.property, func(t *testing.T) {

@@ -182,8 +182,7 @@ func compileAvailableToolContracts(cfg config.Config) ([]string, map[string]*too
 	return names, validators, outputs, nil
 }
 
-func requiresNexus(cfg config.Config) bool { return cfg.NexusEndpoint != "" }
-func requiresACP(cfg config.Config) bool   { return cfg.ACPEnabled }
+func requiresACP(cfg config.Config) bool { return cfg.ACPEnabled }
 
 func readOnlyToolAnnotations(openWorld bool) *ToolAnnotations {
 	return &ToolAnnotations{ReadOnlyHint: true, DestructiveHint: boolPointer(false), OpenWorldHint: boolPointer(openWorld)}

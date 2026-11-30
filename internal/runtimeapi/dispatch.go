@@ -24,7 +24,7 @@ func MethodAllowed(method, path string) bool {
 		_, ok := runtimeTaskID(cleanPath)
 		return ok
 	}
-	return method == http.MethodPost && (cleanPath == "/internal/runtime/capabilities" || cleanPath == "/internal/runtime/skills" || cleanPath == "/internal/runtime/plugins" || cleanPath == "/internal/runtime/mcp" || cleanPath == "/internal/runtime/evolve" || cleanPath == "/internal/runtime/tasks" || cleanPath == "/internal/runtime/workspaces")
+	return method == http.MethodPost && (cleanPath == "/internal/runtime/capabilities" || cleanPath == "/internal/runtime/skills" || cleanPath == "/internal/runtime/plugins" || cleanPath == "/internal/runtime/mcp" || cleanPath == "/internal/runtime/tasks" || cleanPath == "/internal/runtime/workspaces")
 }
 
 func AllowHeader(path string) string {
@@ -34,9 +34,6 @@ func AllowHeader(path string) string {
 	}
 	if cleanPath == "/internal/runtime/capabilities" || cleanPath == "/internal/runtime/skills" || cleanPath == "/internal/runtime/plugins" || cleanPath == "/internal/runtime/mcp" || cleanPath == "/internal/runtime/tasks" || cleanPath == "/internal/runtime/workspaces" {
 		return "GET, POST"
-	}
-	if cleanPath == "/internal/runtime/evolve" {
-		return "POST"
 	}
 	return "GET"
 }
@@ -95,13 +92,6 @@ func Dispatch(ctx context.Context, runtime Runtime, request Request) (map[string
 		default:
 			return nil, &app.ToolError{Code: "NOT_FOUND", Message: "runtime Skill API route not found", Category: "not_found"}
 		}
-	case path == "/internal/runtime/evolve" && method == http.MethodPost:
-		args, err := decodeRuntimeEvolutionRequest(request.Body)
-		if err != nil {
-			return nil, err
-		}
-		result, err := runtime.RuntimeEvolve(ctx, args)
-		return map[string]any(result), err
 	case path == "/internal/runtime/mcp" && method == http.MethodPost:
 		args, err := decodeRuntimeMCPRequest(request.Body)
 		if err != nil {

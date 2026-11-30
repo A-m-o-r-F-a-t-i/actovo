@@ -110,24 +110,9 @@ func TestWorkflowVectorIndexUsesCanonicalMCPFields(t *testing.T) {
 
 func TestLegacyModelEntrypointsRemovedFromRuntime(t *testing.T) {
 	rt, _ := newCodeToolsRuntime(t)
-	for _, name := range []string{"file_edit", "edit_file", "workspace_repos", "git_read", "git_write", "git_status", "git_diff", "git_log", "git_inspect", "git_remote", "git_clone", "git_commit", "check_github_repo_access", "browser_profile", "list_files"} {
+	for _, name := range []string{"file_edit", "edit_file", "workspace_repos", "git_read", "git_write", "git_status", "git_diff", "git_log", "git_inspect", "git_remote", "git_clone", "git_commit", "check_github_repo_access", "browser_profile", "list_files", "workflow_template_manage", "evolve"} {
 		if _, err := rt.Call(context.Background(), name, map[string]any{}); err == nil {
 			t.Fatalf("legacy tool should not be callable: %s", name)
 		}
-	}
-}
-
-func TestWorkflowTemplateMatchIsOnlyTemplateDiscoveryEntrypoint(t *testing.T) {
-	rt, _ := newCodeToolsRuntime(t)
-	result, err := rt.Call(context.Background(), "workflow_template_manage", map[string]any{"action": "match", "goal": "deploy AgentDock", "device": "DockMini"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	assertToolResultMatchestestOutputSchema(t, "workflow_template_manage", result)
-	if result["action"] != "match" {
-		t.Fatalf("unexpected workflow template match result: %#v", result)
-	}
-	if _, err := rt.Call(context.Background(), "task_manage", map[string]any{"action": "template_match", "goal": "deploy AgentDock"}); err == nil {
-		t.Fatal("task_manage template_match should not be callable")
 	}
 }

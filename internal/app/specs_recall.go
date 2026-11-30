@@ -12,6 +12,10 @@ import (
 
 const recallQueryTasksTool = "recall_query_tasks"
 
+type recallEntryRequest struct {
+	Path string `json:"path"`
+}
+
 func (r *Runtime) RecallRouter() *recall.Router { return r.recallRouter }
 
 func recallToolSpecs() []ToolSpec {
@@ -30,9 +34,7 @@ func recallToolSpecs() []ToolSpec {
 		{Name: "recall_search", Contract: recallAuthorityContract, Title: "Search Recall", Description: "Search indexed Markdown documents and cards on the configured Recall authority.", Annotations: readOnlyToolAnnotations(false), Handler: typedToolHandler("recall_search", func(ctx context.Context, r *Runtime, request recall.SearchRequest) (Result, error) {
 			return recallAuthorityResult(r.recallRouter.Search(ctx, request))
 		})},
-		{Name: "recall_read", Contract: recallAuthorityContract, Title: "Read Recall entry", Description: "Read a Recall document or card by path.", Annotations: readOnlyToolAnnotations(false), Handler: typedToolHandler("recall_read", func(ctx context.Context, r *Runtime, request struct {
-			Path string `json:"path"`
-		}) (Result, error) {
+		{Name: "recall_read", Contract: recallAuthorityContract, Title: "Read Recall entry", Description: "Read a Recall document or card by path.", Annotations: readOnlyToolAnnotations(false), Handler: typedToolHandler("recall_read", func(ctx context.Context, r *Runtime, request recallEntryRequest) (Result, error) {
 			return recallAuthorityResult(r.recallRouter.Read(ctx, request.Path))
 		})},
 		{Name: "recall_write", Contract: recallAuthorityContract, Title: "Write Recall entry", Description: "Create, replace, append, patch, delete or submit a proposal to the Recall inbox. Preview the change before committing and use the current entry revision for updates.", Annotations: mutatingToolAnnotations(false, false), Handler: typedToolHandler("recall_write", func(ctx context.Context, r *Runtime, request recall.WriteRequest) (Result, error) {

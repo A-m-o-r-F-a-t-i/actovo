@@ -585,3 +585,31 @@ func TestValidateAuthTreatsEmptyHostAsWildcard(t *testing.T) {
 		t.Fatalf("ValidateAuth() error = %v, want wildcard authentication error", err)
 	}
 }
+
+func TestManagedConfigInitializationPreservesAnExistingDocument(t *testing.T) {
+	root := t.TempDir()
+	service := FileService{Path: filepath.Join(root, ConfigFileName)}
+	runtime := Config{
+		AgentDockHome: root, AgentDockDefaultDir: t.TempDir(), Host: "127.0.0.1",
+		Port: 9786, AuthToken: "fixture-managed-bearer", LogLevel: "warn", ContextTimeoutMS: 6000,
+	}
+	if err := service.InitializeManaged(t.Context(), runtime); err != nil {
+		t.Fatal(err)
+	}
+	document, err := service.Document()
+	if err != nil || strings.Contains(document.TOML, runtime.AuthToken) {
+		t.Fatalf("initial document was missing or contained an inline credential: %v", err)
+	}
+	runtime.Port, runtime.AuthToken = 9645, "another-fixture-bearer"
+	if err := service.InitializeManaged(t.Context(), runtime); err != nil {
+		t.Fatal(err)
+	}
+	settings, err := service.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	active, err := service.RuntimeConfig(settings)
+	if err != nil || active.Port != 9786 || active.AuthToken != "fixture-managed-bearer" || active.SettingsFile != service.Path {
+		t.Fatalf("installed configuration changed during repeated initialization: %v", err)
+	}
+}

@@ -38,7 +38,6 @@ func registerRuntimeAPI(mux *http.ServeMux, runtime runtimeapi.Runtime, cfg conf
 	}
 	mux.HandleFunc("/internal/runtime/activity", h)
 	mux.HandleFunc("/internal/runtime/activity/", h)
-	mux.HandleFunc("/internal/runtime/evolve", h)
 	mux.HandleFunc("/internal/runtime/mcp", h)
 	mux.HandleFunc("/internal/runtime/mcp/", h)
 }
@@ -50,7 +49,7 @@ func runtimeAPIHandler(runtime runtimeapi.Runtime, cfg config.Config, oauthStore
 	authRequired := cfg.AuthRequired()
 	return func(w http.ResponseWriter, r *http.Request) {
 		managementPath := strings.TrimSuffix(r.URL.Path, "/")
-		managementWrite := managementPath == "/internal/runtime/skills" || managementPath == "/internal/runtime/plugins" || managementPath == "/internal/runtime/mcp" || managementPath == "/internal/runtime/evolve" || managementPath == "/internal/runtime/workflow-templates" || managementPath == "/internal/runtime/tasks" || managementPath == "/internal/runtime/workspaces"
+		managementWrite := managementPath == "/internal/runtime/skills" || managementPath == "/internal/runtime/plugins" || managementPath == "/internal/runtime/mcp" || managementPath == "/internal/runtime/tasks" || managementPath == "/internal/runtime/workspaces"
 		if r.Method == http.MethodPost && managementWrite && !directLoopbackRequest(r) {
 			writeRuntimeAPIError(w, 403, "LOCAL_ONLY", "runtime management writes require a direct authenticated local client")
 			return

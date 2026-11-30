@@ -27,7 +27,6 @@ type Runtime interface {
 	RuntimePlugins(context.Context) (app.Result, error)
 	RuntimePlugin(context.Context, string) (app.Result, error)
 	RuntimePluginManage(context.Context, map[string]any) (app.Result, error)
-	RuntimeEvolve(context.Context, map[string]any) (app.Result, error)
 }
 
 // Request 是 HTTP 与 Nexus Bridge 共用的 Runtime API 请求表示。

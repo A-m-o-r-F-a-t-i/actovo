@@ -108,7 +108,6 @@ func TestMethodContract(t *testing.T) {
 		{"POST", "/internal/runtime/workspaces", "GET, POST", true},
 		{"DELETE", "/internal/runtime/tasks/task-1", "GET, DELETE", true},
 		{"POST", "/internal/runtime/tasks/task-1", "GET, DELETE", false},
-		{"GET", "/internal/runtime/evolve", "POST", true},
 	}
 	for _, test := range tests {
 		t.Run(test.method+" "+test.path, func(t *testing.T) {
@@ -245,9 +244,9 @@ func TestDispatchKeepsRouteSpecificValidationErrors(t *testing.T) {
 			code: "INVALID_PLUGIN_REQUEST",
 		},
 		{
-			name: "evolve unknown field",
+			name: "retired evolve route",
 			req:  Request{Method: "POST", Path: "/internal/runtime/evolve", Body: []byte(`{"intent":"propose","unknown":true}`)},
-			code: "INVALID_EVOLVE_REQUEST",
+			code: "NOT_FOUND",
 		},
 	}
 	for _, test := range tests {

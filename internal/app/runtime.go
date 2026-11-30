@@ -15,7 +15,6 @@ import (
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/commandcompletion"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/config"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/envstore"
-	"github.com/A-m-o-r-F-a-t-i/actovo/internal/evolution"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/insertion"
 	mcpclient "github.com/A-m-o-r-F-a-t-i/actovo/internal/mcp/client"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/peer"
@@ -31,7 +30,6 @@ import (
 	toolmcp "github.com/A-m-o-r-F-a-t-i/actovo/internal/tool/mcp"
 	toolmedia "github.com/A-m-o-r-F-a-t-i/actovo/internal/tool/media"
 	toolplugin "github.com/A-m-o-r-F-a-t-i/actovo/internal/tool/plugin"
-	toolrecall "github.com/A-m-o-r-F-a-t-i/actovo/internal/tool/recall"
 	toolskill "github.com/A-m-o-r-F-a-t-i/actovo/internal/tool/skill"
 	tooltask "github.com/A-m-o-r-F-a-t-i/actovo/internal/tool/task"
 	toolworkspace "github.com/A-m-o-r-F-a-t-i/actovo/internal/tool/workspace"
@@ -88,10 +86,8 @@ type Runtime struct {
 	dynamicMCP           *toolmcp.Service
 	plugins              *toolplugin.Service
 	media                *toolmedia.Service
-	recall               *toolrecall.Service
 	recallRouter         *recall.Router
 	peerMonitor          *peer.Service
-	evolution            *evolution.Service
 	taskTools            *tooltask.Service
 	acp                  *toolacp.Service
 	lifecycleMu          sync.RWMutex
@@ -340,9 +336,7 @@ func NewRuntime(cfg config.Config) (*Runtime, error) {
 	})
 	runtime.media = toolmedia.New(cfg, ws, runtime.command.InternalCommandEnv)
 	runtime.dynamicMCP.SetMediaPublisher(runtime.media.PublishMCPMedia)
-	runtime.recall = toolrecall.New(func() config.Config { return runtime.cfg })
-	runtime.evolution = evolution.New(func() config.Config { return runtime.cfg }, tasks)
-	runtime.taskTools = tooltask.New(func() config.Config { return runtime.cfg }, tasks, runtime.evolution)
+	runtime.taskTools = tooltask.New(tasks)
 	runtime.taskTools.SetActivityStore(activityStore)
 	if cfg.ACPEnabled {
 		managers := make(map[string]*acpruntime.Manager)

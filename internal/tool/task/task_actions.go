@@ -2,8 +2,6 @@ package task
 
 import (
 	"context"
-	"fmt"
-	"net/url"
 	"strings"
 
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/activity"
@@ -11,8 +9,6 @@ import (
 )
 
 var taskActions = []string{"create", "list", "get", "set_current", "unbind", "checkpoint", "block", "resume", "final_review", "complete", "cancel", "archive", "unarchive", "thread_create", "thread_list", "thread_get", "thread_switch", "thread_checkpoint", "thread_block", "thread_resume", "thread_fork", "thread_close"}
-
-var workflowTemplateActions = []string{"publish", "retire", "list", "get", "get_many", "match", "vector_index"}
 
 type taskManageInput struct {
 	Action               string
@@ -35,31 +31,6 @@ type taskManageInput struct {
 	Summary              string
 	Verified             []string
 	Risks                []string
-}
-
-type workflowTemplateInput struct {
-	Action               string
-	TemplateID           string
-	TemplateIDs          []string
-	TemplateVersion      string
-	TemplateStatus       string
-	Goal                 string
-	Device               string
-	Type                 string
-	Template             taskstate.Template
-	AllowLongTemplateSet bool
-	AllowLongTemplate    bool
-	LongTemplateReason   string
-}
-
-type workflowTemplatePublishRequest struct {
-	Template taskstate.Template `json:"template"`
-}
-
-type workflowTemplateMatchRequest struct {
-	Goal   string `json:"goal"`
-	Device string `json:"device"`
-	Type   string `json:"type"`
 }
 
 func normalizeTaskManageRequest(request ManageRequest) (taskManageInput, error) {
@@ -106,113 +77,28 @@ func normalizeTaskManageRequest(request ManageRequest) (taskManageInput, error) 
 	return input, nil
 }
 
-func normalizeWorkflowRequest(request WorkflowRequest) workflowTemplateInput {
-	input := workflowTemplateInput{
-		Action:             strings.ToLower(strings.TrimSpace(request.Action)),
-		TemplateID:         strings.TrimSpace(request.TemplateID),
-		TemplateIDs:        append([]string(nil), request.TemplateIDs...),
-		TemplateVersion:    strings.TrimSpace(request.TemplateVersion),
-		TemplateStatus:     strings.TrimSpace(request.TemplateStatus),
-		Goal:               request.Goal,
-		Device:             request.Device,
-		Type:               request.Type,
-		LongTemplateReason: strings.TrimSpace(request.LongTemplateReason),
-	}
-	if request.AllowLongTemplate != nil {
-		input.AllowLongTemplateSet = true
-		input.AllowLongTemplate = *request.AllowLongTemplate
-	}
-	if request.Template != nil {
-		input.Template = *request.Template
-	}
-	if input.Action == "publish" {
-		input.applyTemplateGuardrails()
-	}
-	return input
-}
-
-func (input workflowTemplateInput) escapedTemplatePath(action string) string {
-	id := url.PathEscape(input.TemplateID)
-	version := url.PathEscape(input.TemplateVersion)
-	if action == "" {
-		return fmt.Sprintf("/v1/workflow-templates/%s/%s", id, version)
-	}
-	return fmt.Sprintf("/v1/workflow-templates/%s/%s/%s", id, version, action)
-}
-
-func (input *workflowTemplateInput) applyTemplateGuardrails() {
-	if input.AllowLongTemplateSet {
-		input.Template.AllowLongTemplate = input.AllowLongTemplate
-	}
-	if input.LongTemplateReason != "" {
-		input.Template.LongTemplateReason = input.LongTemplateReason
-	}
-}
-
 func (s *Service) manageLegacy(ctx context.Context, request ManageRequest) (Result, error) {
 	input, err := normalizeTaskManageRequest(request)
 	if err != nil {
 		return nil, err
 	}
 	var task taskstate.Task
-	var evolutionWarning string
 	switch input.Action {
 	case "create":
-		steps := append([]taskstate.TaskStepInput(nil), input.Steps...)
-		conditions := append([]string(nil), input.CompletionConditions...)
-		var sourceTemplates []taskstate.TemplateReference
-		if input.TemplateID != "" && len(input.SourceTemplateIDs) > 0 {
-			return nil, taskToolError(fmt.Errorf("template_id and source_template_ids cannot be used together"))
+		if input.TemplateID != "" || len(input.SourceTemplateIDs) > 0 || len(input.LearningChecks) > 0 {
+			return nil, toolErrorDetails("INVALID_ARGUMENTS", "Create the task with explicit steps and completion conditions", "validation", nil)
 		}
-		if input.TemplateID != "" {
-			template, fetchErr := s.nexusActiveWorkflowTemplate(ctx, input.TemplateID)
-			if fetchErr != nil {
-				return nil, fetchErr
-			}
-			if len(steps) == 0 {
-				steps = taskStepInputsFromTemplate(template)
-			}
-			conditions = append(append([]string{}, template.CompletionConditions...), conditions...)
-			sourceTemplates = []taskstate.TemplateReference{{ID: template.ID, Version: template.Version, Hash: template.Hash, SourceEvolutionID: template.SourceEvolutionID}}
-		}
-		if len(input.SourceTemplateIDs) > 0 {
-			if len(input.SourceTemplateIDs) < 2 || len(input.SourceTemplateIDs) > 3 {
-				return nil, taskToolError(fmt.Errorf("source_template_ids must contain 2 or 3 template ids"))
-			}
-			if len(steps) == 0 || len(conditions) == 0 {
-				return nil, toolErrorDetails("TEMPLATE_COMPOSITION_REQUIRED", "multiple source templates require composed steps and completion_conditions", "validation", map[string]any{"source_template_ids": input.SourceTemplateIDs})
-			}
-			templates, fetchErr := s.nexusActiveWorkflowTemplates(ctx, input.SourceTemplateIDs)
-			if fetchErr != nil {
-				return nil, fetchErr
-			}
-			sourceTemplates = templateReferences(templates)
-		}
-		bindings := append([]taskstate.EvolutionBinding(nil), input.LearningChecks...)
-		if len(bindings) > 0 {
-			if s.evolution == nil || s.config().NexusEndpoint == "" {
-				return nil, taskToolError(fmt.Errorf("learning_checks require Evolution with Nexus configured"))
-			}
-			preflightTask := taskstate.Task{Project: input.Project, Device: input.Device, SourceTemplates: sourceTemplates}
-			bindings, err = s.evolution.ValidateBindings(ctx, preflightTask, bindings)
-			if err != nil {
-				return nil, taskToolError(err)
-			}
-		}
-		task, err = s.tasks.CreateWithContext(input.Title, input.Goal, input.Project, input.Device, conditions, steps, sourceTemplates, bindings...)
+		task, err = s.tasks.CreateWithContext(input.Title, input.Goal, input.Project, input.Device,
+			input.CompletionConditions, input.Steps, nil)
 		if err != nil {
 			return nil, taskToolError(err)
 		}
-		task, evolutionWarning = s.refreshGuidanceBestEffort(ctx, task)
 		result := Result{
 			"action": input.Action, "task_id": task.ID, "task_summary": compactTaskSummary(task), "state_dir": s.tasks.Root(),
 			"next_required_action": "Use checkpoint at meaningful recovery points; completed_step_ids/current_step_id can update several steps atomically. Use block only for a real blocker. After all steps and real verification are complete, call final_review, then complete.",
 		}
 		if len(task.GuidanceContext) > 0 {
 			result["guidance_context"] = task.GuidanceContext
-		}
-		if evolutionWarning != "" {
-			result["evolution_warning"] = evolutionWarning
 		}
 		return result, nil
 	case "list":
@@ -258,24 +144,9 @@ func (s *Service) manageLegacy(ctx context.Context, request ManageRequest) (Resu
 		if err == nil && task.Status != taskstate.StatusActive {
 			task, err = s.tasks.Resume(input.TaskID, input.Summary)
 		}
-		if err == nil {
-			task, evolutionWarning = s.refreshGuidanceBestEffort(ctx, task)
-		}
 	case "final_review":
 		review := taskstate.FinalReviewInput{Status: input.Status, Summary: input.Summary, VerifiedFacts: input.Verified, OpenRisks: input.Risks}
 		task, err = s.tasks.FinalReview(input.TaskID, review)
-		if err == nil {
-			warnings := make([]string, 0, 2)
-			if warning := s.resolveBindingsBestEffort(ctx, task); warning != "" {
-				warnings = append(warnings, warning)
-			}
-			var warning string
-			task, warning = s.refreshCandidatesBestEffort(ctx, task)
-			if warning != "" {
-				warnings = append(warnings, warning)
-			}
-			evolutionWarning = strings.Join(warnings, "; ")
-		}
 	case "complete":
 		binding := activity.FromContext(ctx)
 		task, err = s.tasks.CompleteWithSource(input.TaskID, binding.ConversationID, binding.ThreadID)
@@ -294,9 +165,6 @@ func (s *Service) manageLegacy(ctx context.Context, request ManageRequest) (Resu
 		if len(task.EvolutionCandidates) > 0 {
 			result["evolution_candidates"] = task.EvolutionCandidates
 		}
-	}
-	if evolutionWarning != "" {
-		result["evolution_warning"] = evolutionWarning
 	}
 	return result, nil
 }

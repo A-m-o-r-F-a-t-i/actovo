@@ -8,14 +8,14 @@ import (
 
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/activity"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/config"
-	"github.com/A-m-o-r-F-a-t-i/actovo/internal/evolution"
+
+	"github.com/A-m-o-r-F-a-t-i/actovo/internal/recall"
 	toolacp "github.com/A-m-o-r-F-a-t-i/actovo/internal/tool/acp"
 	toolcommand "github.com/A-m-o-r-F-a-t-i/actovo/internal/tool/command"
 	toolcontract "github.com/A-m-o-r-F-a-t-i/actovo/internal/tool/contract"
 	toolfile "github.com/A-m-o-r-F-a-t-i/actovo/internal/tool/file"
 	toolmcp "github.com/A-m-o-r-F-a-t-i/actovo/internal/tool/mcp"
 	toolmedia "github.com/A-m-o-r-F-a-t-i/actovo/internal/tool/media"
-	toolrecall "github.com/A-m-o-r-F-a-t-i/actovo/internal/tool/recall"
 	toolskill "github.com/A-m-o-r-F-a-t-i/actovo/internal/tool/skill"
 	tooltask "github.com/A-m-o-r-F-a-t-i/actovo/internal/tool/task"
 	toolworkspace "github.com/A-m-o-r-F-a-t-i/actovo/internal/tool/workspace"
@@ -106,8 +106,6 @@ func TestTypedToolRequestFieldsMatchPublishedSchemas(t *testing.T) {
 		{name: toolcommand.ToolSessionAct, request: toolcommand.SessionActRequest{}, exact: true},
 		{name: tooltask.ToolTaskManage, request: tooltask.ManageRequest{}, exact: true},
 		{name: toolworkspace.ToolManage, request: toolworkspace.Request{}, exact: true},
-		{name: "workflow_template_manage", request: tooltask.WorkflowRequest{}},
-		{name: evolution.ToolName, request: evolution.Request{}},
 		{name: toolacp.ToolSession, request: toolacp.SessionRequest{}, exact: true},
 		{name: toolacp.ToolPrompt, request: toolacp.PromptRequest{}, exact: true},
 		{name: toolacp.ToolInteraction, request: toolacp.InteractionRequest{}, exact: true},
@@ -118,11 +116,12 @@ func TestTypedToolRequestFieldsMatchPublishedSchemas(t *testing.T) {
 		{name: toolmcp.ToolCall, request: toolmcp.CallRequest{}, exact: true},
 		{name: toolmedia.ToolViewImage, request: toolmedia.ViewImageRequest{}, exact: true},
 		{name: toolmedia.ToolFilePublish, request: toolmedia.FilePublishRequest{}, exact: true},
-		{name: "recall_search", request: toolrecall.SearchRequest{}},
-		{name: "recall_read", request: toolrecall.ReadRequest{}},
-		{name: "recall_write", request: toolrecall.WriteRequest{}},
-		{name: "recall_maintain", request: toolrecall.MaintainRequest{}},
-		{name: "private_note_manage", request: toolrecall.PrivateNoteRequest{}},
+		{name: "recall_search", request: recall.SearchRequest{}, exact: true},
+		{name: recallQueryTasksTool, request: recall.TaskQuery{}, exact: true},
+		{name: "recall_read", request: recallEntryRequest{}},
+		{name: "recall_write", request: recall.WriteRequest{}},
+		{name: "recall_maintain", request: recall.MaintenanceRequest{}},
+		{name: "private_note_manage", request: recall.PrivateRequest{}},
 	}
 
 	for _, test := range tests {

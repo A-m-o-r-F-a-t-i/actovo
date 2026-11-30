@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"runtime"
-	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -19,7 +18,7 @@ import (
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/snapshot"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/taskstate"
 	toolmcp "github.com/A-m-o-r-F-a-t-i/actovo/internal/tool/mcp"
-	tooltask "github.com/A-m-o-r-F-a-t-i/actovo/internal/tool/task"
+
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/workspace"
 )
 
@@ -33,12 +32,12 @@ func (r *Runtime) AgentDockLocalContext(ctx context.Context) (Result, error) {
 	return r.agentDockContext(ctx, true, "")
 }
 
-func (r *Runtime) agentDockContext(ctx context.Context, nexusLocalOnly bool, workdir string) (Result, error) {
+func (r *Runtime) agentDockContext(ctx context.Context, summaryOnly bool, workdir string) (Result, error) {
 	ctx, cancel := context.WithTimeout(ctx, r.cfg.ContextBudget())
 	defer cancel()
 	started := time.Now()
 	var selectedWorkspace *workspace.Record
-	if !nexusLocalOnly {
+	if !summaryOnly {
 		selected, selectedWorkdir, err := r.selectContextWorkspace(ctx, workdir)
 		if err != nil {
 			return nil, err
@@ -99,7 +98,7 @@ func (r *Runtime) agentDockContext(ctx context.Context, nexusLocalOnly bool, wor
 			defer members.Done()
 			guard(&skillErr, func() {
 				start := time.Now()
-				skills, skillInfo, skillErr = r.contextSkillIndex(ctx, directory, nexusLocalOnly)
+				skills, skillInfo, skillErr = r.contextSkillIndex(ctx, directory, summaryOnly)
 				skillElapsed = time.Since(start)
 			})()
 		}()
@@ -107,13 +106,13 @@ func (r *Runtime) agentDockContext(ctx context.Context, nexusLocalOnly bool, wor
 			defer members.Done()
 			guard(&dynamicMCPErr, func() {
 				start := time.Now()
-				dynamicMCP, dynamicMCPErr = r.dynamicMCPCapabilityIndexContext(ctx, nexusLocalOnly, directory)
+				dynamicMCP, dynamicMCPErr = r.dynamicMCPCapabilityIndexContext(ctx, summaryOnly, directory)
 				mcpElapsed = time.Since(start)
 			})()
 		}()
 		go func() {
 			defer members.Done()
-			if !nexusLocalOnly {
+			if !summaryOnly {
 				guard(&pluginIndexErr, func() { plugins = pluginCapabilityIndexFromDirectory(directory) })()
 			}
 		}()
@@ -124,7 +123,7 @@ func (r *Runtime) agentDockContext(ctx context.Context, nexusLocalOnly bool, wor
 		commonSkills, commonInfo, commonSkillErr = r.cachedCommonSkillIndex(ctx)
 		commonElapsed = time.Since(start)
 	})
-	if !nexusLocalOnly {
+	if !summaryOnly {
 		launch(&indexErr, func() {
 			start := time.Now()
 			indexCtx, stop := context.WithTimeout(ctx, 2*time.Second)
@@ -173,10 +172,10 @@ func (r *Runtime) agentDockContext(ctx context.Context, nexusLocalOnly bool, wor
 	if hasExplicitLoadPlugin(directory) {
 		contextResult.Rules = append(contextResult.Rules, capabilityrouting.ComputerUseRule)
 	}
-	if nexusLocalOnly && r.cfg.InstructionsFile == "" && strings.TrimSpace(r.cfg.Instructions) != "" {
+	if summaryOnly && r.cfg.InstructionsFile == "" && strings.TrimSpace(r.cfg.Instructions) != "" {
 		contextResult.Rules = append(contextResult.Rules, "Additional operator instructions:\n"+r.cfg.Instructions)
 	}
-	if nexusLocalOnly {
+	if summaryOnly {
 		// Keep the shared Bridge context contract unchanged. Device guidance travels
 		// through its existing rules field, not a node-specific schema extension.
 		if text := instructions.Text(); text != "" {
@@ -190,7 +189,7 @@ func (r *Runtime) agentDockContext(ctx context.Context, nexusLocalOnly bool, wor
 		}
 
 	}
-	if !nexusLocalOnly {
+	if !summaryOnly {
 		contextResult.BuiltinToolBundles = r.builtinToolBundleItems(ctx)
 		contextResult.Rules = append(contextResult.Rules, "builtin_tool_bundles 已列出可用低频工具包。仅在需要包内工具时 capability_load action=load 一次，随后刷新 Host tools/list 再调用目标工具；重复加载幂等，不改变权限或插件状态。")
 		// runtime 只保留模型操作主机所需的稳定环境事实；Nexus Bridge 已通过 Hello 持有这些节点事实，
@@ -244,20 +243,8 @@ func (r *Runtime) agentDockContext(ctx context.Context, nexusLocalOnly bool, wor
 		}
 	}
 
-	if requiresNexus(r.cfg) && !nexusLocalOnly {
-		contextResult.Rules = append(contextResult.Rules,
-			"需要工作流模板时先调用 workflow_template_manage match，并使用返回的 source_template_ids；需要项目事实时调用 recall_search 定位，再用 recall_read 精确读取。",
-		)
-		templates, templateErr := r.templateCapabilityIndex(ctx)
-		if templateErr != nil {
-			contextResult.Warnings = append(contextResult.Warnings, capabilityWarning{Source: "workflow_templates", Message: "工作流模板索引暂不可用。"})
-		}
-		memoryItems, memoryErr := r.memoryCapabilityIndex(ctx)
-		if memoryErr != nil {
-			contextResult.Warnings = append(contextResult.Warnings, capabilityWarning{Source: "recall", Message: "记忆精简摘要暂不可用；需要项目事实时调用 recall_search/recall_read 精确确认。"})
-		}
-		contextResult.WorkflowTemplates = templates
-		contextResult.Recall = &capabilityRecallContext{Enabled: true, Items: memoryItems}
+	if r.cfg.Recall.Mode == "host" || r.cfg.Recall.Mode == "client" {
+		contextResult.Recall = &capabilityRecallContext{Enabled: true, Items: []capabilityMemoryItem{}}
 	}
 	if ctx.Err() == context.Canceled {
 		return nil, ctx.Err()
@@ -268,10 +255,10 @@ func (r *Runtime) agentDockContext(ctx context.Context, nexusLocalOnly bool, wor
 	if err := remarshal(contextResult, &result); err != nil {
 		return nil, err
 	}
-	if !nexusLocalOnly && r.androidExecutor != nil {
+	if !summaryOnly && r.androidExecutor != nil {
 		result["android_executor"] = r.androidExecutor.Status()
 	}
-	if !nexusLocalOnly {
+	if !summaryOnly {
 		result["git"], result["running_sessions"], result["terminal_completions_pending"] = git, running, pending
 		result["context_diagnostics"] = map[string]any{
 			"complete": false, "binding_status": "pending",
@@ -413,35 +400,6 @@ type capabilityWarning struct {
 	Message string `json:"message"`
 }
 
-type capabilityTemplateList struct {
-	Templates []capabilityTemplateListItem `json:"templates"`
-}
-
-type capabilityTemplateListItem struct {
-	ID    string `json:"id"`
-	Title string `json:"title"`
-}
-
-type capabilityRecallContextIndexResponse struct {
-	ContextIndex capabilityRecallContextIndex `json:"context_index"`
-}
-
-type capabilityRecallContextIndex struct {
-	Items     []capabilityRecallIndexItem `json:"items"`
-	Truncated bool                        `json:"truncated"`
-}
-
-type capabilityRecallIndexItem struct {
-	Kind     string   `json:"kind"`
-	Path     string   `json:"path"`
-	Title    string   `json:"title"`
-	Summary  string   `json:"summary"`
-	Keywords []string `json:"keywords"`
-	Aliases  []string `json:"aliases"`
-	Tags     []string `json:"tags"`
-	CardType string   `json:"card_type"`
-}
-
 func (r *Runtime) dynamicMCPCapabilityIndex(includePluginMembers bool) ([]capabilityDynamicMCPItem, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), r.cfg.ContextBudget())
 	defer cancel()
@@ -546,92 +504,6 @@ func hasExplicitLoadPlugin(directory *pluginregistry.Directory) bool {
 		}
 	}
 	return false
-}
-
-func (r *Runtime) templateCapabilityIndex(ctx context.Context) ([]capabilityTemplateItem, error) {
-	result, err := r.taskTools.WorkflowManage(ctx, tooltask.WorkflowRequest{Action: "list", TemplateStatus: "active"})
-	if err != nil {
-		return []capabilityTemplateItem{}, err
-	}
-	var listed capabilityTemplateList
-	if err := remarshal(result, &listed); err != nil {
-		return []capabilityTemplateItem{}, err
-	}
-	items := make([]capabilityTemplateItem, 0, len(listed.Templates))
-	for _, listedItem := range listed.Templates {
-		name := strings.TrimSpace(listedItem.ID)
-		if name == "" {
-			continue
-		}
-		items = append(items, capabilityTemplateItem{Name: name, Description: truncateString(strings.TrimSpace(listedItem.Title), 160)})
-	}
-	sort.SliceStable(items, func(i, j int) bool { return items[i].Name < items[j].Name })
-	return items, nil
-}
-
-func (r *Runtime) memoryCapabilityIndex(ctx context.Context) ([]capabilityMemoryItem, error) {
-	ctx, cancel := context.WithTimeout(ctx, time.Duration(capMaxInt(1000, capMinInt(config.RecallTimeoutMS, 5000)))*time.Millisecond)
-	defer cancel()
-	result, err := r.recall.ContextIndex(ctx, 3000)
-	if err != nil {
-		return []capabilityMemoryItem{}, err
-	}
-	var response capabilityRecallContextIndexResponse
-	if err := remarshal(result, &response); err != nil {
-		return []capabilityMemoryItem{}, err
-	}
-	items := make([]capabilityMemoryItem, 0, len(response.ContextIndex.Items))
-	seen := make(map[string]struct{}, len(response.ContextIndex.Items))
-	for _, item := range response.ContextIndex.Items {
-		path := strings.TrimSpace(item.Path)
-		if path == "" {
-			continue
-		}
-		if _, exists := seen[path]; exists {
-			continue
-		}
-		seen[path] = struct{}{}
-		items = append(items, capabilityMemoryItem{Name: path, Description: recallIndexDescription(item)})
-	}
-	return items, nil
-}
-
-func recallIndexDescription(item capabilityRecallIndexItem) string {
-	if summary := strings.TrimSpace(item.Summary); summary != "" {
-		if title := strings.TrimSpace(item.Title); title != "" {
-			return truncateString(title+" — "+summary, 360)
-		}
-		return truncateString(summary, 360)
-	}
-	parts := []string{}
-	if title := strings.TrimSpace(item.Title); title != "" {
-		parts = append(parts, title)
-	}
-	if kind := strings.TrimSpace(item.Kind); kind != "" {
-		parts = append(parts, kind)
-	}
-	if cardType := strings.TrimSpace(item.CardType); cardType != "" {
-		parts = append(parts, cardType)
-	}
-	labels := append(append(append([]string{}, item.Keywords...), item.Aliases...), item.Tags...)
-	if len(labels) > 0 {
-		parts = append(parts, strings.Join(labels, ", "))
-	}
-	return truncateString(strings.Join(parts, " · "), 360)
-}
-
-func capMinInt(a, b int) int {
-	if a < b {
-		return a
-	}
-	return b
-}
-
-func capMaxInt(a, b int) int {
-	if a > b {
-		return a
-	}
-	return b
 }
 
 func capabilitySourceType(plugin string) string {

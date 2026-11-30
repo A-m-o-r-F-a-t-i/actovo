@@ -64,6 +64,20 @@ func runServer(ctx context.Context, args []string, stderr io.Writer) error {
 	if flags.NArg() != 0 {
 		return fmt.Errorf("未知命令或参数：%s", flags.Arg(0))
 	}
+	if len(args) == 0 && strings.TrimSpace(os.Getenv("ACTOVO_RUNTIME_ROOT")) != "" {
+		path, err := config.ResolveSettingsFile("")
+		if err != nil {
+			return err
+		}
+		if err := cfg.Normalize(); err != nil {
+			return err
+		}
+		service := config.FileService{Path: path}
+		if err := service.InitializeManaged(ctx, cfg); err != nil {
+			return err
+		}
+		return runConfiguredServe(ctx, []string{"--config", path}, stderr)
+	}
 	return serveConfigured(ctx, cfg, stderr)
 }
 
