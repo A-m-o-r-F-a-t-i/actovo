@@ -187,7 +187,7 @@ func TestMCPToolCallSchemaOmitsReason(t *testing.T) {
 	}
 }
 
-func TestWorkspaceContextSchemaIsRequestLocalWorkspaceEntrypoint(t *testing.T) {
+func TestWorkspaceContextSchemaUsesSupportedSelectors(t *testing.T) {
 	def, ok := toolDefinition("workspace_context")
 	if !ok {
 		t.Fatal("workspace_context definition missing")
@@ -196,14 +196,20 @@ func TestWorkspaceContextSchemaIsRequestLocalWorkspaceEntrypoint(t *testing.T) {
 		t.Fatalf("workspace_context description should explain workspace rules: %q", def.Description)
 	}
 	inputProps := schemaProperties(t, "workspace_context")
-	if len(inputProps) != 4 || inputProps["workdir"] == nil || inputProps["known_context_revision"] == nil || inputProps["cursor"] == nil || inputProps["force_refresh"] == nil || inputProps["max_response_bytes"] != nil {
-		t.Fatalf("workspace_context should expose optional workdir, revision, refresh and cursor controls without a caller-owned response budget: %#v", inputProps)
+	expected := []string{"workspace_id", "path", "workdir", "known_context_revision", "expected_binding_revision", "refresh", "target_kind"}
+	if len(inputProps) != len(expected) {
+		t.Fatalf("workspace_context selector schema: %#v", inputProps)
+	}
+	for _, name := range expected {
+		if inputProps[name] == nil {
+			t.Fatalf("workspace_context selector %q is missing", name)
+		}
 	}
 	if required, _ := inputSchema("workspace_context")["required"].([]string); len(required) != 0 {
 		t.Fatalf("workspace_context must accept empty arguments: %#v", required)
 	}
 	outputProps := outputSchema("workspace_context")["properties"].(map[string]any)
-	for _, name := range []string{"workdir", "workspace_root", "instructions", "workspace_skills", "warnings", "context_revision", "context_diagnostics", "next_cursor", "structured_output"} {
+	for _, name := range []string{"workdir", "workspace", "instruction_files", "workspace_skills", "warnings", "context_revision", "context_diagnostics", "structured_output"} {
 		if _, ok := outputProps[name]; !ok {
 			t.Fatalf("workspace_context output missing %q: %#v", name, outputProps)
 		}

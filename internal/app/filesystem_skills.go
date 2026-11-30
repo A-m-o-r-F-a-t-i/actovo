@@ -2,6 +2,8 @@ package app
 
 import (
 	"context"
+	"crypto/sha256"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -21,6 +23,7 @@ type filesystemSkillItem struct {
 	Name        string
 	Description string
 	File        string
+	Digest      string
 }
 
 type filesystemSkillIndex struct {
@@ -85,6 +88,10 @@ func scanWorkspaceFilesystemSkills(workspaceRoot string) (filesystemSkillIndex, 
 }
 
 func scanWorkspaceFilesystemSkillsContext(ctx context.Context, workspaceRoot string) (filesystemSkillIndex, error) {
+	return indexWorkspaceSkills(ctx, workspaceRoot, nil)
+}
+
+func indexWorkspaceSkills(ctx context.Context, workspaceRoot string, watch func(string)) (filesystemSkillIndex, error) {
 	if err := ctx.Err(); err != nil {
 		return filesystemSkillIndex{}, err
 	}
@@ -117,6 +124,9 @@ func scanWorkspaceFilesystemSkillsContext(ctx context.Context, workspaceRoot str
 		info, err := root.Lstat(packagePath)
 		if err != nil || !info.IsDir() {
 			return "", nil, os.ErrInvalid
+		}
+		if watch != nil {
+			watch(filepath.Join(workspaceRoot, packagePath))
 		}
 
 		documentPath := filepath.Join(packagePath, "SKILL.md")
@@ -166,6 +176,7 @@ func indexFilesystemSkillsContext(ctx context.Context, entries []os.DirEntry, lo
 			Name:        metadata.Name,
 			Description: truncateString(strings.TrimSpace(metadata.Description), filesystemSkillDescriptionBytes),
 			File:        documentPath,
+			Digest:      fmt.Sprintf("%x", sha256.Sum256(data)),
 		})
 	}
 

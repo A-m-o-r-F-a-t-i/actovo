@@ -126,6 +126,9 @@ func (r *Runtime) contextSourceState(ctx context.Context, workdir string, bindin
 		global = filepath.Join(r.cfg.AgentDockHome, "AGENTS.md")
 	}
 	paths := snapshot.MetadataPaths(resolved, global)
+	if r.cfg.SettingsFile != "" {
+		paths = append(paths, r.cfg.SettingsFile)
+	}
 	taskRevision, err := r.contextTaskRevision()
 	if err != nil {
 		return nil, nil, err
@@ -134,7 +137,8 @@ func (r *Runtime) contextSourceState(ctx context.Context, workdir string, bindin
 	revisions := []string{}
 	revalidation := []string{}
 	if r.contextSnapshots != nil {
-		for _, files := range []contextFiles{r.contextSnapshots.ruleFiles, r.contextSnapshots.skillFiles, r.contextSnapshots.commonFiles} {
+		watchWorkspaceSkills(r.contextSnapshots.projectFiles, selected.Root)
+		for _, files := range []contextFiles{r.contextSnapshots.ruleFiles, r.contextSnapshots.skillFiles, r.contextSnapshots.commonFiles, r.contextSnapshots.projectFiles} {
 			if err := files.Sync(ctx); err != nil {
 				return nil, nil, err
 			}

@@ -31,16 +31,17 @@ type contextFiles interface {
 }
 
 type contextSnapshots struct {
-	complete    *snapshot.Cache[Result]
-	rules       *snapshot.Cache[agentinstructions.Snapshot]
-	skills      *snapshot.Cache[skillIndexSnapshot]
-	common      *snapshot.Cache[*capabilityCommonSkillIndex]
-	commonFiles contextFiles
-	ruleFiles   contextFiles
-	skillFiles  contextFiles
-	deliveryMu  sync.Mutex
-	deliveries  map[string]time.Time
-	once        sync.Once
+	complete     *snapshot.Cache[Result]
+	rules        *snapshot.Cache[agentinstructions.Snapshot]
+	skills       *snapshot.Cache[skillIndexSnapshot]
+	common       *snapshot.Cache[*capabilityCommonSkillIndex]
+	commonFiles  contextFiles
+	projectFiles contextFiles
+	ruleFiles    contextFiles
+	skillFiles   contextFiles
+	deliveryMu   sync.Mutex
+	deliveries   map[string]time.Time
+	once         sync.Once
 }
 
 func newContextSnapshots(cfg config.Config) *contextSnapshots {
@@ -63,6 +64,10 @@ func newContextSnapshots(cfg config.Config) *contextSnapshots {
 	resources.complete = snapshot.New[Result](32, cfg.ContextBudget(), 15*time.Minute)
 	resources.common = snapshot.New[*capabilityCommonSkillIndex](4, cfg.ContextBudget(), time.Minute)
 	resources.commonFiles = snapshot.NewScopedFiles(nil)
+	resources.projectFiles = snapshot.NewScopedFiles(func(path string) bool {
+		path = strings.ToLower(filepath.ToSlash(path))
+		return strings.HasSuffix(path, "/.agents") || strings.HasSuffix(path, "/.agents/skills") || strings.Contains(path, "/.agents/skills/")
+	})
 	for _, dir := range []string{skillRoot, filepath.Join(skillRoot, ".state"), filepath.Join(skillRoot, ".system"), filepath.Join(skillRoot, ".versions")} {
 		resources.skillFiles.Add(dir)
 	}
@@ -79,6 +84,7 @@ func (s *contextSnapshots) Close() {
 		s.ruleFiles.Close()
 		s.skillFiles.Close()
 		s.commonFiles.Close()
+		s.projectFiles.Close()
 	})
 }
 

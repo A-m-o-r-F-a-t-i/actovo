@@ -25,6 +25,7 @@ var contextRevisionFields = []string{
 	"acp",
 	"workflow_templates",
 	"recall",
+	"peer_monitor",
 	"rules",
 	"warnings",
 	"android_executor",

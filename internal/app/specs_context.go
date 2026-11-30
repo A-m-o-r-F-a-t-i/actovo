@@ -32,7 +32,7 @@ func contextToolSpecs() []ToolSpec {
 		Handler:     ctxToolHandler((*Runtime).agentDockContextTool),
 	}, {
 		Name: "workspace_context", DefaultVisible: true, Contract: workspaceContextToolContract, Title: "Workspace context",
-		Description: "Read the current device and workspace Context, or atomically select an authorized workspace by workspace_id or path. Use continue_tool_result for retained details and reuse the delivered context_revision.",
+		Description: "Read device state, workspace AGENTS.md and Skills, or select an authorized workspace by workspace_id or path. Use continue_tool_result for retained details and reuse the delivered context_revision.",
 		Handler:     ctxToolHandler((*Runtime).workspaceContextTool),
 	}}
 }
@@ -150,6 +150,20 @@ func workspaceContextToolContract(name string, cfg config.Config) (ToolContract,
 	fields["context_target"] = toolcontract.OpenObject("Optional resolved artifact, scratch or cache target.")
 	fields["binding_revision"] = toolcontract.Integer("Current workspace binding revision.")
 	fields["tool_domains"] = toolcontract.OpenObject("Host, direct device and nested MCP domains.")
+	fields["peer_monitor"] = toolcontract.OpenObject("Local device interconnect configuration.")
+	fields["recall"] = toolcontract.OpenObject("Local Recall role.")
+	fields["dynamic_mcp"] = map[string]any{"type": "array", "items": toolcontract.OpenObject("Registered device MCP server and its canonical invocation names.")}
+	fields["workspace_skills"] = map[string]any{
+		"type": "array", "items": toolcontract.InputObject(map[string]any{
+			"name":           toolcontract.String("Workspace Skill name."),
+			"description":    toolcontract.String("Brief description of the Skill."),
+			"skill_ref":      toolcontract.String("Host-issued Skill reference."),
+			"file":           toolcontract.String("Exact skill:// URI for SKILL.md."),
+			"source_type":    map[string]any{"const": "workspace"},
+			"source_id":      toolcontract.String("Host-issued workspace source identifier."),
+			"content_digest": toolcontract.String("Digest of the current Skill document."),
+		}, "name", "description", "skill_ref", "file", "source_type", "source_id"),
+	}
 	result := newToolContract(name, toolcontract.InputObject(properties), output)
 	result.PublicOutputSchema = contextDeliveryPublicOutputSchema(result.PublicOutputSchema)
 	return result, true

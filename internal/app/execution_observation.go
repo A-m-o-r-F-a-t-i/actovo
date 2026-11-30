@@ -211,10 +211,10 @@ func (r *Runtime) routeFileEdit(args map[string]any, record workspace.Record, st
 }
 
 func workspaceFailure(err error, binding activity.Binding, record *workspace.Record) error {
-	details := map[string]any{"task_id": binding.TaskID, "thread_id": binding.ThreadID, "workspace_id": binding.WorkspaceID, "next_required": map[string]any{"tool": "workspace_manage", "action": "get", "text": "Select the intended workspace, then retry with its workspace_id and a contained path. Use target_kind=external only with an explicitly named one-call target."}}
+	details := map[string]any{"task_id": binding.TaskID, "thread_id": binding.ThreadID, "workspace_id": binding.WorkspaceID, "next_required": map[string]any{"tool": "workspace_context", "text": "Select the intended workspace by workspace_id or path, then retry using a path within it. Explicitly name one-call external targets."}}
 	if record != nil {
 		details["workspace"] = *record
-		details["retry_arguments"] = map[string]any{"workspace_id": record.ID, "workdir": record.Root}
+		details["retry_arguments"] = map[string]any{"workspace_id": record.ID}
 	}
 	code := "WORKSPACE_ERROR"
 	if errors.Is(err, workspace.ErrWorkspaceBoundary) {
@@ -231,8 +231,8 @@ func workspaceFailure(err error, binding activity.Binding, record *workspace.Rec
 		code, category = "WORKSPACE_LIMIT", "resource_limit"
 		details["retryable"] = false
 		details["next_required"] = map[string]any{
-			"tool": "workspace_manage", "action": "list",
-			"text": "Reuse or update an existing workspace. Registration already prunes unavailable implicit Context workspaces before enforcing the hard limit.",
+			"tool": "workspace_context",
+			"text": "Select an existing workspace by workspace_id, or manage registered workspaces in the workbench.",
 		}
 	}
 	return toolErrorDetails(code, err.Error(), category, details)

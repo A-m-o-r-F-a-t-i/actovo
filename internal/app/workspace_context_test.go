@@ -13,7 +13,16 @@ import (
 
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/agentinstructions"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/config"
+	"github.com/A-m-o-r-F-a-t-i/actovo/internal/workspace"
 )
+
+type workspaceContextResult struct {
+	Workdir         string                     `json:"workdir"`
+	Workspace       workspace.Record           `json:"workspace"`
+	Instructions    agentinstructions.Snapshot `json:"instruction_files"`
+	WorkspaceSkills []workspaceSkillItem       `json:"workspace_skills"`
+	Warnings        []capabilityWarning        `json:"warnings"`
+}
 
 func newWorkspaceContextRuntime(t *testing.T) (*Runtime, string) {
 	t.Helper()
@@ -73,8 +82,8 @@ func callWorkspaceContext(t *testing.T, rt *Runtime, args map[string]any) worksp
 }
 
 func loadedWorkspaceInstructions(value workspaceContextResult) string {
-	contents := make([]string, 0, len(value.Instructions))
-	for _, file := range value.Instructions {
+	contents := make([]string, 0, len(value.Instructions.Files))
+	for _, file := range value.Instructions.Files {
 		if file.Status == "loaded" {
 			contents = append(contents, file.Content)
 		}
@@ -98,8 +107,8 @@ func TestWorkspaceContextLoadsConfiguredGlobalNestedRulesAndLocalSkills(t *testi
 	writeCommonSkillForTest(t, filepath.Join(root, ".agents", "skills"), "a-skill", "a-skill", "A workspace skill")
 	writeCommonSkillFileForTest(t, filepath.Join(root, ".agents", "skills", "bad", "SKILL.md"), "not frontmatter")
 
-	got := callWorkspaceContext(t, rt, map[string]any{"workdir": child})
-	if got.Workdir != child || got.WorkspaceRoot != root {
+	got := callWorkspaceContext(t, rt, map[string]any{"workdir": filepath.Join("service", "internal")})
+	if got.Workdir != child || got.Workspace.Root != root {
 		t.Fatalf("workspace selection = %#v", got)
 	}
 	if body := loadedWorkspaceInstructions(got); body != "fixed-global|workspace-root|workspace-service|workspace-child" {
@@ -111,7 +120,7 @@ func TestWorkspaceContextLoadsConfiguredGlobalNestedRulesAndLocalSkills(t *testi
 	if !strings.HasPrefix(got.WorkspaceSkills[0].File, "skill://workspace/") ||
 		!strings.HasSuffix(got.WorkspaceSkills[0].File, "/a-skill/SKILL.md") ||
 		got.WorkspaceSkills[0].SkillRef == "" || got.WorkspaceSkills[0].SourceType != "workspace" ||
-		got.WorkspaceSkills[0].SourceID == "" {
+		got.WorkspaceSkills[0].SourceID == "" || got.WorkspaceSkills[0].ContentDigest == "" {
 		t.Fatalf("workspace Skill file = %q", got.WorkspaceSkills[0].File)
 	}
 	encoded, err := json.Marshal(got)
@@ -129,27 +138,30 @@ func TestWorkspaceContextSwitchingIsFreshAndDoesNotChangeDefaultCWD(t *testing.T
 	defaultCWD := rt.ws.DefaultCWD()
 	projects := []string{t.TempDir(), t.TempDir()}
 	for index, project := range projects {
+		if _, err := rt.workspaceRegistry.Register(t.Context(), workspace.RegisterInput{Root: project}); err != nil {
+			t.Fatal(err)
+		}
 		if err := os.Mkdir(filepath.Join(project, ".git"), 0o700); err != nil {
 			t.Fatal(err)
 		}
 		writeWorkspaceInstruction(t, project, fmt.Sprintf("project-%d", index))
 	}
 
-	first := callWorkspaceContext(t, rt, map[string]any{"workdir": projects[0]})
-	second := callWorkspaceContext(t, rt, map[string]any{"workdir": projects[1]})
+	first := callWorkspaceContext(t, rt, map[string]any{"path": projects[0]})
+	second := callWorkspaceContext(t, rt, map[string]any{"path": projects[1]})
 	if loadedWorkspaceInstructions(first) != "global|project-0" || loadedWorkspaceInstructions(second) != "global|project-1" {
 		t.Fatalf("workspace switch leaked context: first=%q second=%q", loadedWorkspaceInstructions(first), loadedWorkspaceInstructions(second))
 	}
 	writeWorkspaceInstruction(t, projects[0], "project-X")
-	refreshed := callWorkspaceContext(t, rt, map[string]any{"workdir": projects[0]})
+	refreshed := callWorkspaceContext(t, rt, map[string]any{"path": projects[0]})
 	if loadedWorkspaceInstructions(refreshed) != "global|project-X" {
 		t.Fatalf("workspace refresh returned stale content: %q", loadedWorkspaceInstructions(refreshed))
 	}
 	if err := os.Remove(filepath.Join(projects[1], agentinstructions.Filename)); err != nil {
 		t.Fatal(err)
 	}
-	deleted := callWorkspaceContext(t, rt, map[string]any{"workdir": projects[1]})
-	if len(deleted.Instructions) != 2 || deleted.Instructions[1].Status != "not_found" {
+	deleted := callWorkspaceContext(t, rt, map[string]any{"path": projects[1]})
+	if len(deleted.Instructions.Files) != 2 || deleted.Instructions.Files[1].Status != "not_found" {
 		t.Fatalf("deleted AGENTS.md remained loaded: %#v", deleted.Instructions)
 	}
 	if rt.ws.DefaultCWD() != defaultCWD {
@@ -162,6 +174,9 @@ func TestWorkspaceContextConcurrentSelectionsRemainIsolated(t *testing.T) {
 	writeWorkspaceInstruction(t, filepath.Join(home, ".actovo"), "global")
 	projects := []string{t.TempDir(), t.TempDir()}
 	for index, project := range projects {
+		if _, err := rt.workspaceRegistry.Register(t.Context(), workspace.RegisterInput{Root: project}); err != nil {
+			t.Fatal(err)
+		}
 		if err := os.Mkdir(filepath.Join(project, ".git"), 0o700); err != nil {
 			t.Fatal(err)
 		}
@@ -174,7 +189,7 @@ func TestWorkspaceContextConcurrentSelectionsRemainIsolated(t *testing.T) {
 		wg.Add(1)
 		go func(index int) {
 			defer wg.Done()
-			result, err := rt.Call(t.Context(), "workspace_context", map[string]any{"workdir": projects[index%2]})
+			result, err := rt.Call(t.Context(), "workspace_context", map[string]any{"path": projects[index%2]})
 			if err != nil {
 				t.Error(err)
 				return
@@ -208,10 +223,10 @@ func TestWorkspaceContextReportsBoundedInvalidAndOversizedInstructions(t *testin
 	writeWorkspaceInstruction(t, rt.ws.Root(), strings.Repeat("x", agentinstructions.MaxFileBytes+1))
 
 	got := callWorkspaceContext(t, rt, nil)
-	if len(got.Instructions) != 2 || got.Instructions[0].Reason != "invalid_utf8_text" || got.Instructions[1].Reason != "file_size_limit" {
+	if len(got.Instructions.Files) != 2 || got.Instructions.Files[0].Reason != "invalid_utf8_text" || got.Instructions.Files[1].Reason != "file_size_limit" {
 		t.Fatalf("invalid instruction status = %#v", got.Instructions)
 	}
-	for _, file := range got.Instructions {
+	for _, file := range got.Instructions.Files {
 		if file.Content != "" {
 			t.Fatalf("invalid instruction returned partial body: %#v", file)
 		}
@@ -240,7 +255,7 @@ func TestWorkspaceContextRejectsInvalidInputAndHonorsCancellation(t *testing.T) 
 	} {
 		_, err := rt.Call(t.Context(), "workspace_context", args)
 		var toolErr *ToolError
-		if !errors.As(err, &toolErr) || toolErr.Code != "INVALID_ARGUMENT" {
+		if !errors.As(err, &toolErr) || toolErr.Category != "validation" {
 			t.Fatalf("args=%#v error=%v", args, err)
 		}
 	}

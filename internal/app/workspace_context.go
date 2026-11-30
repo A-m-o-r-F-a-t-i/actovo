@@ -7,8 +7,6 @@ import (
 	"strings"
 
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/activity"
-	"github.com/A-m-o-r-F-a-t-i/actovo/internal/agentinstructions"
-	"github.com/A-m-o-r-F-a-t-i/actovo/internal/contextguide"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/workspace"
 )
 
@@ -22,14 +20,6 @@ type workspaceContextRequest struct {
 	Refresh                 bool    `json:"refresh,omitempty"`
 }
 
-type workspaceContextResult struct {
-	Workdir         string                   `json:"workdir"`
-	WorkspaceRoot   string                   `json:"workspace_root"`
-	Instructions    []agentinstructions.File `json:"instructions"`
-	WorkspaceSkills []workspaceSkillItem     `json:"workspace_skills"`
-	Warnings        []capabilityWarning      `json:"warnings"`
-}
-
 type workspaceSkillItem struct {
 	Name          string `json:"name"`
 	Description   string `json:"description"`
@@ -40,86 +30,36 @@ type workspaceSkillItem struct {
 	ContentDigest string `json:"content_digest,omitempty"`
 }
 
-// workspaceContext 复用当前作用域规则快照，并可取消地读取工作区本地 Skill 索引。
-// workdir 只用于本次选择，不修改 Workspace 默认 cwd，也不保存为 Runtime 状态。
-func (r *Runtime) workspaceContext(ctx context.Context, workdir string) (Result, error) {
-	if err := ctx.Err(); err != nil {
-		return nil, err
-	}
-	if strings.TrimSpace(workdir) == "" {
-		binding := activity.FromContext(ctx)
-		if binding.WorkspaceID != "" {
-			record, err := r.workspaceRegistry.Select(ctx, binding.WorkspaceID, "")
-			if err != nil {
-				return nil, workspaceFailure(err, binding, nil)
-			}
-			if record.Runtime != workspace.HostRuntime() {
-				return nil, toolError("CONTEXT_WORKSPACE_RUNTIME", "The bound workspace requires its own runtime for instruction loading.", "runtime")
-			}
-			workdir = filepath.Join(record.Root, record.DefaultWorkdir)
-		}
-	}
-	resolved, err := r.ws.ResolveExisting(workdir)
+func watchWorkspaceSkills(files contextFiles, root string) {
+	files.Add(root)
+	files.Add(filepath.Join(root, ".agents"))
+	files.Add(filepath.Join(root, ".agents", "skills"))
+}
+
+func (r *Runtime) workspaceContextSkills(ctx context.Context, root string) ([]workspaceSkillItem, []capabilityWarning) {
+	files := r.contextSnapshots.projectFiles
+	watchWorkspaceSkills(files, root)
+	skillIndex, err := indexWorkspaceSkills(ctx, root, files.Add)
+	items := make([]workspaceSkillItem, 0, len(skillIndex.Items))
+	var warnings []capabilityWarning
 	if err != nil {
-		return nil, toolErrorDetails("INVALID_ARGUMENT", "workspace workdir must resolve to an existing host directory", "validation", map[string]any{"workdir": workdir})
+		return items, []capabilityWarning{{Source: "workspace_skills", Message: "工作区 Skill 索引暂不可用。"}}
 	}
-	info, err := os.Stat(resolved.Abs)
-	if err != nil || !info.IsDir() {
-		return nil, toolErrorDetails("INVALID_ARGUMENT", "workspace workdir must be a directory", "validation", map[string]any{"workdir": workdir})
-	}
-
-	instructions, err := r.InstructionFiles(ctx, resolved.Abs)
-	if err != nil {
-		return nil, err
-	}
-
-	warnings := []capabilityWarning{}
-	workspaceSkills := []workspaceSkillItem{}
-	skillIndex, skillErr := scanWorkspaceFilesystemSkillsContext(ctx, instructions.WorkspaceRoot)
-	if skillErr != nil {
-		warnings = append(warnings, capabilityWarning{Source: "workspace_skills", Message: "工作区 Skill 索引暂不可用。"})
-	} else {
-		workspaceSkills = make([]workspaceSkillItem, 0, len(skillIndex.Items))
-		for _, item := range skillIndex.Items {
-			skillRef, sourceID, refErr := r.skills.WorkspaceSkillRef(instructions.WorkspaceRoot, item.Name)
-			if refErr != nil {
-				warnings = append(warnings, capabilityWarning{Source: "workspace_skills", Message: "工作区 Skill 引用生成失败：" + item.Name})
-				continue
-			}
-			workspaceSkills = append(workspaceSkills, workspaceSkillItem{
-				Name: item.Name, Description: item.Description,
-				File: skillRef + "/SKILL.md", SkillRef: skillRef,
-				SourceType: "workspace", SourceID: sourceID,
-			})
+	for _, item := range skillIndex.Items {
+		skillRef, sourceID, err := r.skills.WorkspaceSkillRef(root, item.Name)
+		if err != nil {
+			warnings = append(warnings, capabilityWarning{Source: "workspace_skills", Message: "工作区 Skill 引用生成失败：" + item.Name})
+			continue
 		}
-		if skillIndex.Truncated {
-			warnings = append(warnings, capabilityWarning{Source: "workspace_skills", Message: "工作区 Skill 数量超过索引上限，仅返回稳定排序后的前 50 项。"})
-		}
+		items = append(items, workspaceSkillItem{
+			Name: item.Name, Description: item.Description, File: skillRef + "/SKILL.md",
+			SkillRef: skillRef, SourceType: "workspace", SourceID: sourceID, ContentDigest: item.Digest,
+		})
 	}
-
-	value := workspaceContextResult{
-		Workdir:         instructions.Workdir,
-		WorkspaceRoot:   instructions.WorkspaceRoot,
-		Instructions:    instructions.Files,
-		WorkspaceSkills: workspaceSkills,
-		Warnings:        warnings,
+	if skillIndex.Truncated {
+		warnings = append(warnings, capabilityWarning{Source: "workspace_skills", Message: "工作区 Skill 数量超过索引上限，仅返回稳定排序后的前 50 项。"})
 	}
-	var result Result
-	if err := ctx.Err(); err != nil {
-		return nil, err
-	}
-	if err := remarshal(value, &result); err != nil {
-		return nil, err
-	}
-	result["task_usage_guidance"] = contextguide.TaskUsageGuidance
-	complete := instructionSnapshotComplete(instructions) && len(warnings) == 0
-	result["context_diagnostics"] = map[string]any{
-		"complete": complete, "components_complete": complete, "binding_status": "request_local",
-	}
-	if err := attachContextRevision(result); err != nil {
-		return nil, err
-	}
-	return result, nil
+	return items, warnings
 }
 
 func (r *Runtime) workspaceContextTool(ctx context.Context, args map[string]any) (Result, error) {
@@ -193,12 +133,34 @@ func (r *Runtime) workspaceContextTool(ctx context.Context, args map[string]any)
 	}
 	selected := selectedContextWorkspace{record: record, workdir: actual}
 	result, err := r.agentDockContext(context.WithValue(ctx, selectedContextWorkspaceKey{}, selected), false, actual)
-	if err != nil || auxiliary == nil {
-		return result, err
-	}
-	result["context_target"] = auxiliary
-	if err := attachContextRevision(result); err != nil {
+	if err != nil {
 		return nil, err
+	}
+	skills, warnings := r.workspaceContextSkills(ctx, record.Root)
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	result["workdir"] = actual
+	result["workspace_skills"] = skills
+	result["peer_monitor"] = map[string]any{"enabled": r.peerMonitor.Enabled(), "configured_devices": len(r.peerMonitor.Peers())}
+	result["recall"] = map[string]any{"enabled": r.cfg.Recall.Mode != "disabled" && r.cfg.Recall.Mode != "", "mode": r.cfg.Recall.Mode}
+	if servers, ok := result["dynamic_mcp"].([]any); ok {
+		for _, raw := range servers {
+			server := modelObject(raw)
+			server["scope"] = "actovo_device_mcp"
+			server["origin"] = "actovo_device_mcp:" + stringArg(server, "name")
+			server["discover_via"], server["inspect_via"], server["invoke_via"] = deviceMCPList, deviceMCPDescribe, deviceMCPCall
+		}
+	}
+	if len(warnings) != 0 {
+		var all []capabilityWarning
+		if err := remarshal(result["warnings"], &all); err != nil {
+			return nil, err
+		}
+		result["warnings"] = append(all, warnings...)
+	}
+	if auxiliary != nil {
+		result["context_target"] = auxiliary
 	}
 	return result, nil
 }
