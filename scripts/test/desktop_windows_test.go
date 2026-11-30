@@ -28,14 +28,14 @@ func TestWindowsControlPanelUsesNativeTunnelCommands(t *testing.T) {
 		`"configure"`,
 		`"--token-file"`,
 		`RunNativeAgentDockAsync("config"`,
-		`PairNexusAsync`,
-		`"nexus", "pair"`,
 	} {
 		if !strings.Contains(app, want) && !strings.Contains(runtimeService, want) {
 			t.Fatalf("Windows control panel missing native Tunnel behavior %q", want)
 		}
 	}
 	for _, forbidden := range []string{
+		`PairNexusAsync`,
+		`"nexus", "pair"`,
 		`"--nexus-token-file"`,
 		`RunManagementScriptAsync(["-Action", "start-tunnel"]`,
 		`RunManagementScriptAsync(["-Action", "stop-tunnel"]`,
@@ -44,7 +44,7 @@ func TestWindowsControlPanelUsesNativeTunnelCommands(t *testing.T) {
 		`manage-windows.ps1`,
 	} {
 		if strings.Contains(runtimeService, forbidden) {
-			t.Fatalf("Windows control panel still invokes PowerShell for Tunnel lifecycle %q", forbidden)
+			t.Fatalf("Windows control panel contains a retired Tunnel or Nexus entrypoint %q", forbidden)
 		}
 	}
 }
@@ -69,7 +69,7 @@ func TestWindowsControlPanelPreservesOAuthAccessTokenTTLWithoutExposingIt(t *tes
 		`oauth_access_token_ttl`,
 		`OAuthAccessTokenTtl = _snapshot?.Settings.OAuthAccessTokenTtl ?? ""`,
 		`"--oauth-access-token-ttl", settings.OAuthAccessTokenTtl`,
-		`OAuthAccessTokenTTL:     request.OAuthAccessTokenTTL`,
+		`OAuthAccessTokenTTL: request.OAuthAccessTokenTTL`,
 		`effectiveOAuthAccessTokenTTL(settings.OAuthAccessTokenTTL, inheritedOAuthAccessTokenTTL)`,
 	} {
 		if !strings.Contains(source.String(), want) {

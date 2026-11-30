@@ -111,35 +111,28 @@ func TestWindowsUpdateProgressWindowSizesToContent(t *testing.T) {
 	}
 }
 
-func TestWindowsControlPanelShowsLiveNexusStatusInsideRuntimeStatus(t *testing.T) {
+func TestWindowsControlPanelShowsLocalCoreRuntimeStatus(t *testing.T) {
 	root := filepath.Join("..", "..", "desktop", "windows", "control-panel")
 	files := map[string][]string{
 		"MainWindow.xaml": {
 			`Text="{local:Loc HealthCheck}" Grid.Row="1"`,
-			`Text="Nexus" Grid.Row="2"`,
-			`x:Name="NexusStatusText" Grid.Row="2" Grid.Column="1" Text="{local:Loc NotConfigured}"`,
-			`Text="{local:Loc Version}" Grid.Row="3"`,
+			`Text="{local:Loc Version}" Grid.Row="2"`,
 		},
 		"MainWindow.xaml.cs": {
-			`NexusStatusText.Text`,
-			`UiText.Get("Connected")`,
-			`UiText.Get("NotConnected")`,
-			`UiText.Get("NotConfigured")`,
-			`UiText.Get("ConfigurationError")`,
-			`snapshot.NexusConnected`,
-			`GetSnapshotAsync(includeNexusConnection: true)`,
+			`ServiceStatusText.Text = snapshot.CoreRunning`,
+			`HealthStatusText.Text = snapshot.Healthy`,
+			`GetSnapshotAsync()`,
 		},
 		filepath.Join("Models", "RuntimeModels.cs"): {
-			`bool NexusConnected`,
-			`JsonPropertyName("nexus_connected")`,
+			`bool CoreRunning`,
+			`JsonPropertyName("running")`,
 		},
 		filepath.Join("Services", "RuntimeService.cs"): {
-			`bool includeNexusConnection = false`,
-			`ReadNexusConnectionAsync`,
-			`"service", "status", "--runtime-root", RuntimeRoot`,
+			`ReadCoreRunningAsync`,
+			`startInfo.ArgumentList.Add("status")`,
+			`startInfo.ArgumentList.Add(RuntimeRoot)`,
 		},
 	}
-
 	for relativePath, wants := range files {
 		data, err := os.ReadFile(filepath.Join(root, relativePath))
 		if err != nil {
@@ -148,19 +141,13 @@ func TestWindowsControlPanelShowsLiveNexusStatusInsideRuntimeStatus(t *testing.T
 		content := string(data)
 		for _, want := range wants {
 			if !strings.Contains(content, want) {
-				t.Fatalf("Windows Nexus status contract missing %q in %s", want, relativePath)
+				t.Fatalf("Windows Core status contract missing %q in %s", want, relativePath)
 			}
 		}
-	}
-
-	xaml, err := os.ReadFile(filepath.Join(root, "MainWindow.xaml"))
-	if err != nil {
-		t.Fatalf("read MainWindow.xaml: %v", err)
-	}
-	content := string(xaml)
-	for _, forbidden := range []string{`NexusStatusDot`, `NexusHeaderStatusText`, `Nexus ·`} {
-		if strings.Contains(content, forbidden) {
-			t.Fatalf("Windows Nexus status must stay plain inside runtime status; found %q", forbidden)
+		for _, forbidden := range []string{"NexusStatusText", "NexusConnected", "nexus_connected"} {
+			if strings.Contains(content, forbidden) {
+				t.Fatalf("retired Nexus status %q in %s", forbidden, relativePath)
+			}
 		}
 	}
 }

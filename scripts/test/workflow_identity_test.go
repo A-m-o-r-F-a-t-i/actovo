@@ -41,7 +41,7 @@ func TestWorkflowConsumersUseSingleResolvedCommit(t *testing.T) {
 		file, resolver string
 		consumers      []string
 	}{
-		{"ci.yml", "source", []string{"go", "browser-integration", "container"}},
+		{"ci.yml", "source", []string{"go", "container"}},
 		{"windows-package.yml", "resolve-source", []string{"linux-contracts", "build", "publish"}},
 	} {
 		var workflow identityWorkflow

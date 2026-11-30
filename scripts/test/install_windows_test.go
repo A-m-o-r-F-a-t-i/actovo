@@ -1176,12 +1176,14 @@ func TestWindowsReleaseKeepsPublishedUpdaterCompatibilityAsset(t *testing.T) {
 	}
 	installerWorkflow := strings.ReplaceAll(string(installerWorkflowData), "\r\n", "\n")
 	for _, want := range []string{
-		"test-windows-release-backcompat.ps1 -ArchivePath $archivePath",
-		"test-windows-legacy-online-migration.ps1",
+		"Test explicit AgentDock data import",
+		"$importer inspect --source $source --destination $destination",
+		"$importer import --source $source --destination $destination --selection $selection",
+		"$importer resume --destination $destination --import-id $receipt.import_id",
 		"fetch-depth: 0",
 	} {
 		if !strings.Contains(installerWorkflow, want) {
-			t.Fatalf("Windows Installer gate must exercise the published updater and migration bridge; missing %q", want)
+			t.Fatalf("Windows Installer workflow must exercise independent import; missing %q", want)
 		}
 	}
 }

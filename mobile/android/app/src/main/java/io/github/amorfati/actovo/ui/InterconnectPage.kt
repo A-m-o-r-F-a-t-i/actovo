@@ -12,6 +12,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import io.github.amorfati.actovo.model.WorkbenchItem
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 import org.json.JSONObject
 
 private data class InterconnectItem(val id: String, val title: String, val description: String = "", val source: String = "", val deviceId: String = "")
@@ -35,6 +36,9 @@ internal fun InterconnectPage(state: WorkbenchUiState, viewModel: WorkbenchViewM
     var reading by remember { mutableStateOf(false) }
     var body by remember(selection, generation) { mutableStateOf("") }
     var detailProblem by remember(selection, generation) { mutableStateOf("") }
+    var captureWritable by remember(selection, generation) { mutableStateOf(false) }
+    var reviewing by remember { mutableStateOf(false) }
+    val reviewScope = rememberCoroutineScope()
 
     LaunchedEffect(state.settings, tab, device, query, generation, requestedPage, state.fixture) {
         if (state.fixture) return@LaunchedEffect
@@ -84,6 +88,18 @@ internal fun InterconnectPage(state: WorkbenchUiState, viewModel: WorkbenchViewM
                     nextCursor = page?.optString("next_cursor").orEmpty()
                     connection = if (page == null) "Recall 已关闭" else sourceProgress(page)
                 }
+                4 -> {
+                    val inbox = viewModel.readInterconnect("/v1/recall/inbox")
+                    connection = when {
+                        inbox.optString("connection") == "disabled" -> "Recall 已关闭"
+                        inbox.optBoolean("frozen") -> "只读归档"
+                        else -> ""
+                    }
+                    results = objects(inbox, "inbox").map {
+                        val draft = it.getJSONObject("draft")
+                        InterconnectItem(it.optString("id"), draft.optString("title").ifBlank { draft.optString("path") })
+                    }
+                }
                 2 -> {
                     val authority = viewModel.readInterconnect("/v1/recall/authority")
                     connection = if (authority.optString("connection") == "disabled") "Recall 已关闭"
@@ -114,6 +130,12 @@ internal fun InterconnectPage(state: WorkbenchUiState, viewModel: WorkbenchViewM
                         viewModel.readInterconnect("/v1/peers/${Uri.encode(row.source)}/summary").optString("device_id") == row.deviceId
                     if (connected) readPeerConversation(viewModel, row.source, row.id) else "请连接任务所属设备"
                 }
+                4 -> {
+                    val capture = viewModel.readInterconnect("/v1/recall/inbox/${Uri.encode(row.id)}")
+                    val draft = capture.optJSONObject("capture")?.optJSONObject("draft")
+                    captureWritable = draft != null && !capture.optBoolean("frozen")
+                    draft?.let { "${it.optString("path")}\n\n${it.optString("content")}" }.orEmpty()
+                }
                 else -> readPeerConversation(viewModel, row.source, row.id)
             }
         } catch (cancelled: CancellationException) {
@@ -126,8 +148,8 @@ internal fun InterconnectPage(state: WorkbenchUiState, viewModel: WorkbenchViewM
     LazyColumn(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             if (state.fixture) Text("设备互联与 Recall")
-            PrimaryTabRow(selectedTabIndex = tab) {
-                listOf("任务", "连接", "知识", "Recall 任务").forEachIndexed { index, label ->
+            PrimaryScrollableTabRow(selectedTabIndex = tab, edgePadding = 0.dp) {
+                listOf("任务", "连接", "知识", "Recall 任务", "待审收件箱").forEachIndexed { index, label ->
                     Tab(selected = tab == index, onClick = { if (tab != index) { tab = index; text = ""; query = "" } },
                         text = { Text(label) })
                 }
@@ -144,7 +166,7 @@ internal fun InterconnectPage(state: WorkbenchUiState, viewModel: WorkbenchViewM
             if (problem.isNotBlank()) Text(problem, color = MaterialTheme.colorScheme.error)
             if (connection.isNotBlank()) Text(connection, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        if (tab != 1) item {
+        if (tab == 0 || tab == 2 || tab == 3) item {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(text, { text = it }, label = { Text(if (tab == 2) "搜索 Recall" else "搜索任务") },
                     singleLine = true, modifier = Modifier.weight(1f))
@@ -153,7 +175,7 @@ internal fun InterconnectPage(state: WorkbenchUiState, viewModel: WorkbenchViewM
         }
         items(results) { row ->
             OutlinedButton(onClick = {
-                if (tab != 2 && (row.source.isEmpty() || tab == 3 && row.source == "self" && recallIsLocal)) {
+                if ((tab == 0 || tab == 3) && (row.source.isEmpty() || tab == 3 && row.source == "self" && recallIsLocal)) {
                     viewModel.selectConversation(WorkbenchItem(row.id, row.title))
                 } else {
                     selection = row
@@ -167,6 +189,29 @@ internal fun InterconnectPage(state: WorkbenchUiState, viewModel: WorkbenchViewM
         }
         if (detailProblem.isNotBlank()) item { Text(detailProblem, color = MaterialTheme.colorScheme.error) }
         if (body.isNotBlank()) item { Text(body, modifier = Modifier.testTag("interconnect-detail")) }
+        val capture = selection
+        if (tab == 4 && captureWritable && capture != null) item {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("accept" to "接受", "discard" to "丢弃").forEach { (action, label) ->
+                    OutlinedButton(onClick = {
+                        reviewing = true
+                        reviewScope.launch {
+                            try {
+                                viewModel.reviewRecallCapture(capture.id, action)
+                                if (selection == capture) selection = null
+                                generation++
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            } catch (error: Exception) {
+                                if (selection == capture) detailProblem = error.message ?: "审核失败"
+                            } finally {
+                                reviewing = false
+                            }
+                        }
+                    }, enabled = !reviewing) { Text(label) }
+                }
+            }
+        }
         item { TextButton(onClick = { generation++ }, enabled = !reading) { Text("重新读取") } }
     }
 }

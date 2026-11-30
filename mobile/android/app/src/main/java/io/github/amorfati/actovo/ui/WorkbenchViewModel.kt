@@ -124,6 +124,9 @@ class WorkbenchViewModel(
 
     internal suspend fun readInterconnect(path: String) = graph.repository.managementClient().get(path)
 
+    internal suspend fun reviewRecallCapture(id: String, action: String) = graph.repository.managementClient()
+        .post("/v1/recall/inbox/${Uri.encode(id)}", JSONObject().put("action", action))
+
     fun navigate(screen: WorkbenchScreen) {
         val current = _state.value.screen
         if (current == screen) return

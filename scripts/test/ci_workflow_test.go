@@ -58,8 +58,7 @@ func TestCIWorkflowUsesFreshBoundedGoTests(t *testing.T) {
 		"-count=20",
 		"-timeout=90s",
 		"go test -race -p 2 ./internal/activity ./internal/permission ./internal/insertion ./internal/fs/... ./internal/snapshot ./internal/acp ./internal/selfupdate -count=1 -timeout=8m",
-		"go test -race -tags browser_integration ./internal/tool/browser ./internal/app -count=1 -timeout=3m",
-		"timeout-minutes: 15",
+		"go test -race ./internal/tool/mcp ./internal/app ./internal/mcp -run '^TestBuiltin' -count=3 -timeout=3m",
 	} {
 		if !strings.Contains(workflow, want) {
 			t.Fatalf("CI workflow must keep bounded non-cached validation; missing %q", want)
@@ -133,7 +132,7 @@ func TestWindowsReleaseKeepsBoundedCompleteValidation(t *testing.T) {
 	}
 }
 
-func TestWindowsPackageReusableAndSingleAutomaticReleaseOwner(t *testing.T) {
+func TestWindowsPackageReusableAndAllPlatformPublicationIsExplicit(t *testing.T) {
 	workflow := readWorkflow(t, "windows-package.yml")
 	for _, want := range []string{
 		"workflow_call:",
@@ -162,10 +161,13 @@ func TestWindowsPackageReusableAndSingleAutomaticReleaseOwner(t *testing.T) {
 		t.Fatal("Windows-only workflow must not race all-platform publication")
 	}
 	unified := readWorkflow(t, "workbench-release.yml")
-	for _, required := range []string{"push:\n    tags:", "windows-package.yml", "needs: [resolve-source, windows, windows-arm-package, unix, macos-app, android]", "parallel-android.yml", "source_sha: ${{ needs.resolve-source.outputs.commit }}", "core_artifact_name: workbench-linux-arm64-${{ github.run_id }}", "publish-workbench.py", "sign-android-release.py", "ANDROID_RELEASE_KEYSTORE_B64", "prerelease:", "--prerelease"} {
+	for _, required := range []string{"workflow_dispatch:", "default: false", "windows-package.yml", "needs: [resolve-source, windows, windows-arm-package, unix, macos-app, android]", "parallel-android.yml", "source_sha: ${{ needs.resolve-source.outputs.commit }}", "publish-workbench.py", "sign-android-release.py", "ANDROID_RELEASE_KEYSTORE_B64", "prerelease:", "--prerelease"} {
 		if !strings.Contains(unified, required) {
 			t.Fatalf("all-platform release gate missing %q", required)
 		}
+	}
+	if strings.Contains(unified, "push:\n    tags:") {
+		t.Fatal("all-platform Workbench publication requires manual dispatch")
 	}
 	recovery := readWorkflow(t, "workbench-publish-existing.yml")
 	for _, required := range []string{"sign-android-release.py", "ANDROID_RELEASE_KEYSTORE_B64", "ANDROID_RELEASE_KEYSTORE_PASSWORD", "ANDROID_RELEASE_KEY_PASSWORD"} {
@@ -180,7 +182,7 @@ func TestWindowsPackageReusableAndSingleAutomaticReleaseOwner(t *testing.T) {
 	}
 	crossPlatform := readWorkflow(t, "release.yml")
 	if strings.Contains(crossPlatform, "push:\n    tags:") {
-		t.Fatal("cross-platform signed release must remain manual; workbench-release.yml owns automatic version tags")
+		t.Fatal("cross-platform signed release must remain manual")
 	}
 }
 
