@@ -23,6 +23,7 @@ import (
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/config"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/mcp"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/recall"
+	"github.com/A-m-o-r-F-a-t-i/actovo/internal/taskstate"
 	wire "github.com/A-m-o-r-F-a-t-i/actovo/protocol/peer"
 )
 
@@ -651,10 +652,13 @@ func TestPeerAndRecallCredentialsAndRecallRevisions(t *testing.T) {
 	cfg.AuthToken = "mcp-secret"
 	cfg.SettingsFile = filepath.Join(t.TempDir(), "config.toml")
 	cfg.PeerMonitor.Enabled = true
-	cfg.PeerMonitor.Credentials = []config.PeerCredential{{ID: "remote", TokenFile: "peer.secret", Scopes: []string{wire.ScopeMonitor}}}
+	cfg.PeerMonitor.Credentials = []config.PeerCredential{
+		{ID: "remote", TokenFile: "peer.secret", Scopes: []string{wire.ScopeMonitor}},
+		{ID: "project", TokenFile: "project.secret", Scopes: []string{wire.ScopeMonitor, wire.ScopeDetail}, WorkspaceIDs: []string{"wsp_visible"}},
+	}
 	cfg.Recall.Mode = "host"
 	cfg.Recall.Credentials = []config.RecallCredential{{ID: "remote", TokenFile: "recall.secret", Scopes: []string{"read", "write"}}}
-	for file, secret := range map[string]string{"peer.secret": "peer-secret", "recall.secret": "recall-secret"} {
+	for file, secret := range map[string]string{"peer.secret": "peer-secret", "project.secret": "project-secret", "recall.secret": "recall-secret"} {
 		if err := os.WriteFile(filepath.Join(filepath.Dir(cfg.SettingsFile), file), []byte(secret), 0600); err != nil {
 			t.Fatal(err)
 		}
@@ -696,6 +700,38 @@ func TestPeerAndRecallCredentialsAndRecallRevisions(t *testing.T) {
 	check(http.StatusUnauthorized, request(http.MethodGet, "/api/recall/v1/status", "peer-secret", "", "1"))
 	check(http.StatusUnauthorized, request(http.MethodGet, "/api/recall/v1/status", "mcp-secret", "", "1"))
 	check(http.StatusConflict, request(http.MethodGet, "/api/recall/v1/status", "recall-secret", "", "2"))
+	store, err := taskstate.New(filepath.Join(cfg.AgentDockHome, "tasks"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, item := range []struct{ title, workspace string }{{"Visible first", "wsp_visible"}, {"Visible second", "wsp_visible"}, {"Other project", "wsp_other"}} {
+		task, err := store.Create(item.title, "Verify peer project scope", []string{"Task is recorded"}, []taskstate.TaskStepInput{{ID: "check", Title: "Check summary"}}, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := store.SetWorkspace(task.ID, item.workspace); err != nil {
+			t.Fatal(err)
+		}
+	}
+	project := request(http.MethodGet, "/api/peer/v1/summary", "project-secret", "", "1")
+	check(http.StatusOK, project)
+	var summary wire.Summary
+	if err := json.Unmarshal(project.Body.Bytes(), &summary); err != nil || summary.TaskCount != 2 {
+		t.Fatalf("project summary = %+v, err = %v", summary, err)
+	}
+	const tasksPath = "/api/peer/v1/devices/self/tasks"
+	pageResponse := request(http.MethodGet, tasksPath+"?limit=1", "project-secret", "", "1")
+	check(http.StatusOK, pageResponse)
+	var page wire.TaskPage
+	if err := json.Unmarshal(pageResponse.Body.Bytes(), &page); err != nil || len(page.Tasks) != 1 || page.Tasks[0].WorkspaceID != "wsp_visible" || page.NextCursor == "" {
+		t.Fatalf("project task page = %+v, err = %v", page, err)
+	}
+	continuation := url.Values{"snapshot": {page.Snapshot}, "cursor": {page.NextCursor}}
+	check(http.StatusOK, request(http.MethodGet, tasksPath+"?"+continuation.Encode(), "project-secret", "", "1"))
+	if err := os.WriteFile(filepath.Join(filepath.Dir(cfg.SettingsFile), "project.secret"), []byte("rotated-secret"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	check(http.StatusGone, request(http.MethodGet, tasksPath+"?"+continuation.Encode(), "rotated-secret", "", "1"))
 	const create = `{"path":"project/notes.md","action":"create","content":"ACTOVO tungsten calibration"}`
 	check(http.StatusOK, request(http.MethodPost, "/api/recall/v1/write", "recall-secret", strings.TrimSuffix(create, "}")+`,"preview":true}`, "1"))
 	check(http.StatusNotFound, request(http.MethodGet, "/api/recall/v1/entries?path=project%2Fnotes.md", "recall-secret", "", "1"))

@@ -59,6 +59,19 @@ type taskSnapshot struct {
 	expires                time.Time
 }
 
+type authorizationKey struct{}
+
+type authorization struct {
+	credential  config.PeerCredential
+	fingerprint [32]byte
+}
+
+func AllowsWorkspace(ctx context.Context, workspaceID string) bool {
+	access, _ := ctx.Value(authorizationKey{}).(authorization)
+	ids := access.credential.WorkspaceIDs
+	return len(ids) == 0 || workspaceID != "" && slices.Contains(ids, workspaceID)
+}
+
 func New(ctx context.Context, cfg config.Config, provider Provider) (*Service, error) {
 	s := &Service{
 		settings: cfg.PeerMonitor, settingsDirectory: filepath.Dir(cfg.SettingsFile), settingsFile: cfg.SettingsFile,
@@ -130,36 +143,42 @@ func (s *Service) Credential(filename string) (string, error) {
 
 func (s *Service) protected(scope string, action func(http.ResponseWriter, *http.Request, string)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		settings := s.currentSettings()
-		if !settings.Enabled {
-			http.NotFound(w, r)
+		access, status := s.authorize(r, scope)
+		if status != http.StatusOK {
+			http.Error(w, http.StatusText(status), status)
 			return
 		}
-		host, _, _ := net.SplitHostPort(r.RemoteAddr)
-		if r.TLS == nil && !net.ParseIP(host).IsLoopback() {
-			http.Error(w, "Peer transport requires TLS", http.StatusForbidden)
-			return
-		}
-		token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
-		if !ok || token == "" || s.mcpToken != "" && hmac.Equal([]byte(token), []byte(s.mcpToken)) {
-			http.Error(w, "Peer credential required", http.StatusUnauthorized)
-			return
-		}
-		for _, credential := range settings.Credentials {
-			key, err := s.Credential(credential.TokenFile)
-			if err != nil || key == "" || !hmac.Equal([]byte(token), []byte(key)) {
-				continue
-			}
-			if !slices.Contains(credential.Scopes, scope) {
-				http.Error(w, "Peer scope required", http.StatusForbidden)
-				return
-			}
-			w.Header().Set("Cache-Control", "no-store")
-			action(w, r, credential.ID)
-			return
-		}
-		http.Error(w, "Peer credential required", http.StatusUnauthorized)
+		w.Header().Set("Cache-Control", "no-store")
+		action(w, r.WithContext(context.WithValue(r.Context(), authorizationKey{}, access)), access.credential.ID)
 	}
+}
+
+func (s *Service) authorize(r *http.Request, scope string) (authorization, int) {
+	settings := s.currentSettings()
+	if !settings.Enabled {
+		return authorization{}, http.StatusNotFound
+	}
+	host, _, _ := net.SplitHostPort(r.RemoteAddr)
+	if r.TLS == nil && !net.ParseIP(host).IsLoopback() {
+		return authorization{}, http.StatusForbidden
+	}
+	token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+	if !ok || token == "" || s.mcpToken != "" && hmac.Equal([]byte(token), []byte(s.mcpToken)) {
+		return authorization{}, http.StatusUnauthorized
+	}
+	for _, credential := range settings.Credentials {
+		key, err := s.Credential(credential.TokenFile)
+		if err != nil || key == "" || !hmac.Equal([]byte(token), []byte(key)) {
+			continue
+		}
+		if !slices.Contains(credential.Scopes, scope) {
+			return authorization{}, http.StatusForbidden
+		}
+		encoded, _ := json.Marshal(credential)
+		fingerprint := sha256.Sum256(append(append(encoded, 0), key...))
+		return authorization{credential: credential, fingerprint: fingerprint}, http.StatusOK
+	}
+	return authorization{}, http.StatusUnauthorized
 }
 
 func (s *Service) summary(w http.ResponseWriter, r *http.Request, _ string) {
@@ -168,8 +187,12 @@ func (s *Service) summary(w http.ResponseWriter, r *http.Request, _ string) {
 		http.Error(w, "Task summary unavailable", http.StatusServiceUnavailable)
 		return
 	}
-	result := wire.Summary{Identity: s.identity, CoreVersion: buildinfo.Version, TaskCount: len(rows), UpdatedAt: time.Now().UTC()}
+	result := wire.Summary{Identity: s.identity, CoreVersion: buildinfo.Version, UpdatedAt: time.Now().UTC()}
 	for _, task := range rows {
+		if !AllowsWorkspace(r.Context(), task.WorkspaceID) {
+			continue
+		}
+		result.TaskCount++
 		if task.Status == "active" {
 			result.ActiveCount++
 		}
@@ -177,7 +200,9 @@ func (s *Service) summary(w http.ResponseWriter, r *http.Request, _ string) {
 	write(w, result)
 }
 
-func (s *Service) tasks(w http.ResponseWriter, r *http.Request, subject string) {
+func (s *Service) tasks(w http.ResponseWriter, r *http.Request, _ string) {
+	access, _ := r.Context().Value(authorizationKey{}).(authorization)
+	subject := hex.EncodeToString(access.fingerprint[:])
 	params := r.URL.Query()
 	limit := 50
 	if value := params.Get("limit"); value != "" {
@@ -212,7 +237,7 @@ func (s *Service) tasks(w http.ResponseWriter, r *http.Request, subject string) 
 		}
 		rows = make([]wire.Task, 0, len(tasks))
 		for _, task := range tasks {
-			if status != "" && status != task.Status || query != "" && !strings.Contains(strings.ToLower(task.Title), strings.ToLower(query)) {
+			if !AllowsWorkspace(r.Context(), task.WorkspaceID) || status != "" && status != task.Status || query != "" && !strings.Contains(strings.ToLower(task.Title), strings.ToLower(query)) {
 				continue
 			}
 			task.DeviceID = s.identity.DeviceID
@@ -270,19 +295,15 @@ func randomSnapshotID() (string, error) {
 	return hex.EncodeToString(id[:]), err
 }
 
-func (s *Service) conversation(w http.ResponseWriter, r *http.Request, subject string) {
+func (s *Service) conversation(w http.ResponseWriter, r *http.Request, _ string) {
 	view, err := s.provider.PeerConversation(r.Context(), r.PathValue("id"))
-	if err != nil {
+	if err != nil || !AllowsWorkspace(r.Context(), view.WorkspaceID) {
 		http.Error(w, "Conversation unavailable", http.StatusNotFound)
 		return
 	}
 	if view.TaskID != "" && view.ThreadID != "" {
-		for _, credential := range s.currentSettings().Credentials {
-			if credential.ID == subject {
-				view.CanInsert = slices.Contains(credential.Scopes, wire.ScopeInsert)
-				break
-			}
-		}
+		access, _ := r.Context().Value(authorizationKey{}).(authorization)
+		view.CanInsert = slices.Contains(access.credential.Scopes, wire.ScopeInsert)
 	}
 	write(w, view)
 }
@@ -296,6 +317,11 @@ func (s *Service) calls(w http.ResponseWriter, r *http.Request, _ string) {
 			http.Error(w, "Invalid conversation cursor", http.StatusBadRequest)
 			return
 		}
+	}
+	view, err := s.provider.PeerConversation(r.Context(), r.PathValue("id"))
+	if err != nil || !AllowsWorkspace(r.Context(), view.WorkspaceID) {
+		http.Error(w, "Conversation calls unavailable", http.StatusNotFound)
+		return
 	}
 	result, err := s.provider.PeerConversationCalls(r.Context(), r.PathValue("id"), before)
 	if err != nil {
@@ -314,6 +340,11 @@ func (s *Service) insert(w http.ResponseWriter, r *http.Request, subject string)
 		http.Error(w, "Invalid insertion request", http.StatusBadRequest)
 		return
 	}
+	view, err := s.provider.PeerConversation(r.Context(), request.ConversationID)
+	if err != nil || !AllowsWorkspace(r.Context(), view.WorkspaceID) {
+		http.Error(w, "Conversation unavailable", http.StatusNotFound)
+		return
+	}
 	result, err := s.provider.PeerInsert(r.Context(), subject, r.PathValue("id"), request)
 	if err != nil {
 		http.Error(w, "The target rejected the insertion", http.StatusConflict)
@@ -329,19 +360,16 @@ func (s *Service) stream(w http.ResponseWriter, r *http.Request, _ string) {
 	}
 	id := r.URL.Query().Get("id")
 	initial, err := s.provider.PeerConversation(r.Context(), id)
-	if err != nil {
+	if err != nil || !AllowsWorkspace(r.Context(), initial.WorkspaceID) {
 		http.Error(w, "Conversation unavailable", http.StatusNotFound)
 		return
 	}
-	flusher, ok := w.(http.Flusher)
-	if !ok {
-		http.Error(w, "Streaming unavailable", http.StatusServiceUnavailable)
-		return
-	}
+	controller := http.NewResponseController(w)
 	w.Header().Set("Content-Type", "text/event-stream")
 	tick := time.NewTicker(time.Second)
 	defer tick.Stop()
 	last := r.Header.Get("Last-Event-ID")
+	access, _ := r.Context().Value(authorizationKey{}).(authorization)
 	view := initial
 	for {
 		version := strconv.FormatInt(view.UpdatedAt.UnixNano(), 10)
@@ -351,14 +379,20 @@ func (s *Service) stream(w http.ResponseWriter, r *http.Request, _ string) {
 				return
 			}
 			last = version
-			flusher.Flush()
+			if err := controller.Flush(); err != nil {
+				return
+			}
 		}
 		select {
 		case <-r.Context().Done():
 			return
 		case <-tick.C:
+			current, status := s.authorize(r, wire.ScopeDetail)
+			if status != http.StatusOK || current.fingerprint != access.fingerprint {
+				return
+			}
 			view, err = s.provider.PeerConversation(r.Context(), id)
-			if err != nil {
+			if err != nil || !AllowsWorkspace(r.Context(), view.WorkspaceID) {
 				return
 			}
 		}

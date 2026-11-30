@@ -161,7 +161,7 @@ func TestRootHelpAndCompletions(t *testing.T) {
 		if err := run(context.Background(), []string{"completion", shell}, &completion, &bytes.Buffer{}); err != nil {
 			t.Fatalf("completion %s: %v", shell, err)
 		}
-		if !strings.Contains(completion.String(), "agentdock") {
+		if !strings.Contains(completion.String(), "actovo") || !strings.Contains(completion.String(), "recall") {
 			t.Fatalf("completion %s output = %q", shell, completion.String())
 		}
 	}

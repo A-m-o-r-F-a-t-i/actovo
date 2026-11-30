@@ -30,7 +30,7 @@ func (r *Runtime) PeerTasks(ctx context.Context) ([]wire.Task, error) {
 	}
 	out := make([]wire.Task, 0, len(tasks))
 	for _, task := range tasks {
-		out = append(out, wire.Task{TaskID: task.ID, Title: task.Title, Status: string(task.Status), UpdatedAt: task.UpdatedAt, ConversationID: targets[task.ID]})
+		out = append(out, wire.Task{TaskID: task.ID, Title: task.Title, Status: string(task.Status), UpdatedAt: task.UpdatedAt, ConversationID: targets[task.ID], WorkspaceID: task.WorkspaceID})
 	}
 	return out, ctx.Err()
 }
@@ -45,7 +45,7 @@ func (r *Runtime) PeerConversation(ctx context.Context, id string) (wire.Convers
 	}
 	return wire.Conversation{
 		ID: conversation.ID, Title: conversation.Title, TaskID: conversation.State.ActiveTaskID,
-		ThreadID: conversation.State.ActiveTaskThreadID, UpdatedAt: conversation.UpdatedAt,
+		ThreadID: conversation.State.ActiveTaskThreadID, UpdatedAt: conversation.UpdatedAt, WorkspaceID: conversation.State.WorkspaceID,
 	}, nil
 }
 
@@ -59,6 +59,9 @@ func (r *Runtime) PeerConversationCalls(ctx context.Context, id string, before u
 	}
 	result := wire.ConversationCalls{Calls: make([]wire.Call, 0, len(page.Calls)), NextBefore: page.NextBefore, Latest: page.LatestSeq, HasMore: page.HasMore}
 	for _, call := range page.Calls {
+		if !peer.AllowsWorkspace(ctx, call.WorkspaceID) {
+			continue
+		}
 		result.Calls = append(result.Calls, wire.Call{ID: call.CallID, Tool: call.ToolName, Title: call.ToolName, Status: call.Status, UpdatedAt: call.UpdatedAt, Sequence: call.UpdatedSeq})
 	}
 	return result, nil

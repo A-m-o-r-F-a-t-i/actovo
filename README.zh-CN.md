@@ -20,6 +20,8 @@ Core 默认提供 19 个工具。用 `load_tool_bundle` 加载任务生命周期
 
 Windows、macOS 和 Android 提供原生工作台。通过 Peer 连接可浏览任务摘要，并在任务所属设备上打开对话。补充指令由目标设备按当前任务和授权处理。
 
+可在 Peer 凭据的 `workspace_ids` 中指定可访问的工作区。设备汇总、任务列表、远程对话和补充操作都会检查这一范围。
+
 Recall 为已接受的知识建立独立索引。Recall 主机可按授权范围查询设备任务，每份 Recall 凭据都单独指定可见来源。Android 可作为 Recall 客户端连接。
 
 切换 Recall 主机时，在旧主机运行 `actovo recall freeze`。复制命令返回的完整快照目录，将 `manifest_sha256` 作为 `actovo recall import --snapshot <目录> --manifest-sha256 <值>` 的参数。新主机须配置为 `host`，且数据目录里尚无 Recall 库。有私密笔记时，通过新主机的密钥引用提供原密钥。导入后，在各客户端更新新主机地址、证书指纹、epoch 和凭据。旧主机继续提供只读查询。

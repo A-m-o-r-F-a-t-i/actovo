@@ -20,6 +20,8 @@ Core offers 19 tools by default. Use `load_tool_bundle` for task lifecycle and R
 
 The Workbench has native Windows, macOS, and Android clients. Peer connections let a user browse task summaries and open conversations on the device where they run. The target device evaluates each operation, including supplemental instructions.
 
+A Peer credential can restrict access to named workspaces through `workspace_ids`. The scope applies to device totals, tasks, remote conversations, and supplements.
+
 Recall indexes accepted knowledge separately from tasks. A configured Recall authority can query task summaries from approved devices. Each Recall credential defines its own allowed sources. Android can connect as a Recall client.
 
 To move a Recall authority, run `actovo recall freeze` on the old host and copy the complete snapshot directory. Use its `manifest_sha256` with `actovo recall import --snapshot <directory> --manifest-sha256 <value>` on a new host with an empty Recall location. Configure the original encryption key on the new host when the store includes private notes. After import, update the endpoint, certificate fingerprint, epoch, and credentials on every client. The old host remains readable.

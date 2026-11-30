@@ -102,9 +102,10 @@ type PeerMonitorSettings struct {
 }
 
 type PeerCredential struct {
-	ID        string   `toml:"id"`
-	TokenFile string   `toml:"token_file"`
-	Scopes    []string `toml:"scopes"`
+	ID           string   `toml:"id"`
+	TokenFile    string   `toml:"token_file"`
+	Scopes       []string `toml:"scopes"`
+	WorkspaceIDs []string `toml:"workspace_ids,omitempty"`
 }
 
 type PeerEndpoint struct {

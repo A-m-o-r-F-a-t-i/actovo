@@ -32,6 +32,7 @@ type Task struct {
 	DeviceID       string    `json:"device_id"`
 	TaskID         string    `json:"task_id"`
 	ConversationID string    `json:"conversation_id,omitempty"`
+	WorkspaceID    string    `json:"workspace_id,omitempty"`
 	Title          string    `json:"title"`
 	Status         string    `json:"status"`
 	UpdatedAt      time.Time `json:"updated_at"`
@@ -65,12 +66,13 @@ type DirectoryPage struct {
 }
 
 type Conversation struct {
-	CanInsert bool      `json:"can_insert,omitempty"`
-	ID        string    `json:"conversation_id"`
-	Title     string    `json:"title"`
-	TaskID    string    `json:"task_id,omitempty"`
-	ThreadID  string    `json:"thread_id,omitempty"`
-	UpdatedAt time.Time `json:"updated_at"`
+	CanInsert   bool      `json:"can_insert,omitempty"`
+	ID          string    `json:"conversation_id"`
+	Title       string    `json:"title"`
+	TaskID      string    `json:"task_id,omitempty"`
+	ThreadID    string    `json:"thread_id,omitempty"`
+	WorkspaceID string    `json:"-"`
+	UpdatedAt   time.Time `json:"updated_at"`
 }
 
 type Call struct {

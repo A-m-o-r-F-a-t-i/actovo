@@ -11,6 +11,7 @@ import (
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/activity"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/commandcompletion"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/insertion"
+	"github.com/A-m-o-r-F-a-t-i/actovo/internal/peer"
 )
 
 const InsertionEligibility = 180 * time.Second
@@ -56,6 +57,9 @@ func (r *Runtime) enqueueConversationInsertion(ctx context.Context, conversation
 	}
 	if record.TrashedAt != nil {
 		return nil, activity.ErrConversationTrashed
+	}
+	if !peer.AllowsWorkspace(ctx, record.State.WorkspaceID) {
+		return nil, activity.ErrConversationOwner
 	}
 	if taskID != "" && (record.State.ActiveTaskID != taskID || record.State.ActiveTaskThreadID != threadID) {
 		return nil, toolError("PEER_TARGET_CHANGED", "The target task or thread is no longer active.", "conflict")
