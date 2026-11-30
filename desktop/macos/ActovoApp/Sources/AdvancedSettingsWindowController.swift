@@ -1,31 +1,6 @@
 import AppKit
 import Foundation
 
-private enum BrowserConnectionMode: CaseIterable {
-    case managed
-    case reuseExisting
-    case specifiedCDP
-
-    var title: String {
-        switch self {
-        case .managed:
-            return L10n.text("Isolated browser")
-        case .reuseExisting:
-            return L10n.text("Prefer an existing local CDP browser")
-        case .specifiedCDP:
-            return L10n.text("Connect to a specified CDP browser")
-        }
-    }
-
-    static func resolve(cdpURL: String, reuseExisting: Bool) -> BrowserConnectionMode {
-        // 兼容旧配置和运行时优先级：显式 CDP URL 始终优先于复用开关。
-        if !cdpURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            return .specifiedCDP
-        }
-        return reuseExisting ? .reuseExisting : .managed
-    }
-}
-
 @MainActor
 final class AdvancedSettingsWindowController: NSWindowController, NSTextFieldDelegate, NSWindowDelegate {
     private let service: ServiceController
@@ -39,19 +14,11 @@ final class AdvancedSettingsWindowController: NSWindowController, NSTextFieldDel
     private let portField = NSTextField(string: "8765")
     private let logLevel = NSPopUpButton(frame: .zero, pullsDown: false)
     private let mcpAppsEnabled = NSButton(checkboxWithTitle: L10n.text("Enable MCP Apps UI"), target: nil, action: nil)
-    private let browserEnabled = NSButton(checkboxWithTitle: L10n.text("Enable browser CDP control"), target: nil, action: nil)
-    private let browserConnectionMode = NSPopUpButton(frame: .zero, pullsDown: false)
-    private let browserCDPURL = NSTextField(string: "")
-    private let browserStatus = NSTextField(wrappingLabelWithString: "")
     private let acpEnabled = NSButton(checkboxWithTitle: L10n.text("Enable Coding Agent"), target: nil, action: nil)
     private let acpProfileList = NSStackView()
     private let acpOverviewContainer = NSStackView()
     private let acpDefaultProfileMenu = NSPopUpButton(frame: .zero, pullsDown: false)
     private let acpAddCustomProfile = NSButton(title: "+ " + L10n.text("Add custom ACP"), target: nil, action: nil)
-    private let nexusEndpoint = NSTextField(string: "")
-    private let nexusPairingCode = NSSecureTextField(string: "")
-    private let nexusPairButton = NSButton(title: L10n.text("Pair and restart"), target: nil, action: nil)
-    private let nexusDeviceTokenStatus = NSTextField(labelWithString: "")
     private let progress = NSProgressIndicator()
     private let statusLabel = NSTextField(wrappingLabelWithString: "")
     private let applyButton = NSButton(title: L10n.text("Apply and restart"), target: nil, action: nil)
@@ -64,9 +31,6 @@ final class AdvancedSettingsWindowController: NSWindowController, NSTextFieldDel
     private var initialPort = 8765
     private var initialLogLevel = "info"
     private var initialMCPAppsEnabled = true
-    private var initialBrowserEnabled = false
-    private var initialBrowserCDPURL = ""
-    private var initialBrowserConnectionMode = BrowserConnectionMode.managed
     private var initialACPEnabled = false
     private var initialACPProfiles: [ACPProfileConfiguration] = []
     private var initialACPDefaultProfile = ""
@@ -74,7 +38,6 @@ final class AdvancedSettingsWindowController: NSWindowController, NSTextFieldDel
     private var acpDefaultProfile = ""
     private var isBusy = false
     private var isUpdateInProgress = false
-    private var browserCDPRow: NSView?
 
     private struct CustomACPProfileDialogResult {
         let name: String
@@ -126,12 +89,6 @@ final class AdvancedSettingsWindowController: NSWindowController, NSTextFieldDel
         initialPort = configuration.port
         initialLogLevel = configuration.logLevel
         initialMCPAppsEnabled = configuration.mcpAppsEnabled
-        initialBrowserEnabled = configuration.browserEnabled
-        initialBrowserCDPURL = configuration.browserCDPURL
-        initialBrowserConnectionMode = BrowserConnectionMode.resolve(
-            cdpURL: configuration.browserCDPURL,
-            reuseExisting: configuration.browserReuseExistingCDP
-        )
         initialACPEnabled = configuration.acpEnabled
         initialACPProfiles = configuration.acpProfiles
         initialACPDefaultProfile = configuration.acpDefaultProfile
@@ -143,14 +100,8 @@ final class AdvancedSettingsWindowController: NSWindowController, NSTextFieldDel
         portField.integerValue = initialPort
         logLevel.selectItem(withTitle: initialLogLevel)
         mcpAppsEnabled.state = initialMCPAppsEnabled ? .on : .off
-        browserEnabled.state = initialBrowserEnabled ? .on : .off
-        browserCDPURL.stringValue = initialBrowserCDPURL
-        selectBrowserConnectionMode(initialBrowserConnectionMode)
         acpEnabled.state = initialACPEnabled ? .on : .off
         refreshACPProfileOverview()
-        nexusPairingCode.stringValue = ""
-        refreshNexusStatus()
-        refreshBrowserStatus()
         showStatus("", isError: false)
         setBusy(false)
         refreshApplyState()
@@ -173,9 +124,7 @@ final class AdvancedSettingsWindowController: NSWindowController, NSTextFieldDel
     private func configureUI() {
         guard let contentView = window?.contentView else { return }
 
-        // 同类下拉框使用统一宽度；连接方式文案更长，单独保留一档较宽尺寸。
         let compactPopUpWidth: CGFloat = 110
-        let widePopUpWidth: CGFloat = 220
         let acpChildIndent: CGFloat = 18
         let acpListWidth: CGFloat = 250
 
@@ -226,19 +175,6 @@ final class AdvancedSettingsWindowController: NSWindowController, NSTextFieldDel
         mcpAppsEnabled.target = self
         mcpAppsEnabled.action = #selector(markChanged)
 
-        browserEnabled.target = self
-        browserEnabled.action = #selector(browserToggled)
-        browserConnectionMode.addItems(withTitles: BrowserConnectionMode.allCases.map(\.title))
-        browserConnectionMode.widthAnchor.constraint(equalToConstant: widePopUpWidth).isActive = true
-        browserConnectionMode.target = self
-        browserConnectionMode.action = #selector(browserConnectionChanged)
-        browserCDPURL.placeholderString = L10n.text("For example: http://127.0.0.1:9222")
-        browserCDPURL.target = self
-        browserCDPURL.action = #selector(markChanged)
-        browserCDPURL.delegate = self
-        browserStatus.textColor = .secondaryLabelColor
-        browserStatus.font = .systemFont(ofSize: 12)
-
         acpEnabled.target = self
         acpEnabled.action = #selector(acpChanged)
 
@@ -251,41 +187,6 @@ final class AdvancedSettingsWindowController: NSWindowController, NSTextFieldDel
         acpDefaultProfileMenu.target = self
         acpDefaultProfileMenu.action = #selector(defaultACPProfileChanged)
         acpDefaultProfileMenu.widthAnchor.constraint(equalToConstant: compactPopUpWidth).isActive = true
-
-        nexusEndpoint.placeholderString = "https://nexus.example.com"
-        nexusEndpoint.target = self
-        nexusEndpoint.action = #selector(markChanged)
-        nexusEndpoint.delegate = self
-        nexusPairingCode.placeholderString = L10n.text("One-time pairing code generated by NexusDock")
-        nexusPairingCode.target = self
-        nexusPairingCode.action = #selector(markChanged)
-        nexusPairingCode.delegate = self
-        nexusPairButton.target = self
-        nexusPairButton.action = #selector(pairNexusPressed)
-        nexusDeviceTokenStatus.textColor = .secondaryLabelColor
-        nexusDeviceTokenStatus.font = .systemFont(ofSize: 12)
-        nexusDeviceTokenStatus.lineBreakMode = .byCharWrapping
-        nexusDeviceTokenStatus.maximumNumberOfLines = 2
-        nexusDeviceTokenStatus.heightAnchor.constraint(equalToConstant: 34).isActive = true
-
-        for flexibleView in [browserCDPURL, browserStatus, nexusEndpoint, nexusPairingCode, nexusDeviceTokenStatus] {
-            flexibleView.setContentHuggingPriority(.defaultLow, for: .horizontal)
-            flexibleView.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        }
-
-        progress.style = .spinning
-        progress.controlSize = .small
-        progress.isDisplayedWhenStopped = false
-
-        statusLabel.textColor = .secondaryLabelColor
-        statusLabel.isHidden = true
-
-        applyButton.bezelStyle = .rounded
-        applyButton.keyEquivalent = "\r"
-        applyButton.target = self
-        applyButton.action = #selector(applyPressed)
-        cancelButton.target = self
-        cancelButton.action = #selector(cancelPressed)
 
         let openLogs = NSButton(title: L10n.text("Open logs"), target: self, action: #selector(openLogsPressed))
         openLogs.bezelStyle = .inline
@@ -310,20 +211,6 @@ final class AdvancedSettingsWindowController: NSWindowController, NSTextFieldDel
         serviceForm.alignment = .leading
         serviceForm.spacing = 10
 
-        let cdpRow = formRow(title: L10n.text("CDP address"), control: browserCDPURL, fillsAvailableWidth: true)
-        browserCDPRow = cdpRow
-        let browserStack = NSStackView(views: [
-            browserEnabled,
-            formRow(title: L10n.text("Connection mode"), control: browserConnectionMode),
-            cdpRow,
-            browserStatus,
-        ])
-        browserStack.orientation = .vertical
-        browserStack.alignment = .leading
-        browserStack.spacing = 5
-        cdpRow.widthAnchor.constraint(equalTo: browserStack.widthAnchor).isActive = true
-        browserStatus.widthAnchor.constraint(equalTo: browserStack.widthAnchor).isActive = true
-
         let defaultProfileRow = formRow(title: L10n.text("Default ACP"), control: acpDefaultProfileMenu)
         acpOverviewContainer.setViews([defaultProfileRow, acpProfileList, acpAddCustomProfile], in: .top)
         acpOverviewContainer.orientation = .vertical
@@ -339,33 +226,6 @@ final class AdvancedSettingsWindowController: NSWindowController, NSTextFieldDel
         acpStack.alignment = .leading
         acpStack.spacing = 10
         acpOverviewContainer.widthAnchor.constraint(equalTo: acpStack.widthAnchor).isActive = true
-
-        let nexusEndpointRow = formRow(title: "Endpoint", control: nexusEndpoint, fillsAvailableWidth: true)
-        let nexusPairingCodeRow = formRow(title: L10n.text("Pairing code"), control: nexusPairingCode, fillsAvailableWidth: true)
-        let nexusPairRow = NSView()
-        nexusPairButton.translatesAutoresizingMaskIntoConstraints = false
-        nexusDeviceTokenStatus.translatesAutoresizingMaskIntoConstraints = false
-        nexusPairRow.addSubview(nexusPairButton)
-        nexusPairRow.addSubview(nexusDeviceTokenStatus)
-        NSLayoutConstraint.activate([
-            nexusPairButton.leadingAnchor.constraint(equalTo: nexusPairRow.leadingAnchor),
-            nexusPairButton.centerYAnchor.constraint(equalTo: nexusPairRow.centerYAnchor),
-            nexusDeviceTokenStatus.leadingAnchor.constraint(equalTo: nexusPairRow.leadingAnchor, constant: 140),
-            nexusDeviceTokenStatus.trailingAnchor.constraint(equalTo: nexusPairRow.trailingAnchor),
-            nexusDeviceTokenStatus.topAnchor.constraint(equalTo: nexusPairRow.topAnchor),
-            nexusDeviceTokenStatus.bottomAnchor.constraint(equalTo: nexusPairRow.bottomAnchor),
-        ])
-        let nexusStack = NSStackView(views: [
-            nexusEndpointRow,
-            nexusPairingCodeRow,
-            nexusPairRow,
-        ])
-        nexusStack.orientation = .vertical
-        nexusStack.alignment = .leading
-        nexusStack.spacing = 8
-        for row in [nexusEndpointRow, nexusPairingCodeRow, nexusPairRow] {
-            row.widthAnchor.constraint(equalTo: nexusStack.widthAnchor).isActive = true
-        }
 
         let utilityRow = NSStackView(views: [openLogs, openConfig, NSView()])
         utilityRow.orientation = .horizontal
@@ -388,12 +248,6 @@ final class AdvancedSettingsWindowController: NSWindowController, NSTextFieldDel
             sectionTitle("Coding Agent（ACP）"),
             acpStack,
             separator(),
-            sectionTitle(L10n.text("Browser")),
-            browserStack,
-            separator(),
-            sectionTitle("Nexus"),
-            nexusStack,
-            separator(),
             utilityRow,
             actionRow,
         ])
@@ -406,7 +260,7 @@ final class AdvancedSettingsWindowController: NSWindowController, NSTextFieldDel
         for separator in root.arrangedSubviews.compactMap({ $0 as? NSBox }) {
             separator.widthAnchor.constraint(equalTo: root.widthAnchor).isActive = true
         }
-        for section in [startupStack, serviceForm, browserStack, acpStack, nexusStack, utilityRow, actionRow] {
+        for section in [startupStack, serviceForm, acpStack, utilityRow, actionRow] {
             section.widthAnchor.constraint(equalTo: root.widthAnchor).isActive = true
         }
 
@@ -515,8 +369,6 @@ final class AdvancedSettingsWindowController: NSWindowController, NSTextFieldDel
     }
 
     func controlTextDidChange(_ obj: Notification) {
-        if obj.object as? NSTextField === browserCDPURL {
-            refreshBrowserStatus()
         }
         refreshApplyState()
     }
@@ -755,22 +607,6 @@ final class AdvancedSettingsWindowController: NSWindowController, NSTextFieldDel
         return false
     }
 
-    @objc private func browserConnectionChanged() {
-        refreshBrowserStatus()
-        refreshApplyState()
-    }
-
-    @objc private func browserToggled() {
-        if browserEnabled.state == .on,
-           selectedBrowserConnectionMode() == .managed,
-           BrowserSupportController.detectExecutable() == nil {
-            browserEnabled.state = .off
-            showStatus(L10n.text("No supported Chromium-based browser was detected and no external CDP is configured."), isError: true)
-        }
-        refreshBrowserStatus()
-        refreshApplyState()
-    }
-
     @objc private func applyPressed() {
         guard !isUpdateInProgress else { return }
         guard currentConfiguration != nil else { return }
@@ -778,19 +614,10 @@ final class AdvancedSettingsWindowController: NSWindowController, NSTextFieldDel
             showStatus(L10n.text("Choose a default Coding Agent profile."), isError: true)
             return
         }
-        let browserMode = selectedBrowserConnectionMode()
-        let configuredCDP = browserCDPURL.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
-        if browserMode == .specifiedCDP, configuredCDP.isEmpty {
-            showStatus(L10n.text("A CDP address is required when “Connect to a specified CDP browser” is selected."), isError: true)
-            return
-        }
         let settings = EditableServiceSettings(
             port: portField.integerValue,
             logLevel: logLevel.titleOfSelectedItem ?? "info",
             mcpAppsEnabled: mcpAppsEnabled.state == .on,
-            browserEnabled: browserEnabled.state == .on,
-            browserCDPURL: browserMode == .specifiedCDP ? configuredCDP : "",
-            browserReuseExistingCDP: browserMode == .reuseExisting,
             acpEnabled: acpEnabled.state == .on,
             acpProfiles: acpProfiles,
             acpDefaultProfile: acpDefaultProfile
@@ -814,12 +641,6 @@ final class AdvancedSettingsWindowController: NSWindowController, NSTextFieldDel
                 initialPort = validatedSettings.port
                 initialLogLevel = validatedSettings.logLevel
                 initialMCPAppsEnabled = validatedSettings.mcpAppsEnabled
-                initialBrowserEnabled = validatedSettings.browserEnabled
-                initialBrowserCDPURL = validatedSettings.browserCDPURL
-                initialBrowserConnectionMode = BrowserConnectionMode.resolve(
-                    cdpURL: validatedSettings.browserCDPURL,
-                    reuseExisting: validatedSettings.browserReuseExistingCDP
-                )
                 initialACPEnabled = validatedSettings.acpEnabled
                 initialACPProfiles = validatedSettings.acpProfiles
                 initialACPDefaultProfile = validatedSettings.acpDefaultProfile
@@ -829,12 +650,9 @@ final class AdvancedSettingsWindowController: NSWindowController, NSTextFieldDel
                 portField.integerValue = initialPort
                 logLevel.selectItem(withTitle: initialLogLevel)
                 mcpAppsEnabled.state = initialMCPAppsEnabled ? .on : .off
-                browserCDPURL.stringValue = initialBrowserCDPURL
-                selectBrowserConnectionMode(initialBrowserConnectionMode)
                 if let updatedConfiguration = ServiceConfiguration.load(from: service.paths.environment) {
                     currentConfiguration = updatedConfiguration
                 }
-                refreshBrowserStatus()
                 showStatus(L10n.text("Settings saved."), isError: false)
                 setBusy(false)
                 refreshApplyState()
@@ -847,31 +665,6 @@ final class AdvancedSettingsWindowController: NSWindowController, NSTextFieldDel
     }
 
     @objc private func cancelPressed() { close() }
-
-    @objc private func pairNexusPressed() {
-        guard !isUpdateInProgress else { return }
-        let endpoint = nexusEndpoint.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
-        let pairingCode = nexusPairingCode.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !endpoint.isEmpty, !pairingCode.isEmpty else {
-            showStatus(L10n.text("Enter the NexusDock address and one-time pairing code."), isError: true)
-            return
-        }
-        setBusy(true)
-        showStatus(L10n.text("Pairing and restarting AgentDock…"), isError: false)
-        Task {
-            do {
-                try await service.pairNexus(endpoint: endpoint, pairingCode: pairingCode)
-                nexusPairingCode.stringValue = ""
-                refreshNexusStatus()
-                showStatus(L10n.text("NexusDock pairing completed and the Device Token was saved securely."), isError: false)
-                setBusy(false)
-                onChanged()
-            } catch {
-                setBusy(false)
-                showStatus(error.localizedDescription, isError: true)
-            }
-        }
-    }
 
     @objc private func openLogsPressed() { service.openLogs() }
     @objc private func openConfigurationPressed() { service.openConfiguration() }
@@ -992,58 +785,6 @@ final class AdvancedSettingsWindowController: NSWindowController, NSTextFieldDel
         return "\(base)-\(suffix)"
     }
 
-    private func selectedBrowserConnectionMode() -> BrowserConnectionMode {
-        let title = browserConnectionMode.titleOfSelectedItem ?? ""
-        return BrowserConnectionMode.allCases.first { $0.title == title } ?? .managed
-    }
-
-    private func selectBrowserConnectionMode(_ mode: BrowserConnectionMode) {
-        browserConnectionMode.selectItem(withTitle: mode.title)
-    }
-
-    private func refreshBrowserStatus() {
-        let enabled = browserEnabled.state == .on
-        let mode = selectedBrowserConnectionMode()
-        let configuredCDP = browserCDPURL.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
-        browserCDPRow?.isHidden = mode != .specifiedCDP
-        browserCDPURL.isEnabled = !controlsLocked && mode == .specifiedCDP
-
-        switch mode {
-        case .specifiedCDP:
-            if configuredCDP.isEmpty {
-                browserStatus.stringValue = L10n.text("Enter the CDP address to connect to.")
-                browserStatus.textColor = .systemRed
-                return
-            }
-            browserStatus.stringValue = L10n.text("Use the specified CDP browser. Existing login state in that browser may be reused.")
-            browserStatus.textColor = .secondaryLabelColor
-        case .reuseExisting:
-            browserStatus.stringValue = L10n.text("Prefer an existing local CDP browser; fall back to an isolated browser when none is found. Existing login state may be reused.")
-            browserStatus.textColor = .secondaryLabelColor
-        case .managed:
-            if BrowserSupportController.detectExecutable() != nil {
-                browserStatus.stringValue = L10n.text("Use an isolated browser without reusing the login state from your everyday browser.")
-                browserStatus.textColor = .secondaryLabelColor
-            } else {
-                browserStatus.stringValue = L10n.text("No supported Chromium-based browser was detected.")
-                browserStatus.textColor = enabled ? .systemRed : .secondaryLabelColor
-            }
-        }
-    }
-
-    private func refreshNexusStatus() {
-        let status = service.nexusDeviceStatus()
-        if status.paired {
-            nexusEndpoint.stringValue = status.endpoint
-            nexusDeviceTokenStatus.stringValue = L10n.format("Saved securely · node_id=%@", status.nodeID)
-            nexusDeviceTokenStatus.textColor = .secondaryLabelColor
-            return
-        }
-        nexusDeviceTokenStatus.stringValue = status.error
-            ?? L10n.text("Not paired yet; Device Token will be generated automatically during one-time pairing.")
-        nexusDeviceTokenStatus.textColor = status.error == nil ? .secondaryLabelColor : .systemRed
-    }
-
     private func refreshApplyState() {
         guard !controlsLocked, currentConfiguration != nil else {
             applyButton.isEnabled = false
@@ -1053,33 +794,22 @@ final class AdvancedSettingsWindowController: NSWindowController, NSTextFieldDel
         let acpSettingsChanged = acpIsEnabled != initialACPEnabled
             || acpProfiles != initialACPProfiles
             || acpDefaultProfile != initialACPDefaultProfile
-        let browserMode = selectedBrowserConnectionMode()
-        let browserCDP = browserMode == .specifiedCDP
-            ? browserCDPURL.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
-            : ""
         let changed = (serviceAutostart.state == .on) != initialServiceAutostart
             || (menuAutostart.state == .on) != initialMenuAutostart
             || portField.integerValue != initialPort
             || (logLevel.titleOfSelectedItem ?? "info") != initialLogLevel
             || (mcpAppsEnabled.state == .on) != initialMCPAppsEnabled
-            || (browserEnabled.state == .on) != initialBrowserEnabled
-            || browserMode != initialBrowserConnectionMode
-            || browserCDP != initialBrowserCDPURL
             || acpSettingsChanged
         applyButton.isEnabled = changed
-        nexusPairButton.isEnabled = !controlsLocked
-            && !nexusEndpoint.stringValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            && !nexusPairingCode.stringValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     private func setBusy(_ busy: Bool) {
         isBusy = busy
         let locked = controlsLocked
-        for control in [languagePreference, serviceAutostart, menuAutostart, portField, logLevel, mcpAppsEnabled, browserEnabled, browserConnectionMode, browserCDPURL, acpEnabled, acpDefaultProfileMenu, acpAddCustomProfile, nexusEndpoint, nexusPairingCode, nexusPairButton] {
+        for control in [languagePreference, serviceAutostart, menuAutostart, portField, logLevel, mcpAppsEnabled, acpEnabled, acpDefaultProfileMenu, acpAddCustomProfile] {
             control.isEnabled = !locked
         }
         refreshACPProfileOverview()
-        refreshBrowserStatus()
         cancelButton.isEnabled = !busy
         if busy {
             applyButton.isEnabled = false

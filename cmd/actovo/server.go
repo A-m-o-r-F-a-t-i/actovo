@@ -21,13 +21,14 @@ import (
 )
 
 func runServer(ctx context.Context, args []string, stderr io.Writer) error {
+	managed := strings.TrimSpace(os.Getenv("ACTOVO_RUNTIME_ROOT")) != ""
 	if len(args) == 0 {
 		path, err := config.ResolveSettingsFile("")
 		if err != nil {
 			return err
 		}
 		if _, err := os.Stat(path); err == nil || !errors.Is(err, os.ErrNotExist) || strings.TrimSpace(os.Getenv("ACTOVO_CONFIG")) != "" {
-			return runConfiguredServe(ctx, []string{"--config", path}, stderr)
+			return serveSettings(ctx, config.FileService{Path: path}, stderr, managed)
 		}
 	}
 	cfg, err := config.FromEnv()
@@ -64,7 +65,7 @@ func runServer(ctx context.Context, args []string, stderr io.Writer) error {
 	if flags.NArg() != 0 {
 		return fmt.Errorf("未知命令或参数：%s", flags.Arg(0))
 	}
-	if len(args) == 0 && strings.TrimSpace(os.Getenv("ACTOVO_RUNTIME_ROOT")) != "" {
+	if len(args) == 0 && managed {
 		path, err := config.ResolveSettingsFile("")
 		if err != nil {
 			return err
@@ -76,7 +77,7 @@ func runServer(ctx context.Context, args []string, stderr io.Writer) error {
 		if err := service.InitializeManaged(ctx, cfg); err != nil {
 			return err
 		}
-		return runConfiguredServe(ctx, []string{"--config", path}, stderr)
+		return serveSettings(ctx, service, stderr, true)
 	}
 	return serveConfigured(ctx, cfg, stderr)
 }
@@ -97,7 +98,7 @@ func serveConfigured(ctx context.Context, cfg config.Config, stderr io.Writer) e
 		// 失败不应阻断 MCP 服务启动；保留明确日志并在下次启动继续重试。
 		slog.Warn("desktop runtime repair skipped", "error", err)
 	}
-	slog.Info("server starting", "agentdock_home", cfg.AgentDockHome, "agentdock_default_dir", cfg.AgentDockDefaultDir, "path_model", config.PathModel, "host", cfg.Host, "port", cfg.Port, "stdio", cfg.Stdio, "log_level", cfg.LogLevel, "mcp_apps_enabled", cfg.MCPAppsEnabled, "browser_enabled", cfg.BrowserEnabled)
+	slog.Info("server starting", "state_root", cfg.AgentDockHome, "workspace_root", cfg.AgentDockDefaultDir, "path_model", config.PathModel, "host", cfg.Host, "port", cfg.Port, "stdio", cfg.Stdio, "log_level", cfg.LogLevel, "mcp_apps_enabled", cfg.MCPAppsEnabled)
 	completeRuntime := traceStartupPhase(stderr, "runtime")
 	runtime, err := app.NewRuntime(cfg)
 	completeRuntime(err)
@@ -126,11 +127,7 @@ func serveConfigured(ctx context.Context, cfg config.Config, stderr io.Writer) e
 	go func() { done <- httpx.Serve(serviceCtx, server, runtime, cfg) }()
 	go func() {
 		done <- desktopcontrol.Serve(serviceCtx, runtimeRoot, func(controlCtx context.Context, request desktopcontrol.Request) (any, error) {
-			return desktopruntime.DispatchControlRequest(
-				controlCtx,
-				request,
-				desktopruntime.ControlRuntimeStatus{},
-			)
+			return desktopruntime.DispatchControlRequest(controlCtx, request)
 		})
 	}()
 	err = <-done

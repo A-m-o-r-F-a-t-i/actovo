@@ -29,9 +29,6 @@ struct AppPaths {
     var logs: URL { home.appendingPathComponent("Library/Logs/AgentDock") }
     var workDirectory: URL { home.appendingPathComponent("ACTOVO") }
     var stateDirectory: URL { home.appendingPathComponent(".actovo") }
-    var nexusDeviceIdentity: URL {
-        stateDirectory.appendingPathComponent("nexus").appendingPathComponent("device.json")
-    }
 }
 
 struct ServiceConfiguration: Equatable {
@@ -65,9 +62,6 @@ struct ServiceConfiguration: Equatable {
     let oauthPassword: String
     let logLevel: String
     let mcpAppsEnabled: Bool
-    let browserEnabled: Bool
-    let browserCDPURL: String
-    let browserReuseExistingCDP: Bool
     let acpEnabled: Bool
     let acpProfiles: [ACPProfileConfiguration]
     let acpDefaultProfile: String
@@ -159,9 +153,6 @@ struct ServiceConfiguration: Equatable {
             oauthPassword: values["ACTOVO_OAUTH_PASSWORD"] ?? "",
             logLevel: normalizedLogLevel(values["ACTOVO_LOG_LEVEL"] ?? "info"),
             mcpAppsEnabled: parseBool(values["ACTOVO_MCP_APPS_ENABLED"], defaultValue: true),
-            browserEnabled: parseBool(values["ACTOVO_BROWSER_ENABLED"]),
-            browserCDPURL: values["ACTOVO_BROWSER_CDP_URL"] ?? "",
-            browserReuseExistingCDP: parseBool(values["ACTOVO_BROWSER_REUSE_EXISTING_CDP"]),
             acpEnabled: acpEnabled,
             acpProfiles: acpProfiles,
             acpDefaultProfile: acpDefaultProfile
@@ -200,53 +191,3 @@ struct ServiceConfiguration: Equatable {
 }
 
 typealias RuntimeConfiguration = ServiceConfiguration
-
-struct NexusDeviceStatus {
-    let paired: Bool
-    let endpoint: String
-    let nodeID: String
-    let deviceTokenStored: Bool
-    let error: String?
-
-    static func load(from path: URL) -> NexusDeviceStatus {
-        guard FileManager.default.fileExists(atPath: path.path) else {
-            return NexusDeviceStatus(paired: false, endpoint: "", nodeID: "", deviceTokenStored: false, error: nil)
-        }
-        do {
-            let identity = try JSONDecoder().decode(NexusDeviceIdentity.self, from: Data(contentsOf: path))
-            guard !identity.endpoint.isEmpty, !identity.nodeID.isEmpty,
-                  !identity.deviceID.isEmpty, !identity.deviceToken.isEmpty else {
-                throw ValidationError(L10n.text("Device identity file is invalid. Pair again."))
-            }
-            return NexusDeviceStatus(
-                paired: true,
-                endpoint: identity.endpoint,
-                nodeID: identity.nodeID,
-                deviceTokenStored: true,
-                error: nil
-            )
-        } catch {
-            return NexusDeviceStatus(
-                paired: false,
-                endpoint: "",
-                nodeID: "",
-                deviceTokenStored: false,
-                error: L10n.format("Unable to read device identity: %@", error.localizedDescription)
-            )
-        }
-    }
-}
-
-private struct NexusDeviceIdentity: Decodable {
-    let endpoint: String
-    let nodeID: String
-    let deviceID: String
-    let deviceToken: String
-
-    private enum CodingKeys: String, CodingKey {
-        case endpoint
-        case nodeID = "node_id"
-        case deviceID = "device_id"
-        case deviceToken = "device_token"
-    }
-}

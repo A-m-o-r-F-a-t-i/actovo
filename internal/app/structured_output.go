@@ -43,6 +43,15 @@ func (r *Runtime) applyStructuredOutputPolicy(p *preparedExecution, result Resul
 	if p.structuredResume != nil && p.structuredResume.Reference {
 		return result
 	}
+	if p.spec.Name == "workspace_context" && contextReferenceRequested(p.args) {
+		reference := contextguide.ProjectReference(p.spec.Name, stringArg(p.args, "known_context_revision"), result)
+		if reference["delivery"] == "reference" {
+			reference["context_delivery"] = "reference"
+			ctx := activity.WithSource(activity.WithBinding(context.Background(), p.state.binding), p.source)
+			r.refreshContextBootstrapReference(ctx, reference, result)
+			return reference
+		}
+	}
 	if result != nil && p.state.binding.ParentCallID == "" && p.spec.Name != "read_file" && toolcontract.ResolveOutputClass(p.spec.Name, p.args, result) == toolcontract.OutputRequiredFull {
 		return r.applyRequiredOutputPolicy(p, result)
 	}

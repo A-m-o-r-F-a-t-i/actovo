@@ -103,15 +103,6 @@ public sealed class ControlPanelSettings
     [JsonPropertyName("mcp_apps_enabled")]
     public bool McpAppsEnabled { get; set; } = true;
 
-    [JsonPropertyName("browser_enabled")]
-    public bool BrowserEnabled { get; set; }
-
-    [JsonPropertyName("browser_cdp_url")]
-    public string BrowserCdpUrl { get; set; } = "";
-
-    [JsonPropertyName("browser_reuse_existing_cdp")]
-    public bool BrowserReuseExistingCdp { get; set; }
-
     [JsonPropertyName("acp_enabled")]
     public bool AcpEnabled { get; set; }
 
@@ -146,8 +137,6 @@ internal sealed class NativeServiceStatus
     [JsonPropertyName("running")]
     public bool Running { get; set; }
 
-    [JsonPropertyName("nexus_connected")]
-    public bool NexusConnected { get; set; }
 }
 
 public sealed record RuntimeSnapshot(
@@ -165,8 +154,6 @@ public sealed record RuntimeSnapshot(
     bool CoreStartupEnabled,
     bool TrayStartupEnabled,
     bool TunnelTokenStored,
-    NexusDeviceStatus Nexus,
-    bool NexusConnected,
     DateTimeOffset CheckedAt,
     NativeTunnelStatus? Tailscale = null,
     string ExternalAgentAuthMode = "bearer");
@@ -290,29 +277,6 @@ internal sealed class RuntimeMcpResponse
 {
     [JsonPropertyName("servers")]
     public List<McpCapabilityInfo> Servers { get; set; } = [];
-}
-
-public sealed record NexusDeviceStatus(
-    bool Paired,
-    string Endpoint,
-    string NodeId,
-    string DeviceId,
-    bool DeviceTokenStored,
-    string Error = "");
-
-internal sealed class NexusDeviceIdentity
-{
-    [JsonPropertyName("endpoint")]
-    public string Endpoint { get; set; } = "";
-
-    [JsonPropertyName("node_id")]
-    public string NodeId { get; set; } = "";
-
-    [JsonPropertyName("device_id")]
-    public string DeviceId { get; set; } = "";
-
-    [JsonPropertyName("device_token")]
-    public string DeviceToken { get; set; } = "";
 }
 
 public sealed record UrlTestResult(bool Success, int? StatusCode, TimeSpan Elapsed, string Message, bool RetryableTransport = false);

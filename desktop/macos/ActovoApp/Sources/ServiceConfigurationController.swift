@@ -5,9 +5,6 @@ struct EditableServiceSettings {
     let port: Int
     let logLevel: String
     let mcpAppsEnabled: Bool
-    let browserEnabled: Bool
-    let browserCDPURL: String
-    let browserReuseExistingCDP: Bool
     let acpEnabled: Bool
     let acpProfiles: [ACPProfileConfiguration]
     let acpDefaultProfile: String
@@ -16,9 +13,6 @@ struct EditableServiceSettings {
         port: Int,
         logLevel: String,
         mcpAppsEnabled: Bool,
-        browserEnabled: Bool,
-        browserCDPURL: String,
-        browserReuseExistingCDP: Bool,
         acpEnabled: Bool,
         acpProfiles: [ACPProfileConfiguration] = [],
         acpDefaultProfile: String = ""
@@ -26,9 +20,6 @@ struct EditableServiceSettings {
         self.port = port
         self.logLevel = logLevel
         self.mcpAppsEnabled = mcpAppsEnabled
-        self.browserEnabled = browserEnabled
-        self.browserCDPURL = browserCDPURL
-        self.browserReuseExistingCDP = browserReuseExistingCDP
         self.acpEnabled = acpEnabled
         self.acpProfiles = acpProfiles
         self.acpDefaultProfile = acpDefaultProfile
@@ -41,15 +32,10 @@ struct EditableServiceSettings {
             throw ValidationError(L10n.text("Log level must be debug, info, warn, or error."))
         }
 
-        let browserCDPURL = try Self.normalizeBrowserCDPURL(browserCDPURL)
-        if browserEnabled, browserCDPURL.isEmpty, !browserReuseExistingCDP, BrowserSupportController.detectExecutable() == nil {
-            throw ValidationError(L10n.text("No supported Chrome, Chromium, or Microsoft Edge was detected and no external CDP is configured."))
-        }
-
-        return try validatedWithProfiles(normalizedLogLevel: normalizedLogLevel, browserCDPURL: browserCDPURL)
+        return try validatedWithProfiles(normalizedLogLevel: normalizedLogLevel)
     }
 
-    private func validatedWithProfiles(normalizedLogLevel: String, browserCDPURL: String) throws -> EditableServiceSettings {
+    private func validatedWithProfiles(normalizedLogLevel: String) throws -> EditableServiceSettings {
         var seen = Set<String>()
         var profiles: [ACPProfileConfiguration] = []
         profiles.reserveCapacity(acpProfiles.count)
@@ -110,9 +96,6 @@ struct EditableServiceSettings {
             port: port,
             logLevel: normalizedLogLevel,
             mcpAppsEnabled: mcpAppsEnabled,
-            browserEnabled: browserEnabled,
-            browserCDPURL: browserCDPURL,
-            browserReuseExistingCDP: browserReuseExistingCDP,
             acpEnabled: acpEnabled,
             acpProfiles: profiles,
             acpDefaultProfile: defaultProfileID
@@ -132,22 +115,7 @@ struct EditableServiceSettings {
         }
     }
 
-    private static func normalizeBrowserCDPURL(_ raw: String) throws -> String {
-        let candidate = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !candidate.isEmpty else { return "" }
-        guard let components = URLComponents(string: candidate),
-              let scheme = components.scheme?.lowercased(),
-              ["http", "https", "ws", "wss"].contains(scheme),
-              components.host?.isEmpty == false else {
-            throw ValidationError(L10n.text("Browser CDP address must be a valid HTTP(S) or WS(S) address."))
-        }
-        guard components.user == nil,
-              components.password == nil,
-              components.fragment == nil else {
-            throw ValidationError(L10n.text("Browser CDP address cannot contain credentials or a fragment."))
-        }
-        return candidate
-    }
+
 }
 
 final class ServiceConfigurationController {
@@ -167,9 +135,6 @@ final class ServiceConfigurationController {
             "ACTOVO_PORT": String(settings.port),
             "ACTOVO_LOG_LEVEL": settings.logLevel,
             "ACTOVO_MCP_APPS_ENABLED": settings.mcpAppsEnabled ? "true" : "false",
-            "ACTOVO_BROWSER_ENABLED": settings.browserEnabled ? "true" : "false",
-            "ACTOVO_BROWSER_CDP_URL": settings.browserCDPURL,
-            "ACTOVO_BROWSER_REUSE_EXISTING_CDP": settings.browserReuseExistingCDP ? "true" : "false",
             "ACTOVO_ACP_ENABLED": settings.acpEnabled ? "true" : "false",
             "ACTOVO_ACP_PROFILES_JSON": try ACPDesktopConfiguration.encodeProfiles(settings.acpProfiles),
             "ACTOVO_ACP_DEFAULT_PROFILE": settings.acpDefaultProfile,

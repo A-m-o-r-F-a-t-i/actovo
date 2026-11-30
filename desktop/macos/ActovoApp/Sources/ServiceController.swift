@@ -12,34 +12,9 @@ struct HealthPayload: Decodable {
     }
 }
 
-struct DesktopServiceStatusPayload: Decodable {
-    let nexusConnected: Bool
-
-    private enum CodingKeys: String, CodingKey {
-        case nexusConnected = "nexus_connected"
-    }
-}
-
 struct DesktopUpdateRegistrationState {
     let core: String
     let tunnel: String
-}
-
-enum NexusConnectionState: Equatable {
-    case unconfigured
-    case connected
-    case disconnected
-    case configurationError
-
-    static func resolve(device: NexusDeviceStatus, connected: Bool) -> NexusConnectionState {
-        if device.error != nil {
-            return .configurationError
-        }
-        guard device.paired else {
-            return .unconfigured
-        }
-        return connected ? .connected : .disconnected
-    }
 }
 
 struct DesktopUpdateCheck: Decodable {
@@ -76,7 +51,6 @@ struct ServiceStatus {
     let autostartEnabled: Bool
     let requiresApproval: Bool
     let migrationRequired: Bool
-    let nexusConnection: NexusConnectionState
 
     static let missing = ServiceStatus(
         installed: false,
@@ -86,8 +60,7 @@ struct ServiceStatus {
         configuration: nil,
         autostartEnabled: false,
         requiresApproval: false,
-        migrationRequired: false,
-        nexusConnection: .unconfigured
+        migrationRequired: false
     )
 }
 
@@ -112,14 +85,12 @@ final class ServiceController: @unchecked Sendable {
         guard installed else { return .missing }
 
         let configuration = ServiceConfiguration.load(from: paths.environment)
-        let nexusDevice = nexusDeviceStatus()
         let registration = coreService.status
         let requiresApproval = registration == .requiresApproval
         let enabled = registration == .enabled
         let registered = enabled || requiresApproval
         let loaded = enabled && isLoaded(label: Self.coreLabel)
         let processRunning = loaded && launchdPID(label: Self.coreLabel) != nil
-        let nexusConnected = processRunning && nexusDevice.paired ? await fetchNexusConnected() : false
 
         guard processRunning, let healthURL = configuration?.healthURL else {
             return ServiceStatus(
@@ -130,8 +101,7 @@ final class ServiceController: @unchecked Sendable {
                 configuration: configuration,
                 autostartEnabled: registered,
                 requiresApproval: requiresApproval,
-                migrationRequired: false,
-                nexusConnection: .resolve(device: nexusDevice, connected: nexusConnected)
+                migrationRequired: false
             )
         }
 
@@ -144,8 +114,7 @@ final class ServiceController: @unchecked Sendable {
             configuration: configuration,
             autostartEnabled: registered,
             requiresApproval: requiresApproval,
-            migrationRequired: false,
-            nexusConnection: .resolve(device: nexusDevice, connected: nexusConnected)
+            migrationRequired: false
         )
     }
 
@@ -225,28 +194,6 @@ final class ServiceController: @unchecked Sendable {
         guard await waitForHealth(configuration: configuration) else {
             throw ValidationError(L10n.text("AgentDock Core was re-registered, but the health check did not pass."))
         }
-    }
-
-    func nexusDeviceStatus() -> NexusDeviceStatus {
-        NexusDeviceStatus.load(from: paths.nexusDeviceIdentity)
-    }
-
-    func pairNexus(endpoint: String, pairingCode: String) async throws {
-        let endpoint = endpoint.trimmingCharacters(in: .whitespacesAndNewlines)
-        let pairingCode = pairingCode.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !endpoint.isEmpty, !pairingCode.isEmpty else {
-            throw ValidationError(L10n.text("NexusDock address and one-time pairing code cannot be empty."))
-        }
-        let result = try await runInBackground {
-            try runProcess(
-                executable: self.paths.binary.path,
-                arguments: ["nexus", "pair", "--endpoint", endpoint, "--code", pairingCode]
-            )
-        }
-        guard result.status == 0 else {
-            throw ValidationError(commandError(result.output, action: L10n.text("NexusDock pairing")))
-        }
-        try await restart()
     }
 
     func setAutostart(enabled: Bool) async throws {
@@ -737,25 +684,6 @@ final class ServiceController: @unchecked Sendable {
             Thread.sleep(forTimeInterval: 0.5)
         }
         return false
-    }
-
-    private func fetchNexusConnected() async -> Bool {
-        do {
-            let result = try await runInBackground {
-                try runProcess(
-                    executable: self.paths.binary.path,
-                    arguments: ["service", "status", "--runtime-root", self.paths.appSupport.path]
-                )
-            }
-            guard result.status == 0,
-                  let data = result.output.data(using: .utf8),
-                  let payload = try? JSONDecoder().decode(DesktopServiceStatusPayload.self, from: data) else {
-                return false
-            }
-            return payload.nexusConnected
-        } catch {
-            return false
-        }
     }
 
     private func fetchHealth(url: URL) async -> HealthPayload? {

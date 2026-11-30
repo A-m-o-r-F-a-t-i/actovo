@@ -12,7 +12,6 @@ import (
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/agentinstructions"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/contextguide"
 	toolcore "github.com/A-m-o-r-F-a-t-i/actovo/internal/tool/core"
-	toolmcp "github.com/A-m-o-r-F-a-t-i/actovo/internal/tool/mcp"
 )
 
 // ToolCatalogRevision identifies only published directory and conversation
@@ -100,8 +99,8 @@ func contextCatalogSummary(servers []any, warnings any, revision string) map[str
 	}
 	// An unscoped index never establishes a selected-server negative lookup.
 	return map[string]any{
-		"scope": toolmcp.ScopeAgentDockMCP, "origin": toolmcp.ScopeAgentDockMCP,
-		"discover_via": toolmcp.ToolList, "inspect_via": toolmcp.ToolInspect, "invoke_via": toolmcp.ToolCall,
+		"scope": "actovo_device_mcp", "origin": "actovo_device_mcp",
+		"discover_via": deviceMCPList, "inspect_via": deviceMCPDescribe, "invoke_via": deviceMCPCall,
 		"catalog_revision": revision, "state": state, "absence_authoritative": false,
 		"server_count": count, "tool_count": total, "tool_count_known": known,
 	}

@@ -21,9 +21,6 @@ namespace Actovo.Workbench;
 
 public partial class MainWindow : Window
 {
-    private const string BrowserConnectionManaged = "managed";
-    private const string BrowserConnectionReuse = "reuse";
-    private const string BrowserConnectionSpecified = "specified";
 
     private readonly RuntimeService _runtime;
     private readonly SemaphoreSlim _refreshGate = new(1, 1);
@@ -65,13 +62,13 @@ public partial class MainWindow : Window
             return;
         }
 
-        // Inventory does not depend on the slower service/Nexus status probe.
+        // Inventory does not depend on the service status probe.
         var capabilitiesTask = RefreshCapabilitiesAsync(showErrors: false);
         var revision = _accessRevision;
         try
         {
             FooterStatusText.Text = UiText.Get("Refreshing");
-            var snapshot = await Task.Run(() => _runtime.GetSnapshotAsync(includeNexusConnection: true));
+            var snapshot = await Task.Run(() => _runtime.GetSnapshotAsync());
             if (revision != _accessRevision) return;
             if (_snapshot?.PublicOrigin != snapshot.PublicOrigin || _snapshot?.TunnelMode != snapshot.TunnelMode)
             {
@@ -92,7 +89,6 @@ public partial class MainWindow : Window
             FooterStatusText.Text = ex.Message;
             HeaderStatusText.Text = UiText.Get("StatusReadFailed");
             StatusDot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, "DangerBrush");
-            NexusStatusText.Text = UiText.Get("StatusReadFailed");
         }
         finally
         {
@@ -108,12 +104,6 @@ public partial class MainWindow : Window
         {
             HeaderStatusText.Text = snapshot.Healthy ? UiText.Get("RunningNormally") : snapshot.CoreRunning ? UiText.Get("RunningHealthFailed") : UiText.Get("Stopped");
             StatusDot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, snapshot.Healthy ? "SuccessBrush" : snapshot.CoreRunning ? "WarningBrush" : "SecondaryText");
-
-            NexusStatusText.Text = !string.IsNullOrWhiteSpace(snapshot.Nexus.Error)
-                ? UiText.Get("ConfigurationError")
-                : !snapshot.Nexus.Paired
-                    ? UiText.Get("NotConfigured")
-                    : snapshot.NexusConnected ? UiText.Get("Connected") : UiText.Get("NotConnected");
 
             ServiceStatusText.Text = snapshot.CoreRunning ? UiText.Get("Running") : UiText.Get("Stopped");
             HealthStatusText.Text = snapshot.Healthy ? UiText.Get("Healthy") : UiText.Get("Unavailable");
@@ -142,25 +132,11 @@ public partial class MainWindow : Window
             CoreStartupCheckBox.IsChecked = snapshot.CoreStartupEnabled;
             TrayStartupCheckBox.IsChecked = snapshot.TrayStartupEnabled;
 
-            if (!NexusEndpointTextBox.IsKeyboardFocusWithin && snapshot.Nexus.Paired)
-            {
-                NexusEndpointTextBox.Text = snapshot.Nexus.Endpoint;
-            }
-            NexusDeviceTokenStatusText.Text = snapshot.Nexus.Error.Length > 0
-                ? snapshot.Nexus.Error
-                : snapshot.Nexus.Paired
-                    ? UiText.Format("DeviceTokenSaved", snapshot.Nexus.NodeId)
-                    : UiText.Get("DeviceNotPairedHelp");
-            NexusDeviceTokenStatusText.SetResourceReference(TextBlock.ForegroundProperty, snapshot.Nexus.Error.Length > 0 ? "DangerBrush" : "SecondaryText");
-
             if (!_settingsLoaded)
             {
                 PortTextBox.Text = snapshot.Settings.Port.ToString();
                 SelectLogLevel(snapshot.Settings.LogLevel);
                 McpAppsEnabledCheckBox.IsChecked = snapshot.Settings.McpAppsEnabled;
-                BrowserEnabledCheckBox.IsChecked = snapshot.Settings.BrowserEnabled;
-                BrowserCdpUrlTextBox.Text = snapshot.Settings.BrowserCdpUrl;
-                SelectBrowserConnectionMode(snapshot.Settings);
                 AcpEnabledCheckBox.IsChecked = snapshot.Settings.AcpEnabled;
                 _acpProfiles = snapshot.Settings.AcpProfiles.Select(CloneAcpProfile).ToList();
                 _acpDefaultProfile = snapshot.Settings.AcpDefaultProfile;
@@ -170,7 +146,6 @@ public partial class MainWindow : Window
             }
 
             UpdateTunnelModeUi();
-            RefreshBrowserConnectionUi();
         }
         finally
         {
@@ -618,53 +593,6 @@ public partial class MainWindow : Window
         return $"{baseId}-{suffix}";
     }
 
-    private void BrowserConnection_Changed(object sender, RoutedEventArgs e)
-    {
-        if (!IsInitialized || _updatingUi)
-        {
-            return;
-        }
-        RefreshBrowserConnectionUi();
-    }
-
-    private void RefreshBrowserConnectionUi()
-    {
-        var mode = SelectedBrowserConnectionMode();
-        BrowserCdpUrlTextBox.Visibility = mode == BrowserConnectionSpecified
-            ? Visibility.Visible
-            : Visibility.Collapsed;
-
-        BrowserConnectionHelpText.Text = mode switch
-        {
-            BrowserConnectionReuse => UiText.Get("BrowserReuseHelp"),
-            BrowserConnectionSpecified => UiText.Get("BrowserSpecifiedHelp"),
-            _ => UiText.Get("BrowserManagedHelp")
-        };
-    }
-
-    private string SelectedBrowserConnectionMode()
-    {
-        return (BrowserConnectionModeComboBox.SelectedItem as ComboBoxItem)?.Tag as string
-            ?? BrowserConnectionManaged;
-    }
-
-    private void SelectBrowserConnectionMode(ControlPanelSettings settings)
-    {
-        // 兼容旧配置和运行时优先级：显式 CDP URL 始终优先于复用开关。
-        var mode = !string.IsNullOrWhiteSpace(settings.BrowserCdpUrl)
-            ? BrowserConnectionSpecified
-            : settings.BrowserReuseExistingCdp ? BrowserConnectionReuse : BrowserConnectionManaged;
-        foreach (var item in BrowserConnectionModeComboBox.Items.OfType<ComboBoxItem>())
-        {
-            if (string.Equals(item.Tag as string, mode, StringComparison.Ordinal))
-            {
-                BrowserConnectionModeComboBox.SelectedItem = item;
-                return;
-            }
-        }
-        BrowserConnectionModeComboBox.SelectedIndex = 0;
-    }
-
     private static AcpProfileSettings CloneAcpProfile(AcpProfileSettings profile) => new()
     {
         Id = profile.Id,
@@ -895,13 +823,6 @@ public partial class MainWindow : Window
             return;
         }
 
-        var browserConnectionMode = SelectedBrowserConnectionMode();
-        var browserCdpUrl = BrowserCdpUrlTextBox.Text.Trim();
-        if (browserConnectionMode == BrowserConnectionSpecified && string.IsNullOrWhiteSpace(browserCdpUrl))
-        {
-            MessageBox.Show(this, UiText.Get("SpecifiedCdpRequired"), "ACTOVO Workbench", MessageBoxButton.OK, MessageBoxImage.Warning);
-            return;
-        }
 
         var settings = new ControlPanelSettings
         {
@@ -909,9 +830,6 @@ public partial class MainWindow : Window
             LogLevel = SelectedLogLevel(),
             OAuthAccessTokenTtl = _snapshot?.Settings.OAuthAccessTokenTtl ?? "",
             McpAppsEnabled = McpAppsEnabledCheckBox.IsChecked == true,
-            BrowserEnabled = BrowserEnabledCheckBox.IsChecked == true,
-            BrowserCdpUrl = browserConnectionMode == BrowserConnectionSpecified ? browserCdpUrl : "",
-            BrowserReuseExistingCdp = browserConnectionMode == BrowserConnectionReuse,
             AcpEnabled = acpEnabled,
             AcpProfiles = _acpProfiles.Select(CloneAcpProfile).ToList(),
             AcpDefaultProfile = _acpDefaultProfile
@@ -938,9 +856,6 @@ public partial class MainWindow : Window
                 _acpProfiles = settings.AcpProfiles.Select(CloneAcpProfile).ToList();
                 _acpDefaultProfile = settings.AcpDefaultProfile;
                 RefreshAcpProfileOverview();
-                BrowserCdpUrlTextBox.Text = settings.BrowserCdpUrl;
-                SelectBrowserConnectionMode(settings);
-                RefreshBrowserConnectionUi();
             }
             finally { _updatingUi = updating; }
         }
@@ -949,25 +864,6 @@ public partial class MainWindow : Window
             _settingsSaving = false;
             SettingsEditorPanel.IsEnabled = true;
             SaveSettingsButton.IsEnabled = _settingsLoaded;
-        }
-    }
-
-    private async void PairNexusButton_Click(object sender, RoutedEventArgs e)
-    {
-        var endpoint = NexusEndpointTextBox.Text.Trim();
-        var pairingCode = NexusPairingCodePasswordBox.Password.Trim();
-        if (endpoint.Length == 0 || pairingCode.Length == 0)
-        {
-            MessageBox.Show(this, UiText.Get("PairingFieldsRequired"), "ACTOVO Workbench", MessageBoxButton.OK, MessageBoxImage.Warning);
-            return;
-        }
-        var paired = await ExecuteActionAsync(
-            UiText.Get("PairingAndRestarting"),
-            () => _runtime.PairNexusAsync(endpoint, pairingCode),
-            NexusDeviceTokenStatusText);
-        if (paired)
-        {
-            NexusPairingCodePasswordBox.Clear();
         }
     }
 

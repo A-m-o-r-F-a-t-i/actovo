@@ -19,7 +19,6 @@ final class SetupWindowController: NSWindowController, NSWindowDelegate {
     private let titleLabel = NSTextField(labelWithString: "ACTOVO Workbench")
     private let subtitleLabel = NSTextField(labelWithString: L10n.text("Local MCP service and public access management"))
     private let stateLabel = NSTextField(labelWithString: L10n.text("Not installed"))
-    private let nexusStateLabel = NSTextField(labelWithString: L10n.text("Not configured"))
 
     // 文档内容不足一屏时保持顶部对齐，把剩余空间自然留在底部。
     private let scrollDocumentView = TopAlignedDocumentView()
@@ -158,7 +157,6 @@ final class SetupWindowController: NSWindowController, NSWindowDelegate {
             oauthPasswordValue = ""
             select(mode: .local)
         }
-        updateNexusState(status.nexusConnection)
         externalAgentAccessWindow?.update(status: status)
         refreshCredentialFields()
         refreshChangeState()
@@ -186,7 +184,6 @@ final class SetupWindowController: NSWindowController, NSWindowDelegate {
         }
         guard status.installed else { return }
         updateServiceSection(status)
-        updateNexusState(status.nexusConnection)
         externalAgentAccessWindow?.update(status: status)
         refreshCredentialFields()
     }
@@ -226,10 +223,6 @@ final class SetupWindowController: NSWindowController, NSWindowDelegate {
         stateLabel.font = .systemFont(ofSize: 13, weight: .medium)
         stateLabel.lineBreakMode = .byTruncatingMiddle
         stateLabel.setContentCompressionResistancePriority(.fittingSizeCompression, for: .horizontal)
-        nexusStateLabel.alignment = .left
-        nexusStateLabel.font = .systemFont(ofSize: 12, weight: .regular)
-        nexusStateLabel.setContentHuggingPriority(.defaultLow, for: .horizontal)
-        nexusStateLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
 
         let headerText = NSStackView(views: [titleLabel, subtitleLabel])
         headerText.orientation = .vertical
@@ -280,7 +273,6 @@ final class SetupWindowController: NSWindowController, NSWindowDelegate {
         addFullWidth(valueRow(title: L10n.text("Local MCP"), field: localAddress, actions: [copyButton(#selector(copyLocalAddress))]), to: serviceSection)
         addFullWidth(valueRow(title: L10n.text("Public MCP"), field: publicAddress, actions: [publicTestButton, publicCopyButton]), to: serviceSection)
         addFullWidth(valueDetailRow(publicCheckStatus), to: serviceSection)
-        addFullWidth(valueRow(title: "Nexus", field: nexusStateLabel, actions: []), to: serviceSection)
         addFullWidth(valueRow(title: "Bearer Token", field: authToken, actions: [authReveal, copyButton(#selector(copyAuthToken))]), to: serviceSection)
         addFullWidth(valueRow(title: L10n.text("OAuth password"), field: oauthPassword, actions: [oauthReveal, copyButton(#selector(copyOAuthPassword))]), to: serviceSection)
 
@@ -419,19 +411,6 @@ final class SetupWindowController: NSWindowController, NSWindowDelegate {
             restartButton.isEnabled = status.installed && !status.requiresApproval && !migrationRequired
             updateButton.isEnabled = status.installed && !migrationRequired
             externalAgentsButton.isEnabled = status.installed
-        }
-    }
-
-    private func updateNexusState(_ state: NexusConnectionState) {
-        switch state {
-        case .connected:
-            nexusStateLabel.stringValue = L10n.text("Connected")
-        case .disconnected:
-            nexusStateLabel.stringValue = L10n.text("Disconnected")
-        case .unconfigured:
-            nexusStateLabel.stringValue = L10n.text("Not configured")
-        case .configurationError:
-            nexusStateLabel.stringValue = L10n.text("Configuration error")
         }
     }
 

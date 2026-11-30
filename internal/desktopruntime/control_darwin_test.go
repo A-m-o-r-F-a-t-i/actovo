@@ -12,12 +12,12 @@ import (
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/desktopcontrol"
 )
 
-func TestDispatchControlRequestIncludesNexusConnection(t *testing.T) {
+func TestDispatchControlRequestReportsStoppedCore(t *testing.T) {
 	runtimeRoot := t.TempDir()
 	if err := os.WriteFile(filepath.Join(runtimeRoot, "agentdock.env"), nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	// 隔离真实 launchd，确保测试只验证本地控制状态的注入契约。
+	// 使用已停止的服务状态测试桌面控制响应。
 	t.Setenv("ACTOVO_LAUNCHCTL_BIN", "/usr/bin/false")
 	params, err := json.Marshal(controlActionParams{RuntimeRoot: runtimeRoot})
 	if err != nil {
@@ -27,7 +27,6 @@ func TestDispatchControlRequestIncludesNexusConnection(t *testing.T) {
 	result, err := DispatchControlRequest(
 		context.Background(),
 		desktopcontrol.Request{ID: "test", Method: "service.status", Params: params},
-		ControlRuntimeStatus{NexusConnected: true},
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -36,8 +35,8 @@ func TestDispatchControlRequestIncludesNexusConnection(t *testing.T) {
 	if !ok {
 		t.Fatalf("service.status returned %T, want ServiceStatus", result)
 	}
-	if !status.NexusConnected {
-		t.Fatal("service.status did not include live Nexus connection state")
+	if status.Running || status.Healthy || status.StartupEnabled {
+		t.Fatalf("service.status returned non-stopped Core state: %+v", status)
 	}
 }
 

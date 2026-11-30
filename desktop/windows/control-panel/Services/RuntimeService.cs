@@ -43,8 +43,7 @@ public sealed partial class RuntimeService : IDisposable
     public string ConfigDirectory => RuntimeRoot;
 
     public async Task<RuntimeSnapshot> GetSnapshotAsync(
-        CancellationToken cancellationToken = default,
-        bool includeNexusConnection = false)
+        CancellationToken cancellationToken = default)
     {
         var manifest = await ReadRuntimeManifestAsync(cancellationToken) ?? new RuntimeManifest();
         var manifestPort = manifest.ListenPort is >= 1 and <= 65535 ? manifest.ListenPort : 8765;
@@ -137,9 +136,6 @@ public sealed partial class RuntimeService : IDisposable
             version = await ReadCoreVersionAsync(binaryPath, cancellationToken);
         }
         var coreRunning = health.Healthy || await ReadCoreRunningAsync(binaryPath, cancellationToken);
-        var nexus = ReadNexusDeviceStatus();
-        var nexusConnected = includeNexusConnection && coreRunning && nexus.Paired && string.IsNullOrWhiteSpace(nexus.Error)
-            && await ReadNexusConnectionAsync(binaryPath, cancellationToken);
         var cloudflaredRunning = IsProcessRunningAtPath("cloudflared", manifest.CloudflaredBinary);
         var tunnelMode = ReadText(Path.Combine(RuntimeRoot, "cloudflared-mode.txt"));
         if (string.IsNullOrWhiteSpace(tunnelMode))
@@ -169,8 +165,6 @@ public sealed partial class RuntimeService : IDisposable
             IsCoreStartupEnabled(manifest),
             IsRunValuePresent(manifest.TrayStartupValueName, "AgentDockTray"),
             File.Exists(Path.Combine(RuntimeRoot, "cloudflared-token.dpapi")),
-            nexus,
-            nexusConnected,
             DateTimeOffset.Now,
             tailscale,
             externalAgentAuthMode);
@@ -472,33 +466,11 @@ public sealed partial class RuntimeService : IDisposable
             "--log-level", settings.LogLevel,
             "--oauth-access-token-ttl", settings.OAuthAccessTokenTtl ?? "",
             $"--mcp-apps-enabled={settings.McpAppsEnabled.ToString().ToLowerInvariant()}",
-            $"--browser-enabled={settings.BrowserEnabled.ToString().ToLowerInvariant()}",
-            "--browser-cdp-url", settings.BrowserCdpUrl ?? "",
-            $"--browser-reuse-existing-cdp={settings.BrowserReuseExistingCdp.ToString().ToLowerInvariant()}",
             $"--acp-enabled={settings.AcpEnabled.ToString().ToLowerInvariant()}",
             "--acp-profiles-json", JsonSerializer.Serialize(settings.AcpProfiles ?? []),
             "--acp-default-profile", settings.AcpDefaultProfile ?? ""
         };
         await RunNativeAgentDockAsync("config", arguments, cancellationToken);
-    }
-
-    public async Task PairNexusAsync(string endpoint, string pairingCode, CancellationToken cancellationToken = default)
-    {
-        endpoint = endpoint.Trim();
-        pairingCode = pairingCode.Trim();
-        if (endpoint.Length == 0 || pairingCode.Length == 0)
-        {
-            throw new InvalidOperationException(UiText.Get("NexusPairingRequired"));
-        }
-
-        var binaryPath = await ResolveCoreBinaryAsync(cancellationToken);
-        var startInfo = CreateRedirectedProcessStartInfo(binaryPath);
-        foreach (var argument in new[] { "nexus", "pair", "--endpoint", endpoint, "--code", pairingCode })
-        {
-            startInfo.ArgumentList.Add(argument);
-        }
-        _ = await RunProcessAsync(startInfo, cancellationToken);
-        await RunCoreActionAsync("restart", cancellationToken);
     }
 
     public Task SetStartupAsync(string component, bool enabled, CancellationToken cancellationToken = default)
@@ -996,52 +968,6 @@ public sealed partial class RuntimeService : IDisposable
             StandardOutputEncoding = utf8,
             StandardErrorEncoding = utf8
         };
-    }
-
-    private async Task<bool> ReadNexusConnectionAsync(string binaryPath, CancellationToken cancellationToken)
-    {
-        var startInfo = CreateRedirectedProcessStartInfo(binaryPath);
-        foreach (var argument in new[] { "service", "status", "--runtime-root", RuntimeRoot })
-        {
-            startInfo.ArgumentList.Add(argument);
-        }
-
-        try
-        {
-            var output = await RunProcessAsync(startInfo, cancellationToken);
-            var status = JsonSerializer.Deserialize<NativeServiceStatus>(output, JsonOptions);
-            return status?.NexusConnected == true;
-        }
-        catch (Exception ex) when (ex is InvalidOperationException or JsonException)
-        {
-            // 实时状态读取失败时按未连接处理；配对身份与配置异常仍由 NexusDeviceStatus 单独表达。
-            return false;
-        }
-    }
-
-    private static NexusDeviceStatus ReadNexusDeviceStatus()
-    {
-        var userProfile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-        var path = Path.Combine(userProfile, ".actovo", "nexus", "device.json");
-        if (!File.Exists(path))
-        {
-            return new NexusDeviceStatus(false, "", "", "", false);
-        }
-        try
-        {
-            var identity = JsonSerializer.Deserialize<NexusDeviceIdentity>(File.ReadAllText(path), JsonOptions);
-            if (identity is null || string.IsNullOrWhiteSpace(identity.Endpoint) ||
-                string.IsNullOrWhiteSpace(identity.NodeId) || string.IsNullOrWhiteSpace(identity.DeviceId) ||
-                string.IsNullOrWhiteSpace(identity.DeviceToken))
-            {
-                return new NexusDeviceStatus(false, "", "", "", false, UiText.Get("DeviceIdentityInvalid"));
-            }
-            return new NexusDeviceStatus(true, identity.Endpoint, identity.NodeId, identity.DeviceId, true);
-        }
-        catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
-        {
-            return new NexusDeviceStatus(false, "", "", "", false, UiText.Format("DeviceIdentityReadFailed", ex.Message));
-        }
     }
 
     private static async Task<string> RunProcessAsync(ProcessStartInfo startInfo, CancellationToken cancellationToken)

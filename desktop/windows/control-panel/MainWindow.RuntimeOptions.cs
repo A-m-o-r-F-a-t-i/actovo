@@ -31,7 +31,6 @@ public partial class MainWindow
             DefaultWorkspaceTextBox.Text = options.DefaultDir;
             AgentsAutoLoadCheckBox.IsChecked = options.AgentsAutoLoad;
             ExtraInstructionsTextBox.Text = options.InstructionsFile;
-            BrowserExecutableTextBox.Text = options.BrowserExecutablePath;
             TrustedProxyTextBox.Text = string.Join(Environment.NewLine, options.TrustedProxyCidrs ?? []);
             CommandEnvReferencesTextBox.Text = JsonSerializer.Serialize(options.CommandEnvFromEnv ?? [],
                 new JsonSerializerOptions { WriteIndented = true });
@@ -90,7 +89,6 @@ public partial class MainWindow
                 DefaultDir = DefaultWorkspaceTextBox.Text.Trim(),
                 AgentsAutoLoad = AgentsAutoLoadCheckBox.IsChecked == true,
                 InstructionsFile = ExtraInstructionsTextBox.Text.Trim(),
-                BrowserExecutablePath = BrowserExecutableTextBox.Text.Trim(),
                 TrustedProxyCidrs = TrustedProxyTextBox.Text.Split(['\r', '\n', ','], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList(),
                 CommandEnvFromEnv = references,
                 WindowsCommandShell = windowsCommandShell,
@@ -134,17 +132,14 @@ public partial class MainWindow
 
     private void RuntimeFileBrowse_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is not Button button) { return; }
-        var instructions = string.Equals(button.Tag as string, "instructions", StringComparison.Ordinal);
         var dialog = new Microsoft.Win32.OpenFileDialog
         {
             CheckFileExists = true, Multiselect = false,
-            Filter = instructions ? "Markdown (*.md)|*.md|All files (*.*)|*.*" : "Executable (*.exe)|*.exe|All files (*.*)|*.*"
+            Filter = "Markdown (*.md)|*.md|All files (*.*)|*.*"
         };
         if (dialog.ShowDialog(this) == true)
         {
-            if (instructions) { ExtraInstructionsTextBox.Text = dialog.FileName; }
-            else { BrowserExecutableTextBox.Text = dialog.FileName; }
+            ExtraInstructionsTextBox.Text = dialog.FileName;
         }
     }
 }

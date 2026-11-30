@@ -163,10 +163,10 @@ func (r *Runtime) agentDockContext(ctx context.Context, summaryOnly bool, workdi
 		DynamicMCP:        dynamicMCP,
 		WorkflowTemplates: []capabilityTemplateItem{},
 		Rules: []string{
-			"AgentDock 设备内置工具与设备内动态 MCP 是两个独立命名空间。host_tools 中 scope=agentdock_builtin 的条目按 invoke_via=direct 直接调用，裸名称不得送入 mcp_tool_search 或 mcp_tool_inspect。dynamic_mcp 中 scope=agentdock_mcp 的服务使用 mcp_tool_list 读取已知目录、mcp_tool_search 定位能力、mcp_tool_inspect 读取所需 Schema，并以 server:tool 经 mcp_tool_call 调用。",
+			"ACTOVO 内置工具由宿主直接调用。设备 MCP 通过 device_mcp_list_servers 查看服务，使用 device_mcp_search_tools 定位工具，使用 device_mcp_describe_tools 读取当前参数 Schema，再用返回的 server_id、tool_name 和参数调用 device_mcp_call。",
 			"Skill 选择使用索引返回的 skill_ref/file；同名项是不同来源候选，保持各自作用域。common_skills.truncated=true 表示公共 Skill 索引不完整，不得把未列出的 Skill 判定为不存在。",
 			"仅应用 instruction_files 中 status=loaded 的文件，并按返回顺序叠加；not_found、skipped 和 error 项不视为已应用。",
-			"普通工具继承当前对话的 Workspace、Task 和 Thread。工作区外目标继续经过显式路径和权限检查；长任务使用 task_manage checkpoint 更新已有任务，不重复创建同一任务。",
+			"普通工具继承当前对话的 Workspace、Task 和 Thread。工作区外目标需要显式路径和相应权限。长任务通过 task__resume 恢复匹配任务，使用 task__checkpoint 记录进度。",
 		},
 	}
 	if hasExplicitLoadPlugin(directory) {
@@ -185,13 +185,13 @@ func (r *Runtime) agentDockContext(ctx context.Context, summaryOnly bool, workdi
 		contextResult.InstructionFiles = &instructions
 		contextResult.Rules = append(contextResult.Rules, InsertionInstructions)
 		if len(plugins) > 0 {
-			contextResult.Rules = append(contextResult.Rules, "plugins 中的 Heavy/显式加载插件通过 plugin_load 展开；普通插件已启用成员直接见 skills/dynamic_mcp。")
+			contextResult.Rules = append(contextResult.Rules, "需要时使用 load_plugin 展开 plugins 中标记为显式加载的插件。")
 		}
 
 	}
 	if !summaryOnly {
 		contextResult.BuiltinToolBundles = r.builtinToolBundleItems(ctx)
-		contextResult.Rules = append(contextResult.Rules, "builtin_tool_bundles 已列出可用低频工具包。仅在需要包内工具时 capability_load action=load 一次，随后刷新 Host tools/list 再调用目标工具；重复加载幂等，不改变权限或插件状态。")
+		contextResult.Rules = append(contextResult.Rules, "需要 builtin_tool_bundles 内的工具时，使用 load_tool_bundle 加载对应包，再刷新宿主 tools/list。")
 		// runtime 只保留模型操作主机所需的稳定环境事实；Nexus Bridge 已通过 Hello 持有这些节点事实，
 		// 私有 context.local 不重复传输，避免两个来源长期漂移。
 		build := buildinfo.Current()

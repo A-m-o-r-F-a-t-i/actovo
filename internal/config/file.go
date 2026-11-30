@@ -362,7 +362,6 @@ func (service FileService) InitializeManaged(ctx context.Context, runtime Config
 	}
 	settings.Server = ServerSettings{
 		Host: runtime.Host, Port: runtime.Port, Stdio: runtime.Stdio,
-		OAuthEnabled: runtime.OAuthEnabled, OAuthServerURL: runtime.OAuthServerURL,
 		OAuthAccessTokenTTLSeconds: runtime.OAuthAccessTokenTTLSeconds, OAuthAccessTokenNeverExpires: runtime.OAuthAccessTokenNeverExpires,
 		TrustedProxyCIDRs: runtime.TrustedProxyCIDRs, MCPAppsEnabled: runtime.MCPAppsEnabled,
 	}

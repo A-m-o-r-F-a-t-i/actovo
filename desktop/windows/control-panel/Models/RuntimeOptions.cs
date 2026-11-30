@@ -13,9 +13,6 @@ public sealed class RuntimeOptions
     [JsonPropertyName("instructions_file")]
     public string InstructionsFile { get; set; } = "";
 
-    [JsonPropertyName("browser_executable_path")]
-    public string BrowserExecutablePath { get; set; } = "";
-
     [JsonPropertyName("trusted_proxy_cidrs")]
     public List<string> TrustedProxyCidrs { get; set; } = [];
 

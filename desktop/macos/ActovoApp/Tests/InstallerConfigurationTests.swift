@@ -62,19 +62,8 @@ struct InstallerConfigurationTests {
         defer { try? FileManager.default.removeItem(at: serviceEnvironmentURL) }
         try Data("ACTOVO_PORT=8765\n".utf8).write(to: serviceEnvironmentURL)
         precondition(ServiceConfiguration.load(from: serviceEnvironmentURL)?.mcpAppsEnabled == true)
-        try Data("ACTOVO_PORT=8765\nAGENTDOCK_MCP_APPS_ENABLED=false\n".utf8).write(to: serviceEnvironmentURL)
+        try Data("ACTOVO_PORT=8765\nACTOVO_MCP_APPS_ENABLED=false\n".utf8).write(to: serviceEnvironmentURL)
         precondition(ServiceConfiguration.load(from: serviceEnvironmentURL)?.mcpAppsEnabled == false)
-
-        let nexusIdentityURL = FileManager.default.temporaryDirectory
-            .appendingPathComponent("agentdock-nexus-\(UUID().uuidString).json")
-        defer { try? FileManager.default.removeItem(at: nexusIdentityURL) }
-        try Data(#"{"endpoint":"https://nexus.example.com","node_id":"node_test","device_id":"device_test","device_token":"secret"}"#.utf8)
-            .write(to: nexusIdentityURL)
-        let nexusStatus = NexusDeviceStatus.load(from: nexusIdentityURL)
-        precondition(nexusStatus.paired)
-        precondition(nexusStatus.endpoint == "https://nexus.example.com")
-        precondition(nexusStatus.nodeID == "node_test")
-        precondition(nexusStatus.deviceTokenStored)
 
         let legacyACPEnvironmentURL = FileManager.default.temporaryDirectory
             .appendingPathComponent("agentdock-legacy-acp-\(UUID().uuidString).env")

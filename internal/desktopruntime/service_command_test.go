@@ -55,8 +55,8 @@ func TestRunServiceCommandTaskStartRequiresTaskName(t *testing.T) {
 	}
 }
 
-func TestServiceStatusJSONIncludesNexusConnection(t *testing.T) {
-	data, err := json.Marshal(ServiceStatus{NexusConnected: true})
+func TestServiceStatusJSONIncludesCoreState(t *testing.T) {
+	data, err := json.Marshal(ServiceStatus{Running: true, Healthy: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -64,7 +64,7 @@ func TestServiceStatusJSONIncludesNexusConnection(t *testing.T) {
 	if err := json.Unmarshal(data, &decoded); err != nil {
 		t.Fatal(err)
 	}
-	if decoded["nexus_connected"] != true {
-		t.Fatalf("nexus_connected = %#v, want true", decoded["nexus_connected"])
+	if len(decoded) != 3 || decoded["running"] != true || decoded["healthy"] != true || decoded["startup_enabled"] != false {
+		t.Fatalf("unexpected service status: %#v", decoded)
 	}
 }

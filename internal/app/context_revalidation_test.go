@@ -212,52 +212,38 @@ func TestContextRevalidationRefreshesDeliveredContext(t *testing.T) {
 					source.HostConversationID = "context-revalidation-reference"
 				}
 				ctx := WithModelProjection(activity.WithSource(t.Context(), source))
-				args := map[string]any{"workdir": cfg.AgentDockDefaultDir}
-				readComplete := func() (Result, Result) {
+				readComplete := func() (Result, string) {
 					t.Helper()
-					first, err := rt.Call(ctx, "agentdock_context", args)
+					first, err := rt.Call(ctx, "workspace_context", nil)
 					if err != nil {
 						t.Fatal(err)
 					}
-					if first["has_more"] != true {
-						return first, first
-					}
-					continuation := modelObject(modelObject(first["structured_output"])["continue_read"])
+					page := first
 					var raw strings.Builder
-					for pageIndex := 0; pageIndex < 16; pageIndex++ {
-						if continuation["tool"] != "read_file" || modelObject(continuation["arguments"]) == nil {
-							t.Fatalf("Context did not expose its exact source continuation: %#v", first)
+					for range 16 {
+						fmt.Fprintln(&raw, page["instruction_files"], page["common_skills"], page["sections"])
+						delivery := modelObject(page["delivery"])
+						if delivery["sequence_complete"] == true {
+							return first, raw.String()
 						}
-						page, err := rt.Call(ctx, "read_file", modelObject(continuation["arguments"]))
+						cursor := stringArg(modelObject(delivery["continuation"]), "cursor")
+						if cursor == "" || page["context_revision"] != first["context_revision"] {
+							t.Fatalf("Context did not preserve its revision and continuation: %#v", delivery)
+						}
+						page, err = rt.Call(ctx, continueResultTool, map[string]any{"cursor": cursor})
 						if err != nil {
 							t.Fatal(err)
 						}
-						raw.WriteString(stringArg(page, "content"))
-						if page["has_more"] == false {
-							if modelObject(page["delivery"])["sequence_complete"] != true {
-								t.Fatal("Context source was not fully delivered")
-							}
-							canonical, err := decodeStructuredResult([]byte(raw.String()))
-							if err != nil {
-								t.Fatal(err)
-							}
-							return first, canonical
-						}
-						continuation = modelObject(page["continue_read"])
 					}
 					t.Fatal("Context source did not finish within its page bound")
-					return nil, nil
+					return nil, ""
 				}
 				first, canonical := readComplete()
-				field := "instruction_files"
-				if component == "common" {
-					field = "common_skills"
-				}
-				if !strings.Contains(fmt.Sprint(canonical[field]), before) {
-					t.Fatalf("initial complete Context omitted %s: %#v", before, canonical[field])
+				if !strings.Contains(canonical, before) {
+					t.Fatalf("initial complete Context omitted %s", before)
 				}
 				if deliveredReference {
-					reference, err := rt.Call(ctx, "agentdock_context", args)
+					reference, err := rt.Call(ctx, "workspace_context", map[string]any{"known_context_revision": first["context_revision"]})
 					if err != nil || modelObject(reference["projection"])["mode"] != "reference" {
 						t.Fatalf("unchanged delivered Context did not become a reference: %#v %v", reference, err)
 					}
@@ -274,14 +260,17 @@ func TestContextRevalidationRefreshesDeliveredContext(t *testing.T) {
 					t.Fatalf("fixture must change only the revalidation epoch, not source metadata: %q => %q (%v)", stable, nextStable, err)
 				}
 				next, refreshed := readComplete()
-				if next["unchanged"] == true || modelObject(next["projection"])["mode"] == "reference" || !strings.Contains(fmt.Sprint(refreshed[field]), after) {
-					t.Fatalf("expired Context reused stale content/reference: component=%s projection=%#v content=%#v", component, next["projection"], refreshed[field])
+				if next["unchanged"] == true || modelObject(next["projection"])["mode"] == "reference" || !strings.Contains(refreshed, after) {
+					t.Fatalf("expired Context reused stale content/reference: component=%s projection=%#v", component, next["projection"])
 				}
 				if rt.contextSnapshots.complete.Stats().Builds <= builds || next["context_revision"] == first["context_revision"] {
 					t.Fatal("Context refresh did not rebuild content and its revision")
 				}
 				trackers[component].clock.Add(1)
-				unchanged, _ := readComplete()
+				unchanged, err := rt.Call(ctx, "workspace_context", map[string]any{"known_context_revision": next["context_revision"]})
+				if err != nil {
+					t.Fatal(err)
+				}
 				if unchanged["context_revision"] != next["context_revision"] {
 					t.Fatalf("clock-only revalidation changed the immutable Context content identity: before=%v after=%v", next["context_revision"], unchanged["context_revision"])
 				}

@@ -45,17 +45,14 @@
                   <RowDefinition Height="Auto" />
                   <RowDefinition Height="Auto" />
                   <RowDefinition Height="Auto" />
-                  <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
                 <TextBlock Text="{local:Loc Service}" VerticalAlignment="Center" Margin="0,0,0,10" />
                 <TextBlock x:Name="ServiceStatusText" Grid.Column="1" Text="{local:Loc Unknown}" FontWeight="SemiBold" Margin="0,0,0,10" />
                 <TextBlock Text="{local:Loc HealthCheck}" Grid.Row="1" VerticalAlignment="Center" Margin="0,0,0,10" />
                 <TextBlock x:Name="HealthStatusText" Grid.Row="1" Grid.Column="1" Text="{local:Loc Unknown}" Margin="0,0,0,10" />
-                <TextBlock Text="Nexus" Grid.Row="2" VerticalAlignment="Center" Margin="0,0,0,10" />
-                <TextBlock x:Name="NexusStatusText" Grid.Row="2" Grid.Column="1" Text="{local:Loc NotConfigured}" Margin="0,0,0,10" />
-                <TextBlock Text="{local:Loc Version}" Grid.Row="3" VerticalAlignment="Center" />
-                <TextBlock x:Name="VersionText" Grid.Row="3" Grid.Column="1" Text="{local:Loc Unknown}" />
-                <StackPanel Grid.Column="2" Grid.RowSpan="4" Orientation="Horizontal" VerticalAlignment="Center">
+                <TextBlock Text="{local:Loc Version}" Grid.Row="2" VerticalAlignment="Center" />
+                <TextBlock x:Name="VersionText" Grid.Row="2" Grid.Column="1" Text="{local:Loc Unknown}" />
+                <StackPanel Grid.Column="2" Grid.RowSpan="3" Orientation="Horizontal" VerticalAlignment="Center">
                   <Button Content="{local:Loc Start}" Click="StartButton_Click" />
                   <Button Content="{local:Loc Stop}" Click="StopButton_Click" />
                   <Button Content="{local:Loc Restart}" Click="RestartButton_Click" />
@@ -388,11 +385,6 @@
                 </ComboBox>
                 <TextBlock Text="{local:Loc WindowsCommandShellHelp}" TextWrapping="Wrap"
                            Foreground="{DynamicResource SecondaryText}" Margin="0,0,0,12" />
-                <TextBlock Text="{local:Loc BrowserExecutable}" Margin="0,0,0,5" />
-                <DockPanel Margin="0,0,0,12">
-                  <Button DockPanel.Dock="Right" Content="{local:Loc Browse}" Tag="browser" Margin="8,0,0,0" Click="RuntimeFileBrowse_Click" />
-                  <TextBox x:Name="BrowserExecutableTextBox" VerticalContentAlignment="Center" />
-                </DockPanel>
                 <TextBlock Text="{local:Loc TrustedProxyNetworks}" Margin="0,0,0,5" />
                 <TextBox x:Name="TrustedProxyTextBox" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="52" Margin="0,0,0,6" />
                 <TextBlock Text="{local:Loc TrustedProxyNetworksHelp}" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryText}" Margin="0,0,0,12" />
@@ -453,52 +445,6 @@
                   <ComboBoxItem Content="{local:Loc SimplifiedChinese}" Tag="zh-CN" />
                   <ComboBoxItem Content="{local:Loc EnglishLanguage}" Tag="en" />
                 </ComboBox>
-              </Grid>
-            </GroupBox>
-
-            <GroupBox Header="Nexus">
-              <Grid>
-                <Grid.ColumnDefinitions>
-                  <ColumnDefinition Width="150" />
-                  <ColumnDefinition Width="*" />
-                  <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <Grid.RowDefinitions>
-                  <RowDefinition Height="Auto" />
-                  <RowDefinition Height="Auto" />
-                  <RowDefinition Height="Auto" />
-                </Grid.RowDefinitions>
-                <TextBlock Text="{local:Loc Address}" VerticalAlignment="Center" Margin="0,0,0,10" />
-                <TextBox x:Name="NexusEndpointTextBox" Grid.Column="1" Grid.ColumnSpan="2" Margin="0,0,0,10" ToolTip="{local:Loc NexusPublicHttpsTooltip}" />
-                <TextBlock Text="{local:Loc OneTimePairingCode}" Grid.Row="1" VerticalAlignment="Center" Margin="0,0,0,10" />
-                <PasswordBox x:Name="NexusPairingCodePasswordBox" Grid.Row="1" Grid.Column="1" Margin="0,0,8,10" PreviewKeyDown="PasswordBox_PreviewKeyDown" />
-                <Button Grid.Row="1" Grid.Column="2" Content="{local:Loc PairAndRestart}" Click="PairNexusButton_Click" Margin="0,0,0,10" />
-                <TextBlock Text="Device Token" Grid.Row="2" VerticalAlignment="Center" />
-                <TextBlock x:Name="NexusDeviceTokenStatusText" Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" Text="{local:Loc NotPaired}" Foreground="{DynamicResource SecondaryText}" TextWrapping="Wrap" />
-              </Grid>
-            </GroupBox>
-
-            <GroupBox Header="{local:Loc Browser}">
-              <Grid>
-                <Grid.ColumnDefinitions>
-                  <ColumnDefinition Width="150" />
-                  <ColumnDefinition Width="*" />
-                </Grid.ColumnDefinitions>
-                <Grid.RowDefinitions>
-                  <RowDefinition Height="Auto" />
-                  <RowDefinition Height="Auto" />
-                </Grid.RowDefinitions>
-                <CheckBox x:Name="BrowserEnabledCheckBox" Grid.ColumnSpan="2" Content="{local:Loc EnableBrowserCdp}" Margin="0,4,0,12" Checked="BrowserConnection_Changed" Unchecked="BrowserConnection_Changed" />
-                <TextBlock Text="{local:Loc ConnectionMode}" Grid.Row="1" VerticalAlignment="Top" Margin="0,5,0,10" />
-                <StackPanel Grid.Row="1" Grid.Column="1" Margin="0,0,0,10">
-                  <ComboBox x:Name="BrowserConnectionModeComboBox" Width="320" HorizontalAlignment="Left" SelectionChanged="BrowserConnection_Changed">
-                    <ComboBoxItem Content="{local:Loc ManagedBrowser}" Tag="managed" />
-                    <ComboBoxItem Content="{local:Loc ReuseExistingCdpBrowser}" Tag="reuse" />
-                    <ComboBoxItem Content="{local:Loc SpecifiedCdpBrowser}" Tag="specified" />
-                  </ComboBox>
-                  <TextBox x:Name="BrowserCdpUrlTextBox" Margin="0,8,0,0" Visibility="Collapsed" ToolTip="{local:Loc CdpUrlExample}" />
-                  <TextBlock x:Name="BrowserConnectionHelpText" Margin="0,6,0,0" Foreground="{DynamicResource SecondaryText}" TextWrapping="Wrap" />
-                </StackPanel>
               </Grid>
             </GroupBox>
 

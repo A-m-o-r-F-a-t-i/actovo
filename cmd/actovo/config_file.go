@@ -5,6 +5,9 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"os"
+	"strconv"
+	"strings"
 
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/config"
 )
@@ -63,9 +66,25 @@ func runConfiguredServe(ctx context.Context, args []string, stderr io.Writer) er
 	if err != nil {
 		return err
 	}
+	return serveSettings(ctx, service, stderr, false)
+}
+
+func serveSettings(ctx context.Context, service config.FileService, stderr io.Writer, managed bool) error {
 	settings, err := service.Load()
 	if err != nil {
 		return err
+	}
+	if managed {
+		// The desktop supervisor owns the current public endpoint and its credential lifetime.
+		settings.Server.OAuthServerURL = strings.TrimSpace(os.Getenv("ACTOVO_SERVER_URL"))
+		var enabled bool
+		if value := strings.TrimSpace(os.Getenv("ACTOVO_OAUTH_ENABLED")); value != "" {
+			enabled, err = strconv.ParseBool(value)
+			if err != nil {
+				return fmt.Errorf("parse desktop OAuth mode: %w", err)
+			}
+		}
+		settings.Server.OAuthEnabled = enabled && settings.Server.OAuthServerURL != ""
 	}
 	cfg, err := service.RuntimeConfig(settings)
 	if err != nil {
