@@ -720,6 +720,11 @@ func TestLocalPeerTaskDirectoryMergesPagesAndReportsDeniedSource(t *testing.T) {
 	if err := os.WriteFile(token, []byte("monitor-secret"), 0600); err != nil {
 		t.Fatal(err)
 	}
+	for _, name := range []string{"reader", "other"} {
+		if err := os.WriteFile(filepath.Join(filepath.Dir(token), name), []byte(name+"-recall-secret"), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
 	makePeer := func(handler http.HandlerFunc) string {
 		server := httptest.NewServer(handler)
 		t.Cleanup(server.Close)
@@ -749,6 +754,14 @@ func TestLocalPeerTaskDirectoryMergesPagesAndReportsDeniedSource(t *testing.T) {
 		{ID: "first", URL: first, TokenFile: token},
 		{ID: "second", URL: second, TokenFile: token},
 		{ID: "denied", URL: denied, TokenFile: token},
+	}
+	cfg.Recall.Mode = "host"
+	cfg.Recall.TaskDirectory = config.RecallTaskDirectorySettings{
+		Enabled: true, PageSize: 1, Sources: []string{"first", "second"},
+	}
+	cfg.Recall.Credentials = []config.RecallCredential{
+		{ID: "reader", TokenFile: filepath.Join(filepath.Dir(token), "reader"), Scopes: []string{recall.ScopeTasksQuery}, TaskSources: []string{"first"}},
+		{ID: "other", TokenFile: filepath.Join(filepath.Dir(token), "other"), Scopes: []string{recall.ScopeTasksQuery}, TaskSources: []string{"first", "second"}},
 	}
 	runtime, err := app.NewRuntime(cfg)
 	if err != nil {
@@ -787,6 +800,40 @@ func TestLocalPeerTaskDirectoryMergesPagesAndReportsDeniedSource(t *testing.T) {
 	}
 	if cursor != "" {
 		t.Fatalf("unexpected cursor after all tasks: %s", cursor)
+	}
+
+	router := runtime.RecallRouter()
+	router.Register(mux)
+	identity, err := router.Status(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	recallRequest := func(method, path, body, credential string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest(method, "http://127.0.0.1/api/recall/v1/"+path, strings.NewReader(body))
+		r.RemoteAddr = "127.0.0.1:10000"
+		r.Header.Set("Authorization", "Bearer "+credential)
+		r.Header.Set("X-Recall-Authority", identity.ID)
+		r.Header.Set("X-Recall-Epoch", "1")
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, r)
+		return w
+	}
+	directory := recallRequest(http.MethodGet, "tasks", "", "reader-recall-secret")
+	var response recall.Response
+	if err := json.Unmarshal(directory.Body.Bytes(), &response); directory.Code != http.StatusOK || err != nil ||
+		response.TaskDirectory == nil || len(response.TaskDirectory.Coverage) != 1 ||
+		response.TaskDirectory.Coverage[0].SourceID != "first" || response.TaskDirectory.NextCursor == "" {
+		t.Fatalf("scoped directory = %#v, HTTP %d, error %v", response, directory.Code, err)
+	}
+	continuation := "tasks?cursor=" + response.TaskDirectory.NextCursor
+	if got := recallRequest(http.MethodGet, continuation, "", "other-recall-secret"); got.Code != http.StatusGone {
+		t.Fatalf("directory cursor crossed Recall credentials: HTTP %d", got.Code)
+	}
+	if got := recallRequest(http.MethodGet, continuation, "", "reader-recall-secret"); got.Code != http.StatusOK || !strings.Contains(got.Body.String(), "Old") {
+		t.Fatalf("authorized Recall continuation: HTTP %d, body = %s", got.Code, got.Body)
+	}
+	if got := recallRequest(http.MethodPost, "task-queries", `{"refresh":true}`, "reader-recall-secret"); got.Code != http.StatusForbidden {
+		t.Fatalf("query scope allowed refresh: HTTP %d", got.Code)
 	}
 }
 

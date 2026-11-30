@@ -389,6 +389,7 @@ func NewRuntime(cfg config.Config) (*Runtime, error) {
 		_ = runtime.Close()
 		return nil, fmt.Errorf("initialize Peer monitoring: %w", err)
 	}
+	runtime.recallRouter.SetTaskDirectory(runtime.peerMonitor)
 	runtime.startExecutionMaintenance()
 	initialized = true
 	return runtime, nil

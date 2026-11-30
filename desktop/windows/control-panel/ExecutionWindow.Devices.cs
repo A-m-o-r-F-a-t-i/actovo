@@ -7,7 +7,7 @@ namespace Actovo.Workbench;
 public partial class ExecutionWindow
 {
     private sealed record PeerDevice(string Id, string Name);
-    private sealed record PeerTask(string DeviceId, string ConversationId, string TaskId, string Title, string Label);
+    private sealed record PeerTask(string DeviceId, string ConversationId, string TaskId, string Title, string Label, string Identity, bool FromRecall);
     private sealed record PeerInsertionTarget(string Device, string Task, string Conversation, string Thread);
     private sealed record PeerDraft(string Text, string Submission);
     private sealed record RecallItem(string Path, string Label);
@@ -113,6 +113,11 @@ public partial class ExecutionWindow
         });
     }
 
+    private async void PeerTaskSource_Changed(object sender, RoutedEventArgs e)
+    {
+        if (DeviceArea?.Visibility == Visibility.Visible) await LoadPeerTasksAsync(false);
+    }
+
     private async void PeerTasksSearch_Click(object sender, RoutedEventArgs e) => await LoadPeerTasksAsync(false);
     private async void PeerTasksMore_Click(object sender, RoutedEventArgs e) => await LoadPeerTasksAsync(true);
 
@@ -130,22 +135,32 @@ public partial class ExecutionWindow
         if (PeerDevicesList.SelectedItem is not PeerDevice device) return;
         if (!more) _peerQuery = PeerTaskQuery.Text.Trim();
         var query = Escape(_peerQuery);
-        var all = device.Id.Length == 0;
+        var recall = RecallTaskDirectory.IsChecked == true;
+        var all = recall || device.Id.Length == 0;
         var route = all
-            ? "/v1/peer-tasks?limit=50" + (more ? $"&cursor={Escape(_peerCursor)}" : $"&query={query}")
+            ? (recall ? "/v1/recall/tasks?limit=50" : "/v1/peer-tasks?limit=50") + (more ? $"&cursor={Escape(_peerCursor)}" : $"&query={query}")
             : $"/v1/peers/{Escape(device.Id)}/tasks?limit=50&query={query}" +
               (more ? $"&snapshot={Escape(_peerSnapshot)}&cursor={Escape(_peerCursor)}" : "");
         await RunDeviceQueryAsync(async token =>
         {
-            var view = await _client.DeviceRequestAsync(route, token);
+            var response = await _client.DeviceRequestAsync(route, token);
             token.ThrowIfCancellationRequested();
+            var localRecall = recall && Field(response, "connection") == "host";
+            var view = response;
+            if (recall && !response.TryGetProperty("task_directory", out view))
+            {
+                PeerCoverage.Text = "Recall 已关闭";
+                return;
+            }
             var rows = Rows(view, "tasks").Select(row =>
             {
                 var title = Field(row, "title");
-                var name = Field(row, "source_id").Length == 0 ? "本机" : Field(row, "source_name");
+                var source = Field(row, "source_id", device.Id);
+                if (localRecall && source == "self") source = "";
+                var name = source.Length == 0 ? "本机" : Field(row, "source_name");
                 var location = all ? $"   ·   {name}" : "";
-                return new PeerTask(Field(row, "source_id", device.Id), Field(row, "conversation_id"), Field(row, "task_id"), title,
-                    $"{title}   ·   {Field(row, "status")}{location}");
+                return new PeerTask(source, Field(row, "conversation_id"), Field(row, "task_id"), title,
+                    $"{title}   ·   {Field(row, "status")}{location}", Field(row, "device_id"), recall);
             });
             if (all)
             {
@@ -186,6 +201,16 @@ public partial class ExecutionWindow
         }
         await RunDeviceQueryAsync(async token =>
         {
+            if (task.FromRecall)
+            {
+                var registered = PeerDevicesList.Items.OfType<PeerDevice>().Any(device => device.Id == task.DeviceId);
+                if (task.DeviceId == "self" || task.Identity.Length == 0 || !registered ||
+                    Field(await _client.DeviceRequestAsync($"/v1/peers/{Escape(task.DeviceId)}/summary", token), "device_id") != task.Identity)
+                {
+                    PeerTaskDetail.Text = "请连接任务所属设备。";
+                    return;
+                }
+            }
             var path = $"/v1/peers/{Escape(task.DeviceId)}/conversations/{Escape(task.ConversationId)}";
             var detail = await _client.DeviceRequestAsync(path, token);
             var calls = await _client.DeviceRequestAsync(path + "/calls", token);

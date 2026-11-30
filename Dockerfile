@@ -45,6 +45,7 @@ RUN apt-get update \
     && install -d -o actovo -g actovo -m 0700 \
       /home/actovo/.actovo \
       /home/actovo/ACTOVO \
+    && install -d -m 0755 /etc/actovo \
     && npm cache clean --force \
     && rm -rf /var/lib/apt/lists/*
 

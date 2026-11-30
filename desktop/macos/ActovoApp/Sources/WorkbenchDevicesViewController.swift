@@ -8,6 +8,8 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
         let detail: String
         var sourceID = ""
         var taskID = ""
+        var identity = ""
+        var fromRecall = false
     }
 
     private struct InsertionTarget: Hashable {
@@ -38,7 +40,7 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
     private var insertionTarget: InsertionTarget?
     private var drafts: [InsertionTarget: Draft] = [:]
     private var loadingDevices = false
-    private let tabs = NSSegmentedControl(labels: [L10n.text("Tasks"), L10n.text("Connection"), "Recall"], trackingMode: .selectOne, target: nil, action: nil)
+    private let tabs = NSSegmentedControl(labels: [L10n.text("Tasks"), L10n.text("Connection"), "Recall", L10n.text("Recall tasks")], trackingMode: .selectOne, target: nil, action: nil)
     private lazy var search = WorkbenchUI.button(L10n.text("Search"), target: self, action: #selector(searchCurrent))
     private lazy var more = WorkbenchUI.button(L10n.text("More"), target: self, action: #selector(loadMore))
     private lazy var resultsScroll = scroll(for: results)
@@ -248,11 +250,11 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
     private func updateControls() {
         let connection = tabs.selectedSegment == 1
         authority.isHidden = tabs.selectedSegment != 2
-        coverage.isHidden = tabs.selectedSegment != 0
+        coverage.isHidden = tabs.selectedSegment != 0 && tabs.selectedSegment != 3
         query.isHidden = connection
         search.isHidden = connection
         resultsScroll.isHidden = connection
-        more.isHidden = tabs.selectedSegment != 0 || nextCursor.isEmpty
+        more.isHidden = coverage.isHidden || nextCursor.isEmpty
     }
 
     @objc private func searchCurrent() {
@@ -264,10 +266,11 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
     @objc private func loadMore() { loadTasks(append: true) }
 
     private func loadTasks(append: Bool) {
-        guard let device = selected(devices, in: endpoints) else { return }
+        let recall = tabs.selectedSegment == 3
+        let deviceID = selected(devices, in: endpoints)?.id ?? ""
         if !append { activeQuery = query.stringValue }
-        let all = device.id.isEmpty
-        let path = all ? "/v1/peer-tasks" : "/v1/peers/\(segment(device.id))/tasks"
+        let all = recall || deviceID.isEmpty
+        let path = recall ? "/v1/recall/tasks" : all ? "/v1/peer-tasks" : "/v1/peers/\(segment(deviceID))/tasks"
         var items = [URLQueryItem(name: "limit", value: "50")]
         if append {
             items.append(URLQueryItem(name: "cursor", value: nextCursor))
@@ -276,13 +279,21 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
         if !all || !append { items.append(URLQueryItem(name: "query", value: activeQuery)) }
         run { [weak self] in
             guard let self else { return }
-            let value = try await client.get(route(path, items))
+            let response = try await client.get(route(path, items))
             try Task.checkCancellation()
+            let localRecall = recall && response.text("connection") == "host"
+            let value = recall ? response["task_directory"] : response
+            if recall && value.objectValue == nil {
+                coverage.stringValue = L10n.text("Recall is disabled.")
+                return
+            }
             rows += (value["tasks"].arrayValue ?? []).map {
-                let sourceID = $0.text("source_id", fallback: device.id)
+                var sourceID = $0.text("source_id", fallback: deviceID)
+                if localRecall && sourceID == "self" { sourceID = "" }
                 let name = sourceID.isEmpty ? L10n.text("This device") : $0.text("source_name")
                 let location = all ? "   ·   " + name : ""
-                return Row(id: $0.text("conversation_id"), title: $0.text("title") + "   ·   " + $0.text("status") + location, detail: "", sourceID: sourceID, taskID: $0.text("task_id"))
+                return Row(id: $0.text("conversation_id"), title: $0.text("title") + "   ·   " + $0.text("status") + location, detail: "", sourceID: sourceID, taskID: $0.text("task_id"),
+                    identity: $0.text("device_id"), fromRecall: recall)
             }
             if all {
                 let sources = value["coverage"].arrayValue ?? []
@@ -332,6 +343,18 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
         }
         run { [weak self] in
             guard let self else { return }
+            if row.fromRecall {
+                guard row.sourceID != "self", !row.identity.isEmpty, endpoints.contains(where: { $0.id == row.sourceID }) else {
+                    detail.string = L10n.text("Connect to the device that owns this task.")
+                    return
+                }
+                let target = try await client.get("/v1/peers/\(segment(row.sourceID))/summary")
+                try Task.checkCancellation()
+                guard target.text("device_id") == row.identity else {
+                    detail.string = L10n.text("Connect to the device that owns this task.")
+                    return
+                }
+            }
             let path = "/v1/peers/\(segment(row.sourceID))/conversations/\(segment(row.id))"
             let conversation = try await client.get(path)
             let calls = try await client.get(path + "/calls")

@@ -214,9 +214,9 @@ func (r *Runtime) continueToolResult(ctx context.Context, p *preparedExecution) 
 	if err != nil {
 		return nil, err
 	}
-	isWorkspaceContext := snapshot.Tool == "workspace_context" && snapshot.Required
+	isRequiredPage := usesUnifiedRequiredContinuation(snapshot.Tool) && snapshot.Required
 	isDeviceMCP := snapshot.Tool == deviceMCPCall
-	if !isWorkspaceContext && !isDeviceMCP && (snapshot.FilePath == "" || snapshot.PageBudget == 0) {
+	if !isRequiredPage && !isDeviceMCP && (snapshot.FilePath == "" || snapshot.PageBudget == 0) {
 		return nil, toolError("CURSOR_KIND_MISMATCH", "This cursor belongs to a different pagination entry point.", "validation")
 	}
 	if err := r.authorizeCursorScope(ctx, snapshot, p.state.binding, p.decision.Revision); err != nil {
@@ -228,8 +228,8 @@ func (r *Runtime) continueToolResult(ctx context.Context, p *preparedExecution) 
 	}
 	requested := integerArgument(p.args["max_chars"])
 	limit := r.resultPageLimit(ctx, requested)
-	if isWorkspaceContext {
-		return r.continueWorkspaceContext(ctx, p, snapshot, position, metadata, limit)
+	if isRequiredPage {
+		return r.continueRequiredPage(ctx, p, snapshot, position, metadata, limit)
 	}
 	if fileRangeBodyBudget(metadata, limit) <= 0 {
 		return nil, toolError("CURSOR_NO_PROGRESS", "The page limit is below the required metadata size.", "validation")
@@ -257,7 +257,7 @@ func (r *Runtime) continueToolResult(ctx context.Context, p *preparedExecution) 
 	}, current.PageBudget)
 }
 
-func contextPageDelivery(budget int, cursor string, complete bool) map[string]any {
+func requiredPageDelivery(budget int, cursor string, complete bool) map[string]any {
 	delivery := map[string]any{
 		"class": toolcontract.OutputRequiredFull, "complete": complete, "limit_chars": budget,
 		"sequence_complete": complete, "continuation_required": !complete, "continuation_available": cursor != "",
@@ -268,27 +268,28 @@ func contextPageDelivery(budget int, cursor string, complete bool) map[string]an
 	return delivery
 }
 
-func (r *Runtime) continueWorkspaceContext(ctx context.Context, p *preparedExecution, snapshot *structuredOutputSnapshot, position structuredOutputCursor, source Result, limit int) (Result, error) {
+func (r *Runtime) continueRequiredPage(ctx context.Context, p *preparedExecution, snapshot *structuredOutputSnapshot, position structuredOutputCursor, source Result, limit int) (Result, error) {
 	if snapshot.OutputFailure != nil {
 		return nil, cloneOutputFailure(snapshot.OutputFailure)
 	}
 	if limit < snapshot.PageBudget {
-		return nil, toolError("INVALID_ARGUMENTS", "The retained Context requires its original page budget.", "validation")
+		return nil, toolError("INVALID_ARGUMENTS", "The retained result requires its original page budget.", "validation")
 	}
-	stamp, err := r.contextContinuationStamp(ctx, snapshot.ContextWorkdir, snapshot.Binding)
-	if err != nil {
-		return nil, err
-	}
-	if snapshot.ContextGuardStamp == "" || stamp != snapshot.ContextGuardStamp {
-		return nil, toolError("SOURCE_CHANGED", "Workspace rules changed. Get a new Context revision.", "conflict")
+	if snapshot.Tool == "workspace_context" {
+		stamp, err := r.contextContinuationStamp(ctx, snapshot.ContextWorkdir, snapshot.Binding)
+		if err != nil {
+			return nil, err
+		}
+		if snapshot.ContextGuardStamp == "" || stamp != snapshot.ContextGuardStamp {
+			return nil, toolError("SOURCE_CHANGED", "Workspace rules changed. Get a new Context revision.", "conflict")
+		}
 	}
 	resume := &structuredOutputResume{Snapshot: *snapshot, ItemIndex: position.ItemIndex, Cursor: stringArg(p.args, "cursor")}
 	projection := *p
-	projection.spec.Name = "workspace_context"
+	projection.spec.Name = snapshot.Tool
 	projection.structuredResume = resume
 	page := r.applyRequiredOutputPolicy(&projection, source)
 	p.structuredResume = resume
-	delete(page, "next_cursor")
 	return page, nil
 }
 

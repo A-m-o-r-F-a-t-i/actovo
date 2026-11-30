@@ -16,6 +16,7 @@ import (
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/buildinfo"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/config"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/peer"
+	wire "github.com/A-m-o-r-F-a-t-i/actovo/protocol/peer"
 )
 
 var ErrHostUnavailable = errors.New("RECALL_HOST_UNAVAILABLE")
@@ -23,26 +24,30 @@ var ErrAuthorityChanged = errors.New("RECALL_AUTHORITY_CHANGED")
 var ErrDisabled = errors.New("RECALL_DISABLED")
 
 type Router struct {
-	config config.Config
-	store  *Store
+	config         config.Config
+	store          *Store
+	taskDirectory  *peer.Service
+	reloadSettings bool
 }
 
 type Response struct {
 	Authority
-	StoreRevision uint64         `json:"store_revision"`
-	Connection    string         `json:"connection"`
-	Entries       []Entry        `json:"entries,omitempty"`
-	Entry         *Entry         `json:"entry,omitempty"`
-	Write         *WriteResult   `json:"write,omitempty"`
-	Versions      []Version      `json:"versions,omitempty"`
-	Snapshot      *Snapshot      `json:"snapshot,omitempty"`
-	Private       *PrivateResult `json:"private,omitempty"`
-	Capture       *Capture       `json:"capture,omitempty"`
-	Inbox         []Capture      `json:"inbox,omitempty"`
+	TaskDirectory *wire.DirectoryPage `json:"task_directory,omitempty"`
+	StoreRevision uint64              `json:"store_revision"`
+	Connection    string              `json:"connection"`
+	Entries       []Entry             `json:"entries,omitempty"`
+	Entry         *Entry              `json:"entry,omitempty"`
+	Write         *WriteResult        `json:"write,omitempty"`
+	Versions      []Version           `json:"versions,omitempty"`
+	Snapshot      *Snapshot           `json:"snapshot,omitempty"`
+	Private       *PrivateResult      `json:"private,omitempty"`
+	Capture       *Capture            `json:"capture,omitempty"`
+	Inbox         []Capture           `json:"inbox,omitempty"`
 }
 
 func NewRouter(ctx context.Context, config config.Config) (*Router, error) {
-	r := &Router{config: config}
+	_, settingsErr := os.Stat(config.SettingsFile)
+	r := &Router{config: config, reloadSettings: settingsErr == nil}
 	if config.Recall.Mode != "host" {
 		return r, nil
 	}
@@ -123,7 +128,7 @@ func (r *Router) credential(filename string) (string, error) {
 }
 
 func (r *Router) remote(ctx context.Context, method, route string, query url.Values, body any, requestID string, result *Response) error {
-	settings := r.config.Recall
+	settings := r.runtimeSettings().Recall
 	if settings.Mode != "client" {
 		return ErrDisabled
 	}
@@ -172,7 +177,7 @@ func (r *Router) remote(ctx context.Context, method, route string, query url.Val
 		}
 		_ = json.NewDecoder(io.LimitReader(response.Body, 2048)).Decode(&failure)
 		if failure.Code != "" {
-			for _, known := range []error{ErrAuthorityChanged, ErrEntryNotFound, ErrRequestConflict, ErrRevisionConflict, ErrDisabled, ErrPrivateKeyUnavailable} {
+			for _, known := range []error{ErrAuthorityChanged, ErrEntryNotFound, ErrRequestConflict, ErrRevisionConflict, ErrDisabled, ErrPrivateKeyUnavailable, ErrTaskDirectoryCursor, ErrInvalidTaskQuery, ErrTaskDirectoryUnavailable} {
 				if failure.Code == known.Error() {
 					return known
 				}

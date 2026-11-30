@@ -212,7 +212,7 @@ jobs:
           bash scripts/ci/parallel-android/test-runner-sdk.sh | tee evidence/contract/runner-sdk-contract.txt
           git fetch --no-tags origin main:refs/remotes/origin/main
           base="$(git merge-base "$SOURCE_SHA" refs/remotes/origin/main)"
-          test -n "$base" && git diff --check "$base" "$SOURCE_SHA"
+          test -n "$base" && git diff --check "$base" "$SOURCE_SHA" -- . ':(exclude)api/workbench/v1/fixtures/*.sse'
           grep -F 'compileSdk = 37' mobile/android/app/build.gradle.kts
           grep -F 'targetSdk = 37' mobile/android/app/build.gradle.kts
           grep -F 'minSdk = 26' mobile/android/app/build.gradle.kts

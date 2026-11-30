@@ -57,9 +57,10 @@ type DirectoryCoverage struct {
 }
 
 type DirectoryPage struct {
-	Tasks      []DirectoryTask     `json:"tasks"`
-	Coverage   []DirectoryCoverage `json:"coverage"`
-	NextCursor string              `json:"next_cursor,omitempty"`
+	QueryRevision string              `json:"query_revision"`
+	Tasks         []DirectoryTask     `json:"tasks"`
+	Coverage      []DirectoryCoverage `json:"coverage"`
+	NextCursor    string              `json:"next_cursor,omitempty"`
 }
 
 type Conversation struct {

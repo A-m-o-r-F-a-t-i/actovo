@@ -30,7 +30,19 @@ type directorySource struct {
 	started  bool
 }
 
+type DirectoryAccess struct {
+	Requester   string
+	Sources     []string
+	Selection   []string
+	Concurrency int
+	TTL         time.Duration
+}
+
+const LocalTaskSource = "self"
+
 type directorySnapshot struct {
+	access        DirectoryAccess
+	queryID       string
 	peers         []config.PeerEndpoint
 	sources       []directorySource
 	query, status string
@@ -38,14 +50,30 @@ type directorySnapshot struct {
 }
 
 func (s *Service) BrowseTasks(ctx context.Context, query, status, cursor string, limit int) (wire.DirectoryPage, error) {
+	return s.BrowseTaskSources(ctx, DirectoryAccess{}, query, status, cursor, limit)
+}
+
+func (s *Service) BrowseTaskSources(ctx context.Context, access DirectoryAccess, query, status, cursor string, limit int) (wire.DirectoryPage, error) {
 	now := time.Now()
 	peers := s.Peers()
-	state := directorySnapshot{peers: peers, query: strings.TrimSpace(query), status: status, expires: now.Add(taskSnapshotTTL)}
+	if access.Requester != "" {
+		peers = slices.DeleteFunc(slices.Clone(peers), func(endpoint config.PeerEndpoint) bool {
+			return !slices.Contains(access.Sources, endpoint.ID) || endpoint.ID == LocalTaskSource
+		})
+	}
+	if access.TTL <= 0 {
+		access.TTL = taskSnapshotTTL
+	}
+	if access.Concurrency <= 0 {
+		access.Concurrency = directoryConcurrency
+	}
+	state := directorySnapshot{access: access, peers: peers, query: strings.TrimSpace(query), status: status, expires: now.Add(access.TTL)}
 	if cursor != "" {
 		s.mu.Lock()
 		previous, found := s.directory[cursor]
 		s.mu.Unlock()
-		if !found || now.After(previous.expires) || !slices.Equal(peers, previous.peers) {
+		if !found || now.After(previous.expires) || !slices.Equal(peers, previous.peers) ||
+			previous.access.Requester != access.Requester || !slices.Equal(previous.access.Sources, access.Sources) {
 			return wire.DirectoryPage{}, ErrDirectoryCursor
 		}
 		state = previous
@@ -55,8 +83,18 @@ func (s *Service) BrowseTasks(ctx context.Context, query, status, cursor string,
 		if localName == "" {
 			localName = "This device"
 		}
-		state.sources = append(state.sources, directorySource{coverage: wire.DirectoryCoverage{SourceName: localName}})
+		var err error
+		state.queryID, err = randomSnapshotID()
+		if err != nil {
+			return wire.DirectoryPage{}, err
+		}
+		if access.Requester == "" || slices.Contains(access.Sources, LocalTaskSource) && directorySelected(access, LocalTaskSource) {
+			state.sources = append(state.sources, directorySource{coverage: wire.DirectoryCoverage{SourceName: localName}})
+		}
 		for _, endpoint := range peers {
+			if !directorySelected(access, endpoint.ID) {
+				continue
+			}
 			name := endpoint.DisplayName
 			if name == "" {
 				name = endpoint.ID
@@ -65,7 +103,7 @@ func (s *Service) BrowseTasks(ctx context.Context, query, status, cursor string,
 		}
 	}
 
-	page := wire.DirectoryPage{Tasks: make([]wire.DirectoryTask, 0, limit), Coverage: make([]wire.DirectoryCoverage, 0, len(state.sources))}
+	page := wire.DirectoryPage{QueryRevision: state.queryID, Tasks: make([]wire.DirectoryTask, 0, limit), Coverage: make([]wire.DirectoryCoverage, 0, len(state.sources))}
 	for len(page.Tasks) < limit {
 		s.loadDirectorySources(ctx, &state)
 		if err := ctx.Err(); err != nil {
@@ -116,6 +154,10 @@ func (s *Service) BrowseTasks(ctx context.Context, query, status, cursor string,
 	return page, nil
 }
 
+func directorySelected(access DirectoryAccess, id string) bool {
+	return len(access.Selection) == 0 || slices.Contains(access.Selection, id)
+}
+
 func directoryTaskBefore(left, right directorySource) bool {
 	a, b := left.rows[0], right.rows[0]
 	if !a.UpdatedAt.Equal(b.UpdatedAt) {
@@ -136,7 +178,7 @@ func (s *Service) loadDirectorySources(ctx context.Context, state *directorySnap
 			continue
 		}
 		if slots == nil {
-			slots = make(chan struct{}, directoryConcurrency)
+			slots = make(chan struct{}, state.access.Concurrency)
 		}
 		group.Go(func() {
 			select {

@@ -10,10 +10,23 @@ import (
 	toolcontract "github.com/A-m-o-r-F-a-t-i/actovo/internal/tool/contract"
 )
 
+const recallQueryTasksTool = "recall_query_tasks"
+
 func (r *Runtime) RecallRouter() *recall.Router { return r.recallRouter }
 
 func recallToolSpecs() []ToolSpec {
 	return []ToolSpec{
+		{Name: recallQueryTasksTool, Contract: recallAuthorityContract, Title: "Query device tasks through Recall",
+			Description: "Query authorized task summaries from the Recall authority. Continue a directory query with its next_cursor using this tool.",
+			Annotations: readOnlyToolAnnotations(false), Handler: typedToolHandler(recallQueryTasksTool, func(ctx context.Context, r *Runtime, input recall.TaskQuery) (Result, error) {
+				response, err := r.recallRouter.QueryTasks(ctx, "", input)
+				if err != nil {
+					return recallAuthorityResult(response, err)
+				}
+				var result Result
+				err = remarshal(response.TaskDirectory, &result)
+				return result, err
+			})},
 		{Name: "recall_search", Contract: recallAuthorityContract, Title: "Search Recall", Description: "Search indexed Markdown documents and cards on the configured Recall authority.", Annotations: readOnlyToolAnnotations(false), Handler: typedToolHandler("recall_search", func(ctx context.Context, r *Runtime, request recall.SearchRequest) (Result, error) {
 			return recallAuthorityResult(r.recallRouter.Search(ctx, request))
 		})},
@@ -45,6 +58,12 @@ func recallAuthorityContract(name string, _ config.Config) (ToolContract, bool) 
 	fields := map[string]any{}
 	var required []string
 	switch name {
+	case recallQueryTasksTool:
+		fields = map[string]any{
+			"query": stringProperty, "status": stringProperty, "cursor": stringProperty, "refresh": booleanProperty,
+			"limit":      toolcontract.BoundedInteger("Maximum task summaries in this directory page.", 1, 100),
+			"device_ids": map[string]any{"type": "array", "items": stringProperty},
+		}
 	case "recall_search":
 		fields = map[string]any{"query": stringProperty, "scope": stringProperty, "kind": stringProperty, "max_results": map[string]any{"type": "integer", "minimum": 1, "maximum": 100}, "include_snippet": booleanProperty}
 		required = []string{"query"}
@@ -75,7 +94,7 @@ func recallAuthorityContract(name string, _ config.Config) (ToolContract, bool) 
 }
 
 func recallAuthorityResult(response recall.Response, err error) (Result, error) {
-	for _, known := range []error{recall.ErrDisabled, recall.ErrHostUnavailable, recall.ErrAuthorityChanged, recall.ErrEntryNotFound, recall.ErrRequestConflict, recall.ErrRevisionConflict, recall.ErrPrivateKeyUnavailable} {
+	for _, known := range []error{recall.ErrDisabled, recall.ErrHostUnavailable, recall.ErrAuthorityChanged, recall.ErrEntryNotFound, recall.ErrRequestConflict, recall.ErrRevisionConflict, recall.ErrPrivateKeyUnavailable, recall.ErrTaskDirectoryUnavailable, recall.ErrTaskDirectoryCursor, recall.ErrInvalidTaskQuery} {
 		if errors.Is(err, known) {
 			return nil, toolError(known.Error(), known.Error(), "recall")
 		}

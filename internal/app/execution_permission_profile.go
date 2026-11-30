@@ -125,7 +125,7 @@ func (r *Runtime) profileFacts(f permission.Facts, args map[string]any, state ex
 	case "exec_command", "mcp_tool_call", deviceMCPCall, deviceMCPList, deviceMCPSearch, deviceMCPDescribe, "browser_act", "browser_snapshot", "agentdock_context", "workspace_context", "plugin_load", "mcp_tool_search", "mcp_tool_list", "mcp_tool_inspect":
 		// Discovery may start external MCP processes or open remote connections.
 		f.Network = true
-	case "recall_search", "recall_read", "recall_maintain", "recall_write", "private_note_manage":
+	case recallQueryTasksTool, "recall_search", "recall_read", "recall_maintain", "recall_write", "private_note_manage":
 		f.Network = r.cfg.Recall.Mode == "client"
 	case "view_image", "file_publish":
 		// Media conversion/publication can create files and start helpers.

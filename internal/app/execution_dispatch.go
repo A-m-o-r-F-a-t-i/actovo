@@ -561,7 +561,7 @@ func (r *Runtime) executionFacts(name string, args map[string]any, state executi
 	switch semanticName {
 	case "update_plan":
 		f.Management = true
-	case continueResultTool, deviceMCPList, deviceMCPSearch, deviceMCPDescribe, "recall_search", "recall_read":
+	case continueResultTool, deviceMCPList, deviceMCPSearch, deviceMCPDescribe, recallQueryTasksTool, "recall_search", "recall_read":
 		f.ReadOnly = true
 	case "private_note_manage":
 		f.ReadOnly = f.Action == "read" || f.Action == "search" || f.Action == "status"
@@ -795,7 +795,7 @@ func (r *Runtime) executePrepared(ctx context.Context, p *preparedExecution) (re
 	requesttrace.Dispatched(ctx, p.state.binding.CallID)
 	if p.spec.Name == continueResultTool {
 		result, err = r.continueToolResult(ctx, p)
-	} else if stringArg(p.args, "cursor") != "" && p.spec.Name != toolmcp.ToolResultContinue && p.spec.Name != deviceMCPList {
+	} else if stringArg(p.args, "cursor") != "" && p.spec.Name != toolmcp.ToolResultContinue && p.spec.Name != deviceMCPList && p.spec.Name != recallQueryTasksTool {
 		result, p.structuredResume, err = r.resumeStructuredOutput(ctx, p)
 	} else if p.spec.Name == "session_act" && stringArg(p.args, "action") == "kill_all" {
 		result, err = r.executeSessionSelection(ctx, p)

@@ -792,3 +792,5 @@
 "Send supplement" = "Send supplement";
 "Supplement the remote task" = "Supplement the remote task";
 "Submitted · %@" = "Submitted · %@";
+"Recall tasks" = "Recall tasks";
+"Connect to the device that owns this task." = "Connect to the device that owns this task.";

@@ -792,3 +792,5 @@
 "Send supplement" = "发送补充";
 "Supplement the remote task" = "向远程任务发送补充";
 "Submitted · %@" = "已提交 · %@";
+"Recall tasks" = "Recall 任务";
+"Connect to the device that owns this task." = "请连接任务所属设备。";

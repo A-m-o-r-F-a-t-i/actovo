@@ -9,10 +9,13 @@ import (
 	toolcontract "github.com/A-m-o-r-F-a-t-i/actovo/internal/tool/contract"
 )
 
+func usesUnifiedRequiredContinuation(name string) bool {
+	return name == "workspace_context" || name == recallQueryTasksTool
+}
+
 func requiredOutputPageBudget(name string, args map[string]any) int {
-	if isContextTool(name) {
-		// Context owns a fixed 12,000-character body budget. Control and MCP
-		// envelope fields are bounded separately and never deducted here.
+	if isContextTool(name) || usesUnifiedRequiredContinuation(name) {
+		// Keep room for the continuation and the MCP envelope outside the body.
 		return toolcontract.ModelVisibleBodyChars
 	}
 	return max(1024, min(toolcontract.ModelVisibleBodyChars, structuredOutputBudget(name, args)))
@@ -128,7 +131,7 @@ func (r *Runtime) applyRequiredOutputPolicy(p *preparedExecution, result Result)
 	if p.structuredResume != nil && p.structuredResume.Cursor != "" {
 		meta["request_cursor"] = p.structuredResume.Cursor
 	}
-	if p.spec.Name != "workspace_context" && retained.SourceURI != "" && requiredSourceReadNeeded(hasMore, retained.SourceComplete, page) {
+	if !usesUnifiedRequiredContinuation(p.spec.Name) && retained.SourceURI != "" && requiredSourceReadNeeded(hasMore, retained.SourceComplete, page) {
 		meta["continue_read"] = map[string]any{"tool": "read_file", "arguments": map[string]any{"path": retained.SourceURI, "offset": 0, "limit_chars": 8000}}
 	}
 	if retained.SourceReason != "" {
@@ -137,9 +140,9 @@ func (r *Runtime) applyRequiredOutputPolicy(p *preparedExecution, result Result)
 	if hasMore {
 		cursor, cursorErr := r.newStructuredCursor(retained.ID, structuredPageState{ItemIndex: next})
 		if cursorErr == nil {
-			if p.spec.Name == "workspace_context" && page["required_unit_unavailable"] == nil {
-				page["delivery"] = contextPageDelivery(budget, cursor, false)
-			} else if p.spec.Name != "workspace_context" {
+			if usesUnifiedRequiredContinuation(p.spec.Name) && page["required_unit_unavailable"] == nil {
+				page["delivery"] = requiredPageDelivery(budget, cursor, false)
+			} else if !usesUnifiedRequiredContinuation(p.spec.Name) {
 				page["next_cursor"] = cursor
 			}
 		} else {
@@ -164,8 +167,8 @@ func (r *Runtime) applyRequiredOutputPolicy(p *preparedExecution, result Result)
 		// Inline schemas use the same lossless delivery as inspect, including on continuation pages.
 		page["output_class"] = string(toolcontract.OutputRequiredFull)
 	}
-	if p.spec.Name == "workspace_context" && page["delivery"] == nil {
-		page["delivery"] = contextPageDelivery(budget, "", !hasMore)
+	if usesUnifiedRequiredContinuation(p.spec.Name) && page["delivery"] == nil {
+		page["delivery"] = requiredPageDelivery(budget, "", !hasMore)
 	}
 	if isContext {
 		bootstrapReady := p.spec.Name == "agentdock_context" && page["bootstrap_complete"] == true

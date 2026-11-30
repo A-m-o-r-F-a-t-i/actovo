@@ -17,6 +17,12 @@ func registerLocalRecallRoutes(mux *http.ServeMux, authority *recall.Router, cfg
 			writeRuntimeAPIError(w, http.StatusNotFound, err.Error(), "Recall entry unavailable")
 		case errors.Is(err, recall.ErrRevisionConflict), errors.Is(err, recall.ErrRequestConflict):
 			writeRuntimeAPIError(w, http.StatusConflict, err.Error(), "The Recall record changed")
+		case errors.Is(err, recall.ErrInvalidTaskQuery):
+			writeRuntimeAPIError(w, http.StatusBadRequest, err.Error(), "Use a cursor or query filters")
+		case errors.Is(err, recall.ErrTaskDirectoryCursor):
+			writeRuntimeAPIError(w, http.StatusGone, err.Error(), "Refresh the task directory")
+		case errors.Is(err, recall.ErrTaskDirectoryUnavailable):
+			writeRuntimeAPIError(w, http.StatusServiceUnavailable, err.Error(), "Recall task directory unavailable")
 		case errors.Is(err, recall.ErrAuthorityChanged):
 			writeRuntimeAPIError(w, http.StatusConflict, err.Error(), "Recall authority changed")
 		case err != nil:
@@ -25,6 +31,23 @@ func registerLocalRecallRoutes(mux *http.ServeMux, authority *recall.Router, cfg
 			writeJSON(w, status)
 		}
 	}
+	mux.HandleFunc("GET /v1/recall/tasks", localControl(cfg, func(w http.ResponseWriter, r *http.Request) {
+		input, err := recall.ParseTaskQuery(r.URL.Query())
+		if err != nil {
+			reply(w, recall.Response{}, err)
+			return
+		}
+		status, err := authority.QueryTasks(r.Context(), "", input)
+		reply(w, status, err)
+	}))
+	mux.HandleFunc("POST /v1/recall/task-queries", localControl(cfg, func(w http.ResponseWriter, r *http.Request) {
+		var input recall.TaskQuery
+		if !decodeExecutionBody(w, r, &input) {
+			return
+		}
+		status, err := authority.QueryTasks(r.Context(), "", input)
+		reply(w, status, err)
+	}))
 	mux.HandleFunc("GET /v1/recall/inbox", localControl(cfg, func(w http.ResponseWriter, r *http.Request) {
 		status, err := authority.Inbox(r.Context(), recall.CaptureRequest{Action: "list"}, "")
 		reply(w, status, err)

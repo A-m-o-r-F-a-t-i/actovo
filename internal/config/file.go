@@ -104,20 +104,30 @@ type PeerEndpoint struct {
 }
 
 type RecallSettings struct {
-	PrivateKeyFile       string             `toml:"private_key_file,omitempty"`
-	AuthorityID          string             `toml:"authority_id,omitempty"`
-	AuthorityEpoch       uint64             `toml:"authority_epoch,omitempty"`
-	Credentials          []RecallCredential `toml:"credentials,omitempty"`
-	Mode                 string             `toml:"mode"`
-	AuthorityURL         string             `toml:"authority_url,omitempty"`
-	AuthorityFingerprint string             `toml:"authority_fingerprint,omitempty"`
-	CredentialFile       string             `toml:"credential_file,omitempty"`
+	TaskDirectory        RecallTaskDirectorySettings `toml:"task_directory"`
+	PrivateKeyFile       string                      `toml:"private_key_file,omitempty"`
+	AuthorityID          string                      `toml:"authority_id,omitempty"`
+	AuthorityEpoch       uint64                      `toml:"authority_epoch,omitempty"`
+	Credentials          []RecallCredential          `toml:"credentials,omitempty"`
+	Mode                 string                      `toml:"mode"`
+	AuthorityURL         string                      `toml:"authority_url,omitempty"`
+	AuthorityFingerprint string                      `toml:"authority_fingerprint,omitempty"`
+	CredentialFile       string                      `toml:"credential_file,omitempty"`
 }
 
 type RecallCredential struct {
-	ID        string   `toml:"id"`
-	TokenFile string   `toml:"token_file"`
-	Scopes    []string `toml:"scopes"`
+	TaskSources []string `toml:"task_sources,omitempty"`
+	ID          string   `toml:"id"`
+	TokenFile   string   `toml:"token_file"`
+	Scopes      []string `toml:"scopes"`
+}
+
+type RecallTaskDirectorySettings struct {
+	Sources           []string `toml:"sources,omitempty"`
+	Enabled           bool     `toml:"enabled"`
+	SourceConcurrency int      `toml:"source_concurrency"`
+	PageSize          int      `toml:"page_size"`
+	QueryTTLSeconds   int      `toml:"query_ttl_seconds"`
 }
 
 type FileService struct {
@@ -138,7 +148,9 @@ func DefaultFileSettings() FileSettings {
 			ProtectRawDiskWrite: &raw, ProtectMultiVolumeDestruction: &multiple,
 		}},
 		PeerMonitor: PeerMonitorSettings{MaxPeers: 16},
-		Recall:      RecallSettings{Mode: "disabled"},
+		Recall: RecallSettings{Mode: "disabled", TaskDirectory: RecallTaskDirectorySettings{
+			Enabled: true, SourceConcurrency: 4, PageSize: 50, QueryTTLSeconds: 30,
+		}},
 	}
 }
 
@@ -252,6 +264,11 @@ func (service FileService) RuntimeConfig(settings FileSettings) (Config, error) 
 		}
 		settings.Interconnect.TLSCertificateFile = service.ResolveReference(settings.Interconnect.TLSCertificateFile)
 		settings.Interconnect.TLSKeyFile = service.ResolveReference(settings.Interconnect.TLSKeyFile)
+	}
+	taskDirectory := settings.Recall.TaskDirectory
+	if taskDirectory.Enabled && (taskDirectory.SourceConcurrency < 1 || taskDirectory.SourceConcurrency > 16 ||
+		taskDirectory.PageSize < 1 || taskDirectory.PageSize > 100 || taskDirectory.QueryTTLSeconds < 1 || taskDirectory.QueryTTLSeconds > 30) {
+		return Config{}, errors.New("recall.task_directory requires source_concurrency 1..16, page_size 1..100 and query_ttl_seconds 1..30")
 	}
 	switch settings.Recall.Mode {
 	case "disabled", "host":

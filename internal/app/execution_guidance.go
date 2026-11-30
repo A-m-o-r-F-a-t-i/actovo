@@ -50,7 +50,7 @@ func (r *Runtime) executionGuidance(name string, args map[string]any, state exec
 }
 
 func structuredOutputFollowups(name string, args map[string]any, result Result) []map[string]any {
-	if name == "workspace_context" || name == continueResultTool {
+	if usesUnifiedRequiredContinuation(name) || name == continueResultTool {
 		delivery := modelObject(result["delivery"])
 		cursor := stringArg(modelObject(delivery["continuation"]), "cursor")
 		if cursor == "" {

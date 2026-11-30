@@ -16,6 +16,23 @@ func (r *Router) Register(mux *http.ServeMux) {
 	if r.store == nil {
 		return
 	}
+	mux.HandleFunc("GET /api/recall/v1/tasks", r.requireScope(ScopeTasksQuery, func(w http.ResponseWriter, q *http.Request, subject string) {
+		input, err := ParseTaskQuery(q.URL.Query())
+		if err != nil {
+			writeResponse(w, Response{}, err)
+			return
+		}
+		result, err := r.QueryTasks(q.Context(), subject, input)
+		writeResponse(w, result, err)
+	}))
+	mux.HandleFunc("POST /api/recall/v1/task-queries", r.requireScope(ScopeTasksQuery, func(w http.ResponseWriter, q *http.Request, subject string) {
+		var input TaskQuery
+		if !decodeRequest(w, q, &input) {
+			return
+		}
+		result, err := r.QueryTasks(q.Context(), subject, input)
+		writeResponse(w, result, err)
+	}))
 	mux.HandleFunc("GET /api/recall/v1/status", r.requireScope("read", func(w http.ResponseWriter, q *http.Request, _ string) {
 		result, err := r.Status(q.Context())
 		writeResponse(w, result, err)
@@ -106,14 +123,15 @@ func (r *Router) requireScope(scope string, handler func(http.ResponseWriter, *h
 			writeError(w, http.StatusUnauthorized, "RECALL_CREDENTIAL_REQUIRED")
 			return
 		}
-		for _, item := range r.config.PeerMonitor.Credentials {
+		settings := r.runtimeSettings()
+		for _, item := range settings.PeerMonitor.Credentials {
 			peerKey, err := r.credential(item.TokenFile)
 			if err == nil && hmac.Equal([]byte(token), []byte(peerKey)) {
 				writeError(w, http.StatusUnauthorized, "RECALL_CREDENTIAL_REQUIRED")
 				return
 			}
 		}
-		for _, item := range r.config.Recall.Credentials {
+		for _, item := range settings.Recall.Credentials {
 			expected, err := r.credential(item.TokenFile)
 			if err != nil || expected == "" || !hmac.Equal([]byte(token), []byte(expected)) {
 				continue
@@ -147,6 +165,14 @@ func decodeRequest(w http.ResponseWriter, q *http.Request, value any) bool {
 
 func writeResponse(w http.ResponseWriter, result Response, err error) {
 	switch {
+	case errors.Is(err, errTaskScope):
+		writeError(w, http.StatusForbidden, err.Error())
+	case errors.Is(err, ErrTaskDirectoryUnavailable):
+		writeError(w, http.StatusServiceUnavailable, err.Error())
+	case errors.Is(err, ErrTaskDirectoryCursor):
+		writeError(w, http.StatusGone, err.Error())
+	case errors.Is(err, ErrInvalidTaskQuery):
+		writeError(w, http.StatusBadRequest, err.Error())
 	case errors.Is(err, ErrPrivateKeyUnavailable):
 		writeError(w, http.StatusServiceUnavailable, err.Error())
 	case errors.Is(err, ErrEntryNotFound):
