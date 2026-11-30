@@ -386,22 +386,22 @@ internal static class FrontendSafetyTests
             Layout(panel);
             Set(panel, "_settingsLoaded", true);
             check(Named<TextBox>(panel, "PortTextBox").IsEnabled, "WIN-07: editor was not enabled before save.");
-            Named<TextBox>(panel, "BrowserCdpUrlTextBox").Text = "http://127.0.0.1:9222";
-            var settings = new ControlPanelSettings { BrowserCdpUrl = "http://127.0.0.1:9222", AcpProfiles = [new AcpProfileSettings { Id = "old", Kind = "custom" }] };
+            Named<TextBox>(panel, "PortTextBox").Text = "9777";
+            var settings = new ControlPanelSettings { Port = 9777, AcpProfiles = [new AcpProfileSettings { Id = "old", Kind = "custom" }] };
             release = new(TaskCreationOptions.RunContinuationsAsynchronously);
             var saves = 0;
             var save = panel.SaveSettingsSnapshotAsync(settings, async () => { saves++; await release.Task; });
-            foreach (var name in new[] { "PortTextBox", "BrowserCdpUrlTextBox", "BrowserConnectionModeComboBox", "LanguageComboBox", "AcpAddCustomProfileButton", "SaveSettingsButton" })
+            foreach (var name in new[] { "PortTextBox", "LogLevelComboBox", "LanguageComboBox", "AcpAddCustomProfileButton", "SaveSettingsButton" })
                 check(!Named<Control>(panel, name).IsEnabled, "WIN-07: editable during save: " + name);
             check(Failed<InvalidOperationException>(panel.SaveSettingsSnapshotAsync(settings, () => { saves++; return Task.CompletedTask; })) && saves == 1,
                 "WIN-07: repeated save reached persistence.");
             release.TrySetResult(); Await(save);
             check(Named<Button>(panel, "SaveSettingsButton").IsEnabled, "WIN-07: successful save did not release busy state.");
-            Named<TextBox>(panel, "BrowserCdpUrlTextBox").Text = "new-unsaved-draft";
+            Named<TextBox>(panel, "PortTextBox").Text = "9888";
             var profiles = Field<List<AcpProfileSettings>>(panel, "_acpProfiles"); profiles.Add(new AcpProfileSettings { Id = "new", Kind = "custom" });
             check(Failed<IOException>(panel.SaveSettingsSnapshotAsync(settings, () => Task.FromException(new IOException("save failed")))),
                 "WIN-07: failed save was hidden.");
-            check(Named<TextBox>(panel, "BrowserCdpUrlTextBox").Text == "new-unsaved-draft" && profiles.Any(p => p.Id == "new") && Named<StackPanel>(panel, "SettingsEditorPanel").IsEnabled,
+            check(Named<TextBox>(panel, "PortTextBox").Text == "9888" && profiles.Any(p => p.Id == "new") && Named<StackPanel>(panel, "SettingsEditorPanel").IsEnabled,
                 "WIN-07: failed save overwrote draft or retained disabled controls.");
         }
         finally

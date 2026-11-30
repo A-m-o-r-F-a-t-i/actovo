@@ -420,6 +420,7 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
             try Task.checkCancellation()
             authority.stringValue = value.text("connection") == "disabled" ? L10n.text("Recall is disabled.") :
                 "\(value.text("authority_device_name"))  ·  \(value.text("connection"))  ·  \(value["store_revision"].int64Value ?? 0)"
+            if value["frozen"].boolValue == true { authority.stringValue += "  ·  " + L10n.text("Read-only archive") }
         }
     }
 

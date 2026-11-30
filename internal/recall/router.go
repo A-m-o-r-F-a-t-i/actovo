@@ -35,6 +35,7 @@ type Response struct {
 	TaskDirectory *wire.DirectoryPage `json:"task_directory,omitempty"`
 	StoreRevision uint64              `json:"store_revision"`
 	Connection    string              `json:"connection"`
+	Frozen        bool                `json:"frozen,omitempty"`
 	Entries       []Entry             `json:"entries,omitempty"`
 	Entry         *Entry              `json:"entry,omitempty"`
 	Write         *WriteResult        `json:"write,omitempty"`
@@ -73,7 +74,11 @@ func (r *Router) Status(ctx context.Context) (Response, error) {
 		return result, err
 	}
 	revision, err := r.store.Revision(ctx)
-	return Response{Authority: r.store.Authority, StoreRevision: revision, Connection: "host"}, err
+	if err != nil {
+		return Response{}, err
+	}
+	transfer, err := r.store.frozenTransfer()
+	return Response{Authority: r.store.Authority, StoreRevision: revision, Connection: "host", Frozen: transfer != nil}, err
 }
 
 func (r *Router) Search(ctx context.Context, input SearchRequest) (Response, error) {
@@ -185,7 +190,7 @@ func (r *Router) remote(ctx context.Context, method, route string, query url.Val
 		}
 		_ = json.NewDecoder(io.LimitReader(response.Body, 2048)).Decode(&failure)
 		if failure.Code != "" {
-			for _, known := range []error{ErrAuthorityChanged, ErrEntryNotFound, ErrRequestConflict, ErrRevisionConflict, ErrDisabled, ErrPrivateKeyUnavailable, ErrTaskDirectoryCursor, ErrInvalidTaskQuery, ErrTaskDirectoryUnavailable} {
+			for _, known := range []error{ErrAuthorityChanged, ErrAuthorityFrozen, ErrEntryNotFound, ErrRequestConflict, ErrRevisionConflict, ErrDisabled, ErrPrivateKeyUnavailable, ErrTaskDirectoryCursor, ErrInvalidTaskQuery, ErrTaskDirectoryUnavailable} {
 				if failure.Code == known.Error() {
 					return known
 				}

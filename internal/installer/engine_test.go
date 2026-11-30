@@ -423,7 +423,7 @@ func TestWriteCoreEnvironmentPreservesOAuthOnRepair(t *testing.T) {
 
 func TestWriteCoreEnvironmentPreservesUnmanagedKeys(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "agentdock.env")
-	if err := os.WriteFile(path, []byte("ACTOVO_HOST=127.0.0.9\nAGENTDOCK_BROWSER_ENABLED=true\nAGENTDOCK_NEXUS_TOKEN=legacy\n"), 0o600); err != nil {
+	if err := os.WriteFile(path, []byte("ACTOVO_HOST=127.0.0.9\nCUSTOM_SERVICE_VALUE=preserved\nACTOVO_NEXUS_TOKEN=legacy\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if err := writeCoreEnvironment(path, Request{
@@ -441,8 +441,8 @@ func TestWriteCoreEnvironmentPreservesUnmanagedKeys(t *testing.T) {
 	if values["ACTOVO_HOST"] != "127.0.0.1" {
 		t.Fatalf("host=%s", values["ACTOVO_HOST"])
 	}
-	if values["ACTOVO_BROWSER_ENABLED"] != "true" {
-		t.Fatal("unmanaged browser setting was dropped")
+	if values["CUSTOM_SERVICE_VALUE"] != "preserved" {
+		t.Fatal("unmanaged service setting was dropped")
 	}
 	if _, ok := values["ACTOVO_NEXUS_TOKEN"]; ok {
 		t.Fatal("legacy Nexus token must be removed")

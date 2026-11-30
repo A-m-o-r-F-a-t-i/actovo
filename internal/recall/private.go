@@ -162,6 +162,9 @@ func (s *Store) writePrivate(ctx context.Context, input PrivateRequest, identity
 		return PrivateResult{}, err
 	}
 	defer release()
+	if err := s.requireWritable(); err != nil {
+		return PrivateResult{}, err
+	}
 	if err := s.recover(ctx); err != nil {
 		return PrivateResult{}, err
 	}

@@ -948,6 +948,70 @@ func TestRecallMaintainsHistoryAndPrivateCiphertext(t *testing.T) {
 	if err != nil || strings.Contains(string(raw), plaintext) || strings.Contains(string(raw), "Confidential") || !strings.HasPrefix(string(raw), "age-encryption.org/v1") {
 		t.Fatalf("snapshot note ciphertext invalid, err = %v", err)
 	}
+	store, err := recall.Open(ctx, cfg.AgentDockHome)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = store.Close() })
+	transfer, err := store.FreezeForTransfer(ctx)
+	if err != nil || transfer.StoreRevision != 4 {
+		t.Fatalf("transfer = %+v, err = %v", transfer, err)
+	}
+	if repeated, err := store.FreezeForTransfer(ctx); err != nil || repeated.ID != transfer.ID {
+		t.Fatalf("repeated freeze = %+v, err = %v", repeated, err)
+	}
+	if status, err := router.Status(ctx); err != nil || !status.Frozen {
+		t.Fatalf("host did not expose persisted freeze: %+v %v", status, err)
+	}
+	late := recall.WriteRequest{Path: "late.md", Action: "create", Content: "archive cannot diverge"}
+	if _, err := router.Write(ctx, late, "late"); !errors.Is(err, recall.ErrAuthorityFrozen) {
+		t.Fatalf("write to frozen authority = %v", err)
+	}
+	if _, err := router.Inbox(ctx, recall.CaptureRequest{Action: "submit", Draft: &late}, "late"); !errors.Is(err, recall.ErrAuthorityFrozen) {
+		t.Fatalf("capture to frozen authority = %v", err)
+	}
+	if _, err := router.PrivateNote(ctx, recall.PrivateRequest{Action: "write", Path: "notes/late"}); !errors.Is(err, recall.ErrAuthorityFrozen) {
+		t.Fatalf("private write to frozen authority = %v", err)
+	}
+	if existing, err := router.Read(ctx, "m.md"); err != nil || existing.Entry.Content != "First revision" {
+		t.Fatalf("archive read = %+v, err = %v", existing, err)
+	}
+	path := filepath.Join(cfg.AgentDockHome, "recall", "snapshots", transfer.ID)
+	destination := t.TempDir()
+	if _, err := recall.ImportSnapshot(ctx, destination, path, recall.ImportOptions{ManifestDigest: "unexpected"}); err == nil {
+		t.Fatal("changed manifest identity was accepted")
+	}
+	if _, err := recall.ImportSnapshot(ctx, destination, path, recall.ImportOptions{ManifestDigest: transfer.ManifestDigest}); !errors.Is(err, recall.ErrPrivateKeyUnavailable) {
+		t.Fatalf("import with missing private key = %v", err)
+	}
+	options := recall.ImportOptions{ManifestDigest: transfer.ManifestDigest, PrivateKeyFile: cfg.Recall.PrivateKeyFile}
+	imported, err := recall.ImportSnapshot(ctx, destination, path, options)
+	if err != nil || imported.Authority.ID != transfer.Authority.ID || imported.Epoch != transfer.Epoch+1 || imported.StoreRevision != transfer.StoreRevision {
+		t.Fatalf("imported = %+v, err = %v", imported, err)
+	}
+	if _, err := recall.ImportSnapshot(ctx, destination, path, options); err == nil {
+		t.Fatal("an existing authority was overwritten")
+	}
+	newConfig := cfg
+	newConfig.AgentDockHome = destination
+	newRouter, err := recall.NewRouter(ctx, newConfig)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = newRouter.Close() })
+	if found, err := newRouter.Search(ctx, recall.SearchRequest{Query: "First"}); err != nil || found.Frozen || len(found.Entries) != 1 || found.Epoch != imported.Epoch {
+		t.Fatalf("new authority search = %+v, err = %v", found, err)
+	}
+	if read, err := newRouter.PrivateNote(ctx, recall.PrivateRequest{Action: "read", Path: "notes/one"}); err != nil || read.Private.Content != plaintext {
+		t.Fatalf("new authority private read failed: %v", err)
+	}
+	if written, err := newRouter.Write(ctx, late, "late"); err != nil || written.StoreRevision != 5 {
+		t.Fatalf("new authority write = %+v, err = %v", written, err)
+	}
+	options.Recovery = true
+	if recovered, err := recall.ImportSnapshot(ctx, t.TempDir(), path, options); err != nil || recovered.Authority.ID == transfer.Authority.ID {
+		t.Fatalf("recovered = %+v, err = %v", recovered, err)
+	}
 }
 
 func TestRecallInboxRequiresExplicitReview(t *testing.T) {

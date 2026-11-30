@@ -73,6 +73,16 @@ func normalizeCapture(input WriteRequest) (WriteRequest, error) {
 }
 
 func (s *Store) capture(ctx context.Context, input WriteRequest, requestID string) (*Capture, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	release, err := filelock.Acquire(ctx, filepath.Join(s.root, "write.lock"))
+	if err != nil {
+		return nil, err
+	}
+	defer release()
+	if err := s.requireWritable(); err != nil {
+		return nil, err
+	}
 	draft, err := normalizeCapture(input)
 	if err != nil {
 		return nil, err
@@ -149,6 +159,9 @@ func (s *Store) resolveCapture(ctx context.Context, input CaptureRequest) (*Capt
 		return nil, err
 	}
 	defer unlock()
+	if err := s.requireWritable(); err != nil {
+		return nil, err
+	}
 	entry, err := s.readCapture(ctx, input.ID)
 	if err != nil {
 		return nil, err

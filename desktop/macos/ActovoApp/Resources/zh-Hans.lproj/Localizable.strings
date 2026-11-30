@@ -774,6 +774,7 @@
 "No remote devices are configured." = "尚未配置远程设备。";
 "Peer monitoring is disabled." = "设备互联已关闭。";
 "Recall is disabled." = "Recall 已关闭。";
+"Read-only archive" = "只读归档";
 "Reload" = "重新读取";
 "Results" = "搜索结果";
 "Save changes" = "保存修改";

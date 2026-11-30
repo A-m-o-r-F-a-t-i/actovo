@@ -94,16 +94,21 @@ type Store struct {
 
 func Open(ctx context.Context, stateRoot string) (*Store, error) {
 	root := filepath.Join(stateRoot, "recall")
+	unlock, err := filelock.Acquire(ctx, filepath.Join(stateRoot, "recall-initialize.lock"))
+	if err != nil {
+		return nil, err
+	}
+	defer unlock()
 	for _, directory := range []string{"documents", "cards", "index", "journal", "snapshots", "exports"} {
 		if err := os.MkdirAll(filepath.Join(root, directory), 0700); err != nil {
 			return nil, err
 		}
 	}
-	unlock, err := filelock.Acquire(ctx, filepath.Join(root, "authority.lock"))
+	release, err := filelock.Acquire(ctx, filepath.Join(root, "write.lock"))
 	if err != nil {
 		return nil, err
 	}
-	defer unlock()
+	defer release()
 	authority, err := loadAuthority(root)
 	if err != nil {
 		return nil, err
@@ -260,6 +265,11 @@ func (s *Store) Write(ctx context.Context, input WriteRequest, requestID string)
 		return WriteResult{}, err
 	}
 	defer release()
+	if !input.Preview {
+		if err := s.requireWritable(); err != nil {
+			return WriteResult{}, err
+		}
+	}
 	if err := s.recover(ctx); err != nil {
 		return WriteResult{}, err
 	}

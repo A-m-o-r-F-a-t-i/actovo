@@ -774,6 +774,7 @@
 "No remote devices are configured." = "No remote devices are configured.";
 "Peer monitoring is disabled." = "Peer monitoring is disabled.";
 "Recall is disabled." = "Recall is disabled.";
+"Read-only archive" = "Read-only archive";
 "Reload" = "Reload";
 "Results" = "Results";
 "Save changes" = "Save changes";

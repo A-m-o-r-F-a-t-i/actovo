@@ -96,6 +96,8 @@ public partial class ExecutionWindow
             token.ThrowIfCancellationRequested();
             RecallAuthority.Text = Field(view, "connection") == "disabled" ? "Recall 已关闭"
                 : $"{Field(view, "authority_device_name")}   ·   {Field(view, "connection")}   ·   版本 {Field(view, "store_revision")}";
+            if (view.TryGetProperty("frozen", out var frozen) && frozen.ValueKind == JsonValueKind.True)
+                RecallAuthority.Text += "   ·   只读归档";
         }),
         3 => ReloadRecallInboxAsync(),
         _ => LoadPeerTasksAsync(false)

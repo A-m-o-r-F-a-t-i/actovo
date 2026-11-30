@@ -13,31 +13,31 @@ import (
 	"strings"
 )
 
-const agentdockCommandGroups = "status workspace task conversation call activity insertion approval permission skill plugin config external-agent service doctor logs completion version update"
+const actovoCommandGroups = "status workspace task conversation call activity insertion approval permission skill plugin recall config external-agent service doctor logs completion version update"
 
 func runHelpCommand(args []string, output io.Writer) error {
 	if len(args) > 1 {
-		return errors.New("用法：agentdock help [命令]")
+		return errors.New("用法：actovo help [命令]")
 	}
 	command := ""
 	if len(args) == 1 {
 		command = strings.TrimSpace(args[0])
 	}
 	if command != "" {
-		_, err := fmt.Fprintf(output, "ACTOVO Workbench 命令：%s\n\n运行 `agentdock %s --help` 查看该命令的参数；完整矩阵见 docs/cli/command-matrix.md。\n", command, command)
+		_, err := fmt.Fprintf(output, "ACTOVO Workbench 命令：%s\n\n运行 `actovo %s --help` 查看该命令的参数；完整矩阵见 docs/cli/command-matrix.md。\n", command, command)
 		return err
 	}
 	_, err := fmt.Fprint(output, `ACTOVO Workbench CLI
 
 用法：
-  agentdock <命令> [参数]
+  actovo <命令> [参数]
 
 在线控制：
   status  workspace  task  conversation  call  activity
   insertion  approval  permission  skill  plugin  doctor
 
 本机管理：
-  config  external-agent  service  logs  completion  version  update
+  config  recall  external-agent  service  logs  completion  version  update
 
 通用在线选项：
   --endpoint URL       Core 地址
@@ -57,7 +57,7 @@ func runHelpCommand(args []string, output io.Writer) error {
   永久删除、完全权限和乐观并发更新需要显式确认参数。
 
 其他：
-  agentdock help <命令>
+  actovo help <命令>
   actovo completion <bash|zsh|fish>
 `)
 	return err
@@ -67,30 +67,30 @@ func runCompletionCommand(args []string, output io.Writer) error {
 	if len(args) != 1 {
 		return errors.New("用法：actovo completion <bash|zsh|fish>")
 	}
-	commands := agentdockCommandGroups
+	commands := actovoCommandGroups
 	switch strings.ToLower(args[0]) {
 	case "bash":
-		_, err := fmt.Fprintf(output, `_agentdock_completion() {
+		_, err := fmt.Fprintf(output, `_actovo_completion() {
   local cur
   cur="${COMP_WORDS[COMP_CWORD]}"
   COMPREPLY=( $(compgen -W %q -- "$cur") )
 }
-complete -F _agentdock_completion agentdock
+complete -F _actovo_completion actovo
 `, commands)
 		return err
 	case "zsh":
-		_, err := fmt.Fprintf(output, `#compdef agentdock
-_agentdock() {
+		_, err := fmt.Fprintf(output, `#compdef actovo
+_actovo() {
   local -a commands
   commands=(%s)
   _describe 'command' commands
 }
-compdef _agentdock agentdock
+compdef _actovo actovo
 `, strings.Join(strings.Fields(commands), " "))
 		return err
 	case "fish":
 		for _, command := range strings.Fields(commands) {
-			if _, err := fmt.Fprintf(output, "complete -c agentdock -f -n '__fish_use_subcommand' -a %s\n", command); err != nil {
+			if _, err := fmt.Fprintf(output, "complete -c actovo -f -n '__fish_use_subcommand' -a %s\n", command); err != nil {
 				return err
 			}
 		}

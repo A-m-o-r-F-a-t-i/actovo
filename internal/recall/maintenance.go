@@ -128,6 +128,9 @@ func (s *Store) Reindex(ctx context.Context) error {
 		return err
 	}
 	defer release()
+	if err := s.requireWritable(); err != nil {
+		return err
+	}
 	if err := s.recover(ctx); err != nil {
 		return err
 	}
@@ -177,6 +180,10 @@ func (s *Store) Snapshot(ctx context.Context) (*Snapshot, error) {
 		return nil, err
 	}
 	defer release()
+	return s.snapshotLocked(ctx, false)
+}
+
+func (s *Store) snapshotLocked(ctx context.Context, transfer bool) (*Snapshot, error) {
 	if err := s.recover(ctx); err != nil {
 		return nil, err
 	}
@@ -201,6 +208,9 @@ func (s *Store) Snapshot(ctx context.Context) (*Snapshot, error) {
 	if _, err := s.db.ExecContext(ctx, "VACUUM INTO ?", filepath.Join(stage, "index", "recall.db")); err != nil {
 		return nil, err
 	}
+	if err := clearTransferredIndex(ctx, filepath.Join(stage, "index", "recall.db")); err != nil {
+		return nil, err
+	}
 	for _, folder := range []string{"documents", "cards", "journal", "private-notes"} {
 		source := filepath.Join(s.root, folder)
 		info, err := os.Stat(source)
@@ -220,7 +230,12 @@ func (s *Store) Snapshot(ctx context.Context) (*Snapshot, error) {
 	if err := writeJSON(filepath.Join(stage, "authority.json"), s.Authority); err != nil {
 		return nil, err
 	}
-	if err := writeJSON(filepath.Join(stage, "manifest.json"), snapshot); err != nil {
+	files, err := snapshotContents(ctx, stage)
+	if err != nil {
+		return nil, err
+	}
+	manifest := snapshotManifest{Snapshot: snapshot, Files: files, Transfer: transfer}
+	if err := writeJSON(filepath.Join(stage, "manifest.json"), manifest); err != nil {
 		return nil, err
 	}
 	if err := os.Rename(stage, filepath.Join(base, id)); err != nil {

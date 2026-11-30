@@ -337,8 +337,6 @@ func TestFromEnvRejectsInvalidTypedValues(t *testing.T) {
 		value string
 	}{
 		{name: "port", key: "ACTOVO_PORT", value: "not-a-number"},
-		{name: "browser enabled", key: "ACTOVO_BROWSER_ENABLED", value: "sometimes"},
-		{name: "browser reuse existing cdp", key: "ACTOVO_BROWSER_REUSE_EXISTING_CDP", value: "sometimes"},
 		{name: "oauth enabled", key: "ACTOVO_OAUTH_ENABLED", value: "enabled"},
 		{name: "oauth access token ttl", key: "ACTOVO_OAUTH_ACCESS_TOKEN_TTL", value: "one-day"},
 		{name: "stdio", key: "ACTOVO_STDIO", value: "enabled"},
@@ -346,8 +344,6 @@ func TestFromEnvRejectsInvalidTypedValues(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			t.Setenv("ACTOVO_PORT", "")
-			t.Setenv("ACTOVO_BROWSER_ENABLED", "")
-			t.Setenv("ACTOVO_BROWSER_REUSE_EXISTING_CDP", "")
 			t.Setenv("ACTOVO_OAUTH_ENABLED", "")
 			t.Setenv("ACTOVO_OAUTH_ACCESS_TOKEN_TTL", "")
 			t.Setenv("ACTOVO_STDIO", "")
@@ -360,13 +356,7 @@ func TestFromEnvRejectsInvalidTypedValues(t *testing.T) {
 }
 
 func TestFromEnvParsesTypedValues(t *testing.T) {
-	tempDir := t.TempDir()
-	browserPath := filepath.Join(tempDir, "chromium")
 	t.Setenv("ACTOVO_PORT", " 9876 ")
-	t.Setenv("ACTOVO_BROWSER_ENABLED", "true")
-	t.Setenv("ACTOVO_BROWSER_EXECUTABLE_PATH", browserPath)
-	t.Setenv("ACTOVO_BROWSER_CDP_URL", "http://127.0.0.1:9222")
-	t.Setenv("ACTOVO_BROWSER_REUSE_EXISTING_CDP", "true")
 	t.Setenv("ACTOVO_OAUTH_ENABLED", "true")
 	t.Setenv("ACTOVO_OAUTH_ACCESS_TOKEN_TTL", "24h")
 	t.Setenv("ACTOVO_STDIO", "1")
@@ -374,8 +364,7 @@ func TestFromEnvParsesTypedValues(t *testing.T) {
 	if err != nil {
 		t.Fatalf("FromEnv() error = %v", err)
 	}
-	if cfg.Port != 9876 || !cfg.BrowserEnabled || !cfg.OAuthEnabled || !cfg.Stdio || cfg.OAuthAccessTokenTTLSeconds != int64(24*time.Hour/time.Second) ||
-		cfg.BrowserExecutablePath != browserPath || cfg.BrowserCDPURL != "http://127.0.0.1:9222" || !cfg.BrowserReuseExistingCDP {
+	if cfg.Port != 9876 || !cfg.OAuthEnabled || !cfg.Stdio || cfg.OAuthAccessTokenTTLSeconds != int64(24*time.Hour/time.Second) {
 		t.Fatalf("config = %#v", cfg)
 	}
 }

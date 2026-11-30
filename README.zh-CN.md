@@ -22,6 +22,8 @@ Windows、macOS 和 Android 提供原生工作台。通过 Peer 连接可浏览�
 
 Recall 为已接受的知识建立独立索引。Recall 主机可按授权范围查询设备任务，每份 Recall 凭据都单独指定可见来源。Android 可作为 Recall 客户端连接。
 
+切换 Recall 主机时，在旧主机运行 `actovo recall freeze`。复制命令返回的完整快照目录，将 `manifest_sha256` 作为 `actovo recall import --snapshot <目录> --manifest-sha256 <值>` 的参数。新主机须配置为 `host`，且数据目录里尚无 Recall 库。有私密笔记时，通过新主机的密钥引用提供原密钥。导入后，在各客户端更新新主机地址、证书指纹、epoch 和凭据。旧主机继续提供只读查询。
+
 ## 导入选定数据
 
 用 `actovo-migrate inspect` 检查已停止的 AgentDock Workbench 数据目录。通过 `--source` 指定源目录，通过 `--destination` 指定空的 ACTOVO 数据目录。随后运行 `actovo-migrate import`，沿用这两个目录，并通过 `--selection` 传入所选类别的 JSON 文件。以下选择还指定了一个附件，路径相对于源目录的 artifacts 文件夹。

@@ -25,6 +25,8 @@ func registerLocalRecallRoutes(mux *http.ServeMux, authority *recall.Router, cfg
 			writeRuntimeAPIError(w, http.StatusServiceUnavailable, err.Error(), "Recall task directory unavailable")
 		case errors.Is(err, recall.ErrAuthorityChanged):
 			writeRuntimeAPIError(w, http.StatusConflict, err.Error(), "Recall authority changed")
+		case errors.Is(err, recall.ErrAuthorityFrozen):
+			writeRuntimeAPIError(w, http.StatusConflict, err.Error(), "Recall authority is read-only after transfer")
 		case err != nil:
 			writeRuntimeAPIError(w, http.StatusBadGateway, "RECALL_HOST_UNAVAILABLE", "Recall authority unavailable")
 		default:

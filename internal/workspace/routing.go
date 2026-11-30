@@ -42,6 +42,7 @@ func ResolveTarget(record Record, request TargetRequest) (ResolvedTarget, error)
 		result.Kind = "source"
 	}
 	root := record.Root
+	taskParent := ""
 	switch result.Kind {
 	case "source":
 	case "artifact", "scratch":
@@ -56,6 +57,7 @@ func ResolveTarget(record Record, request TargetRequest) (ResolvedTarget, error)
 		if root == "" {
 			return result, fmt.Errorf("%w: configure %s_root", ErrWorkspaceRequired, result.Kind)
 		}
+		taskParent = root
 		if record.Runtime == "wsl" {
 			root = path.Join(root, request.TaskID)
 		} else {
@@ -124,6 +126,16 @@ func ResolveTarget(record Record, request TargetRequest) (ResolvedTarget, error)
 		canonicalRoot, err := canonicalNativePath(root)
 		if err != nil {
 			return result, err
+		}
+		if taskParent != "" {
+			parent, err := canonicalNativePath(taskParent)
+			if err != nil {
+				return result, err
+			}
+			relative, err := filepath.Rel(parent, canonicalRoot)
+			if err != nil || relative != request.TaskID {
+				return result, ErrWorkspaceBoundary
+			}
 		}
 		candidate := logical
 		if !filepath.IsAbs(candidate) {

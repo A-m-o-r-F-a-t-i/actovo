@@ -177,7 +177,7 @@ func writeResponse(w http.ResponseWriter, result Response, err error) {
 		writeError(w, http.StatusServiceUnavailable, err.Error())
 	case errors.Is(err, ErrEntryNotFound):
 		writeError(w, http.StatusNotFound, err.Error())
-	case errors.Is(err, ErrRevisionConflict), errors.Is(err, ErrRequestConflict):
+	case errors.Is(err, ErrRevisionConflict), errors.Is(err, ErrRequestConflict), errors.Is(err, ErrAuthorityFrozen):
 		writeError(w, http.StatusConflict, err.Error())
 	case err != nil:
 		writeError(w, http.StatusBadRequest, "RECALL_REQUEST_FAILED")

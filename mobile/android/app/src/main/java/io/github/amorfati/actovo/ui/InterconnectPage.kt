@@ -88,6 +88,7 @@ internal fun InterconnectPage(state: WorkbenchUiState, viewModel: WorkbenchViewM
                     val authority = viewModel.readInterconnect("/v1/recall/authority")
                     connection = if (authority.optString("connection") == "disabled") "Recall 已关闭"
                         else "${authority.optString("authority_device_name")} · 版本 ${authority.optLong("store_revision")}"
+                    if (authority.optBoolean("frozen")) connection += " · 只读归档"
                     results = objects(viewModel.readInterconnect("/v1/recall/search?query=${Uri.encode(query)}"), "entries").map {
                         InterconnectItem(it.optString("path"), it.optString("title"), it.optString("scope"))
                     }
