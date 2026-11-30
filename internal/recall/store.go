@@ -160,6 +160,9 @@ func (s *Store) initialize(ctx context.Context) error {
 		"CREATE VIRTUAL TABLE IF NOT EXISTS entry_search USING fts5(id UNINDEXED, title, body, tokenize='unicode61')",
 		"CREATE TABLE IF NOT EXISTS store_state (id INTEGER PRIMARY KEY CHECK (id=1), revision INTEGER NOT NULL)",
 		"INSERT OR IGNORE INTO store_state VALUES (1, 0)",
+		"CREATE TABLE IF NOT EXISTS task_directory (requester TEXT NOT NULL, src TEXT NOT NULL, task TEXT NOT NULL, title_norm TEXT NOT NULL, status TEXT NOT NULL, updated INTEGER NOT NULL, fetch_started INTEGER NOT NULL, query_id TEXT NOT NULL, summary BLOB NOT NULL, PRIMARY KEY(requester,src,task))",
+		"CREATE INDEX IF NOT EXISTS task_directory_age ON task_directory(fetch_started)",
+		"CREATE TABLE IF NOT EXISTS task_directory_revoked (requester TEXT NOT NULL, src TEXT NOT NULL, revoked INTEGER NOT NULL, PRIMARY KEY(requester,src))",
 		"CREATE TABLE IF NOT EXISTS write_receipts (request_id TEXT PRIMARY KEY, fingerprint TEXT NOT NULL, result_json BLOB NOT NULL)",
 	} {
 		if _, err := s.db.ExecContext(ctx, statement); err != nil {

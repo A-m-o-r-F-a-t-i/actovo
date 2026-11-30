@@ -2,6 +2,8 @@ package recall
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"net/http"
 	"net/url"
@@ -59,12 +61,17 @@ func (r *Router) QueryTasks(ctx context.Context, subject string, query TaskQuery
 	}
 	requester := "local-management"
 	if subject != "" {
-		requester = "client:" + subject
 		index := slices.IndexFunc(settings.Credentials, func(credential config.RecallCredential) bool { return credential.ID == subject })
 		if index < 0 {
 			return Response{}, errTaskScope
 		}
 		credential := settings.Credentials[index]
+		secret, err := r.credential(credential.TokenFile)
+		if err != nil || secret == "" {
+			return Response{}, errTaskScope
+		}
+		identity := sha256.Sum256([]byte(subject + "\x00" + secret))
+		requester = "client:" + hex.EncodeToString(identity[:])
 		if query.Refresh && !slices.Contains(credential.Scopes, ScopeTasksRefresh) {
 			return Response{}, errTaskScope
 		}
@@ -72,6 +79,8 @@ func (r *Router) QueryTasks(ctx context.Context, subject string, query TaskQuery
 	}
 	slices.Sort(sources)
 	sources = slices.Compact(sources)
+	retention := time.Duration(policy.IndexRetentionDays) * 24 * time.Hour
+	cache := taskDirectoryCache{db: r.store.db, retention: retention}
 	limit := query.Limit
 	if limit == 0 {
 		limit = policy.PageSize
@@ -79,6 +88,7 @@ func (r *Router) QueryTasks(ctx context.Context, subject string, query TaskQuery
 	result, err := r.taskDirectory.BrowseTaskSources(ctx, peer.DirectoryAccess{
 		Requester: requester, Sources: sources, Selection: query.DeviceIDs,
 		Concurrency: policy.SourceConcurrency, TTL: time.Duration(policy.QueryTTLSeconds) * time.Second,
+		Cache: cache, Retention: retention,
 	}, query.Query, query.Status, query.Cursor, limit)
 	if errors.Is(err, peer.ErrDirectoryCursor) {
 		return Response{}, ErrTaskDirectoryCursor

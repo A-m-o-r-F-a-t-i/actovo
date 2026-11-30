@@ -159,6 +159,7 @@ public partial class ExecutionWindow
                 if (localRecall && source == "self") source = "";
                 var name = source.Length == 0 ? "本机" : Field(row, "source_name");
                 var location = all ? $"   ·   {name}" : "";
+                if (Field(row, "freshness") == "cached") location += "   ·   离线缓存";
                 return new PeerTask(source, Field(row, "conversation_id"), Field(row, "task_id"), title,
                     $"{title}   ·   {Field(row, "status")}{location}", Field(row, "device_id"), recall);
             });
@@ -172,6 +173,7 @@ public partial class ExecutionWindow
                     {
                         "denied" => "无访问权限",
                         "partial" => "部分任务",
+                        "cached" => "离线缓存",
                         _ => "暂不可达"
                     })));
             }

@@ -291,7 +291,8 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
                 var sourceID = $0.text("source_id", fallback: deviceID)
                 if localRecall && sourceID == "self" { sourceID = "" }
                 let name = sourceID.isEmpty ? L10n.text("This device") : $0.text("source_name")
-                let location = all ? "   ·   " + name : ""
+                var location = all ? "   ·   " + name : ""
+                if $0.text("freshness") == "cached" { location += "   ·   " + L10n.text("Offline cache") }
                 return Row(id: $0.text("conversation_id"), title: $0.text("title") + "   ·   " + $0.text("status") + location, detail: "", sourceID: sourceID, taskID: $0.text("task_id"),
                     identity: $0.text("device_id"), fromRecall: recall)
             }
@@ -303,6 +304,7 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
                     let label: String
                     switch source.text("state") {
                     case "partial": label = L10n.text("Partial results")
+                    case "cached": label = L10n.text("Offline cache")
                     case "denied": label = L10n.text("Access denied")
                     default: label = L10n.text("Unavailable")
                     }

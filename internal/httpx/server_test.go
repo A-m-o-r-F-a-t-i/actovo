@@ -767,7 +767,7 @@ func TestLocalPeerTaskDirectoryMergesPagesAndReportsDeniedSource(t *testing.T) {
 	}
 	cfg.Recall.Mode = "host"
 	cfg.Recall.TaskDirectory = config.RecallTaskDirectorySettings{
-		Enabled: true, PageSize: 1, Sources: []string{"first", "second"},
+		Enabled: true, PageSize: 1, IndexRetentionDays: 7, Sources: []string{"first", "second"},
 	}
 	cfg.Recall.Credentials = []config.RecallCredential{
 		{ID: "reader", TokenFile: filepath.Join(filepath.Dir(token), "reader"), Scopes: []string{recall.ScopeTasksQuery}, TaskSources: []string{"first"}},
@@ -844,6 +844,14 @@ func TestLocalPeerTaskDirectoryMergesPagesAndReportsDeniedSource(t *testing.T) {
 	}
 	if got := recallRequest(http.MethodPost, "task-queries", `{"refresh":true}`, "reader-recall-secret"); got.Code != http.StatusForbidden {
 		t.Fatalf("query scope allowed refresh: HTTP %d", got.Code)
+	}
+	first.Close()
+	cached := recallRequest(http.MethodGet, "tasks?query=Recent", "", "reader-recall-secret")
+	response = recall.Response{}
+	if err := json.Unmarshal(cached.Body.Bytes(), &response); cached.Code != http.StatusOK || err != nil ||
+		response.TaskDirectory == nil || len(response.TaskDirectory.Tasks) != 1 ||
+		response.TaskDirectory.Tasks[0].Freshness != "cached" || response.TaskDirectory.Coverage[0].FetchedAt.IsZero() {
+		t.Fatalf("offline directory = %#v, HTTP %d, error %v", response, cached.Code, err)
 	}
 }
 

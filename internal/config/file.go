@@ -125,11 +125,12 @@ type RecallCredential struct {
 }
 
 type RecallTaskDirectorySettings struct {
-	Sources           []string `toml:"sources,omitempty"`
-	Enabled           bool     `toml:"enabled"`
-	SourceConcurrency int      `toml:"source_concurrency"`
-	PageSize          int      `toml:"page_size"`
-	QueryTTLSeconds   int      `toml:"query_ttl_seconds"`
+	Sources            []string `toml:"sources,omitempty"`
+	Enabled            bool     `toml:"enabled"`
+	SourceConcurrency  int      `toml:"source_concurrency"`
+	PageSize           int      `toml:"page_size"`
+	IndexRetentionDays int      `toml:"index_retention_days"`
+	QueryTTLSeconds    int      `toml:"query_ttl_seconds"`
 }
 
 type FileService struct {
@@ -151,7 +152,7 @@ func DefaultFileSettings() FileSettings {
 		}},
 		PeerMonitor: PeerMonitorSettings{MaxPeers: 16},
 		Recall: RecallSettings{Mode: "disabled", TaskDirectory: RecallTaskDirectorySettings{
-			Enabled: true, SourceConcurrency: 4, PageSize: 50, QueryTTLSeconds: 30,
+			Enabled: true, SourceConcurrency: 4, PageSize: 50, QueryTTLSeconds: 30, IndexRetentionDays: 7,
 		}},
 	}
 }
@@ -269,8 +270,8 @@ func (service FileService) RuntimeConfig(settings FileSettings) (Config, error) 
 	}
 	taskDirectory := settings.Recall.TaskDirectory
 	if taskDirectory.Enabled && (taskDirectory.SourceConcurrency < 1 || taskDirectory.SourceConcurrency > 16 ||
-		taskDirectory.PageSize < 1 || taskDirectory.PageSize > 100 || taskDirectory.QueryTTLSeconds < 1 || taskDirectory.QueryTTLSeconds > 30) {
-		return Config{}, errors.New("recall.task_directory requires source_concurrency 1..16, page_size 1..100 and query_ttl_seconds 1..30")
+		taskDirectory.PageSize < 1 || taskDirectory.PageSize > 100 || taskDirectory.QueryTTLSeconds < 1 || taskDirectory.QueryTTLSeconds > 30 || taskDirectory.IndexRetentionDays < 0 || taskDirectory.IndexRetentionDays > 365) {
+		return Config{}, errors.New("recall.task_directory requires source_concurrency 1..16, page_size 1..100 and query_ttl_seconds 1..30 and index_retention_days 0..365")
 	}
 	switch settings.Recall.Mode {
 	case "disabled", "host":

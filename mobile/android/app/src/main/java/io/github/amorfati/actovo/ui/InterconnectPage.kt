@@ -160,8 +160,9 @@ private fun taskItems(data: JSONObject, device: String): List<InterconnectItem> 
     objects(data, "tasks").map {
         val source = it.optString("source_id", device)
         val name = if (source.isEmpty()) "本机" else it.optString("source_name")
+        val freshness = if (it.optString("freshness") == "cached") "离线缓存" else ""
         InterconnectItem(it.optString("conversation_id"), it.optString("title"),
-            listOf(it.optString("status"), name).filter(String::isNotBlank).joinToString(" · "), source, it.optString("device_id"))
+            listOf(it.optString("status"), name, freshness).filter(String::isNotBlank).joinToString(" · "), source, it.optString("device_id"))
     }
 
 private suspend fun readPeerConversation(viewModel: WorkbenchViewModel, device: String, id: String): String {

@@ -45,6 +45,7 @@ type TaskPage struct {
 
 type DirectoryTask struct {
 	Task
+	Freshness  string `json:"freshness,omitempty"`
 	SourceID   string `json:"source_id"`
 	SourceName string `json:"source_name"`
 }

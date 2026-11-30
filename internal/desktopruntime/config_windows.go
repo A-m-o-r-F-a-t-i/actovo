@@ -15,7 +15,6 @@ import (
 
 	agentconfig "github.com/A-m-o-r-F-a-t-i/actovo/internal/config"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/fs/atomicfile"
-	toolbrowser "github.com/A-m-o-r-F-a-t-i/actovo/internal/tool/browser"
 )
 
 type fileSnapshot struct {
@@ -90,11 +89,6 @@ func platformUpdateConfig(ctx context.Context, request ConfigUpdateRequest) erro
 	options, err = normalizeRuntimeOptions(options)
 	if err != nil {
 		return err
-	}
-	if request.BrowserEnabled && request.BrowserCDPURL == "" && !request.BrowserReuseExistingCDP {
-		if _, err := toolbrowser.FindExecutable(options.BrowserExecutablePath, toolbrowser.BrowserAuto); err != nil {
-			return fmt.Errorf("未检测到受支持的 Chrome、Chromium 或 Microsoft Edge，且未配置外部 CDP: %w", err)
-		}
 	}
 	acpProfiles := append([]agentconfig.ACPProfile(nil), request.ACPProfiles...)
 	if request.ACPEnabled {
@@ -175,17 +169,14 @@ func platformUpdateConfig(ctx context.Context, request ConfigUpdateRequest) erro
 	}
 
 	settings := controlPanelSettings{
-		RuntimeOptions:          &options,
-		Port:                    request.Port,
-		LogLevel:                request.LogLevel,
-		OAuthAccessTokenTTL:     request.OAuthAccessTokenTTL,
-		MCPAppsEnabled:          request.MCPAppsEnabled,
-		BrowserEnabled:          request.BrowserEnabled,
-		BrowserCDPURL:           request.BrowserCDPURL,
-		BrowserReuseExistingCDP: request.BrowserReuseExistingCDP,
-		ACPEnabled:              request.ACPEnabled,
-		ACPProfiles:             acpProfiles,
-		ACPDefaultProfile:       acpDefaultProfile,
+		RuntimeOptions:      &options,
+		Port:                request.Port,
+		LogLevel:            request.LogLevel,
+		OAuthAccessTokenTTL: request.OAuthAccessTokenTTL,
+		MCPAppsEnabled:      request.MCPAppsEnabled,
+		ACPEnabled:          request.ACPEnabled,
+		ACPProfiles:         acpProfiles,
+		ACPDefaultProfile:   acpDefaultProfile,
 	}
 	data, err := json.MarshalIndent(settings, "", "  ")
 	if err != nil {
