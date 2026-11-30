@@ -21,6 +21,15 @@ import (
 )
 
 func runServer(ctx context.Context, args []string, stderr io.Writer) error {
+	if len(args) == 0 {
+		path, err := config.ResolveSettingsFile("")
+		if err != nil {
+			return err
+		}
+		if _, err := os.Stat(path); err == nil || !errors.Is(err, os.ErrNotExist) || strings.TrimSpace(os.Getenv("ACTOVO_CONFIG")) != "" {
+			return runConfiguredServe(ctx, []string{"--config", path}, stderr)
+		}
+	}
 	cfg, err := config.FromEnv()
 	if err != nil {
 		return err
@@ -29,7 +38,7 @@ func runServer(ctx context.Context, args []string, stderr io.Writer) error {
 	flags.SetOutput(stderr)
 	flags.Usage = func() {
 		fmt.Fprintln(stderr, "用法：")
-		fmt.Fprintln(stderr, "  agentdock [服务参数]")
+		fmt.Fprintln(stderr, "  actovo serve [--config <文件>]")
 		fmt.Fprintln(stderr, "  actovo --version")
 		fmt.Fprintln(stderr, "  actovo version [--json]")
 		fmt.Fprintln(stderr, "  actovo update [--check]")

@@ -96,23 +96,25 @@ type PeerCredential struct {
 }
 
 type PeerEndpoint struct {
-	ID          string `toml:"id"`
-	DisplayName string `toml:"display_name"`
-	URL         string `toml:"url"`
-	Fingerprint string `toml:"fingerprint,omitempty"`
-	TokenFile   string `toml:"token_file"`
+	TrustCertificateFile string `toml:"trust_certificate_file,omitempty"`
+	ID                   string `toml:"id"`
+	DisplayName          string `toml:"display_name"`
+	URL                  string `toml:"url"`
+	Fingerprint          string `toml:"fingerprint,omitempty"`
+	TokenFile            string `toml:"token_file"`
 }
 
 type RecallSettings struct {
-	TaskDirectory        RecallTaskDirectorySettings `toml:"task_directory"`
-	PrivateKeyFile       string                      `toml:"private_key_file,omitempty"`
-	AuthorityID          string                      `toml:"authority_id,omitempty"`
-	AuthorityEpoch       uint64                      `toml:"authority_epoch,omitempty"`
-	Credentials          []RecallCredential          `toml:"credentials,omitempty"`
-	Mode                 string                      `toml:"mode"`
-	AuthorityURL         string                      `toml:"authority_url,omitempty"`
-	AuthorityFingerprint string                      `toml:"authority_fingerprint,omitempty"`
-	CredentialFile       string                      `toml:"credential_file,omitempty"`
+	AuthorityCertificateFile string                      `toml:"authority_certificate_file,omitempty"`
+	TaskDirectory            RecallTaskDirectorySettings `toml:"task_directory"`
+	PrivateKeyFile           string                      `toml:"private_key_file,omitempty"`
+	AuthorityID              string                      `toml:"authority_id,omitempty"`
+	AuthorityEpoch           uint64                      `toml:"authority_epoch,omitempty"`
+	Credentials              []RecallCredential          `toml:"credentials,omitempty"`
+	Mode                     string                      `toml:"mode"`
+	AuthorityURL             string                      `toml:"authority_url,omitempty"`
+	AuthorityFingerprint     string                      `toml:"authority_fingerprint,omitempty"`
+	CredentialFile           string                      `toml:"credential_file,omitempty"`
 }
 
 type RecallCredential struct {

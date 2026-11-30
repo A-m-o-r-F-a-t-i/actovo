@@ -81,7 +81,7 @@ func (r *Runtime) PrepareCommandCompletionResponse(ctx context.Context, response
 	}
 	state.binding = binding
 	data, _ := envelope["structuredContent"].(map[string]any)
-	if (name == "session_observe" || name == "session_act") && stringArg(args, "session_id") != "" && stringArg(data, "session_id") == stringArg(args, "session_id") {
+	if isSessionTool(name) && stringArg(args, "session_id") != "" && stringArg(data, "session_id") == stringArg(args, "session_id") {
 		status := stringArg(data, "status")
 		_, hasExit := data["exit_code"]
 		if (status == "exited" || status == "killed" || status == "timeout" || status == "unknown" || status == "cancelled" || status == "outcome_unknown" || status == "lost") && (hasExit || data["outcome_unknown"] == true) {

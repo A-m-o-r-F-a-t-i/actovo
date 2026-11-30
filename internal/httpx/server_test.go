@@ -2,7 +2,10 @@ package httpx
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
+	"encoding/pem"
 	"errors"
 	"io"
 	"net/http"
@@ -730,7 +733,7 @@ func TestLocalPeerTaskDirectoryMergesPagesAndReportsDeniedSource(t *testing.T) {
 		t.Cleanup(server.Close)
 		return server.URL
 	}
-	first := makePeer(func(w http.ResponseWriter, r *http.Request) {
+	first := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Authorization") != "Bearer monitor-secret" {
 			http.Error(w, "Expected monitor credential", http.StatusUnauthorized)
 			return
@@ -742,7 +745,14 @@ func TestLocalPeerTaskDirectoryMergesPagesAndReportsDeniedSource(t *testing.T) {
 			page.Tasks = []wire.Task{{TaskID: "old", Title: "Old", UpdatedAt: time.Unix(1, 0)}}
 		}
 		writeJSON(w, page)
-	})
+	}))
+	t.Cleanup(first.Close)
+	firstCertificate := first.Certificate()
+	trustFile := filepath.Join(filepath.Dir(token), "peer-trust.pem")
+	if err := os.WriteFile(trustFile, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: firstCertificate.Raw}), 0600); err != nil {
+		t.Fatal(err)
+	}
+	fingerprint := sha256.Sum256(firstCertificate.Raw)
 	second := makePeer(func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, wire.TaskPage{Tasks: []wire.Task{{TaskID: "middle", Title: "Middle", UpdatedAt: time.Unix(2, 0)}}})
 	})
@@ -751,7 +761,7 @@ func TestLocalPeerTaskDirectoryMergesPagesAndReportsDeniedSource(t *testing.T) {
 	})
 	cfg.PeerMonitor.Enabled = true
 	cfg.PeerMonitor.Peers = []config.PeerEndpoint{
-		{ID: "first", URL: first, TokenFile: token},
+		{ID: "first", URL: first.URL, TokenFile: token, TrustCertificateFile: trustFile, Fingerprint: hex.EncodeToString(fingerprint[:])},
 		{ID: "second", URL: second, TokenFile: token},
 		{ID: "denied", URL: denied, TokenFile: token},
 	}

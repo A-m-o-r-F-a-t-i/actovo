@@ -268,7 +268,7 @@ func (s *Store) projectionLocked(ctx context.Context) (*callProjection, error) {
 			return nil, err
 		}
 		damaged := false
-		err = scanEvents(path, func(event Event) bool {
+		err = scanProjectionEvents(path, func(event Event) bool {
 			if event.Seq > state.PrunedThrough {
 				projection.apply(event)
 			}

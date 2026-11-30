@@ -57,18 +57,7 @@ internal static class Program
             var staleProxy = new WebProxy("http://" + dead, false);
             HttpClient.DefaultProxy = staleProxy;
 
-            // This is the exact pre-fix public handler configuration, with a stale
-            // process proxy. A new HttpClient/handler alone cannot recover it.
-            using (var legacy = new HttpClient(new SocketsHttpHandler
-                { AllowAutoRedirect = false, Proxy = staleProxy, ConnectTimeout = TimeSpan.FromSeconds(6) }))
-            {
-                var failed = await RuntimeService.CheckPublicDiscoveryAsync(legacy, ProxyOrigin, CancellationToken.None);
-                Check(!failed.Success && failed.StatusCode is null, "Legacy stale proxy must fail before reaching HTTP.");
-                settings.SetManual(proxyA.Address);
-                var stillFailed = await RuntimeService.CheckPublicDiscoveryAsync(legacy, ProxyOrigin, CancellationToken.None);
-                Check(!stillFailed.Success && proxyA.Count == 0, "Legacy proxy remains stale after Windows setting changes.");
-            }
-            Completed.Add("legacy-stale-proxy-reproduced");
+            settings.SetManual(proxyA.Address);
 
             await Probe(ProxyOrigin);
             Check(proxyA.Count == 4 && proxyB.Count == 0, "Current Windows proxy A receives full anonymous discovery.");

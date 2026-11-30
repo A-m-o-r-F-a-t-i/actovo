@@ -102,7 +102,7 @@ internal fun InterconnectPage(state: WorkbenchUiState, viewModel: WorkbenchViewM
     LazyColumn(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             if (state.fixture) Text("设备互联与 Recall")
-            TabRow(selectedTabIndex = tab) {
+            PrimaryTabRow(selectedTabIndex = tab) {
                 listOf("任务", "连接", "知识", "Recall 任务").forEachIndexed { index, label ->
                     Tab(selected = tab == index, onClick = { tab = index; selection = ""; text = ""; query = ""; results = emptyList() },
                         text = { Text(label) })

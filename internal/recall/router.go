@@ -136,7 +136,15 @@ func (r *Router) remote(ctx context.Context, method, route string, query url.Val
 	if err != nil || target.Scheme != "https" || target.Hostname() == "" || target.User != nil {
 		return ErrHostUnavailable
 	}
-	client, err := peer.PinnedHTTPClient(target, settings.AuthorityFingerprint)
+	var trustedCertificates []byte
+	if settings.AuthorityCertificateFile != "" {
+		raw, err := r.credential(settings.AuthorityCertificateFile)
+		if err != nil {
+			return errors.Join(ErrHostUnavailable, err)
+		}
+		trustedCertificates = []byte(raw)
+	}
+	client, err := peer.PinnedHTTPClient(target, settings.AuthorityFingerprint, trustedCertificates)
 	if err != nil {
 		return errors.Join(ErrHostUnavailable, err)
 	}

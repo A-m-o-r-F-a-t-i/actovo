@@ -450,3 +450,65 @@ func importExtensions(_ context.Context, root *os.Root, stage string, _ config.F
 	report.Review = append(report.Review, "Review the disabled MCP server definitions in Extensions before enabling them.")
 	return nil
 }
+
+func importArtifacts(ctx context.Context, root *os.Root, stage string, _ config.FileSettings, report *Report) error {
+	imported := make(map[string]string, len(report.Selection.Artifacts))
+	for _, name := range report.Selection.Artifacts {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if name == "." || !fs.ValidPath(name) || strings.ContainsAny(name, "\\:") ||
+			!filepath.IsLocal(filepath.FromSlash(name)) {
+			return fmt.Errorf("invalid relative artifact path %q", name)
+		}
+		from := "artifacts/" + name
+		to := "artifacts/imported/" + name
+		if _, exists := imported[from]; exists {
+			return fmt.Errorf("duplicate artifact %q", name)
+		}
+		if err := copyArtifact(root, from, filepath.Join(stage, filepath.FromSlash(to))); err != nil {
+			return fmt.Errorf("artifact %q: %w", name, err)
+		}
+		imported[from] = to
+	}
+	report.IDs["artifacts"], report.Imported["artifacts"] = imported, len(imported)
+	return nil
+}
+
+func copyArtifact(root *os.Root, from, destination string) error {
+	var info fs.FileInfo
+	var err error
+	path := ""
+	for _, part := range strings.Split(from, "/") {
+		path += part
+		info, err = root.Lstat(filepath.FromSlash(path))
+		if err != nil {
+			return err
+		}
+		if path == from && !info.Mode().IsRegular() || path != from && !info.IsDir() {
+			return errors.New("selected artifact must be a regular file inside the artifact directory")
+		}
+		path += "/"
+	}
+	input, err := root.Open(filepath.FromSlash(from))
+	if err != nil {
+		return err
+	}
+	defer input.Close()
+	opened, err := input.Stat()
+	if err != nil {
+		return err
+	}
+	if !os.SameFile(opened, info) {
+		return errors.New("artifact changed while it was being opened")
+	}
+	if err := os.MkdirAll(filepath.Dir(destination), 0700); err != nil {
+		return err
+	}
+	output, err := os.OpenFile(destination, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+	if err != nil {
+		return err
+	}
+	_, copyErr := io.Copy(output, input)
+	return errors.Join(copyErr, output.Sync(), output.Close())
+}

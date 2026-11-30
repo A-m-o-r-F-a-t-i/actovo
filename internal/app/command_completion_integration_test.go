@@ -117,7 +117,7 @@ func TestCommandCompletionDirectObservationSuppressesAttachment(t *testing.T) {
 	r := completionRuntime(t)
 	ctx := scopeHost("direct-observation")
 	started := runDeferredCompletion(t, r, ctx, 0)
-	_, events := completionRoot(t, r, ctx, "session_observe", map[string]any{"action": "status", "session_id": stringArg(started, "session_id"), "wait_ms": 0}, true)
+	_, events := completionRoot(t, r, ctx, writeStdinTool, map[string]any{"chars": "", "session_id": stringArg(started, "session_id"), "yield_time_ms": 0}, true)
 	if len(events) != 0 {
 		t.Fatal("same terminal fact duplicated within direct observation")
 	}

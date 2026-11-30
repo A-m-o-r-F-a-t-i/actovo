@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"crypto/subtle"
 	"crypto/tls"
+	"crypto/x509"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -97,7 +98,15 @@ func (s *Service) fetch(ctx context.Context, id, method, route string, query url
 	if err != nil || target.Hostname() == "" || target.User != nil || target.RawQuery != "" || target.Fragment != "" {
 		return errors.New("invalid peer endpoint")
 	}
-	client, err := PinnedHTTPClient(target, endpoint.Fingerprint)
+	var certificates []byte
+	if endpoint.TrustCertificateFile != "" {
+		raw, err := s.Credential(endpoint.TrustCertificateFile)
+		if err != nil {
+			return fmt.Errorf("read peer trust certificate: %w", err)
+		}
+		certificates = []byte(raw)
+	}
+	client, err := PinnedHTTPClient(target, endpoint.Fingerprint, certificates)
 	if err != nil {
 		return err
 	}
@@ -139,7 +148,7 @@ func (s *Service) fetch(ctx context.Context, id, method, route string, query url
 	return json.NewDecoder(io.LimitReader(response.Body, maxPeerResponseBytes)).Decode(output)
 }
 
-func PinnedHTTPClient(target *url.URL, fingerprint string) (*http.Client, error) {
+func PinnedHTTPClient(target *url.URL, fingerprint string, trustedCertificates []byte) (*http.Client, error) {
 	tlsConfig := &tls.Config{MinVersion: tls.VersionTLS12}
 	switch target.Scheme {
 	case "http":
@@ -152,8 +161,13 @@ func PinnedHTTPClient(target *url.URL, fingerprint string) (*http.Client, error)
 		if err != nil || len(pin) != sha256.Size {
 			return nil, errors.New("HTTPS peer certificate fingerprint is required")
 		}
-		// The configured leaf pin is the trust anchor for private-network certificates.
-		tlsConfig.InsecureSkipVerify = true
+		if len(trustedCertificates) != 0 {
+			pool := x509.NewCertPool()
+			if !pool.AppendCertsFromPEM(trustedCertificates) {
+				return nil, errors.New("no PEM certificates found in the peer trust file")
+			}
+			tlsConfig.RootCAs = pool
+		}
 		tlsConfig.VerifyConnection = func(state tls.ConnectionState) error {
 			if len(state.PeerCertificates) == 0 {
 				return errors.New("peer returned no TLS certificate")
@@ -163,10 +177,7 @@ func PinnedHTTPClient(target *url.URL, fingerprint string) (*http.Client, error)
 			if subtle.ConstantTimeCompare(actual[:], pin) != 1 {
 				return errors.New("peer certificate fingerprint changed")
 			}
-			if now := time.Now(); now.Before(certificate.NotBefore) || now.After(certificate.NotAfter) {
-				return errors.New("peer certificate validity period ended or has not begun")
-			}
-			return certificate.VerifyHostname(target.Hostname())
+			return nil
 		}
 	default:
 		return nil, errors.New("unsupported peer transport")

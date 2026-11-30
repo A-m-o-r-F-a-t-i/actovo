@@ -43,6 +43,7 @@ type Inspection struct {
 
 type Selection struct {
 	Categories []string `json:"categories"`
+	Artifacts  []string `json:"artifacts,omitempty"`
 }
 
 type Report struct {
@@ -196,7 +197,7 @@ func Import(ctx context.Context, source, destination, selectionFile string) (Rep
 			if category.ID != id {
 				continue
 			}
-			if category.Reason != "" {
+			if category.Reason != "" && id != "artifacts" {
 				return Report{}, fmt.Errorf("%s: %s", id, category.Reason)
 			}
 			known = true
@@ -205,6 +206,9 @@ func Import(ctx context.Context, source, destination, selectionFile string) (Rep
 			return Report{}, fmt.Errorf("unknown import category %q", id)
 		}
 		selected[id] = true
+	}
+	if selected["artifacts"] != (len(selection.Artifacts) > 0) {
+		return Report{}, errors.New("select the artifacts category together with its individual files")
 	}
 	unlock, err := filelock.Acquire(ctx, destination+".import.lock")
 	if err != nil {
@@ -251,7 +255,7 @@ func Import(ctx context.Context, source, destination, selectionFile string) (Rep
 	}{
 		{"workspaces", importWorkspaces}, {"tasks", importTasks},
 		{"conversations", importConversations}, {"history", importHistory},
-		{"skills", importSkills}, {"permissions", importPermissions}, {"plugins", importExtensions},
+		{"skills", importSkills}, {"permissions", importPermissions}, {"plugins", importExtensions}, {"artifacts", importArtifacts},
 	} {
 		if selected[convert.category] {
 			report.Imported[convert.category] = 0

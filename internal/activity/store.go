@@ -765,16 +765,31 @@ func regularPath(path string, directory bool) error {
 }
 
 func scanEvents(path string, visit func(Event) bool, warning *bool) error {
+	var event Event
+	return scanEventLines(path, func(line []byte) bool {
+		event = Event{}
+		if !decodeJournalEvent(line, &event) {
+			if warning != nil {
+				*warning = true
+			}
+			return true
+		}
+		return visit(event)
+	}, warning)
+}
+
+func decodeJournalEvent(line []byte, event *Event) bool {
+	return json.Unmarshal(line, event) == nil && event.SchemaVersion == SchemaVersion &&
+		event.Seq > 0 && event.Binding.Validate() == nil && validKind(event.Kind)
+}
+
+func scanEventLines(path string, visit func([]byte) bool, warning *bool) error {
 	f, err := os.Open(path)
 	if err != nil {
 		return err
 	}
 	defer f.Close()
 	reader := bufio.NewReaderSize(f, MaxEventBytes+1)
-	// The callback receives a value snapshot. Reuse only the outer decode
-	// container, clearing it before each record so nested values remain owned
-	// by their original event and omitted fields never inherit prior data.
-	var event Event
 	for {
 		line, readErr := reader.ReadSlice('\n')
 		if len(line) > MaxEventBytes || errors.Is(readErr, bufio.ErrBufferFull) {
@@ -794,15 +809,8 @@ func scanEvents(path string, visit func(Event) bool, warning *bool) error {
 			}
 			continue
 		}
-		if len(bytes.TrimSpace(line)) > 0 {
-			event = Event{}
-			if json.Unmarshal(line, &event) != nil || event.SchemaVersion != SchemaVersion || event.Seq == 0 || event.Binding.Validate() != nil || !validKind(event.Kind) {
-				if warning != nil {
-					*warning = true
-				}
-			} else if !visit(event) {
-				return nil
-			}
+		if len(bytes.TrimSpace(line)) > 0 && !visit(line) {
+			return nil
 		}
 		if readErr == io.EOF {
 			return nil

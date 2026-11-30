@@ -412,14 +412,14 @@ final class FrontendRegressionTests: XCTestCase {
         let paths = AppPaths(home: directory, appBundle: directory.appendingPathComponent("Fixture.app"))
         try FileManager.default.createDirectory(at: paths.appSupport, withIntermediateDirectories: true)
         for host in ["::1", "[::1]", "::", "[::]"] {
-            let env = "ACTOVO_HOST='\(host)'\nAGENTDOCK_PORT='18765'\nAGENTDOCK_AUTH_TOKEN='ipv6-fixture'\n"
+            let env = "ACTOVO_HOST='\(host)'\nACTOVO_PORT='18765'\nACTOVO_AUTH_TOKEN='ipv6-fixture'\n"
             try Data(env.utf8).write(to: paths.environment)
             let configuration = try XCTUnwrap(ServiceConfiguration.load(from: paths.environment))
             XCTAssertEqual(configuration.healthURL?.absoluteString, "http://[::1]:18765/healthz")
             XCTAssertEqual(try WorkbenchConnection(paths: paths).baseURL.absoluteString, "http://[::1]:18765/")
         }
         for host in ["::2", "[2001:db8::1]", "example.com"] {
-            let env = "ACTOVO_HOST='\(host)'\nAGENTDOCK_PORT='18765'\nAGENTDOCK_AUTH_TOKEN='ipv6-fixture'\n"
+            let env = "ACTOVO_HOST='\(host)'\nACTOVO_PORT='18765'\nACTOVO_AUTH_TOKEN='ipv6-fixture'\n"
             try Data(env.utf8).write(to: paths.environment)
             XCTAssertThrowsError(try WorkbenchConnection(paths: paths))
         }
