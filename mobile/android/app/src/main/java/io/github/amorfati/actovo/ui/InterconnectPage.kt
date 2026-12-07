@@ -19,8 +19,6 @@ import org.json.JSONObject
 
 private data class InterconnectItem(val id: String, val title: String, val description: String = "", val source: String = "", val deviceId: String = "", val taskId: String = "")
 
-internal data class PeerInsertionScope(val device: String, val identity: String, val conversation: String, val task: String)
-internal data class PeerInsertionTarget(val scope: PeerInsertionScope, val thread: String)
 
 private data class PeerConversationView(
     val title: String, val context: String, val plan: List<String>, val calls: List<String>, val insertionTarget: PeerInsertionTarget?,
@@ -332,25 +330,25 @@ private fun RemoteConversationPage(
                 items(conversation.calls) { call -> Text(call, modifier = Modifier.testTag("interconnect-detail")) }
             }
             val activeTarget = conversation.insertionTarget
-            val target = activeTarget ?: conversation.receiptScope?.let(viewModel::lastPeerSubmission)
+            val target = activeTarget ?: conversation.receiptScope?.let(viewModel.peerInsertions::lastSubmission)
             if (target != null) {
-                val draft = viewModel.peerDraftText(target)
+                val draft = viewModel.peerInsertions.draftText(target)
                 if (activeTarget != null) {
                     InsertionTextField(draft) {
-                        if (it.toByteArray(Charsets.UTF_8).size <= 8192) viewModel.updatePeerDraft(target, it)
+                        if (it.toByteArray(Charsets.UTF_8).size <= 8192) viewModel.peerInsertions.updateDraft(target, it)
                     }
                 }
-                val busy = viewModel.peerSending[target] == true
+                val busy = viewModel.peerInsertions.isBusy(target)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (activeTarget != null) {
-                        Button(onClick = { viewModel.sendPeerInsertion(target) },
+                        Button(onClick = { viewModel.peerInsertions.send(target) },
                             enabled = draft.isNotBlank() && !busy) { Text("发送插入") }
                     }
-                    if (viewModel.hasPeerSubmission(target)) {
-                        TextButton(onClick = { viewModel.checkPeerInsertion(target) }, enabled = !busy) { Text("查询状态") }
+                    if (viewModel.peerInsertions.hasSubmission(target)) {
+                        TextButton(onClick = { viewModel.peerInsertions.checkReceipt(target) }, enabled = !busy) { Text("查询状态") }
                     }
                 }
-                viewModel.peerReceipts[target]?.let { Text(it) }
+                viewModel.peerInsertions.receipt(target)?.let { Text(it) }
             }
         }
     }

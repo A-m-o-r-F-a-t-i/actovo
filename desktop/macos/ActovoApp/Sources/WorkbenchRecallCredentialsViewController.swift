@@ -4,7 +4,7 @@ import AppKit
 final class WorkbenchRecallCredentialsViewController: NSViewController {
     private let client: WorkbenchAPIClient
     private let accounts = NSPopUpButton()
-    private let identifier = NSTextField(string: "")
+    private let clientIDField = NSTextField(string: "")
     private let scopes = NSTextField(string: "read")
     private let taskSources = NSTextField(string: "")
     private let expires = NSTextField(string: "")
@@ -27,13 +27,13 @@ final class WorkbenchRecallCredentialsViewController: NSViewController {
         let root = NSView()
         let stack = WorkbenchUI.stack(.vertical, spacing: 8)
         accounts.setAccessibilityLabel(L10n.text("Recall clients"))
-        for (control, label) in [(identifier, "New client ID"), (scopes, "Credential scopes, comma-separated"),
+        for (control, label) in [(clientIDField, "New client ID"), (scopes, "Credential scopes, comma-separated"),
                                  (taskSources, "Task source IDs, comma-separated"), (expires, "Expiration in RFC 3339 (optional)")] {
             control.placeholderString = L10n.text(label)
             control.setAccessibilityLabel(L10n.text(label))
         }
         let definitions: [(String, Selector)] = [
-            ("Create credential", #selector(create)), ("Rotate selected key", #selector(rotate)),
+            ("Create credential", #selector(create)), ("Rotate selected key", #selector(rotateCredential)),
             ("Revoke selected credential", #selector(revoke)), ("Refresh", #selector(refresh)),
         ]
         for (title, action) in definitions {
@@ -41,7 +41,7 @@ final class WorkbenchRecallCredentialsViewController: NSViewController {
         }
         answer.isSelectable = true
         access.isSelectable = true
-        for item in [accounts as NSView, identifier, scopes, taskSources, expires, actions, answer, access] {
+        for item in [accounts as NSView, clientIDField, scopes, taskSources, expires, actions, answer, access] {
             stack.addArrangedSubview(item)
             item.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
         }
@@ -60,14 +60,14 @@ final class WorkbenchRecallCredentialsViewController: NSViewController {
         setBusy(false)
     }
 
-    @objc private func refresh() { perform(nil) }
+    @objc private func refresh() { requestCredentials(nil) }
     @objc private func create() { change("create") }
-    @objc private func rotate() { change("rotate") }
+    @objc private func rotateCredential() { change("rotate") }
     @objc private func revoke() { change("revoke") }
 
     private func change(_ action: String) {
         let create = action == "create"
-        let id = create ? identifier.stringValue.trimmingCharacters(in: .whitespacesAndNewlines) : (accounts.selectedItem?.representedObject as? String ?? "")
+        let id = create ? clientIDField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines) : (accounts.selectedItem?.representedObject as? String ?? "")
         guard !id.isEmpty, !revision.isEmpty else {
             answer.stringValue = L10n.text("Enter a client ID or select an existing credential")
             return
@@ -82,10 +82,10 @@ final class WorkbenchRecallCredentialsViewController: NSViewController {
             body["task_sources"] = values(taskSources.stringValue)
             body["expires_at"] = .string(expires.stringValue.trimmingCharacters(in: .whitespacesAndNewlines))
         }
-        perform(.object(body))
+        requestCredentials(.object(body))
     }
 
-    private func perform(_ body: WorkbenchJSON?) {
+    private func requestCredentials(_ body: WorkbenchJSON?) {
         guard request == nil else { return }
         let issued = generation
         answer.stringValue = ""
@@ -128,7 +128,7 @@ final class WorkbenchRecallCredentialsViewController: NSViewController {
     }
 
     private func setBusy(_ busy: Bool) {
-        for control in [accounts as NSControl, identifier, scopes, taskSources, expires] { control.isEnabled = !busy }
+        for control in [accounts as NSControl, clientIDField, scopes, taskSources, expires] { control.isEnabled = !busy }
         actions.arrangedSubviews.compactMap { $0 as? NSButton }.forEach { $0.isEnabled = !busy }
     }
 }

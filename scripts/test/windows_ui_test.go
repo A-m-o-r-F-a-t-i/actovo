@@ -158,9 +158,9 @@ func TestWindowsACPSettingsUseSinglePageRowsDefaultDropdownAndCustomDialog(t *te
 	if err != nil {
 		t.Fatalf("read MainWindow.xaml: %v", err)
 	}
-	codeData, err := os.ReadFile(filepath.Join(root, "MainWindow.xaml.cs"))
+	codeData, err := os.ReadFile(filepath.Join(root, "MainWindow.AgentProfiles.cs"))
 	if err != nil {
-		t.Fatalf("read MainWindow.xaml.cs: %v", err)
+		t.Fatalf("read MainWindow.AgentProfiles.cs: %v", err)
 	}
 	xaml := string(xamlData)
 	code := string(codeData)

@@ -2,7 +2,7 @@
 import PackageDescription
 
 let package = Package(
-    name: "AgentDockWorkbench",
+    name: "ActovoWorkbench",
     defaultLocalization: "en",
     platforms: [.macOS(.v13)],
     products: [.library(name: "WorkbenchKit", targets: ["WorkbenchKit"])],

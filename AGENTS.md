@@ -16,6 +16,10 @@ feature branch and publish ACTOVO assets from A-m-o-r-F-a-t-i/actovo.
 - `Runtime.Call` / `callObserved` owns external tool admission and root call identity.
   Children inherit an immutable binding. Never infer a conversation from the latest
   task, selected window or account. Unattributed calls stay unattributed.
+- Keep call preparation, policy, execution, journaling and projection in their
+  respective `internal/app/execution_*.go` files. Management API methods belong
+  to the relevant `runtime_*.go` file. Desktop device graphs and peer
+  conversation views share the existing device selection and API services.
 - Tool RPCs, internal spans and command processes have separate lifetimes. Count
   only roots in totals. Unknown timings and outcomes are nullable, never fake zero
   or success. Use monotonic durations inside a process.

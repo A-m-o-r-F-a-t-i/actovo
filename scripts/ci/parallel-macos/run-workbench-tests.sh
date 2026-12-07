@@ -27,7 +27,13 @@ mkdir -p "$WB06_EVIDENCE_DIR"
 xcrun swiftc -swift-version 5 -parse-as-library \
   "$ROOT_DIR/desktop/macos/ActovoApp/Sources/Localization.swift" \
   "$ROOT_DIR/desktop/macos/ActovoApp/Sources/WorkbenchJSON.swift" \
-  "$ROOT_DIR/desktop/macos/ActovoApp/Sources/WorkbenchModels.swift" \
+  "$ROOT_DIR/desktop/macos/ActovoApp/Sources/WorkbenchPresentationModels.swift" \
+  "$ROOT_DIR/desktop/macos/ActovoApp/Sources/WorkbenchSnapshot.swift" \
+  "$ROOT_DIR/desktop/macos/ActovoApp/Sources/WorkbenchConversationModels.swift" \
+  "$ROOT_DIR/desktop/macos/ActovoApp/Sources/WorkbenchCallModels.swift" \
+  "$ROOT_DIR/desktop/macos/ActovoApp/Sources/WorkbenchTaskModels.swift" \
+  "$ROOT_DIR/desktop/macos/ActovoApp/Sources/WorkbenchPermissionModels.swift" \
+  "$ROOT_DIR/desktop/macos/ActovoApp/Sources/WorkbenchInsertionModels.swift" \
   "$ROOT_DIR/desktop/macos/ActovoApp/Tests/WorkbenchModelTests.swift" \
   -o "$TMP_ROOT/workbench-model-tests"
 "$TMP_ROOT/workbench-model-tests" | tee "$WB06_EVIDENCE_DIR/model-tests.txt"
