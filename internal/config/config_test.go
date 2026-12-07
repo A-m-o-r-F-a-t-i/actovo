@@ -3,6 +3,7 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -119,14 +120,18 @@ func TestFromEnvIgnoresOldDirectoryConfig(t *testing.T) {
 }
 
 func TestFromEnvIgnoresRemovedNexusCredentials(t *testing.T) {
+	before, err := FromEnv()
+	if err != nil {
+		t.Fatal(err)
+	}
 	t.Setenv("ACTOVO_NEXUS_ENDPOINT", "https://legacy-nexus.example.com")
 	t.Setenv("ACTOVO_NEXUS_TOKEN", "legacy-secret")
 	cfg, err := FromEnv()
 	if err != nil {
 		t.Fatalf("FromEnv() error = %v", err)
 	}
-	if cfg.NexusEndpoint != "" || cfg.NexusDeviceToken != "" {
-		t.Fatalf("legacy Nexus credentials were loaded: %#v", cfg)
+	if !reflect.DeepEqual(cfg, before) {
+		t.Fatal("removed Nexus environment variables changed the runtime configuration")
 	}
 }
 

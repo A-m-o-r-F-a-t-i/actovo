@@ -190,23 +190,16 @@ func declaresBinaryFileInput(property map[string]any) bool {
 	return false
 }
 
-func TestToolDescriptorsUseConfigAwareTaskManageSchema(t *testing.T) {
-	withoutNexus := toolDescriptorsForConfig(t, []string{"task_manage"}, config.Config{})[0]
-	withoutProps := withoutNexus["inputSchema"].(map[string]any)["properties"].(map[string]any)
-	if _, ok := withoutProps["template_id"]; ok {
-		t.Fatal("task_manage descriptor should hide Nexus-only fields without Nexus")
+func TestTaskCreateDescriptorOmitsRemovedNexusFields(t *testing.T) {
+	descriptor := toolDescriptorsForConfig(t, []string{"task__create"}, config.Config{})[0]
+	properties := descriptor["inputSchema"].(map[string]any)["properties"].(map[string]any)
+	for _, name := range []string{"template_id", "source_template_ids", "learning_checks"} {
+		if _, ok := properties[name]; ok {
+			t.Fatalf("task__create exposed removed field %q", name)
+		}
 	}
-	if _, ok := withoutNexus["outputSchema"]; ok {
-		t.Fatal("task_manage descriptor should omit the server-owned execution result contract")
-	}
-
-	withNexus := toolDescriptorsForConfig(t, []string{"task_manage"}, config.Config{NexusEndpoint: "http://127.0.0.1:18777"})[0]
-	withProps := withNexus["inputSchema"].(map[string]any)["properties"].(map[string]any)
-	if _, ok := withProps["template_id"]; !ok {
-		t.Fatal("task_manage descriptor should expose Nexus fields with Nexus")
-	}
-	if _, ok := withNexus["outputSchema"]; ok {
-		t.Fatal("task_manage descriptor should omit the server-owned execution result contract")
+	if _, ok := descriptor["outputSchema"]; ok {
+		t.Fatal("task__create descriptor exposed the server-owned execution result contract")
 	}
 }
 

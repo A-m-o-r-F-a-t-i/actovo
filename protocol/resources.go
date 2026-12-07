@@ -8,7 +8,6 @@ const (
 	TaskProgressUIResourceURI = "ui://actovo/task-progress"
 	FileChangeUIResourceURI   = "ui://actovo/file-change"
 	RecallUIResourceURI       = "ui://actovo/recall"
-	WorkflowUIResourceURI     = "ui://actovo/workflow"
 	DynamicMCPUIResourceURI   = "ui://actovo/dynamic-mcp"
 	ArtifactUIResourceURI     = "ui://actovo/artifact"
 	ACPStatusUIResourceURI    = "ui://actovo/acp-status"
@@ -22,7 +21,6 @@ const (
 	TaskProgressUIContract = "actovo.task-progress.v1"
 	FileChangeUIContract   = "actovo.file-change.v1"
 	RecallUIContract       = "actovo.recall.v1"
-	WorkflowUIContract     = "actovo.workflow.v1"
 	DynamicMCPUIContract   = "actovo.dynamic-mcp.v1"
 	ArtifactUIContract     = "actovo.artifact.v1"
 	ACPStatusUIContract    = "actovo.acp-status.v1"
@@ -48,8 +46,6 @@ func UIResourceContract(uri string) (string, bool) {
 		return FileChangeUIContract, true
 	case RecallUIResourceURI:
 		return RecallUIContract, true
-	case WorkflowUIResourceURI:
-		return WorkflowUIContract, true
 	case DynamicMCPUIResourceURI:
 		return DynamicMCPUIContract, true
 	case ArtifactUIResourceURI:

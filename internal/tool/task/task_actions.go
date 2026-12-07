@@ -18,9 +18,6 @@ type taskManageInput struct {
 	Device               string
 	CompletionConditions []string
 	Steps                []taskstate.TaskStepInput
-	TemplateID           string
-	SourceTemplateIDs    []string
-	LearningChecks       []taskstate.EvolutionBinding
 	Status               string
 	Limit                int
 	TaskID               string
@@ -33,20 +30,11 @@ type taskManageInput struct {
 	Risks                []string
 }
 
-func normalizeTaskManageRequest(request ManageRequest) (taskManageInput, error) {
+func normalizeTaskManageRequest(request ManageRequest) taskManageInput {
 	steps := make([]taskstate.TaskStepInput, len(request.Steps))
 	for i, step := range request.Steps {
 		steps[i] = taskstate.TaskStepInput{ID: step.ID, Title: step.Title}
 	}
-	learningChecks := make([]taskstate.EvolutionBinding, len(request.LearningChecks))
-	for i, check := range request.LearningChecks {
-		learningChecks[i] = taskstate.EvolutionBinding{
-			EvolutionID: check.EvolutionID,
-			OnSuccess:   check.OnSuccess,
-			OnFailure:   check.OnFailure,
-		}
-	}
-
 	input := taskManageInput{
 		Action:               strings.ToLower(strings.TrimSpace(request.Action)),
 		Title:                request.Title,
@@ -55,9 +43,6 @@ func normalizeTaskManageRequest(request ManageRequest) (taskManageInput, error) 
 		Device:               strings.TrimSpace(request.Device),
 		CompletionConditions: append([]string(nil), request.CompletionConditions...),
 		Steps:                steps,
-		TemplateID:           strings.TrimSpace(request.TemplateID),
-		SourceTemplateIDs:    append([]string(nil), request.SourceTemplateIDs...),
-		LearningChecks:       learningChecks,
 		Status:               strings.ToLower(strings.TrimSpace(request.Status)),
 		Limit:                intValue(request.Limit, 50),
 		TaskID:               request.TaskID,
@@ -71,23 +56,15 @@ func normalizeTaskManageRequest(request ManageRequest) (taskManageInput, error) 
 		input.CompletedStepIDsSet = true
 		input.CompletedStepIDs = append([]string(nil), (*request.CompletedStepIDs)...)
 	}
-	if len(input.LearningChecks) > 3 {
-		return input, toolErrorDetails("VALIDATION_ERROR", "learning_checks cannot exceed 3", "validation", map[string]any{"field": "learning_checks"})
-	}
-	return input, nil
+	return input
 }
 
 func (s *Service) manageLegacy(ctx context.Context, request ManageRequest) (Result, error) {
-	input, err := normalizeTaskManageRequest(request)
-	if err != nil {
-		return nil, err
-	}
+	input := normalizeTaskManageRequest(request)
+	var err error
 	var task taskstate.Task
 	switch input.Action {
 	case "create":
-		if input.TemplateID != "" || len(input.SourceTemplateIDs) > 0 || len(input.LearningChecks) > 0 {
-			return nil, toolErrorDetails("INVALID_ARGUMENTS", "Create the task with explicit steps and completion conditions", "validation", nil)
-		}
 		task, err = s.tasks.CreateWithContext(input.Title, input.Goal, input.Project, input.Device,
 			input.CompletionConditions, input.Steps, nil)
 		if err != nil {
@@ -96,9 +73,6 @@ func (s *Service) manageLegacy(ctx context.Context, request ManageRequest) (Resu
 		result := Result{
 			"action": input.Action, "task_id": task.ID, "task_summary": compactTaskSummary(task), "state_dir": s.tasks.Root(),
 			"next_required_action": "Use checkpoint at meaningful recovery points; completed_step_ids/current_step_id can update several steps atomically. Use block only for a real blocker. After all steps and real verification are complete, call final_review, then complete.",
-		}
-		if len(task.GuidanceContext) > 0 {
-			result["guidance_context"] = task.GuidanceContext
 		}
 		return result, nil
 	case "list":
@@ -157,14 +131,5 @@ func (s *Service) manageLegacy(ctx context.Context, request ManageRequest) (Resu
 		return nil, taskToolError(err)
 	}
 	result := Result{"action": input.Action, "task_id": task.ID, "task_summary": compactTaskSummary(task), "state_dir": s.tasks.Root()}
-	if input.Action == "resume" && len(task.GuidanceContext) > 0 {
-		result["guidance_context"] = task.GuidanceContext
-	}
-	if input.Action == "final_review" && task.FinalReview != nil {
-		result["review_revision"] = task.FinalReview.ReviewRevision
-		if len(task.EvolutionCandidates) > 0 {
-			result["evolution_candidates"] = task.EvolutionCandidates
-		}
-	}
 	return result, nil
 }

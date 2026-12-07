@@ -149,7 +149,7 @@ func NewRuntime(cfg config.Config) (*Runtime, error) {
 		_ = mcpClients.Close()
 		return nil, err
 	}
-	activityStore, err := activity.New(filepath.Join(cfg.AgentDockHome, "tasks", "activity"), activity.Options{}, cfg.AuthToken, cfg.NexusDeviceToken)
+	activityStore, err := activity.New(filepath.Join(cfg.AgentDockHome, "tasks", "activity"), activity.Options{}, cfg.AuthToken)
 	if err != nil {
 		_ = mcpClients.Close()
 		return nil, fmt.Errorf("initialize activity journal: %w", err)

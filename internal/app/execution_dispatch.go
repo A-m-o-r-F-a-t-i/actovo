@@ -425,7 +425,7 @@ func (r *Runtime) executionError(err error, state executionObservation) error {
 	return &copy
 }
 func (r *Runtime) executionRedactor(args map[string]any) activity.Redactor {
-	values := []string{r.cfg.AuthToken, r.cfg.NexusDeviceToken}
+	values := []string{r.cfg.AuthToken}
 	if env, ok := args["env"].(map[string]any); ok {
 		for _, value := range env {
 			if text, ok := value.(string); ok && text != "" {

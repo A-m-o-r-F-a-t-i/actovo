@@ -46,8 +46,6 @@ type Config struct {
 	OAuthAccessTokenTTLSeconds   int64
 	OAuthAccessTokenNeverExpires bool
 	LogLevel                     string
-	NexusEndpoint                string
-	NexusDeviceToken             string
 	MCPAppsEnabled               bool
 	BrowserEnabled               bool
 	BrowserExecutablePath        string

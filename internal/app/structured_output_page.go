@@ -40,7 +40,7 @@ func structuredOutputPaths(name string) []structuredOutputPath {
 		return []structuredOutputPath{
 			{"rules"}, {"warnings"}, {"instruction_files", "files"},
 			{"skills"}, {"common_skills", "items"},
-			{"plugins"}, {"dynamic_mcp"}, {"acp", "profiles"}, {"workflow_templates"},
+			{"plugins"}, {"dynamic_mcp"}, {"acp", "profiles"},
 			{"recall", "items"}, {"tasks", "items"},
 		}
 	default:

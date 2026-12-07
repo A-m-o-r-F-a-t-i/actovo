@@ -196,29 +196,6 @@ func TestInstructionContextMissingSkippedAndDisabledStatesMatchSchema(t *testing
 	}
 }
 
-func TestInstructionContextBridgePreservesSharedShape(t *testing.T) {
-	rt := newInstructionRuntime(t, nil)
-	writeInstructionFixture(t, rt.cfg.AgentDockHome, "bridge-global-marker")
-	writeInstructionFixture(t, rt.ws.Root(), "bridge-project-marker")
-	result, err := rt.AgentDockLocalContext(t.Context())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, exists := result["instruction_files"]; exists {
-		t.Fatal("local-only extension leaked into shared Bridge context")
-	}
-	var got capabilityContext
-	if err := remarshal(result, &got); err != nil {
-		t.Fatal(err)
-	}
-	rules := strings.Join(got.Rules, "\n")
-	for _, marker := range []string{"bridge-global-marker", "bridge-project-marker"} {
-		if strings.Count(rules, marker) != 1 {
-			t.Fatalf("Bridge missing or repeated %s", marker)
-		}
-	}
-}
-
 func TestInstructionContextRejectsInvalidWorkdirAndUnknownFields(t *testing.T) {
 	rt := newInstructionRuntime(t, nil)
 	file := writeInstructionFixture(t, rt.ws.Root(), "rules")

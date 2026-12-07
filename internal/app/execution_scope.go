@@ -89,7 +89,7 @@ func (r *Runtime) commitConversationState(ctx context.Context, p *preparedExecut
 	}
 	action := taskLifecycleAction(p.spec.Name, stringArg(p.args, "action"))
 	if isTaskLifecycleTool(p.spec.Name) && (action == "complete" || action == "cancel") {
-		if err := r.conversations.ClearTask(ctx, stringArg(p.args, "task_id")); err != nil {
+		if err := r.conversations.ClearTask(ctx, stringArg(result, "task_id")); err != nil {
 			result["binding_warning"] = "Task lifecycle succeeded, but clearing continuation bindings failed: " + err.Error()
 		}
 		return

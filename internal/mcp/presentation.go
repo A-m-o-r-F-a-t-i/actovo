@@ -28,7 +28,7 @@ type presentationState struct {
 // Exact previously shipped built-in identifiers are the only upgrade grace
 // allow-list. No arbitrary ui:// URI, remote URI or filename becomes readable.
 func legacyTemplateURIs() []string {
-	return []string{protocol.ContextUIResourceURI, protocol.TaskProgressUIResourceURI, protocol.FileChangeUIResourceURI, protocol.DynamicMCPUIResourceURI, protocol.ArtifactUIResourceURI, protocol.RecallUIResourceURI, protocol.WorkflowUIResourceURI, protocol.ACPStatusUIResourceURI}
+	return []string{protocol.ContextUIResourceURI, protocol.TaskProgressUIResourceURI, protocol.FileChangeUIResourceURI, protocol.DynamicMCPUIResourceURI, protocol.ArtifactUIResourceURI, protocol.RecallUIResourceURI, protocol.ACPStatusUIResourceURI}
 }
 
 func (s *Server) refreshPresentationState() {

@@ -49,20 +49,29 @@ func taskLifecycleToolSpecs() []ToolSpec {
 			Title:       name,
 			Description: definition.description,
 			Annotations: annotations,
-			Contract: func(name string, cfg config.Config) (ToolContract, bool) {
-				standard := tooltask.ManageInputSchema(cfg)["properties"].(map[string]any)
+			Contract: func(name string, _ config.Config) (ToolContract, bool) {
+				standard := tooltask.ManageInputSchema()["properties"].(map[string]any)
 				properties := make(map[string]any)
 				for _, field := range strings.Fields(definition.fields) {
 					properties[field] = standard[field]
 				}
-				output := tooltask.ManageOutputSchema(cfg)
+				output := tooltask.ManageOutputSchema()
 				output["additionalProperties"] = true
 				return newToolContract(name, toolcontract.InputObject(properties, definition.required...), output), true
 			},
 			Handler: typedToolHandler(name, func(ctx context.Context, r *Runtime, request tooltask.ManageRequest) (Result, error) {
 				request.Action = definition.action
-				if request.TaskID == "" && definition.action != "list" && definition.action != "create" {
-					return nil, toolError("TASK_BINDING_REQUIRED", "Load task-lifecycle and resume or create a task first.", "validation")
+				binding := activity.FromContext(ctx)
+				if request.Action != "list" && request.Action != "create" {
+					if request.TaskID == "" {
+						request.TaskID = binding.TaskID
+					}
+					if request.TaskID == "" {
+						return nil, toolError("TASK_BINDING_REQUIRED", "Resume or create a task first.", "validation")
+					}
+				}
+				if request.Action == "checkpoint" && request.ThreadID == "" {
+					request.ThreadID = binding.ThreadID
 				}
 				return r.taskTools.Manage(ctx, request)
 			}),

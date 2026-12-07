@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"runtime"
-	"strings"
 	"sync"
 	"time"
 
@@ -26,23 +25,13 @@ func (r *Runtime) AgentDockContext(ctx context.Context) (Result, error) {
 	return r.Call(ctx, "agentdock_context", map[string]any{})
 }
 
-// AgentDockLocalContext 仅供 Nexus Bridge 使用。它不读取 Nexus 统一管理的
-// Workflow/Recall，避免 fleet 聚合时按节点重复回灌共享上下文。
-func (r *Runtime) AgentDockLocalContext(ctx context.Context) (Result, error) {
-	return r.agentDockContext(ctx, true, "")
-}
-
-func (r *Runtime) agentDockContext(ctx context.Context, summaryOnly bool, workdir string) (Result, error) {
+func (r *Runtime) agentDockContext(ctx context.Context, workdir string) (Result, error) {
 	ctx, cancel := context.WithTimeout(ctx, r.cfg.ContextBudget())
 	defer cancel()
 	started := time.Now()
-	var selectedWorkspace *workspace.Record
-	if !summaryOnly {
-		selected, selectedWorkdir, err := r.selectContextWorkspace(ctx, workdir)
-		if err != nil {
-			return nil, err
-		}
-		selectedWorkspace, workdir = &selected, selectedWorkdir
+	selectedWorkspace, workdir, err := r.selectContextWorkspace(ctx, workdir)
+	if err != nil {
+		return nil, err
 	}
 
 	var instructions agentinstructions.Snapshot
@@ -98,7 +87,7 @@ func (r *Runtime) agentDockContext(ctx context.Context, summaryOnly bool, workdi
 			defer members.Done()
 			guard(&skillErr, func() {
 				start := time.Now()
-				skills, skillInfo, skillErr = r.contextSkillIndex(ctx, directory, summaryOnly)
+				skills, skillInfo, skillErr = r.contextSkillIndex(ctx, directory, false)
 				skillElapsed = time.Since(start)
 			})()
 		}()
@@ -106,15 +95,13 @@ func (r *Runtime) agentDockContext(ctx context.Context, summaryOnly bool, workdi
 			defer members.Done()
 			guard(&dynamicMCPErr, func() {
 				start := time.Now()
-				dynamicMCP, dynamicMCPErr = r.dynamicMCPCapabilityIndexContext(ctx, summaryOnly, directory)
+				dynamicMCP, dynamicMCPErr = r.dynamicMCPCapabilityIndexContext(ctx, false, directory)
 				mcpElapsed = time.Since(start)
 			})()
 		}()
 		go func() {
 			defer members.Done()
-			if !summaryOnly {
-				guard(&pluginIndexErr, func() { plugins = pluginCapabilityIndexFromDirectory(directory) })()
-			}
+			guard(&pluginIndexErr, func() { plugins = pluginCapabilityIndexFromDirectory(directory) })()
 		}()
 		members.Wait()
 	})
@@ -123,25 +110,23 @@ func (r *Runtime) agentDockContext(ctx context.Context, summaryOnly bool, workdi
 		commonSkills, commonInfo, commonSkillErr = r.cachedCommonSkillIndex(ctx)
 		commonElapsed = time.Since(start)
 	})
-	if !summaryOnly {
-		launch(&indexErr, func() {
-			start := time.Now()
-			indexCtx, stop := context.WithTimeout(ctx, 2*time.Second)
-			defer stop()
-			index, indexErr = r.taskTools.ContextIndexForWorkspace(indexCtx, selectedWorkspace.ID)
-			taskElapsed = time.Since(start)
-		})
-		launch(&gitErr, func() {
-			start := time.Now()
-			git = workspace.ReadGitSnapshot(ctx, selectedWorkspace.Root)
-			gitElapsed = time.Since(start)
-		})
-		launch(&sessionErr, func() {
-			start := time.Now()
-			running, pending, sessionErr = r.contextSessionCounts(ctx, activity.FromContext(ctx), selectedWorkspace.ID)
-			sessionElapsed = time.Since(start)
-		})
-	}
+	launch(&indexErr, func() {
+		start := time.Now()
+		indexCtx, stop := context.WithTimeout(ctx, 2*time.Second)
+		defer stop()
+		index, indexErr = r.taskTools.ContextIndexForWorkspace(indexCtx, selectedWorkspace.ID)
+		taskElapsed = time.Since(start)
+	})
+	launch(&gitErr, func() {
+		start := time.Now()
+		git = workspace.ReadGitSnapshot(ctx, selectedWorkspace.Root)
+		gitElapsed = time.Since(start)
+	})
+	launch(&sessionErr, func() {
+		start := time.Now()
+		running, pending, sessionErr = r.contextSessionCounts(ctx, activity.FromContext(ctx), selectedWorkspace.ID)
+		sessionElapsed = time.Since(start)
+	})
 	group.Wait()
 	if instructionErr != nil {
 		return nil, instructionErr
@@ -156,12 +141,11 @@ func (r *Runtime) agentDockContext(ctx context.Context, summaryOnly bool, workdi
 		dynamicMCP = []capabilityDynamicMCPItem{}
 	}
 	contextResult := capabilityContext{
-		Workspace:         selectedWorkspace,
-		Skills:            skills,
-		CommonSkills:      commonSkills,
-		Plugins:           plugins,
-		DynamicMCP:        dynamicMCP,
-		WorkflowTemplates: []capabilityTemplateItem{},
+		Workspace:    &selectedWorkspace,
+		Skills:       skills,
+		CommonSkills: commonSkills,
+		Plugins:      plugins,
+		DynamicMCP:   dynamicMCP,
 		Rules: []string{
 			"ACTOVO 内置工具由宿主直接调用。设备 MCP 使用 device_mcp_list_tools 列出指定服务的工具，使用 device_mcp_search_tools 定位工具，使用 device_mcp_describe_tools 读取当前参数 Schema，再用返回的 server、tool 和 arguments 调用 device_mcp_call。",
 			"Skill 选择使用索引返回的 skill_ref/file；同名项是不同来源候选，保持各自作用域。common_skills.truncated=true 表示公共 Skill 索引不完整，不得把未列出的 Skill 判定为不存在。",
@@ -172,49 +156,32 @@ func (r *Runtime) agentDockContext(ctx context.Context, summaryOnly bool, workdi
 	if hasExplicitLoadPlugin(directory) {
 		contextResult.Rules = append(contextResult.Rules, capabilityrouting.ComputerUseRule)
 	}
-	if summaryOnly && r.cfg.InstructionsFile == "" && strings.TrimSpace(r.cfg.Instructions) != "" {
-		contextResult.Rules = append(contextResult.Rules, "Additional operator instructions:\n"+r.cfg.Instructions)
+	contextResult.InstructionFiles = &instructions
+	contextResult.Rules = append(contextResult.Rules, InsertionInstructions)
+	if len(plugins) > 0 {
+		contextResult.Rules = append(contextResult.Rules, "需要时使用 load_plugin 展开 plugins 中标记为显式加载的插件。")
 	}
-	if summaryOnly {
-		// Keep the shared Bridge context contract unchanged. Device guidance travels
-		// through its existing rules field, not a node-specific schema extension.
-		if text := instructions.Text(); text != "" {
-			contextResult.Rules = append(contextResult.Rules, text)
-		}
-	} else {
-		contextResult.InstructionFiles = &instructions
-		contextResult.Rules = append(contextResult.Rules, InsertionInstructions)
-		if len(plugins) > 0 {
-			contextResult.Rules = append(contextResult.Rules, "需要时使用 load_plugin 展开 plugins 中标记为显式加载的插件。")
-		}
-
+	contextResult.BuiltinToolBundles = r.builtinToolBundleItems(ctx)
+	contextResult.Rules = append(contextResult.Rules, "需要 builtin_tool_bundles 内的工具时，使用 load_tool_bundle 加载对应包，再刷新宿主 tools/list。")
+	build := buildinfo.Current()
+	contextResult.Runtime = &capabilityRuntimeContext{
+		Version: build.Version, BuildCommit: buildinfo.FullCommit(), BuildDate: build.BuildDate,
+		OS: runtime.GOOS, Arch: runtime.GOARCH,
+		AgentDockHome: r.cfg.AgentDockHome, AgentDockDefaultDir: r.cfg.AgentDockDefaultDir,
+		DefaultCWD: r.ws.DefaultDisplay(), PathModel: config.PathModel,
 	}
-	if !summaryOnly {
-		contextResult.BuiltinToolBundles = r.builtinToolBundleItems(ctx)
-		contextResult.Rules = append(contextResult.Rules, "需要 builtin_tool_bundles 内的工具时，使用 load_tool_bundle 加载对应包，再刷新宿主 tools/list。")
-		// runtime 只保留模型操作主机所需的稳定环境事实；Nexus Bridge 已通过 Hello 持有这些节点事实，
-		// 私有 context.local 不重复传输，避免两个来源长期漂移。
-		build := buildinfo.Current()
-		contextResult.Runtime = &capabilityRuntimeContext{
-			Version: build.Version, BuildCommit: buildinfo.FullCommit(), BuildDate: build.BuildDate,
-			OS: runtime.GOOS, Arch: runtime.GOARCH,
-			AgentDockHome: r.cfg.AgentDockHome, AgentDockDefaultDir: r.cfg.AgentDockDefaultDir,
-			DefaultCWD: r.ws.DefaultDisplay(), PathModel: config.PathModel,
-		}
-		contextResult.Tasks = &index
-		if indexErr != nil {
-			contextResult.Warnings = append(contextResult.Warnings, capabilityWarning{Source: "tasks", Message: "任务索引暂不可用；普通工具仍可使用。"})
-		}
-		if gitErr != nil {
-			git.ErrorCode = "GIT_SNAPSHOT_FAILED"
-		}
-		if git.ErrorCode != "" {
-			contextResult.Warnings = append(contextResult.Warnings, capabilityWarning{Source: "git", Message: git.ErrorCode})
-		}
-		if sessionErr != nil {
-			contextResult.Warnings = append(contextResult.Warnings, capabilityWarning{Source: "sessions", Message: "命令完成事件计数暂不可用。"})
-		}
-
+	contextResult.Tasks = &index
+	if indexErr != nil {
+		contextResult.Warnings = append(contextResult.Warnings, capabilityWarning{Source: "tasks", Message: "任务索引暂不可用；普通工具仍可使用。"})
+	}
+	if gitErr != nil {
+		git.ErrorCode = "GIT_SNAPSHOT_FAILED"
+	}
+	if git.ErrorCode != "" {
+		contextResult.Warnings = append(contextResult.Warnings, capabilityWarning{Source: "git", Message: git.ErrorCode})
+	}
+	if sessionErr != nil {
+		contextResult.Warnings = append(contextResult.Warnings, capabilityWarning{Source: "sessions", Message: "命令完成事件计数暂不可用。"})
 	}
 	if directoryErr != nil || pluginIndexErr != nil {
 		contextResult.Warnings = append(contextResult.Warnings, capabilityWarning{Source: "plugins", Message: "插件目录暂不可用；当前工作区和内置工具仍可使用。"})
@@ -255,24 +222,22 @@ func (r *Runtime) agentDockContext(ctx context.Context, summaryOnly bool, workdi
 	if err := remarshal(contextResult, &result); err != nil {
 		return nil, err
 	}
-	if !summaryOnly && r.androidExecutor != nil {
+	if r.androidExecutor != nil {
 		result["android_executor"] = r.androidExecutor.Status()
 	}
-	if !summaryOnly {
-		result["git"], result["running_sessions"], result["terminal_completions_pending"] = git, running, pending
-		result["context_diagnostics"] = map[string]any{
-			"complete": false, "binding_status": "pending",
-			"components_complete": instructionSnapshotComplete(instructions) && directoryErr == nil && pluginIndexErr == nil && skillErr == nil && dynamicMCPErr == nil && commonSkillErr == nil && indexErr == nil,
-			"rules_ms":            float64(ruleElapsed) / float64(time.Millisecond), "plugins_ms": float64(pluginElapsed) / float64(time.Millisecond),
-			"skills_ms": float64(skillElapsed) / float64(time.Millisecond), "mcp_catalog_ms": float64(mcpElapsed) / float64(time.Millisecond),
-			"serialization_ms": float64(time.Since(serializeStarted)) / float64(time.Millisecond), "context_ms": float64(time.Since(started)) / float64(time.Millisecond),
-			"plugin_snapshot": pluginInfo, "skill_snapshot": skillInfo, "plugin_build": directory.Metrics,
-			"plugin_revision":    directory.Revision,
-			"snapshot_freshness": directory.SnapshotFreshness, "degraded_reason": directory.DegradedReason,
-			"common_skills_ms": float64(commonElapsed) / float64(time.Millisecond), "common_snapshot": commonInfo,
-			"task_index_ms": float64(taskElapsed) / float64(time.Millisecond),
-			"git_ms":        float64(gitElapsed) / float64(time.Millisecond), "sessions_ms": float64(sessionElapsed) / float64(time.Millisecond),
-		}
+	result["git"], result["running_sessions"], result["terminal_completions_pending"] = git, running, pending
+	result["context_diagnostics"] = map[string]any{
+		"complete": false, "binding_status": "pending",
+		"components_complete": instructionSnapshotComplete(instructions) && directoryErr == nil && pluginIndexErr == nil && skillErr == nil && dynamicMCPErr == nil && commonSkillErr == nil && indexErr == nil,
+		"rules_ms":            float64(ruleElapsed) / float64(time.Millisecond), "plugins_ms": float64(pluginElapsed) / float64(time.Millisecond),
+		"skills_ms": float64(skillElapsed) / float64(time.Millisecond), "mcp_catalog_ms": float64(mcpElapsed) / float64(time.Millisecond),
+		"serialization_ms": float64(time.Since(serializeStarted)) / float64(time.Millisecond), "context_ms": float64(time.Since(started)) / float64(time.Millisecond),
+		"plugin_snapshot": pluginInfo, "skill_snapshot": skillInfo, "plugin_build": directory.Metrics,
+		"plugin_revision":    directory.Revision,
+		"snapshot_freshness": directory.SnapshotFreshness, "degraded_reason": directory.DegradedReason,
+		"common_skills_ms": float64(commonElapsed) / float64(time.Millisecond), "common_snapshot": commonInfo,
+		"task_index_ms": float64(taskElapsed) / float64(time.Millisecond),
+		"git_ms":        float64(gitElapsed) / float64(time.Millisecond), "sessions_ms": float64(sessionElapsed) / float64(time.Millisecond),
 	}
 	return result, nil
 }
@@ -282,7 +247,7 @@ func (r *Runtime) agentDockContextTool(ctx context.Context, args map[string]any)
 	if err := decodeToolInput("agentdock_context", args, &request); err != nil {
 		return nil, err
 	}
-	return r.agentDockContext(ctx, false, request.Workdir)
+	return r.agentDockContext(ctx, request.Workdir)
 }
 
 type capabilityContext struct {
@@ -296,7 +261,6 @@ type capabilityContext struct {
 	Plugins            []capabilityPluginItem            `json:"plugins,omitempty"`
 	DynamicMCP         []capabilityDynamicMCPItem        `json:"dynamic_mcp"`
 	ACP                *capabilityACPContext             `json:"acp,omitempty"`
-	WorkflowTemplates  []capabilityTemplateItem          `json:"workflow_templates"`
 	Recall             *capabilityRecallContext          `json:"recall,omitempty"`
 	Rules              []string                          `json:"rules"`
 	Warnings           []capabilityWarning               `json:"warnings,omitempty"`
@@ -378,11 +342,6 @@ type capabilityACPContext struct {
 type capabilityACPProfileContext struct {
 	ID   string `json:"id"`
 	Kind string `json:"kind"`
-}
-
-type capabilityTemplateItem struct {
-	Name        string `json:"name"`
-	Description string `json:"description,omitempty"`
 }
 
 type capabilityMemoryItem struct {

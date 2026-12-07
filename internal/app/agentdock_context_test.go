@@ -3,12 +3,9 @@ package app
 import (
 	"context"
 	"encoding/json"
-	"net/http"
-	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
-	"sync/atomic"
 	"testing"
 
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/config"
@@ -66,7 +63,7 @@ func TestAgentDockContextToolReturnsStructuredRuntimeIndex(t *testing.T) {
 		commonDemo.SourceType != "shared" {
 		t.Fatalf("common Skill index missing duplicate demo-skill: %#v", got.CommonSkills)
 	}
-	if got.DynamicMCP == nil || got.WorkflowTemplates == nil || got.Rules == nil {
+	if got.DynamicMCP == nil || got.Rules == nil {
 		t.Fatalf("required structured context fields must be arrays: %#v", got)
 	}
 	if got.Runtime == nil || got.Runtime.Version == "" || got.Runtime.BuildCommit == "" || got.Runtime.BuildDate == "" || got.Runtime.OS == "" || got.Runtime.Arch == "" || got.Runtime.PathModel != config.PathModel {
@@ -293,58 +290,6 @@ func TestWorkspaceContextReportsIndependentRecallRole(t *testing.T) {
 				t.Fatal("the Recall bundle changed default tool visibility")
 			}
 		})
-	}
-}
-
-func TestAgentDockLocalContextSkipsSharedNexusLookups(t *testing.T) {
-	root := t.TempDir()
-	var requests atomic.Int32
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		requests.Add(1)
-		http.Error(w, "unexpected Nexus request", http.StatusInternalServerError)
-	}))
-	t.Cleanup(server.Close)
-
-	cfg := config.Config{
-		AgentDockDefaultDir: root,
-		AgentDockHome:       filepath.Join(root, ".actovo"),
-		NexusEndpoint:       server.URL,
-		NexusDeviceToken:    "test-device-token",
-	}
-	if err := cfg.Normalize(); err != nil {
-		t.Fatal(err)
-	}
-	rt, err := newUnrestrictedTestRuntime(cfg)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = rt.Close() })
-
-	result, err := rt.AgentDockLocalContext(context.Background())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := requests.Load(); got != 0 {
-		t.Fatalf("local-only context made %d Nexus requests", got)
-	}
-	var contextResult capabilityContext
-	if err := remarshal(result, &contextResult); err != nil {
-		t.Fatal(err)
-	}
-	if contextResult.WorkflowTemplates == nil || len(contextResult.WorkflowTemplates) != 0 || contextResult.Recall != nil {
-		t.Fatalf("local-only context leaked shared Nexus data: %#v", contextResult)
-	}
-	if contextResult.Runtime != nil {
-		t.Fatalf("local-only context duplicated Bridge Hello runtime facts: %#v", contextResult.Runtime)
-	}
-	rules := strings.Join(contextResult.Rules, "\n")
-	for _, sharedRule := range []string{"workflow_template_manage", "source_template_ids", "recall_search", "recall_read", "private_note_manage"} {
-		if strings.Contains(rules, sharedRule) {
-			t.Fatalf("local-only context leaked shared rule %q: %s", sharedRule, rules)
-		}
-	}
-	if !strings.Contains(rules, "task__checkpoint") {
-		t.Fatalf("local-only context lost device rule: %s", rules)
 	}
 }
 

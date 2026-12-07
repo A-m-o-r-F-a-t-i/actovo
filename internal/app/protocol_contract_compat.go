@@ -90,7 +90,7 @@ func workbenchWorkspaceContextOutputSchema() map[string]any {
 func workbenchAgentDockContextOutputSchema() map[string]any {
 	props := workbenchLocalContextProperties(true)
 	props["runtime"] = workbenchAgentDockRuntimeSchema()
-	return workbenchStrictObject(props, "runtime", "skills", "dynamic_mcp", "workflow_templates", "rules")
+	return workbenchStrictObject(props, "runtime", "skills", "dynamic_mcp", "rules")
 }
 
 func workbenchLocalContextProperties(includeShared bool) map[string]any {
@@ -140,7 +140,6 @@ func workbenchLocalContextProperties(includeShared bool) map[string]any {
 		"warnings": map[string]any{"type": "array", "description": "Best-effort context sections that could not be loaded.", "items": warning},
 	}
 	if includeShared {
-		props["workflow_templates"] = map[string]any{"type": "array", "description": "Active NexusDock Workflow template index; empty when Nexus is unavailable.", "items": indexItem}
 		props["recall"] = workbenchStrictObject(map[string]any{
 			"enabled": workbenchBooleanProperty("Whether NexusDock Recall context is configured."),
 			"items":   map[string]any{"type": "array", "items": indexItem},

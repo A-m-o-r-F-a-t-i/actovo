@@ -11,45 +11,29 @@ import (
 	toolmcp "github.com/A-m-o-r-F-a-t-i/actovo/internal/tool/mcp"
 )
 
-func TestTaskManageSchemaHidesNexusExtensionsWithoutNexus(t *testing.T) {
+func TestTaskManageSchemaOmitsRemovedNexusExtensions(t *testing.T) {
 	inputProps := testInputSchemaForConfig("task_manage", config.Config{})["properties"].(map[string]any)
 	for _, hidden := range []string{"template_id", "source_template_ids", "learning_checks"} {
 		if _, ok := inputProps[hidden]; ok {
-			t.Fatalf("task_manage input schema should hide %s without Nexus", hidden)
+			t.Fatalf("task_manage input schema should hide %s", hidden)
 		}
 	}
 	for _, field := range []string{"project", "device", "steps"} {
 		description, _ := inputProps[field].(map[string]any)["description"].(string)
 		if description == "" || containsNexusExtensionTerm(description) {
-			t.Fatalf("task_manage %s description should stay neutral without Nexus: %q", field, description)
+			t.Fatalf("task_manage %s description should stay neutral: %q", field, description)
 		}
 	}
 
 	outputProps := testOutputSchemaForConfig("task_manage", config.Config{})["properties"].(map[string]any)
 	for _, hidden := range []string{"guidance_context", "review_revision", "evolution_candidates", "evolution_warning"} {
 		if _, ok := outputProps[hidden]; ok {
-			t.Fatalf("task_manage output schema should hide %s without Nexus", hidden)
+			t.Fatalf("task_manage output schema should hide %s", hidden)
 		}
 	}
 	nextDescription, _ := outputProps["next_required_action"].(map[string]any)["description"].(string)
 	if nextDescription == "" || containsNexusExtensionTerm(nextDescription) {
-		t.Fatalf("task_manage next_required_action description should stay neutral without Nexus: %q", nextDescription)
-	}
-}
-
-func TestTaskManageSchemaKeepsNexusExtensionsWithNexus(t *testing.T) {
-	cfg := config.Config{NexusEndpoint: "http://127.0.0.1:18777"}
-	inputProps := testInputSchemaForConfig("task_manage", cfg)["properties"].(map[string]any)
-	for _, field := range []string{"template_id", "source_template_ids", "learning_checks"} {
-		if _, ok := inputProps[field]; !ok {
-			t.Fatalf("task_manage input schema should expose %s with Nexus", field)
-		}
-	}
-	outputProps := testOutputSchemaForConfig("task_manage", cfg)["properties"].(map[string]any)
-	for _, field := range []string{"guidance_context", "review_revision", "evolution_candidates", "evolution_warning"} {
-		if _, ok := outputProps[field]; !ok {
-			t.Fatalf("task_manage output schema should expose %s with Nexus", field)
-		}
+		t.Fatalf("task_manage next_required_action description should stay neutral: %q", nextDescription)
 	}
 }
 

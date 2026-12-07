@@ -66,8 +66,8 @@ func TestServeStdioAdvertisesStableContextInstructions(t *testing.T) {
 		cfg  config.Config
 		want string
 	}{
-		{name: "without Nexus", cfg: config.Config{}, want: deviceRuntimeInstructions},
-		{name: "with Nexus", cfg: config.Config{NexusEndpoint: "http://127.0.0.1:18777"}, want: deviceRuntimeInstructions},
+		{name: "default", cfg: config.Config{}, want: deviceRuntimeInstructions},
+		{name: "operator instructions", cfg: config.Config{Instructions: "Use the shared workspace."}, want: deviceRuntimeInstructions + "\n\nAdditional operator instructions:\nUse the shared workspace."},
 	}
 
 	for _, test := range tests {

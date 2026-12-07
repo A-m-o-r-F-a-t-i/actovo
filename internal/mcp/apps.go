@@ -38,28 +38,28 @@ func (s *Server) configuredAppResourceDefinitions() []appResourceDefinition {
 		{
 			URI:         protocol.TaskProgressUIResourceURI,
 			Name:        "agentdock-task-progress",
-			Title:       "AgentDock task",
-			Description: "Compact read-only task lifecycle view for task_manage results and task snapshots.",
+			Title:       "ACTOVO task",
+			Description: "Compact read-only view of task lifecycle results and snapshots.",
 			HTML:        mcpapps.HTML("task_progress", "Task"),
 		},
 		{
 			URI:         protocol.FileChangeUIResourceURI,
 			Name:        "agentdock-file-change",
-			Title:       "AgentDock file change",
+			Title:       "ACTOVO file change",
 			Description: "Read-only view of the apply_patch result, including diff preview and file operation summary.",
 			HTML:        mcpapps.HTML("file_change", "File change"),
 		},
 		{
 			URI:         protocol.DynamicMCPUIResourceURI,
 			Name:        "agentdock-dynamic-mcp",
-			Title:       "AgentDock dynamic MCP",
+			Title:       "ACTOVO dynamic MCP",
 			Description: "Compact external MCP tool invocation view.",
 			HTML:        mcpapps.HTML("dynamic_mcp", "Dynamic MCP"),
 		},
 		{
 			URI:         protocol.ArtifactUIResourceURI,
 			Name:        "agentdock-artifact",
-			Title:       "AgentDock artifact",
+			Title:       "ACTOVO artifact",
 			Description: "Compact published Artifact summary with expandable file metadata and signed URL information.",
 			HTML:        mcpapps.HTML("artifact", "Artifact"),
 		},
@@ -68,22 +68,11 @@ func (s *Server) configuredAppResourceDefinitions() []appResourceDefinition {
 		URI: protocol.RecallUIResourceURI, Name: "actovo-recall", Title: "ACTOVO Recall",
 		Description: "Recall entries and write receipts.", HTML: mcpapps.HTML("recall", "Recall"),
 	})
-	if s.cfg.NexusEndpoint != "" {
-		definitions = append(definitions,
-			appResourceDefinition{
-				URI:         protocol.WorkflowUIResourceURI,
-				Name:        "agentdock-workflow",
-				Title:       "AgentDock workflow",
-				Description: "Compact workflow template match recommendation view.",
-				HTML:        mcpapps.HTML("workflow", "Workflow"),
-			},
-		)
-	}
 	if s.cfg.ACPEnabled {
 		definitions = append(definitions, appResourceDefinition{
 			URI:         protocol.ACPStatusUIResourceURI,
 			Name:        "agentdock-acp-status",
-			Title:       "AgentDock ACP status",
+			Title:       "ACTOVO ACP status",
 			Description: "Read-only ACP session and runtime status view.",
 			HTML:        mcpapps.HTML("acp_status", "ACP status"),
 		})
@@ -91,7 +80,7 @@ func (s *Server) configuredAppResourceDefinitions() []appResourceDefinition {
 	return definitions
 }
 
-// UIResources returns the exact MCP App resources this server can serve through the Nexus bridge.
+// UIResources returns the exact MCP App resources the server can serve.
 // Capability discovery is derived from the resource registry, never from tool/result UI bindings.
 func (s *Server) UIResources() []protocol.UIResourceCapability {
 	definitions := s.appResourceDefinitions()
@@ -140,8 +129,7 @@ func (s *Server) registerAppResourceDefinitions(definitions []appResourceDefinit
 	}
 }
 
-// ReadAppResource exposes only AgentDock-owned MCP App resources to the Nexus bridge.
-// Tool execution and arbitrary local resources are intentionally not routed through this path.
+// ReadAppResource reads an ACTOVO MCP App resource.
 func (s *Server) ReadAppResource(uri string) (map[string]any, error) {
 	if s == nil || s.runtime == nil {
 		return nil, fmt.Errorf("AgentDock runtime is not initialized")

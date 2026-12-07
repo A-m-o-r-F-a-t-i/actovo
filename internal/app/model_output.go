@@ -361,7 +361,7 @@ func projectContextFacts(result Result) {
 		result["context_diagnostics"] = compact
 	}
 	delete(result, "permission")
-	for _, key := range []string{"skills", "plugins", "dynamic_mcp", "workflow_templates", "warnings", "running_sessions", "terminal_completions_pending"} {
+	for _, key := range []string{"skills", "plugins", "dynamic_mcp", "warnings", "running_sessions", "terminal_completions_pending"} {
 		value := result[key]
 		switch typed := value.(type) {
 		case []any:

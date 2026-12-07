@@ -9,8 +9,8 @@ func initialServerInstructions(runtime *app.Runtime, cfg config.Config) string {
 	custom := cfg.Instructions
 	if runtime != nil && cfg.InstructionsFile != "" {
 		// Configured instruction files and AGENTS.md have a single authoritative
-		// delivery path through agentdock_context, with scope and revision.
+		// delivery path through workspace_context, with scope and revision.
 		custom = ""
 	}
-	return serverInstructions(cfg.NexusEndpoint != "", custom)
+	return serverInstructions(custom)
 }

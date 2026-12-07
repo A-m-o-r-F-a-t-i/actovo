@@ -122,7 +122,7 @@ func pendingContext(t *testing.T, r *Runtime, ctx context.Context, root string) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	result, err := r.agentDockContext(activity.WithBinding(ctx, scope), false, root)
+	result, err := r.agentDockContext(activity.WithBinding(ctx, scope), root)
 	if err != nil {
 		t.Fatal(err)
 	}

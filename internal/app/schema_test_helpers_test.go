@@ -2,7 +2,7 @@ package app
 
 import "github.com/A-m-o-r-F-a-t-i/actovo/internal/config"
 
-var fullContractTestConfig = config.Config{NexusEndpoint: "http://127.0.0.1:18777"}
+var fullContractTestConfig = config.Config{}
 
 func testInputSchema(name string) map[string]any {
 	return testInputSchemaForConfig(name, fullContractTestConfig)

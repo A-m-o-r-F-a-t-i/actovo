@@ -16,10 +16,10 @@
 .compact-progress{position:relative;height:16px;display:flex;align-items:center;justify-content:space-between;padding:0 4px}.compact-progress::before{content:"";position:absolute;left:7px;right:7px;top:50%;height:1px;background:var(--ad-border-strong);transform:translateY(-50%)}.progress-fill{position:absolute;z-index:0;left:7px;top:50%;height:1.5px;background:var(--ad-text-primary);transform:translateY(-50%)}.progress-node{position:relative;z-index:1;width:9px;height:9px;border:1.5px solid var(--ad-border-strong);border-radius:50%;background:var(--ad-surface)}.progress-node.completed{border-color:var(--ad-text-primary);background:var(--ad-text-primary)}.progress-node.in-progress{border-color:var(--ad-text-primary);box-shadow:0 0 0 2px var(--ad-surface),0 0 0 3px var(--ad-text-primary)}.progress-node.blocked{border-color:var(--ad-text-secondary);background:var(--ad-surface)}.steps{position:relative;display:grid;gap:0;margin-top:9px}.steps::before{content:"";position:absolute;left:9px;top:10px;bottom:10px;width:1px;background:var(--ad-border)}.step{position:relative;display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:8px;align-items:center;padding:6px 0}.step-marker{position:relative;z-index:1;width:19px;height:19px;border:1px solid var(--ad-border-strong);border-radius:50%;display:grid;place-items:center;background:var(--ad-surface);color:var(--ad-text-secondary);font:700 11px/1 ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}.step.completed .step-marker{border-color:var(--ad-text-primary);background:var(--ad-text-primary);color:var(--ad-surface)}.step.in-progress .step-marker{border-color:var(--ad-text-primary);color:var(--ad-text-primary)}.step.blocked .step-marker{border-color:var(--ad-text-muted);color:var(--ad-text-secondary)}.step-title,.row-title{min-width:0;color:var(--ad-text-primary)}.step-status,.row-status{font-size:11px;color:var(--ad-text-secondary)}.rows{display:grid;gap:0;margin-top:8px;border-top:1px solid var(--ad-border)}.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;padding:7px 0;border-bottom:1px solid var(--ad-border)}.row-sub{grid-column:1/-1;font-size:11px;color:var(--ad-text-secondary);margin-top:-4px}
 pre{margin:8px 0 0;max-height:420px;overflow:auto;border-top:1px solid var(--ad-border);padding:8px 0 0;background:var(--ad-surface);color:var(--ad-text-primary);font:11.5px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-word}.diff-line{display:block;min-height:1.45em;padding:0 4px;color:var(--ad-text-primary)}.diff-context{color:var(--ad-text-secondary)}.diff-add{color:var(--ad-diff-add);background:var(--ad-diff-add-bg)}.diff-del{color:var(--ad-diff-del);background:var(--ad-diff-del-bg)}.messages{display:grid;gap:10px;margin-top:10px}.message{border-left:2px solid var(--ad-border);padding-left:9px}.message.user{border-left-color:var(--ad-text-primary)}.message.assistant{border-left-color:var(--ad-text-muted)}.message-role{margin-bottom:2px;font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ad-text-secondary)}.message-text{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ad-text-primary)}.kv{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:5px 10px;margin-top:8px}.kv-key{font-size:11px;color:var(--ad-text-secondary)}.kv-value{min-width:0;color:var(--ad-text-primary);overflow-wrap:anywhere}
 .compact-toggle.result-toggle{min-height:58px;padding-top:9px;padding-bottom:9px;gap:5px 12px}.compact-toggle.result-toggle .compact-summary{-webkit-line-clamp:1}.result-note{margin:-2px 0 10px;color:var(--ad-text-secondary);font-size:11.5px;line-height:1.5}.result-list{display:grid;border-top:1px solid var(--ad-border)}.result-item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:9px 0;border-bottom:1px solid var(--ad-border);align-items:start}.result-name{min-width:0;font-size:12px;font-weight:650;line-height:1.35;color:var(--ad-text-primary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.result-side{display:flex;align-items:center;justify-content:flex-end;gap:6px;color:var(--ad-text-muted);font-size:10.5px;white-space:nowrap}.result-desc{grid-column:1/-1;color:var(--ad-text-secondary);font-size:10.8px;line-height:1.4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.result-path{grid-column:1/-1;color:var(--ad-text-subtle);font:9.8px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.result-badge{padding:1px 6px;border-radius:999px;background:var(--ad-surface-muted);color:var(--ad-text-secondary);font-size:9px;line-height:1.55}.result-score{min-width:27px;text-align:right;font:700 10.5px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--ad-text-secondary)}.result-dot{width:6px;height:6px;border-radius:50%;background:var(--ad-border-strong);flex:0 0 auto}.result-dot.good{background:var(--ad-success)}.result-dot.bad{background:var(--ad-danger)}.result-dot.live{background:var(--ad-text-primary)}.metric-strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--ad-border);border-bottom:1px solid var(--ad-border);margin:0 0 10px}.metric{min-width:0;padding:8px 12px;border-right:1px solid var(--ad-border)}.metric:first-child{padding-left:0}.metric:last-child{padding-right:0;border-right:0}.metric-value{font-size:12px;font-weight:700;color:var(--ad-text-primary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.metric-label{margin-top:2px;font-size:8.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--ad-text-subtle)}.detail-fields{display:grid;gap:0}.detail-field{display:grid;grid-template-columns:94px minmax(0,1fr);gap:10px;padding:5px 0;border-bottom:1px solid var(--ad-surface-muted)}.detail-field:last-child{border-bottom:0}.detail-label{font-size:10px;color:var(--ad-text-muted)}.detail-value{min-width:0;font-size:10.8px;color:var(--ad-text-primary);overflow-wrap:anywhere}.detail-value.mono{font:10.2px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}.detail-link{color:var(--ad-link);text-decoration:none}.detail-link:visited{color:var(--ad-link)}.detail-link:hover{text-decoration:underline;text-underline-offset:2px}.detail-link:focus-visible{outline:1px solid var(--ad-link-focus);outline-offset:2px;border-radius:2px}.recall-body{padding-top:9px;border-top:1px solid var(--ad-border);color:var(--ad-text-secondary);font-size:11.5px;line-height:1.55;white-space:pre-wrap;max-height:360px;overflow:auto}
-.context-overview{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:0 0 2px;padding:0 0 12px;border-bottom:1px solid var(--ad-border)}.context-overview-card{min-width:0;padding:1px 12px;border-right:1px solid var(--ad-border)}.context-overview-card:first-child{padding-left:0}.context-overview-card:last-child{padding-right:0;border-right:0}.context-overview-value{font-size:18px;font-weight:760;line-height:1;color:var(--ad-text-primary)}.context-overview-label{margin-top:4px;font-size:9.5px;color:var(--ad-text-muted);text-transform:uppercase;letter-spacing:.06em}.fleet-overview{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:11px}.context-node-tabs{display:flex;justify-content:safe center;gap:7px;overflow-x:auto;padding:0 0 11px;border-bottom:1px solid var(--ad-border);scrollbar-width:none}.context-node-tabs::-webkit-scrollbar{display:none}.context-node-tab{flex:0 0 auto;border:1px solid var(--ad-border);border-radius:8px;padding:7px 9px;background:var(--ad-surface);color:var(--ad-text-secondary);text-align:center;font:inherit;cursor:pointer}.context-node-tab:hover{border-color:var(--ad-border-strong)}.context-node-tab.active{border-color:var(--ad-text-primary);color:var(--ad-text-primary)}.context-node-tab-name{display:block;font-size:11px;font-weight:700;white-space:nowrap}.context-node-tab-status{display:block;margin-top:1px;font-size:9.5px;color:var(--ad-text-muted);white-space:nowrap}.context-node-tab.active .context-node-tab-status{color:var(--ad-text-secondary)}.context-node-content{padding-top:11px}.context-node-unavailable{padding:9px 0 2px}.context-node-unavailable strong{display:block;font-size:11.5px;color:var(--ad-text-primary)}.context-node-unavailable span{display:block;margin-top:2px;font-size:10.5px;color:var(--ad-text-muted)}.context-groups{display:grid;gap:0}.context-section{padding:12px 0 2px}.context-section+.context-section{border-top:1px solid var(--ad-border)}.context-section-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:3px}.context-section-title{font-size:11.5px;font-weight:750;letter-spacing:.01em;color:var(--ad-text-primary)}.context-section-count{font:10px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--ad-text-subtle)}.context-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:18px}.context-item{min-width:0;padding:7px 0;border-bottom:1px solid var(--ad-border-soft)}.context-name{font-size:11.5px;font-weight:650;color:var(--ad-text-primary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.context-desc{margin-top:1px;min-width:0;color:var(--ad-text-muted);font-size:10.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.context-more{grid-column:1/-1;padding:7px 0 4px;color:var(--ad-text-muted);font-size:10.5px}
+.context-overview{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:0 0 2px;padding:0 0 12px;border-bottom:1px solid var(--ad-border)}.context-overview-card{min-width:0;padding:1px 12px;border-right:1px solid var(--ad-border)}.context-overview-card:first-child{padding-left:0}.context-overview-card:last-child{padding-right:0;border-right:0}.context-overview-value{font-size:18px;font-weight:760;line-height:1;color:var(--ad-text-primary)}.context-overview-label{margin-top:4px;font-size:9.5px;color:var(--ad-text-muted);text-transform:uppercase;letter-spacing:.06em}.context-groups{display:grid;gap:0}.context-section{padding:12px 0 2px}.context-section+.context-section{border-top:1px solid var(--ad-border)}.context-section-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:3px}.context-section-title{font-size:11.5px;font-weight:750;letter-spacing:.01em;color:var(--ad-text-primary)}.context-section-count{font:10px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--ad-text-subtle)}.context-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:18px}.context-item{min-width:0;padding:7px 0;border-bottom:1px solid var(--ad-border-soft)}.context-name{font-size:11.5px;font-weight:650;color:var(--ad-text-primary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.context-desc{margin-top:1px;min-width:0;color:var(--ad-text-muted);font-size:10.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.context-more{grid-column:1/-1;padding:7px 0 4px;color:var(--ad-text-muted);font-size:10.5px}
 @media(max-width:560px){.compact-toggle.result-toggle{min-height:54px;padding-top:8px;padding-bottom:8px}.result-note{font-size:10.5px;margin-bottom:8px}.result-item{padding:7px 0;gap:2px 8px}.result-name{font-size:10.8px}.result-side,.result-desc{font-size:9.8px}.result-path{font-size:9px}.metric{padding:7px 8px}.metric-value{font-size:10.8px}.metric-label{font-size:7.8px}.detail-field{grid-template-columns:78px minmax(0,1fr);gap:8px}.detail-label{font-size:9px}.detail-value{font-size:9.8px}.detail-value.mono{font-size:9.5px}}
-@media(max-width:560px){:root{font-size:12px}.compact-toggle{min-height:62px;padding:9px 11px;gap:5px 9px}.compact-toggle.single-line{min-height:40px;padding-top:8px;padding-bottom:8px}.brand,.compact-action{display:none}.compact-title{font-size:12px;font-weight:700}.compact-summary{font-size:11px;line-height:1.4;-webkit-line-clamp:2}.compact-path{font-size:10.5px}.compact-meta-row,.compact-file-state,.compact-progress-meta{font-size:10px}.compact-file-stat{font-size:9.5px}.context-pill{font-size:9.5px}.compact-progress-row{grid-template-columns:minmax(0,1fr) auto;gap:8px}.compact-progress-meta{max-width:138px}.detail-panel{padding:10px 11px 12px}.headline{gap:6px;margin-bottom:7px}.action{font-size:10.5px}.path{font-size:11px}.meta{gap:8px;margin-bottom:7px;font-size:10px}.summary{font-size:11px;line-height:1.4}.empty{font-size:11px}.step{grid-template-columns:18px minmax(0,1fr) auto;gap:7px;padding:5px 0}.step-marker{width:17px;height:17px;font-size:10px}.step-title,.row-title{font-size:11px}.row-sub{font-size:10px}.row{padding:6px 0}.step-status,.row-status{display:none}pre{font-size:10.5px}.message-role{font-size:9px}.message-text{font-size:11px;line-height:1.4}.kv-key{font-size:10px}.kv-value{font-size:11px}.context-overview-card{padding-left:8px;padding-right:8px}.context-overview-value{font-size:15px}.context-overview-label{font-size:8.5px}.fleet-overview{margin-top:9px}.context-node-tab{padding:6px 8px}.context-node-tab-name{font-size:10.5px}.context-node-tab-status{font-size:9px}.context-node-content{padding-top:9px}.context-node-unavailable strong{font-size:10.5px}.context-node-unavailable span{font-size:9.5px}.context-section{padding-top:10px}.context-section-title{font-size:10.5px;color:var(--ad-text-primary)}.context-section-count{font-size:9px}.context-list{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:12px}.context-item{padding:6px 0}.context-name{font-size:10.5px;color:var(--ad-text-primary)}.context-desc{font-size:9.5px;color:var(--ad-text-muted)}.context-more{font-size:9.5px}}
-@media(max-width:400px){:root{font-size:11.5px}.compact-toggle{min-height:58px;padding:8px 10px}.compact-toggle.single-line{min-height:38px}.compact-title{font-size:11.5px}.compact-summary{font-size:10.5px}.compact-progress-meta{display:none}.compact-progress-row{display:block}.compact-file-row{grid-template-columns:minmax(0,1fr) auto;gap:7px}.compact-file-state{display:none}.compact-context{gap:5px}.context-pill{padding:2px 5px;font-size:9px}.compact-path{font-size:10px}.detail-panel{padding:9px 10px 11px}.summary,.message-text,.step-title,.row-title,.kv-value{font-size:10.5px}.path{font-size:10.5px}pre{font-size:10px}.context-overview{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:9px}.context-overview-card:nth-child(2){padding-right:0;border-right:0}.context-overview-card:nth-child(3){padding-left:0}.context-node-tabs{gap:5px;padding-bottom:9px}.context-node-tab{border-radius:7px;padding:5px 7px}.context-node-tab-name{font-size:10px}.context-node-tab-status{font-size:8.5px}.context-list{grid-template-columns:1fr}.context-name,.context-section-title{font-size:10px}.context-desc{font-size:9px}}
+@media(max-width:560px){:root{font-size:12px}.compact-toggle{min-height:62px;padding:9px 11px;gap:5px 9px}.compact-toggle.single-line{min-height:40px;padding-top:8px;padding-bottom:8px}.brand,.compact-action{display:none}.compact-title{font-size:12px;font-weight:700}.compact-summary{font-size:11px;line-height:1.4;-webkit-line-clamp:2}.compact-path{font-size:10.5px}.compact-meta-row,.compact-file-state,.compact-progress-meta{font-size:10px}.compact-file-stat{font-size:9.5px}.context-pill{font-size:9.5px}.compact-progress-row{grid-template-columns:minmax(0,1fr) auto;gap:8px}.compact-progress-meta{max-width:138px}.detail-panel{padding:10px 11px 12px}.headline{gap:6px;margin-bottom:7px}.action{font-size:10.5px}.path{font-size:11px}.meta{gap:8px;margin-bottom:7px;font-size:10px}.summary{font-size:11px;line-height:1.4}.empty{font-size:11px}.step{grid-template-columns:18px minmax(0,1fr) auto;gap:7px;padding:5px 0}.step-marker{width:17px;height:17px;font-size:10px}.step-title,.row-title{font-size:11px}.row-sub{font-size:10px}.row{padding:6px 0}.step-status,.row-status{display:none}pre{font-size:10.5px}.message-role{font-size:9px}.message-text{font-size:11px;line-height:1.4}.kv-key{font-size:10px}.kv-value{font-size:11px}.context-overview-card{padding-left:8px;padding-right:8px}.context-overview-value{font-size:15px}.context-overview-label{font-size:8.5px}.context-section{padding-top:10px}.context-section-title{font-size:10.5px;color:var(--ad-text-primary)}.context-section-count{font-size:9px}.context-list{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:12px}.context-item{padding:6px 0}.context-name{font-size:10.5px;color:var(--ad-text-primary)}.context-desc{font-size:9.5px;color:var(--ad-text-muted)}.context-more{font-size:9.5px}}
+@media(max-width:400px){:root{font-size:11.5px}.compact-toggle{min-height:58px;padding:8px 10px}.compact-toggle.single-line{min-height:38px}.compact-title{font-size:11.5px}.compact-summary{font-size:10.5px}.compact-progress-meta{display:none}.compact-progress-row{display:block}.compact-file-row{grid-template-columns:minmax(0,1fr) auto;gap:7px}.compact-file-state{display:none}.compact-context{gap:5px}.context-pill{padding:2px 5px;font-size:9px}.compact-path{font-size:10px}.detail-panel{padding:9px 10px 11px}.summary,.message-text,.step-title,.row-title,.kv-value{font-size:10.5px}.path{font-size:10.5px}pre{font-size:10px}.context-overview{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:9px}.context-overview-card:nth-child(2){padding-right:0;border-right:0}.context-overview-card:nth-child(3){padding-left:0}.context-list{grid-template-columns:1fr}.context-name,.context-section-title{font-size:10px}.context-desc{font-size:9px}}
 </style>
 </head>
 <body>
@@ -42,12 +42,12 @@ pre{margin:8px 0 0;max-height:420px;overflow:auto;border-top:1px solid var(--ad-
       waiting:"Waiting for tool output…",item:"Item",step:"Step",status:"STATUS",moreItems:"{count} more",
       noRecallMatches:"No Recall matches.",noMatches:"No matches",recallEntry:"Recall entry",recallCard:"Recall card",
       noChanges:"No changes",previewOnly:"Preview only",written:"Written",completed:"Completed",recallUpdated:"Recall updated",
-      items:"{count} items",workflowMatch:"Workflow match",score:"score {score}",candidates:"{count} candidates",candidate:"Candidate",noWorkflowMatches:"No workflow matches.",
+      items:"{count} items",
       result:"Result",content:"Content",mcpTool:"MCP tool",externalMcp:"external MCP",server:"Server",tool:"Tool",contentCount:"{count} content",externalMcpVia:"External MCP via {server}",externalMcpInvoked:"External MCP tool invoked",
       artifact:"Artifact",file:"file",temporaryLink:"temporary link",type:"Type",size:"Size",dimensions:"Dimensions",artifactId:"Artifact ID",expires:"Expires",signedUrl:"Signed URL",published:"published",updated:"Updated",state:"State",statusLabel:"Status",path:"Path",
-      agentDockSkills:"AgentDock Skills",commonSkills:"Common Skills",workflow:"Workflow",recall:"Recall",capabilities:"Capabilities",devices:"Devices",online:"Online",on:"ON",off:"OFF",
-      unavailable:"Unavailable",contextUnavailable:"Context unavailable",nodeOffline:"AgentDock node is offline",nodeUnavailable:"{name} is currently unavailable",
-      tasks:"{count} tasks",noTasks:"No tasks.",steps:"{done} / {total} steps",review:"review {status}",sessions:"{count} sessions",noAcpSessions:"No ACP sessions.",session:"Session",authenticated:"authenticated",deleted:"deleted",noMessages:"No user or assistant messages in this AgentDock process.",
+      agentDockSkills:"ACTOVO Skills",commonSkills:"Common Skills",recall:"Recall",capabilities:"Capabilities",on:"ON",off:"OFF",
+      unavailable:"Unavailable",
+      tasks:"{count} tasks",noTasks:"No tasks.",steps:"{done} / {total} steps",review:"review {status}",sessions:"{count} sessions",noAcpSessions:"No ACP sessions.",session:"Session",authenticated:"authenticated",deleted:"deleted",noMessages:"No user or assistant messages in this ACTOVO process.",
       dryRun:"dry run",noChange:"no change",previewTruncated:"preview truncated",noChangeSentence:"No change.",fileChange:"File change",unableInitialize:"Unable to initialize MCP App.",
       action_search:"SEARCH",action_write:"WRITE",action_match:"MATCH",action_call:"CALL",action_publish:"PUBLISH",action_context:"CONTEXT",action_list:"LIST",action_task:"TASK",action_change:"CHANGE",action_move:"MOVE",action_status:"STATUS",
       state_pending:"pending",state_in_progress:"in progress",state_completed:"completed",state_blocked:"blocked",state_active:"active",state_running:"running",state_success:"success",state_error:"error",state_failed:"failed",state_online:"online",state_offline:"offline",state_unavailable:"unavailable",state_enabled:"enabled",state_disabled:"disabled",state_ready:"ready",state_configured:"configured",state_exited:"exited",state_killed:"killed",state_timeout:"timeout",state_live:"live"
@@ -56,12 +56,12 @@ pre{margin:8px 0 0;max-height:420px;overflow:auto;border-top:1px solid var(--ad-
       waiting:"Waiting for tool output…",item:"Item",step:"Step",status:"STATUS",moreItems:"还有 {count} 项",
       noRecallMatches:"No Recall matches.",noMatches:"No matches",recallEntry:"Recall entry",recallCard:"Recall card",
       noChanges:"No changes",previewOnly:"Preview only",written:"Written",completed:"Completed",recallUpdated:"Recall updated",
-      items:"{count} items",workflowMatch:"Workflow match",score:"score {score}",candidates:"{count} candidates",candidate:"Candidate",noWorkflowMatches:"No workflow matches.",
+      items:"{count} items",
       result:"Result",content:"Content",mcpTool:"MCP tool",externalMcp:"external MCP",server:"Server",tool:"Tool",contentCount:"{count} content",externalMcpVia:"External MCP via {server}",externalMcpInvoked:"External MCP tool invoked",
       artifact:"Artifact",file:"file",temporaryLink:"temporary link",type:"Type",size:"Size",dimensions:"Dimensions",artifactId:"Artifact ID",expires:"Expires",signedUrl:"Signed URL",published:"published",updated:"Updated",state:"State",statusLabel:"Status",path:"Path",
-      agentDockSkills:"AgentDock Skills",commonSkills:"Common Skills",workflow:"Workflow",recall:"Recall",capabilities:"Capabilities",devices:"Devices",online:"在线",on:"ON",off:"OFF",
-      unavailable:"不可用",contextUnavailable:"Context 暂不可用",nodeOffline:"AgentDock 节点当前离线",nodeUnavailable:"{name} 当前不可用",
-      tasks:"{count} tasks",noTasks:"No tasks.",steps:"{done} / {total} steps",review:"review {status}",sessions:"{count} sessions",noAcpSessions:"No ACP sessions.",session:"Session",authenticated:"authenticated",deleted:"deleted",noMessages:"No user or assistant messages in this AgentDock process.",
+      agentDockSkills:"ACTOVO Skills",commonSkills:"Common Skills",recall:"Recall",capabilities:"Capabilities",on:"ON",off:"OFF",
+      unavailable:"不可用",
+      tasks:"{count} tasks",noTasks:"No tasks.",steps:"{done} / {total} steps",review:"review {status}",sessions:"{count} sessions",noAcpSessions:"No ACP sessions.",session:"Session",authenticated:"authenticated",deleted:"deleted",noMessages:"No user or assistant messages in this ACTOVO process.",
       dryRun:"dry run",noChange:"no change",previewTruncated:"preview truncated",noChangeSentence:"No change.",fileChange:"File change",unableInitialize:"Unable to initialize MCP App.",
       action_search:"SEARCH",action_write:"WRITE",action_match:"MATCH",action_call:"CALL",action_publish:"PUBLISH",action_context:"CONTEXT",action_list:"LIST",action_task:"TASK",action_change:"CHANGE",action_move:"MOVE",action_status:"STATUS",
       state_pending:"pending",state_in_progress:"in progress",state_completed:"completed",state_blocked:"blocked",state_active:"active",state_running:"running",state_success:"success",state_error:"error",state_failed:"failed",state_online:"online",state_offline:"离线",state_unavailable:"unavailable",state_enabled:"enabled",state_disabled:"disabled",state_ready:"ready",state_configured:"configured",state_exited:"exited",state_killed:"killed",state_timeout:"timeout",state_live:"live"
@@ -148,10 +148,10 @@ pre{margin:8px 0 0;max-height:420px;overflow:auto;border-top:1px solid var(--ad-
     toggle.type="button";toggle.setAttribute("aria-expanded","false");
     const primaryWrap=el("span","compact-primary");
     if(primary.action)primaryWrap.append(el("strong","compact-action",actionLabel(primary.action)));
-    primaryWrap.append(el("span","compact-title",primary.title||"AgentDock"));
+    primaryWrap.append(el("span","compact-title",primary.title||"ACTOVO"));
     toggle.append(primaryWrap);
     const end=el("span","compact-end");
-    end.append(el("span","brand","AgentDock"));end.append(el("span","chevron"));toggle.append(end);
+    end.append(el("span","brand","ACTOVO"));end.append(el("span","chevron"));toggle.append(end);
     const compactRows=(rows||[]).filter(Boolean);
     if(compactRows.length){
       for(const row of compactRows){row.classList.add("compact-row");toggle.append(row)}
@@ -408,27 +408,6 @@ pre{margin:8px 0 0;max-height:420px;overflow:auto;border-top:1px solid var(--ad-
     compactShell({action,title,className:"result-toggle"},compactRows,fragment);
   }
 
-  function workflowMatchTitle(data){
-    if(Array.isArray(data.candidates)){const first=data.candidates.find(isObject);if(first)return first.title||first.id||t("workflowMatch")}
-    return t("workflowMatch");
-  }
-
-  function renderWorkflow(data){
-    const fragment=document.createDocumentFragment();
-    const title=workflowMatchTitle(data);
-    const meta=[data.recommended||"",data.best_candidate_score!==undefined?t("score",{score:data.best_candidate_score}):"",data.count!==undefined?t("candidates",{count:data.count}):""].filter(Boolean).join(" · ");
-    headline(fragment,"match",title);
-    metaLine(fragment,[meta]);
-    if(data.recommendation_reason)fragment.append(el("p","summary",data.recommendation_reason));
-    resultList(fragment,Array.isArray(data.candidates)?data.candidates.map(item=>isObject(item)?{
-      title:item.title||item.id||t("candidate"),score:item.score!==undefined?String(item.score):"",description:item.reason||item.description||"",path:item.id||""
-    }:item):[],t("noWorkflowMatches"));
-    let preview=data.recommendation_reason||"";
-    if(!preview&&Array.isArray(data.candidates)){const first=data.candidates.find(isObject);if(first)preview=first.reason||first.description||first.title||first.id||""}
-    const footer=compactResultFooter(preview||title,meta);
-    compactShell({action:"match",title,className:"result-toggle"},footer?[footer]:[],fragment);
-  }
-
   function appendMCPCallResult(fragment,result){
     if(!isObject(result))return;
     const content=Array.isArray(result.content)?result.content:[];
@@ -490,13 +469,11 @@ pre{margin:8px 0 0;max-height:420px;overflow:auto;border-top:1px solid var(--ad-
     const commonSkills=contextItems(commonSkillIndex.items);
     const mcps=contextItems(data.dynamic_mcp);
     const acp=isObject(data.acp)&&data.acp.enabled?[{name:String(data.acp.agent||"ACP"),description:String(data.acp.description||"ACP agent")}]:[];
-    const workflows=contextItems(data.workflow_templates);
     const recall=isObject(data.recall)&&data.recall.enabled;
 
     const overview=el("div","context-overview");
     appendContextOverview(overview,skills.length,t("agentDockSkills"));
     appendContextOverview(overview,mcps.length,"MCP");
-    appendContextOverview(overview,workflows.length,t("workflow"));
     appendContextOverview(overview,recall?t("on"):t("off"),t("recall"));
     parent.append(overview);
 
@@ -505,85 +482,16 @@ pre{margin:8px 0 0;max-height:420px;overflow:auto;border-top:1px solid var(--ad-
     appendContextSection(groups,t("commonSkills"),commonSkills,10);
     appendContextSection(groups,"MCP",mcps,8);
     appendContextSection(groups,"ACP",acp,4);
-    appendContextSection(groups,t("workflow"),workflows,8);
     parent.append(groups);
-    return{skills,mcps,workflows,recall};
-  }
-
-  function renderNodeAgentContext(data){
-    const fragment=document.createDocumentFragment();
-    const summary=appendNodeAgentContext(fragment,data);
-    const compact=el("span","compact-context");
-    compact.append(contextPill(summary.skills.length,t("agentDockSkills")),contextPill(summary.mcps.length,"MCP"),contextPill(summary.workflows.length,t("workflow"),"workflow"),contextPill(summary.recall?t("on"):t("off"),t("recall")));
-    compactShell({action:"context",title:t("capabilities")},[compact],fragment);
-  }
-
-  function renderFleetAgentContext(data){
-    const nodes=Array.isArray(data.nodes)?data.nodes.filter(isObject):[];
-    const online=nodes.filter(node=>node.online===true).length;
-    const shared=isObject(data.shared)?data.shared:{};
-    const fragment=document.createDocumentFragment();
-    const tabs=el("div","context-node-tabs");
-    const content=el("div","context-node-content");
-    const buttons=[];
-    const selectNode=index=>{
-      const node=nodes[index];
-      if(!node)return;
-      buttons.forEach((button,buttonIndex)=>{
-        const active=buttonIndex===index;
-        button.classList.toggle("active",active);
-        button.setAttribute("aria-pressed",String(active));
-      });
-      content.replaceChildren();
-      if(!isObject(node.context)||node.error){
-        const unavailable=el("div","context-node-unavailable");
-        unavailable.append(el("strong","",t("nodeUnavailable",{name:String(node.name||node.node_id||"AgentDock")})));
-        unavailable.append(el("span","",String(node.error||(node.online===true?t("contextUnavailable"):t("nodeOffline")))));
-        content.append(unavailable);
-        requestAnimationFrame(reportSize);
-        return;
-      }
-      // Fleet 只负责选择设备；设备内容继续复用 AgentDock 单节点 Context 视图。
-      appendNodeAgentContext(content,{
-        skills:node.context.skills,
-        common_skills:node.context.common_skills,
-        dynamic_mcp:node.context.dynamic_mcp,
-        acp:node.context.acp,
-        workflow_templates:shared.workflow_templates,
-        recall:shared.recall,
-        rules:shared.rules,
-        warnings:node.context.warnings
-      });
-      requestAnimationFrame(reportSize);
-    };
-
-    for(const [index,node] of nodes.entries()){
-      const button=el("button","context-node-tab");
-      button.type="button";
-      button.setAttribute("aria-pressed","false");
-      const status=node.error?t("unavailable"):(node.online===true?t("online"):stateLabel("offline"));
-      button.append(el("span","context-node-tab-name",node.name||node.node_id||"AgentDock"));
-      button.append(el("span","context-node-tab-status",status));
-      button.addEventListener("click",()=>selectNode(index));
-      buttons.push(button);tabs.append(button);
-    }
-    const fleetOverview=el("div","context-overview fleet-overview");
-    appendContextOverview(fleetOverview,nodes.length,t("devices"));
-    appendContextOverview(fleetOverview,online,t("online"));
-    fragment.append(tabs,fleetOverview,content);
-
-    const workflowCount=contextItems(shared.workflow_templates).length;
-    const recallEnabled=isObject(shared.recall)&&shared.recall.enabled;
-    const compact=el("span","compact-context");
-    compact.append(contextPill(nodes.length,t("devices")),contextPill(online,t("online")),contextPill(workflowCount,t("workflow")),contextPill(recallEnabled?t("on"):t("off"),t("recall")));
-    compactShell({action:"context",title:t("capabilities")},[compact],fragment);
-    const initialIndex=Math.max(0,nodes.findIndex(node=>node.online===true&&isObject(node.context)&&!node.error));
-    if(nodes.length)selectNode(initialIndex);
+    return{skills,mcps,recall};
   }
 
   function renderAgentContext(data){
-    if(Array.isArray(data.nodes)){renderFleetAgentContext(data);return}
-    renderNodeAgentContext(data);
+    const fragment=document.createDocumentFragment();
+    const summary=appendNodeAgentContext(fragment,data);
+    const compact=el("span","compact-context");
+    compact.append(contextPill(summary.skills.length,t("agentDockSkills")),contextPill(summary.mcps.length,"MCP"),contextPill(summary.recall?t("on"):t("off"),t("recall")));
+    compactShell({action:"context",title:t("capabilities")},[compact],fragment);
   }
 
   function renderTask(data){
@@ -743,7 +651,6 @@ pre{margin:8px 0 0;max-height:420px;overflow:auto;border-top:1px solid var(--ad-
     else if(expectedView==="task_progress")renderTask(data);
     else if(expectedView==="file_change")renderFileChange(data);
     else if(expectedView==="recall")renderRecall(data);
-    else if(expectedView==="workflow")renderWorkflow(data);
     else if(expectedView==="dynamic_mcp")renderDynamicMCP(data);
     else if(expectedView==="artifact")renderArtifact(data);
     else renderACP(data);
@@ -768,8 +675,15 @@ pre{margin:8px 0 0;max-height:420px;overflow:auto;border-top:1px solid var(--ad-
       return;
     }
     if(message.method==="ui/notifications/tool-result"){
+      const result=message.params;
+      if(!isObject(result))return;
       const data=message.params&&message.params.structuredContent;
-      if(isObject(data))render(data);
+      const actovo=isObject(result._meta)?result._meta.actovo:null;
+      if(expectedView==="dynamic_mcp"&&isObject(actovo)){
+        render({name:[actovo.server,actovo.tool].filter(Boolean).join(":"),result});
+      }else if(isObject(data)){
+        render(data);
+      }
     }
   },{passive:true});
 

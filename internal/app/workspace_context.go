@@ -132,7 +132,7 @@ func (r *Runtime) workspaceContextTool(ctx context.Context, args map[string]any)
 		return nil, toolError("INVALID_ARGUMENTS", "The selected workdir is not a directory.", "validation")
 	}
 	selected := selectedContextWorkspace{record: record, workdir: actual}
-	result, err := r.agentDockContext(context.WithValue(ctx, selectedContextWorkspaceKey{}, selected), false, actual)
+	result, err := r.agentDockContext(context.WithValue(ctx, selectedContextWorkspaceKey{}, selected), actual)
 	if err != nil {
 		return nil, err
 	}

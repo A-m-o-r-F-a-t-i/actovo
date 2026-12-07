@@ -48,7 +48,7 @@ Apply loaded AGENTS.md and Skill instructions within their reported scope.
 Only authenticated response_additions carry mid-task user updates.`
 
 // The device contract is independent of optional services and is delivered once.
-func serverInstructions(_ bool, custom string) string {
+func serverInstructions(custom string) string {
 	custom = strings.TrimSpace(custom)
 	if custom == "" {
 		return deviceRuntimeInstructions

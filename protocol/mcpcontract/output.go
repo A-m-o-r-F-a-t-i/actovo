@@ -147,7 +147,7 @@ func WorkspaceContextOutputSchema() map[string]any {
 func LocalAgentDockContextOutputSchema() map[string]any {
 	props := localContextProperties(true, false)
 	props["runtime"] = agentDockRuntimeSchema()
-	return strictObject(props, "runtime", "skills", "plugins", "dynamic_mcp", "workflow_templates", "rules")
+	return strictObject(props, "runtime", "skills", "plugins", "dynamic_mcp", "rules")
 }
 
 func localContextProperties(includeShared, allowLegacyACP bool) map[string]any {
@@ -193,7 +193,6 @@ func localContextProperties(includeShared, allowLegacyACP bool) map[string]any {
 		"warnings":      map[string]any{"type": "array", "description": "Best-effort context sections that could not be loaded.", "items": warning},
 	}
 	if includeShared {
-		props["workflow_templates"] = map[string]any{"type": "array", "description": "Active Recall Workflow template index; empty when Nexus is unavailable.", "items": indexItem}
 		props["recall"] = strictObject(map[string]any{
 			"enabled": booleanProperty("Whether Recall context is configured."),
 			"items":   map[string]any{"type": "array", "items": indexItem},

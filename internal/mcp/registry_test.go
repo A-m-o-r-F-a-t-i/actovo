@@ -29,7 +29,6 @@ func TestToolRegistryHasNoDuplicates(t *testing.T) {
 func TestRuntimeToolsHaveRegistryDefinitionsAndSchemas(t *testing.T) {
 	cfg := config.Config{
 		AgentDockDefaultDir: t.TempDir(), AgentDockHome: filepath.Join(t.TempDir(), ".actovo"),
-		NexusEndpoint:  "http://127.0.0.1:18777",
 		BrowserEnabled: true,
 	}
 	if err := cfg.Normalize(); err != nil {
@@ -71,7 +70,6 @@ func TestToolOutputSchemasDoNotExposeGenericOK(t *testing.T) {
 func TestRuntimeExposesSingleToolSet(t *testing.T) {
 	cfg := config.Config{
 		AgentDockDefaultDir: t.TempDir(), AgentDockHome: filepath.Join(t.TempDir(), ".actovo"),
-		NexusEndpoint:  "http://127.0.0.1:18777",
 		BrowserEnabled: true,
 	}
 	if err := cfg.Normalize(); err != nil {
@@ -130,7 +128,7 @@ func TestAgentDockContextSchemaIsStructuredEntrypoint(t *testing.T) {
 	if !ok {
 		t.Fatal("agentdock_context output schema properties missing")
 	}
-	for _, name := range []string{"runtime", "skills", "dynamic_mcp", "acp", "workflow_templates", "recall", "rules", "warnings", "instruction_files", "context_revision"} {
+	for _, name := range []string{"runtime", "skills", "dynamic_mcp", "acp", "recall", "rules", "warnings", "instruction_files", "context_revision"} {
 		if _, ok := outputProps[name]; !ok {
 			t.Fatalf("agentdock_context output schema missing %q: %#v", name, outputProps)
 		}
@@ -144,7 +142,7 @@ func TestAgentDockContextSchemaIsStructuredEntrypoint(t *testing.T) {
 	}
 	success := alternatives[0].(map[string]any)
 	required, ok := success["required"].([]string)
-	if !ok || !reflect.DeepEqual(required, []string{"runtime", "skills", "dynamic_mcp", "workflow_templates", "rules"}) {
+	if !ok || !reflect.DeepEqual(required, []string{"runtime", "skills", "dynamic_mcp", "rules"}) {
 		t.Fatalf("agentdock_context output schema required = %#v", success["required"])
 	}
 }
@@ -216,10 +214,9 @@ func TestWorkspaceContextSchemaUsesSupportedSelectors(t *testing.T) {
 	}
 }
 
-func TestNexusDockRecallToolNamesHideLegacyMemoryTools(t *testing.T) {
+func TestRecallToolNamesHideLegacyMemoryTools(t *testing.T) {
 	cfg := config.Config{
 		AgentDockDefaultDir: t.TempDir(), AgentDockHome: filepath.Join(t.TempDir(), ".actovo"),
-		NexusEndpoint: "http://127.0.0.1:18777",
 	}
 	if err := cfg.Normalize(); err != nil {
 		t.Fatalf("Normalize() error = %v", err)
@@ -247,7 +244,7 @@ func TestNexusDockRecallToolNamesHideLegacyMemoryTools(t *testing.T) {
 	}
 }
 
-func TestPrivateNoteManageIsHiddenWithoutNexus(t *testing.T) {
+func TestPrivateNoteManageIsHiddenInDefaultDirectory(t *testing.T) {
 	cfg := config.Config{
 		AgentDockDefaultDir: t.TempDir(), AgentDockHome: filepath.Join(t.TempDir(), ".actovo"),
 	}
@@ -258,10 +255,9 @@ func TestPrivateNoteManageIsHiddenWithoutNexus(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range rt.ToolNames() {
-		if name == "private_note_manage" {
-			t.Fatal("private_note_manage must be hidden when AgentDock is not paired with NexusDock")
-		}
+	t.Cleanup(func() { _ = rt.Close() })
+	if rt.BuiltinToolVisible(t.Context(), "private_note_manage") {
+		t.Fatal("default directory exposed private_note_manage before loading Recall")
 	}
 }
 

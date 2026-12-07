@@ -110,16 +110,16 @@ func newMCPAppTestHarnessWithApps(t *testing.T, cfg config.Config, enabled bool)
 }
 
 func TestUIResourcesMatchServedResourceRegistry(t *testing.T) {
-	server := &Server{cfg: config.Config{NexusEndpoint: "https://nexus.example.test", ACPEnabled: true, MCPAppsEnabled: true}}
+	server := &Server{cfg: config.Config{ACPEnabled: true, MCPAppsEnabled: true}}
 	definitions := server.appResourceDefinitions()
 	resources := server.UIResources()
-	if len(definitions) != 8 || len(resources) != len(definitions) {
-		t.Fatalf("resource registry=%d bridge capabilities=%d, want 8", len(definitions), len(resources))
+	if len(definitions) != 7 || len(resources) != len(definitions) {
+		t.Fatalf("resource registry=%d capabilities=%d, want 7", len(definitions), len(resources))
 	}
 	byURI := make(map[string]protocol.UIResourceCapability, len(resources))
 	for _, resource := range resources {
 		if _, duplicate := byURI[resource.URI]; duplicate {
-			t.Fatalf("duplicate bridge UI resource capability: %s", resource.URI)
+			t.Fatalf("duplicate UI resource capability: %s", resource.URI)
 		}
 		byURI[resource.URI] = resource
 	}
@@ -130,7 +130,7 @@ func TestUIResourcesMatchServedResourceRegistry(t *testing.T) {
 		}
 		resource, ok := byURI[definition.URI]
 		if !ok {
-			t.Fatalf("served resource %s was not advertised to Nexus", definition.URI)
+			t.Fatalf("served resource %s was not advertised", definition.URI)
 		}
 		if resource.Contract != contract || resource.MIMEType != protocol.MCPAppMIMEType {
 			t.Fatalf("resource capability %s = %#v", definition.URI, resource)
@@ -200,57 +200,32 @@ func TestMCPAppsBindResourcesDirectlyToBusinessTools(t *testing.T) {
 		t.Fatalf("resources capability not advertised: %#v", initialize)
 	}
 
-	tools := map[string]*mcpsdk.Tool{}
-	for tool, err := range harness.session.Tools(t.Context(), nil) {
-		if err != nil {
-			t.Fatalf("Tools() error = %v", err)
-		}
-		tools[tool.Name] = tool
+	const host = "mcp-apps-business-tools"
+	defaultTools := listToolsForHost(t, harness, host)
+	if len(defaultTools) != 19 {
+		t.Fatalf("default tools/list count = %d, want 19", len(defaultTools))
 	}
-	if want := len(harness.server.ToolNames()); len(tools) != want {
-		t.Fatalf("tools/list count=%d, want registry %d", len(tools), want)
-	}
-	if tools["workspace_manage"] == nil {
-		t.Fatal("workspace registry tool missing")
-	}
-	contextTool := tools["agentdock_context"]
-	if contextTool == nil {
-		t.Fatal("tools/list did not expose agentdock_context")
-	}
-	assertToolUIResource(t, contextTool, protocol.ContextUIResourceURI)
-	applyPatchTool := tools["apply_patch"]
-	if applyPatchTool == nil {
-		t.Fatal("tools/list did not expose apply_patch")
-	}
-	assertToolUIResource(t, applyPatchTool, protocol.FileChangeUIResourceURI)
-	taskManageTool := tools["task_manage"]
-	if taskManageTool == nil {
-		t.Fatal("tools/list did not expose task_manage")
-	}
-	assertToolUIResource(t, taskManageTool, protocol.TaskProgressUIResourceURI)
-	if taskManageTool.Annotations == nil || taskManageTool.Annotations.ReadOnlyHint {
-		t.Fatalf("task_manage annotations = %#v", taskManageTool.Annotations)
-	}
-	for _, name := range []string{"exec_command", "session_observe", "session_act"} {
-		tool := tools[name]
-		if tool == nil {
-			t.Fatalf("tools/list did not expose %s", name)
-		}
-		if tool.Meta["ui"] != nil {
-			t.Fatalf("%s should not bind an Apps UI because command tools are high-frequency: %#v", name, tool.Meta)
+	assertToolUIResource(t, defaultTools["workspace_context"], protocol.ContextUIResourceURI)
+	assertToolUIResource(t, defaultTools["apply_patch"], protocol.FileChangeUIResourceURI)
+	assertToolUIResource(t, defaultTools["device_mcp_call"], protocol.DynamicMCPUIResourceURI)
+	for _, name := range []string{"exec_command", "list_sessions", "write_stdin"} {
+		tool := defaultTools[name]
+		if tool == nil || tool.Meta["ui"] != nil {
+			t.Fatalf("expected command tool %s without an App resource: %#v", name, tool)
 		}
 	}
-	assertToolUIResource(t, tools["mcp_tool_call"], protocol.DynamicMCPUIResourceURI)
-	for _, name := range []string{"mcp_manage", "mcp_tool_search", "mcp_tool_inspect"} {
-		tool := tools[name]
-		if tool == nil {
-			t.Fatalf("tools/list did not expose %s", name)
-		}
-		if tool.Meta["ui"] != nil {
-			t.Fatalf("%s should not bind an Apps UI: %#v", name, tool.Meta)
+	for _, bundle := range []string{"task-lifecycle", "artifact-publishing"} {
+		if result := callToolForHost(t, harness, host, "load_tool_bundle", map[string]any{"bundle": bundle}); result.IsError {
+			t.Fatalf("load %s: %#v", bundle, result)
 		}
 	}
+	tools := listToolsForHost(t, harness, host)
+	assertToolUIResource(t, tools["task__create"], protocol.TaskProgressUIResourceURI)
+	assertToolUIResource(t, tools["task__list"], protocol.TaskProgressUIResourceURI)
 	assertToolUIResource(t, tools["file_publish"], protocol.ArtifactUIResourceURI, "file_arg_rewrite_paths", "openai/fileParams")
+	if hints := tools["task__create"].Annotations; hints == nil || hints.ReadOnlyHint {
+		t.Fatalf("task__create annotations = %#v", hints)
+	}
 
 	resources := map[string]*mcpsdk.Resource{}
 	for resource, err := range harness.session.Resources(t.Context(), nil) {
@@ -259,8 +234,8 @@ func TestMCPAppsBindResourcesDirectlyToBusinessTools(t *testing.T) {
 		}
 		resources[resource.URI] = resource
 	}
-	if len(resources) != 5 {
-		t.Fatalf("resources/list count = %d, want 5", len(resources))
+	if len(resources) != 6 {
+		t.Fatalf("resources/list count = %d, want 6", len(resources))
 	}
 	for _, uri := range []string{
 		protocol.ContextUIResourceURI,
@@ -314,12 +289,12 @@ func TestMCPAppsBindResourcesDirectlyToBusinessTools(t *testing.T) {
 		t.Fatalf("agent context resource = %#v", contextRead.Contents)
 	}
 	contextHTML := contextRead.Contents[0].Text
-	for _, marker := range []string{`expectedView="agentdock_context"`, "renderAgentContext", "renderNodeAgentContext", "renderFleetAgentContext", "appendNodeAgentContext", "contextItems", "appendContextOverview", "appendContextSection", "contextPill", `contextItems(data.skills)`, `appendContextOverview(overview,skills.length,t("agentDockSkills"))`, `appendContextSection(groups,t("agentDockSkills"),skills,10)`, `contextPill(summary.skills.length,t("agentDockSkills"))`, `const commonSkillIndex=isObject(data.common_skills)?data.common_skills:{}`, `appendContextSection(groups,t("commonSkills"),commonSkills,10)`, `contextItems(data.dynamic_mcp)`, `Array.isArray(data.nodes)`, `const fleetOverview=el("div","context-overview fleet-overview")`, `appendContextOverview(fleetOverview,nodes.length,t("devices"))`, `appendContextOverview(fleetOverview,online,t("online"))`, `const tabs=el("div","context-node-tabs")`, `fragment.append(tabs,fleetOverview,content)`, `.fleet-overview{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:11px}`, `.context-node-tabs{display:flex;justify-content:safe center`, `.context-node-tab{flex:0 0 auto;border:1px solid var(--ad-border)`, `contextPill(workflowCount,t("workflow"))`, `contextPill(recallEnabled?t("on"):t("off"),t("recall"))`, `button.addEventListener("click",()=>selectNode(index))`, `appendNodeAgentContext(content,{`, `common_skills:node.context.common_skills`, `workflow_templates:shared.workflow_templates`, `const status=node.error?t("unavailable"):(node.online===true?t("online"):stateLabel("offline"))`, `.context-node-tab.active{border-color:var(--ad-text-primary);color:var(--ad-text-primary)}`, `.context-node-content{padding-top:11px}`, ".context-overview{display:grid;grid-template-columns:repeat(4", ".context-overview-card{min-width:0;padding:1px 12px;border-right:1px solid var(--ad-border)", ".context-overview-value{font-size:18px;font-weight:760;line-height:1;color:var(--ad-text-primary)", ".context-section+.context-section{border-top:1px solid var(--ad-border)", ".context-list{display:grid;grid-template-columns:repeat(2", ".context-item{min-width:0;padding:7px 0;border-bottom:1px solid var(--ad-border-soft)", ".context-section-title{font-size:11.5px;font-weight:750;letter-spacing:.01em;color:var(--ad-text-primary)", ".context-name{font-size:11.5px;font-weight:650;color:var(--ad-text-primary)", ".context-desc{margin-top:1px;min-width:0;color:var(--ad-text-muted)", ".compact-context"} {
+	for _, marker := range []string{`expectedView="agentdock_context"`, "renderAgentContext", "appendNodeAgentContext", "contextItems", "appendContextOverview", "appendContextSection", "contextPill", `contextItems(data.skills)`, `appendContextOverview(overview,skills.length,t("agentDockSkills"))`, `appendContextSection(groups,t("agentDockSkills"),skills,10)`, `contextPill(summary.skills.length,t("agentDockSkills"))`, `const commonSkillIndex=isObject(data.common_skills)?data.common_skills:{}`, `appendContextSection(groups,t("commonSkills"),commonSkills,10)`, `contextItems(data.dynamic_mcp)`, `contextPill(summary.recall?t("on"):t("off"),t("recall"))`, ".context-overview{display:grid;grid-template-columns:repeat(3", ".context-overview-card{min-width:0;padding:1px 12px;border-right:1px solid var(--ad-border)", ".context-overview-value{font-size:18px;font-weight:760;line-height:1;color:var(--ad-text-primary)", ".context-section+.context-section{border-top:1px solid var(--ad-border)", ".context-list{display:grid;grid-template-columns:repeat(2", ".context-item{min-width:0;padding:7px 0;border-bottom:1px solid var(--ad-border-soft)", ".context-section-title{font-size:11.5px;font-weight:750;letter-spacing:.01em;color:var(--ad-text-primary)", ".context-name{font-size:11.5px;font-weight:650;color:var(--ad-text-primary)", ".context-desc{margin-top:1px;min-width:0;color:var(--ad-text-muted)", ".compact-context"} {
 		if !strings.Contains(contextHTML, marker) {
 			t.Fatalf("agent context resource missing structured summary marker %q", marker)
 		}
 	}
-	for _, rawMarker := range []string{`el("pre","context-text",text)`, "contextSectionLines", "contextNamedItems", `String(data.context||"")`, ".context-overview-card{padding:10px 11px", ".context-item{min-width:0;padding:8px 9px;border-radius:9px;background:#f8f8f8"} {
+	for _, rawMarker := range []string{`el("pre","context-text",text)`, "contextSectionLines", "contextNamedItems", "renderFleetAgentContext", "workflow_templates", `String(data.context||"")`, ".context-overview-card{padding:10px 11px", ".context-item{min-width:0;padding:8px 9px;border-radius:9px;background:#f8f8f8"} {
 		if strings.Contains(contextHTML, rawMarker) {
 			t.Fatalf("agent context resource still renders raw context marker %q", rawMarker)
 		}
@@ -398,27 +373,27 @@ func TestMCPAppsBindResourcesDirectlyToBusinessTools(t *testing.T) {
 			}
 		}
 	}
-	if resources[protocol.RecallUIResourceURI] != nil || resources[protocol.WorkflowUIResourceURI] != nil {
-		t.Fatal("Nexus-only UI resources should not be listed when Nexus is disabled")
+	if resources[protocol.RecallUIResourceURI] == nil || resources["ui://actovo/workflow"] != nil {
+		t.Fatal("expected the Recall resource and no legacy workflow resource")
 	}
 	if resources[protocol.ACPStatusUIResourceURI] != nil {
 		t.Fatal("ACP UI resource should not be listed when ACP is disabled")
 	}
 
-	contextResult, err := harness.session.CallTool(t.Context(), &mcpsdk.CallToolParams{Name: "agentdock_context", Arguments: map[string]any{}})
+	contextResult, err := harness.session.CallTool(t.Context(), &mcpsdk.CallToolParams{Name: "workspace_context", Arguments: map[string]any{}})
 	if err != nil || contextResult.IsError {
-		t.Fatalf("agentdock_context result=%#v err=%v", contextResult, err)
+		t.Fatalf("workspace_context result=%#v err=%v", contextResult, err)
 	}
 	contextStructured := requiredSDKPayload(t, harness.session, contextResult, map[string]any{}, nil)
-	for _, field := range []string{"rules", "instruction_files", "workspace", "host_tools", "dynamic_mcp_summary"} {
+	for _, field := range []string{"rules", "instruction_files", "workspace", "dynamic_mcp_summary"} {
 		if contextStructured[field] == nil {
-			t.Fatalf("agentdock_context structuredContent missing %s: %#v", field, contextStructured)
+			t.Fatalf("workspace_context structuredContent missing %s: %#v", field, contextStructured)
 		}
 	}
 	// Empty capability lists may be omitted from the model projection; their
 	// authoritative availability remains in the fixed Bootstrap summaries.
 	if contextStructured["context"] != nil {
-		t.Fatalf("agentdock_context structuredContent still contains legacy Markdown context: %#v", contextStructured)
+		t.Fatalf("workspace_context structuredContent still contains legacy Markdown context: %#v", contextStructured)
 	}
 
 	filePath := filepath.Join(root, "note.txt")
@@ -426,7 +401,7 @@ func TestMCPAppsBindResourcesDirectlyToBusinessTools(t *testing.T) {
 		t.Fatal(err)
 	}
 	patchMeta := mcpsdk.Meta{"openai/session": "mcp-apps-apply-patch"}
-	contextResult, err = harness.session.CallTool(t.Context(), &mcpsdk.CallToolParams{Name: "agentdock_context", Arguments: map[string]any{}, Meta: patchMeta})
+	contextResult, err = harness.session.CallTool(t.Context(), &mcpsdk.CallToolParams{Name: "workspace_context", Arguments: map[string]any{}, Meta: patchMeta})
 	if err != nil || contextResult.IsError {
 		t.Fatalf("patch context result=%#v err=%v", contextResult, err)
 	}
@@ -451,47 +426,39 @@ func TestMCPAppsBindResourcesDirectlyToBusinessTools(t *testing.T) {
 		t.Fatalf("reject apply_patch preview: %v", err)
 	}
 
-	createdTask, err := harness.session.CallTool(t.Context(), &mcpsdk.CallToolParams{
-		Name: "task_manage",
-		Arguments: map[string]any{
-			"action": "create", "title": "Widget task", "goal": "verify direct task UI",
-			"completion_conditions": []string{"done"},
-			"steps":                 []map[string]any{{"id": "verify", "title": "Verify"}},
-		},
+	createdTask := callToolForHost(t, harness, host, "task__create", map[string]any{
+		"title": "Widget task", "goal": "verify direct task UI",
+		"completion_conditions": []string{"done"},
+		"steps":                 []map[string]any{{"id": "verify", "title": "Verify"}},
 	})
-	if err != nil || createdTask.IsError {
-		t.Fatalf("task_manage create result=%#v err=%v", createdTask, err)
+	created, ok := createdTask.StructuredContent.(map[string]any)
+	if createdTask.IsError || !ok || created["action"] != "create" || created["task_summary"] == nil {
+		t.Fatalf("task__create result = %#v", createdTask)
 	}
-	createdTaskStructured, ok := createdTask.StructuredContent.(map[string]any)
-	if !ok || createdTaskStructured["action"] != "create" || createdTaskStructured["view"] != nil || createdTaskStructured["task_summary"] == nil {
-		t.Fatalf("task_manage create structuredContent = %#v", createdTask.StructuredContent)
-	}
-	listedTasks, err := harness.session.CallTool(t.Context(), &mcpsdk.CallToolParams{Name: "task_manage", Arguments: map[string]any{"action": "list"}})
-	if err != nil || listedTasks.IsError {
-		t.Fatalf("task_manage list result=%#v err=%v", listedTasks, err)
-	}
-	listedStructured, ok := listedTasks.StructuredContent.(map[string]any)
-	if !ok || listedStructured["action"] != "list" || listedStructured["tasks"] == nil {
-		t.Fatalf("task_manage list structuredContent = %#v", listedTasks.StructuredContent)
+	listedTasks := callToolForHost(t, harness, host, "task__list", nil)
+	listed, ok := listedTasks.StructuredContent.(map[string]any)
+	if listedTasks.IsError || !ok || listed["action"] != "list" || listed["tasks"] == nil {
+		t.Fatalf("task__list result = %#v", listedTasks)
 	}
 
 }
 
-func TestMCPAppsExposeNexusViewsWhenNexusEnabled(t *testing.T) {
+func TestMCPAppsExposeRecallViewWhenBundleLoaded(t *testing.T) {
 	root := t.TempDir()
 	harness := newMCPAppTestHarness(t, config.Config{
 		AgentDockDefaultDir: root,
 		AgentDockHome:       filepath.Join(root, ".actovo"),
-		NexusEndpoint:       "https://nexus.example.test",
 	})
 
-	tools := map[string]*mcpsdk.Tool{}
-	for tool, err := range harness.session.Tools(t.Context(), nil) {
-		if err != nil {
-			t.Fatal(err)
-		}
-		tools[tool.Name] = tool
+	const host = "recall-app-test"
+	if listToolsForHost(t, harness, host)["recall_write"] != nil {
+		t.Fatal("default directory exposed recall_write")
 	}
+	loaded := callToolForHost(t, harness, host, "load_tool_bundle", map[string]any{"bundle": "recall"})
+	if loaded.IsError {
+		t.Fatalf("Recall bundle load failed: %#v", loaded)
+	}
+	tools := listToolsForHost(t, harness, host)
 	assertToolUIResource(t, tools["recall_write"], protocol.RecallUIResourceURI)
 	for _, name := range []string{"recall_search", "recall_read", "recall_maintain"} {
 		tool := tools[name]
@@ -502,27 +469,10 @@ func TestMCPAppsExposeNexusViewsWhenNexusEnabled(t *testing.T) {
 			t.Fatalf("%s should not bind an Apps UI: %#v", name, tool.Meta)
 		}
 	}
-	workflowTool := tools["workflow_template_manage"]
-	if workflowTool == nil {
-		t.Fatal("workflow_template_manage was not exposed")
-	}
-	if workflowTool.Meta["ui"] != nil {
-		t.Fatalf("workflow_template_manage should bind UI only on action=match results: %#v", workflowTool.Meta)
-	}
-	workflowDef, ok := toolDefinition("workflow_template_manage")
-	if !ok {
-		t.Fatal("workflow_template_manage definition missing")
-	}
-	matchMeta := toolResultMetadata(workflowDef, map[string]any{"action": "match"}, true)
-	matchUI, ok := matchMeta["ui"].(map[string]any)
-	if !ok || matchUI["resourceUri"] != protocol.WorkflowUIResourceURI {
-		t.Fatalf("workflow match result UI metadata = %#v", matchMeta)
-	}
-	if meta := toolResultMetadata(workflowDef, map[string]any{"action": "list"}, true); len(meta) != 0 {
-		t.Fatalf("workflow list should not bind result UI: %#v", meta)
-	}
-	if tool := tools["recall_bootstrap"]; tool != nil {
-		t.Fatalf("recall_bootstrap should be absorbed by agentdock_context, got %#v", tool)
+	for _, name := range []string{"workflow_template_manage", "recall_bootstrap"} {
+		if tools[name] != nil {
+			t.Fatalf("Recall bundle exposed removed tool %s", name)
+		}
 	}
 
 	resources := map[string]*mcpsdk.Resource{}
@@ -532,8 +482,8 @@ func TestMCPAppsExposeNexusViewsWhenNexusEnabled(t *testing.T) {
 		}
 		resources[resource.URI] = resource
 	}
-	if len(resources) != 7 {
-		t.Fatalf("resources/list count = %d, want 7", len(resources))
+	if len(resources) != 6 || resources["ui://actovo/workflow"] != nil {
+		t.Fatalf("resources/list count = %d, want 6 and no legacy workflow view", len(resources))
 	}
 	for _, tc := range []struct {
 		uri      string
@@ -541,7 +491,6 @@ func TestMCPAppsExposeNexusViewsWhenNexusEnabled(t *testing.T) {
 		renderer string
 	}{
 		{protocol.RecallUIResourceURI, "recall", "renderRecall"},
-		{protocol.WorkflowUIResourceURI, "workflow", "renderWorkflow"},
 	} {
 		resource := resources[tc.uri]
 		if resource == nil || resource.MIMEType != protocol.MCPAppMIMEType {
@@ -565,7 +514,7 @@ func TestMCPAppsExposeNexusViewsWhenNexusEnabled(t *testing.T) {
 	}
 }
 
-func TestReadAppResourceForNexusBridge(t *testing.T) {
+func TestReadActovoAppResource(t *testing.T) {
 	root := t.TempDir()
 	harness := newMCPAppTestHarness(t, config.Config{
 		AgentDockDefaultDir: root,

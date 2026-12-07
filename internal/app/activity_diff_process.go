@@ -65,7 +65,7 @@ func (r *Runtime) runActivityGit(ctx context.Context, record workspace.Record, o
 		command.Dir = r.ws.Root()
 	}
 	command.WaitDelay = 2 * time.Second
-	secrets := []string{r.cfg.AuthToken, r.cfg.NexusDeviceToken}
+	secrets := []string{r.cfg.AuthToken}
 	// Git repository/config environment overrides cannot redirect this validated read.
 	for _, entry := range os.Environ() {
 		name, value, _ := strings.Cut(entry, "=")

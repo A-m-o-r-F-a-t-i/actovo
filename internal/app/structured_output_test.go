@@ -228,7 +228,6 @@ func TestStructuredOutputPagesLargeContextCollections(t *testing.T) {
 		"plugins":             items("plugin", 16, 80),
 		"dynamic_mcp":         items("mcp", 12, 80),
 		"acp":                 map[string]any{"enabled": true, "default_profile": "default", "description": "ACP", "profiles": items("profile", 6, 80)},
-		"workflow_templates":  items("workflow", 12, 80),
 		"recall":              map[string]any{"enabled": true, "items": items("recall", 10, 80)},
 		"rules":               []any{strings.Repeat("rule-", 500), strings.Repeat("constraint-", 300)},
 		"warnings":            items("warning", 6, 80),
@@ -653,7 +652,7 @@ func TestModelV2ContextSourceIdentityStable(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := r.agentDockContext(ctx, false, ""); err != nil {
+		if _, err := r.agentDockContext(ctx, ""); err != nil {
 			t.Fatal(err)
 		}
 		after, err := r.contextSourceIdentity(ctx, "", activity.Binding{})

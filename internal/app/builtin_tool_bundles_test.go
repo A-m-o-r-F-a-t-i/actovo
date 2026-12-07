@@ -208,6 +208,27 @@ func TestTaskLifecyclePersistsBoundPlan(t *testing.T) {
 	if len(thread.Plan) != 1 || thread.Plan[0].Status != "in_progress" || thread.NextAction != "Read persisted plan" {
 		t.Fatalf("the task plan or checkpoint was not persisted: %#v", thread)
 	}
+	if _, err = r.Call(ctx, "task__checkpoint", map[string]any{
+		"summary": "Read the saved checkpoint", "completed_step_ids": []string{"capture"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = r.Call(ctx, "task__final_review", map[string]any{
+		"status": "pass", "summary": "Verified recovery", "verified": []string{"Read the saved checkpoint"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	completed, err := r.Call(ctx, "task__complete", nil)
+	if err != nil || completed["task_id"] != taskID {
+		t.Fatalf("complete bound task: %#v, %v", completed, err)
+	}
+	// Resolve by the trusted host key without executing another tool. A new tool
+	// call would clear completed bindings as part of preparing its execution.
+	conversation, err := (activity.ConversationResolver{Registry: r.conversations}).Resolve(ctx)
+	if err != nil || conversation.ID == "" || conversation.State.ActiveTaskID != "" {
+		t.Fatalf("completion left a conversation binding: %#v, %v", conversation, err)
+	}
+
 }
 
 func TestACTOVODefaultModelDirectoryContainsNineteenTools(t *testing.T) {

@@ -23,7 +23,6 @@ var contextRevisionFields = []string{
 	"builtin_tool_bundles",
 	"dynamic_mcp",
 	"acp",
-	"workflow_templates",
 	"recall",
 	"peer_monitor",
 	"rules",

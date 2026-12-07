@@ -23,7 +23,6 @@ import (
 
 func TestAllToolDefinitionsHaveStrictCompilableInputContracts(t *testing.T) {
 	cfg := config.Config{
-		NexusEndpoint:  "http://127.0.0.1:18777",
 		BrowserEnabled: true,
 		ACPEnabled:     true,
 	}
@@ -65,12 +64,12 @@ func TestAllToolDefinitionsHaveStrictCompilableInputContracts(t *testing.T) {
 }
 
 func TestBuiltInValidatorCacheUsesSchemaContent(t *testing.T) {
-	withoutNexus := tooltask.ManageInputSchema(config.Config{})
-	first, err := compileBuiltInValidator(withoutNexus)
+	schema := tooltask.ManageInputSchema()
+	first, err := compileBuiltInValidator(schema)
 	if err != nil {
 		t.Fatal(err)
 	}
-	second, err := compileBuiltInValidator(tooltask.ManageInputSchema(config.Config{}))
+	second, err := compileBuiltInValidator(tooltask.ManageInputSchema())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -78,17 +77,17 @@ func TestBuiltInValidatorCacheUsesSchemaContent(t *testing.T) {
 		t.Fatal("identical built-in schemas should reuse the compiled validator")
 	}
 
-	withNexus, err := compileBuiltInValidator(tooltask.ManageInputSchema(config.Config{NexusEndpoint: "http://127.0.0.1:18777"}))
+	checkpoint, err := compileBuiltInValidator(testInputSchema("task__checkpoint"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if first == withNexus {
-		t.Fatal("config-aware task schemas must not share a validator when their JSON contracts differ")
+	if first == checkpoint {
+		t.Fatal("different JSON contracts must use separate compiled validators")
 	}
 }
 
 func TestTypedToolRequestFieldsMatchPublishedSchemas(t *testing.T) {
-	fullConfig := config.Config{NexusEndpoint: "http://127.0.0.1:18777"}
+	fullConfig := config.Config{}
 	tests := []struct {
 		name       string
 		request    any

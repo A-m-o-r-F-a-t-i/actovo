@@ -10,14 +10,17 @@ type UIBinding struct {
 }
 
 var toolUIBindings = map[string]UIBinding{
-	"workspace_context":        {ResourceURI: protocol.ContextUIResourceURI},
-	"apply_patch":              {ResourceURI: protocol.FileChangeUIResourceURI},
-	"task_manage":              {ResourceURI: protocol.TaskProgressUIResourceURI},
-	"acp_session":              {ResourceURI: protocol.ACPStatusUIResourceURI},
-	"workflow_template_manage": {ResourceURI: protocol.WorkflowUIResourceURI, Action: "match"},
-	"mcp_tool_call":            {ResourceURI: protocol.DynamicMCPUIResourceURI},
-	"recall_write":             {ResourceURI: protocol.RecallUIResourceURI},
-	"file_publish":             {ResourceURI: protocol.ArtifactUIResourceURI},
+	"workspace_context": {ResourceURI: protocol.ContextUIResourceURI},
+	"apply_patch":       {ResourceURI: protocol.FileChangeUIResourceURI},
+	"task__create":      {ResourceURI: protocol.TaskProgressUIResourceURI},
+	"task__get":         {ResourceURI: protocol.TaskProgressUIResourceURI},
+	"task__list":        {ResourceURI: protocol.TaskProgressUIResourceURI},
+	"task_manage":       {ResourceURI: protocol.TaskProgressUIResourceURI},
+	"acp_session":       {ResourceURI: protocol.ACPStatusUIResourceURI},
+	deviceMCPCall:       {ResourceURI: protocol.DynamicMCPUIResourceURI},
+	"mcp_tool_call":     {ResourceURI: protocol.DynamicMCPUIResourceURI},
+	"recall_write":      {ResourceURI: protocol.RecallUIResourceURI},
+	"file_publish":      {ResourceURI: protocol.ArtifactUIResourceURI},
 }
 
 func toolUIBinding(name string) *UIBinding {
