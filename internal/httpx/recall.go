@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 
+	"github.com/A-m-o-r-F-a-t-i/actovo/internal/buildinfo"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/config"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/recall"
 )
@@ -101,9 +102,30 @@ func registerLocalRecallRoutes(mux *http.ServeMux, authority *recall.Router, cfg
 		status, err := authority.LocalMaintain(r.Context(), input.Action)
 		reply(w, status, err)
 	}))
+	mux.HandleFunc("POST /v1/recall/host-actions", localControl(cfg, func(w http.ResponseWriter, r *http.Request) {
+		if buildinfo.EmbeddedAndroid {
+			writeRuntimeAPIError(w, http.StatusForbidden, "RECALL_HOST_REQUIRED", "Android is a Recall client")
+			return
+		}
+		var input recall.HostActionRequest
+		if !decodeExecutionBody(w, r, &input) {
+			return
+		}
+		result, err := authority.LocalHostAction(r.Context(), input)
+		switch {
+		case errors.Is(err, recall.ErrHostActionInvalid):
+			writeRuntimeAPIError(w, http.StatusBadRequest, err.Error(), "Check the action, source path and backup details")
+		case errors.Is(err, recall.ErrHostStoreActive):
+			writeRuntimeAPIError(w, http.StatusConflict, err.Error(), "Select a device setup without an existing Recall store")
+		case err != nil && !errors.Is(err, recall.ErrHostRequired) && !errors.Is(err, recall.ErrAuthorityChanged):
+			writeRuntimeAPIError(w, http.StatusUnprocessableEntity, "RECALL_HOST_ACTION_FAILED", err.Error())
+		default:
+			reply(w, result, err)
+		}
+	}))
 	mux.HandleFunc("GET /v1/recall/search", localControl(cfg, func(w http.ResponseWriter, r *http.Request) {
 		query := r.URL.Query()
-		status, err := authority.Search(r.Context(), recall.SearchRequest{Query: query.Get("query"), Kind: query.Get("kind"), Scope: query.Get("scope"), IncludeSnippet: true})
+		status, err := authority.LocalKnowledgeSearch(r.Context(), recall.SearchRequest{Query: query.Get("query"), Kind: query.Get("kind"), Scope: query.Get("scope"), IncludeSnippet: true})
 		reply(w, status, err)
 	}))
 	mux.HandleFunc("GET /v1/recall/entry", localControl(cfg, func(w http.ResponseWriter, r *http.Request) {
@@ -112,7 +134,7 @@ func registerLocalRecallRoutes(mux *http.ServeMux, authority *recall.Router, cfg
 			writeRuntimeAPIError(w, http.StatusBadRequest, "RECALL_INVALID_ARGUMENTS", err.Error())
 			return
 		}
-		status, err := authority.Read(r.Context(), input)
+		status, err := authority.LocalKnowledgeRead(r.Context(), input)
 		reply(w, status, err)
 	}))
 	mux.HandleFunc("GET /v1/recall/drafts", localControl(cfg, func(w http.ResponseWriter, r *http.Request) {

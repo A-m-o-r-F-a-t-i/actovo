@@ -1086,6 +1086,72 @@ func TestRecallLocalDraftSurvivesRestartAndRequiresExplicitSubmission(t *testing
 	}
 }
 
+func TestRecallOfflineKnowledgeCopiesAreRedactedAndCredentialBound(t *testing.T) {
+	cfg := testConfig(t)
+	identity := recall.Authority{ID: "offline-authority", Epoch: 1, DeviceName: "Recall host"}
+	entry := recall.Entry{Path: "notes.md", Title: "Notes", Revision: 7, Content: "body", Snippet: "snippet"}
+	entry.EntryMetadata.Summary = "summary"
+	host := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer recall-token" {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		result := recall.Response{Authority: identity, StoreRevision: 7}
+		if r.URL.Path == "/api/recall/v1/search" {
+			result.Entries = []recall.Entry{entry}
+		} else {
+			result.Entry = &entry
+		}
+		writeJSON(w, result)
+	}))
+	t.Cleanup(host.Close)
+	certificate := host.Certificate().Raw
+	fingerprint := sha256.Sum256(certificate)
+	root := t.TempDir()
+	trustFile, secretFile := filepath.Join(root, "trust.pem"), filepath.Join(root, "secret")
+	if err := os.WriteFile(trustFile, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: certificate}), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(secretFile, []byte("recall-token"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	cfg.Recall = config.RecallSettings{Mode: "client", AuthorityURL: host.URL, AuthorityID: identity.ID,
+		AuthorityEpoch: identity.Epoch, AuthorityFingerprint: hex.EncodeToString(fingerprint[:]),
+		AuthorityCertificateFile: trustFile, CredentialFile: secretFile}
+	ctx := t.Context()
+	router, err := recall.NewRouter(ctx, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer router.Close()
+	search, read := recall.SearchRequest{Query: "notes"}, recall.ReadRequest{Path: entry.Path}
+	if result, err := router.LocalKnowledgeSearch(ctx, search); err != nil || result.Connection != "client" || len(result.Entries) != 1 {
+		t.Fatalf("online search: %+v, %v", result, err)
+	}
+	if result, err := router.LocalKnowledgeRead(ctx, read); err != nil || result.Entry == nil || result.Entry.Content != entry.Content {
+		t.Fatalf("online read: %+v, %v", result, err)
+	}
+	host.Close()
+	cached, err := router.LocalKnowledgeSearch(ctx, search)
+	if err != nil || cached.Connection != "offline_copy" || cached.CachedAt == nil || len(cached.Entries) != 1 ||
+		cached.Entries[0].Revision != entry.Revision || cached.Entries[0].Snippet != "" || cached.Entries[0].Summary != "" {
+		t.Fatalf("offline search: %+v, %v", cached, err)
+	}
+	cached, err = router.LocalKnowledgeRead(ctx, read)
+	if err != nil || cached.ID != identity.ID || cached.Entry == nil || cached.Entry.Content != "" || cached.Entry.Title != entry.Title {
+		t.Fatalf("offline read: %+v, %v", cached, err)
+	}
+	if _, err := router.Search(ctx, search); !errors.Is(err, recall.ErrHostUnavailable) {
+		t.Fatalf("normal route served an offline copy: %v", err)
+	}
+	if err := os.WriteFile(secretFile, []byte("rotated-token"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := router.LocalKnowledgeRead(ctx, read); !errors.Is(err, recall.ErrHostUnavailable) {
+		t.Fatalf("rotated credential reused offline content: %v", err)
+	}
+}
+
 func TestRecallCapacityRejectsGrowthAndAllowsDeletion(t *testing.T) {
 	cfg := testConfig(t)
 	cfg.Recall.Mode = "host"
@@ -1262,11 +1328,6 @@ func TestRecallMaintainsHistoryAndPrivateCiphertext(t *testing.T) {
 	if err != nil || strings.Contains(string(raw), plaintext) || strings.Contains(string(raw), "Confidential") || !strings.HasPrefix(string(raw), "age-encryption.org/v1") {
 		t.Fatalf("snapshot note ciphertext invalid, err = %v", err)
 	}
-	store, err := recall.Open(ctx, cfg.AgentDockHome)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = store.Close() })
 	backupKey, err := age.GenerateX25519Identity()
 	if err != nil {
 		t.Fatal(err)
@@ -1275,9 +1336,13 @@ func TestRecallMaintainsHistoryAndPrivateCiphertext(t *testing.T) {
 	if err := os.WriteFile(backupIdentity, []byte(backupKey.String()), 0600); err != nil {
 		t.Fatal(err)
 	}
-	backup, err := store.ExportBackup(ctx, t.TempDir(), backupKey.Recipient().String())
-	if err != nil {
-		t.Fatal(err)
+	backupAction, err := router.LocalHostAction(ctx, recall.HostActionRequest{Action: "backup", Path: t.TempDir(), Recipient: backupKey.Recipient().String()})
+	if err != nil || backupAction.Backup == nil {
+		t.Fatalf("local backup: %+v, %v", backupAction, err)
+	}
+	backup := *backupAction.Backup
+	if status, err := router.LocalStatus(ctx); err != nil || status.Storage == nil || status.Storage.LastBackup == nil || status.Storage.LastBackup.ID != backup.ID {
+		t.Fatalf("local backup status: %+v, %v", status, err)
 	}
 	if staged, err := os.ReadDir(filepath.Join(cfg.AgentDockHome, "recall", "exports")); err != nil || len(staged) != 0 {
 		t.Fatalf("backup left staging data: %v, %v", staged, err)
@@ -1287,12 +1352,17 @@ func TestRecallMaintainsHistoryAndPrivateCiphertext(t *testing.T) {
 		t.Fatalf("backup did not encrypt public Recall content: %v", err)
 	}
 	backupDestination := t.TempDir()
-	backupOptions := recall.BackupRestoreOptions{
-		ImportOptions: recall.ImportOptions{ManifestDigest: backup.ManifestDigest, PrivateKeyFile: cfg.Recall.PrivateKeyFile},
-		IdentityFile:  backupIdentity, Preview: true,
+	backupConfig := cfg
+	backupConfig.AgentDockHome, backupConfig.Recall.Mode = backupDestination, "disabled"
+	backupRouter, err := recall.NewRouter(ctx, backupConfig)
+	if err != nil {
+		t.Fatal(err)
 	}
-	preview, err := recall.RestoreBackup(ctx, backupDestination, backup.Path, backupOptions)
-	if err != nil || preview.Authority != backup.Authority || preview.StoreRevision != backup.StoreRevision {
+	t.Cleanup(func() { _ = backupRouter.Close() })
+	backupOptions := recall.HostActionRequest{Action: "restore-backup", Path: backup.Path,
+		ManifestDigest: backup.ManifestDigest, IdentityFile: backupIdentity, Preview: true}
+	preview, err := backupRouter.LocalHostAction(ctx, backupOptions)
+	if err != nil || preview.Snapshot == nil || preview.Snapshot.Authority != backup.Authority || preview.Snapshot.StoreRevision != backup.StoreRevision {
 		t.Fatalf("backup preview = %+v, err = %v", preview, err)
 	}
 	if _, err := os.Stat(filepath.Join(backupDestination, "recall")); !errors.Is(err, os.ErrNotExist) {
@@ -1300,19 +1370,21 @@ func TestRecallMaintainsHistoryAndPrivateCiphertext(t *testing.T) {
 	}
 	backupOptions.Preview = false
 	backupOptions.ManifestDigest = "unexpected"
-	if _, err := recall.RestoreBackup(ctx, backupDestination, backup.Path, backupOptions); err == nil {
+	if _, err := backupRouter.LocalHostAction(ctx, backupOptions); !errors.Is(err, recall.ErrHostActionInvalid) {
 		t.Fatal("restore accepted the wrong backup digest")
 	}
 	backupOptions.ManifestDigest = backup.ManifestDigest
-	recoveredBackup, err := recall.RestoreBackup(ctx, backupDestination, backup.Path, backupOptions)
-	if err != nil || recoveredBackup.Authority.ID != backup.Authority.ID || recoveredBackup.Epoch != backup.Epoch+1 {
+	recoveredBackup, err := backupRouter.LocalHostAction(ctx, backupOptions)
+	if err != nil || recoveredBackup.Snapshot == nil || recoveredBackup.Snapshot.Authority.ID != backup.Authority.ID || recoveredBackup.Snapshot.Epoch != backup.Epoch+1 {
 		t.Fatalf("backup restore = %+v, err = %v", recoveredBackup, err)
 	}
-	transfer, err := store.FreezeForTransfer(ctx)
-	if err != nil || transfer.StoreRevision != 4 {
-		t.Fatalf("transfer = %+v, err = %v", transfer, err)
+	freeze := recall.HostActionRequest{Action: "freeze", AuthorityID: backup.Authority.ID, AuthorityEpoch: backup.Epoch}
+	frozen, err := router.LocalHostAction(ctx, freeze)
+	if err != nil || frozen.Transfer == nil || frozen.Transfer.StoreRevision != 4 {
+		t.Fatalf("transfer = %+v, err = %v", frozen, err)
 	}
-	if repeated, err := store.FreezeForTransfer(ctx); err != nil || repeated.ID != transfer.ID {
+	transfer := frozen.Transfer
+	if repeated, err := router.LocalHostAction(ctx, freeze); err != nil || repeated.Transfer == nil || repeated.Transfer.ID != transfer.ID {
 		t.Fatalf("repeated freeze = %+v, err = %v", repeated, err)
 	}
 	if status, err := router.Status(ctx); err != nil || !status.Frozen {
@@ -1331,7 +1403,7 @@ func TestRecallMaintainsHistoryAndPrivateCiphertext(t *testing.T) {
 	if existing, err := router.Read(ctx, recall.ReadRequest{Path: "m.md"}); err != nil || existing.Entry.Content != "First revision" {
 		t.Fatalf("archive read = %+v, err = %v", existing, err)
 	}
-	path := filepath.Join(cfg.AgentDockHome, "recall", "snapshots", transfer.ID)
+	path := frozen.SnapshotPath
 	destination := t.TempDir()
 	if _, err := recall.ImportSnapshot(ctx, destination, path, recall.ImportOptions{ManifestDigest: "unexpected"}); err == nil {
 		t.Fatal("changed manifest identity was accepted")

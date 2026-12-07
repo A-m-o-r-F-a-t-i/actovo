@@ -32,6 +32,8 @@ Recall 索引卡片、文档、事实、工作流和演进记录。搜索结果�
 
 在 Recall 知识页可把草稿保存在本机。手动提交时，已配置的 Recall 主机会校验权限和修订号，再写入条目。
 
+远程 Recall 主机断开时，知识页可显示五分钟内的条目信息副本。桌面端主机管理页可导出加密备份和迁移快照，并在导入空数据目录前校验和预览。
+
 切换 Recall 主机时，在旧主机运行 `actovo recall freeze`。复制命令返回的完整快照目录，将 `manifest_sha256` 作为 `actovo recall import --snapshot <目录> --manifest-sha256 <值>` 的参数。新主机须配置为 `host`，且数据目录里尚无 Recall 库。有私密笔记时，通过新主机的密钥引用提供原密钥。导入后，在各客户端更新新主机地址、证书指纹、epoch 和凭据。旧主机继续提供只读查询。
 
 备份运行中的 Recall 主机时，运行 `actovo recall backup --directory <目录> --recipient <age 公钥>`，并保存返回的清单摘要。用 `actovo recall restore --backup <文件> --identity-file <密钥文件> --manifest-sha256 <摘要> --preview` 校验备份。移除 `--preview` 可恢复到空 Recall 目录，添加 `--new-authority` 会创建独立主机标识。

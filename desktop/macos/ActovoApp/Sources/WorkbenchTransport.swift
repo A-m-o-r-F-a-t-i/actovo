@@ -129,6 +129,11 @@ final class WorkbenchAPIClient {
             body: .object(["action": .string(action)]), maintenance: true))
     }
 
+    func manageRecallHost(_ body: WorkbenchJSON) async throws -> WorkbenchJSON {
+        try WorkbenchValidation.mutation(await request(method: "POST", path: "/v1/recall/host-actions",
+            body: body, maintenance: true))
+    }
+
     func eventStream(path streamPath: String, lastEventID: String = "") -> AsyncThrowingStream<WorkbenchStreamEvent, Error> {
         AsyncThrowingStream(bufferingPolicy: .bufferingOldest(256)) { continuation in
             let task = Task {

@@ -106,6 +106,9 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
     private lazy var devicesScroll = scroll(for: devices)
     private lazy var recallSectionsScroll = scroll(for: recallSections)
     private let hostActions = WorkbenchUI.stack(.horizontal, spacing: 8)
+    private lazy var hostActionToggle = WorkbenchUI.button(L10n.text("Backup and authority transfer"), target: self, action: #selector(toggleHostTransfer))
+    private lazy var hostTransfer = WorkbenchRecallHostActionsViewController(client: client)
+    private var showsHostTransfer = false
     private let hostMessage = WorkbenchUI.label("", lines: 2)
     private let hostSpace = NSView()
     private var hostAvailable = false
@@ -174,6 +177,10 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
         hostActions.addArrangedSubview(WorkbenchUI.button(L10n.text("Rebuild index"), target: self, action: #selector(rebuildRecallIndex)))
         stack.addArrangedSubview(hostActions)
         stack.addArrangedSubview(hostMessage)
+        stack.addArrangedSubview(hostActionToggle)
+        addChild(hostTransfer)
+        hostTransfer.didExport = { [weak self] in self?.loadAuthority() }
+        stack.addArrangedSubview(hostTransfer.view)
         stack.addArrangedSubview(hostSpace)
         hostSpace.setContentHuggingPriority(.defaultLow, for: .vertical)
 
@@ -231,7 +238,7 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
         stack.addArrangedSubview(review)
         body.addSubview(stack)
         stack.pinEdges(to: body, insets: NSEdgeInsets(top: 22, left: 28, bottom: 20, right: 28))
-        for arranged in [header as NSView, status, authority, hostMessage, resultsScroll, recallDrafts.view, detailScroll, timeline.view, graphScroll] {
+        for arranged in [header as NSView, status, authority, hostMessage, hostTransfer.view, resultsScroll, recallDrafts.view, detailScroll, timeline.view, graphScroll] {
             arranged.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
         }
         detailScroll.setContentHuggingPriority(.defaultLow, for: .vertical)
@@ -429,6 +436,9 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
         authority.isHidden = (currentView != 2 && !inbox && !host) || conversationOpen
         hostActions.isHidden = !host || !hostAvailable || conversationOpen
         hostMessage.isHidden = !host || conversationOpen || hostMessage.stringValue.isEmpty
+        hostActionToggle.isHidden = !host || conversationOpen
+        hostTransfer.view.isHidden = !host || conversationOpen || !showsHostTransfer
+        if hostTransfer.view.isHidden { hostTransfer.stop() }
         hostSpace.isHidden = !host || conversationOpen
         coverage.isHidden = !tasks || conversationOpen
         input.isHidden = inbox || host || conversationOpen
@@ -848,6 +858,7 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
             "\(value.text("authority_device_name"))  ·  \(value["store_revision"].int64Value ?? 0)"
         if value["frozen"].boolValue == true { authority.stringValue += "  ·  " + L10n.text("Read-only archive") }
         hostAvailable = connection == "host"
+        if currentView == 5 { hostTransfer.setAuthority(value) }
         if currentView == 5 {
             let storage = value["storage"]
             if let bytes = storage["storage_bytes"].int64Value {
@@ -858,11 +869,13 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
                 }
                 if storage["near_limit"].boolValue == true { authority.stringValue += "  ·  " + L10n.text("Near storage limit") }
             }
-            if let stamp = storage["last_snapshot"].optionalText("created_at") {
-                let formatter = ISO8601DateFormatter()
-                formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-                let date = formatter.date(from: stamp)?.formatted(date: .abbreviated, time: .shortened) ?? stamp
-                authority.stringValue += "\n" + L10n.text("Last snapshot") + " " + date
+            for (key, label) in [("last_snapshot", "Last snapshot"), ("last_backup", "Last backup")] {
+                if let stamp = storage[key].optionalText("created_at") {
+                    let formatter = ISO8601DateFormatter()
+                    formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+                    let date = formatter.date(from: stamp)?.formatted(date: .abbreviated, time: .shortened) ?? stamp
+                    authority.stringValue += "\n" + L10n.text(label) + " " + date
+                }
             }
         }
         updateControls()
@@ -870,6 +883,11 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
 
     @objc private func createRecallSnapshot() { maintainRecall("snapshot") }
     @objc private func rebuildRecallIndex() { maintainRecall("reindex") }
+
+    @objc private func toggleHostTransfer() {
+        showsHostTransfer.toggle()
+        updateControls()
+    }
 
     private func maintainRecall(_ action: String) {
         guard hostAvailable, !maintainingHost else { return }
@@ -904,6 +922,10 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
             guard let self else { return }
             let value = try await client.get(route("/v1/recall/search", items))
             try Task.checkCancellation()
+            presentAuthority(value)
+            if value.text("connection") == "offline_copy" {
+                authority.stringValue += "  ·  " + L10n.text("Offline copy")
+            }
             knowledgeResults = (value["entries"].arrayValue ?? []).map {
                 Row(id: $0.text("path"), title: $0.text("title") + "   ·   " + $0.text("scope"), detail: $0.text("snippet"))
             }
@@ -918,7 +940,10 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
             guard let self else { return }
             let value = try await client.get(route("/v1/recall/entry", [URLQueryItem(name: "path", value: row.id)]))
             try Task.checkCancellation()
-            detail.string = value["entry"].text("content")
+            let entry = value["entry"]
+            detail.string = value.text("connection") == "offline_copy"
+                ? L10n.text("Offline copy") + "  ·  " + L10n.text("Revision") + " " + String(entry.integer("revision")) + "\n" + entry.text("title", fallback: row.id)
+                : entry.text("content")
         }
     }
 

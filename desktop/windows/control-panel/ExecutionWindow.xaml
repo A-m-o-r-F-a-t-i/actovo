@@ -362,6 +362,7 @@
                 <TextBox x:Name="RecallQuery" Width="200" Margin="0,0,8,0" AutomationProperties.Name="Recall 查询"/>
                 <Button Content="搜索" Click="RecallSearch_Click"/>
               </WrapPanel>
+              <TextBlock x:Name="RecallOfflineStatus" DockPanel.Dock="Top" Style="{StaticResource MutedText}" TextWrapping="Wrap"/>
               <ListBox x:Name="RecallEntries" DisplayMemberPath="Label" SelectionChanged="RecallEntry_Changed" Height="160" DockPanel.Dock="Top" AutomationProperties.Name="Recall 搜索结果"/>
               <TextBox x:Name="RecallContent" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Margin="0,8,0,0" AutomationProperties.Name="Recall 正文"/>
               </DockPanel>
@@ -399,14 +400,63 @@
               </StackPanel>
               <TextBox x:Name="RecallCaptureText" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Margin="0,8,0,0"/>
             </DockPanel>
-            <StackPanel x:Name="RecallHostPanel" Margin="0,12,0,0" Visibility="Collapsed">
+            <ScrollViewer x:Name="RecallHostPanel" Margin="0,12,0,0" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+            <StackPanel>
               <TextBlock x:Name="RecallHostSummary" TextWrapping="Wrap" Margin="0,0,0,12"/>
               <WrapPanel x:Name="RecallHostActions" Visibility="Collapsed">
                 <Button Content="创建快照" Tag="snapshot" Click="RecallMaintenance_Click"/>
                 <Button Content="重建索引" Tag="reindex" Click="RecallMaintenance_Click"/>
               </WrapPanel>
               <TextBlock x:Name="RecallMaintenanceStatus" Margin="0,8,0,0" TextWrapping="Wrap" Style="{StaticResource MutedText}"/>
+              <Expander Header="主机标识" Margin="0,12,0,0">
+                <TextBox x:Name="RecallHostIdentity" IsReadOnly="True" TextWrapping="Wrap"/>
+              </Expander>
+              <Expander Header="加密备份与主机迁移" Margin="0,12,0,0">
+                <StackPanel x:Name="RecallTransferPanel">
+                  <StackPanel x:Name="RecallTransferExport">
+                    <TextBlock Text="加密备份目录" Margin="0,8,0,0"/>
+                    <TextBox x:Name="RecallBackupDirectory" AutomationProperties.Name="加密备份目录"/>
+                    <TextBlock Text="age 公钥" Margin="0,8,0,0"/>
+                    <TextBox x:Name="RecallBackupRecipient" AutomationProperties.Name="age 公钥"/>
+                    <WrapPanel Margin="0,8,0,0">
+                      <Button Content="创建加密备份" Tag="backup" Click="RecallHostAction_Click"/>
+                      <Button Content="冻结写入并导出迁移快照" Tag="freeze" Click="RecallHostAction_Click"/>
+                    </WrapPanel>
+                  </StackPanel>
+                  <Separator Margin="0,12,0,8"/>
+                  <ComboBox x:Name="RecallRestoreKind" SelectedIndex="0" AutomationProperties.Name="恢复来源">
+                    <ComboBoxItem Content="迁移快照目录" Tag="import-transfer"/>
+                    <ComboBoxItem Content="加密备份文件" Tag="restore-backup"/>
+                  </ComboBox>
+                  <TextBlock Text="源文件或目录的绝对路径" Margin="0,8,0,0"/>
+                  <TextBox x:Name="RecallRestorePath" AutomationProperties.Name="恢复源路径"/>
+                  <TextBlock Text="清单 SHA-256" Margin="0,8,0,0"/>
+                  <TextBox x:Name="RecallRestoreDigest" AutomationProperties.Name="清单 SHA-256"/>
+                  <StackPanel>
+                    <StackPanel.Style>
+                      <Style TargetType="StackPanel">
+                        <Setter Property="Visibility" Value="Collapsed"/>
+                        <Style.Triggers>
+                          <DataTrigger Binding="{Binding SelectedIndex, ElementName=RecallRestoreKind}" Value="1">
+                            <Setter Property="Visibility" Value="Visible"/>
+                          </DataTrigger>
+                        </Style.Triggers>
+                      </Style>
+                    </StackPanel.Style>
+                    <TextBlock Text="age 密钥文件的绝对路径" Margin="0,8,0,0"/>
+                    <TextBox x:Name="RecallRestoreIdentity" AutomationProperties.Name="age 密钥文件路径"/>
+                    <CheckBox x:Name="RecallRestoreNewAuthority" Content="使用新主机标识" Margin="0,8,0,0"/>
+                  </StackPanel>
+                  <WrapPanel Margin="0,8,0,0">
+                    <Button Content="校验并预览" Tag="preview" Click="RecallHostAction_Click"/>
+                    <Button x:Name="RecallRestoreApply" Content="导入到本机" Tag="install" Click="RecallHostAction_Click" IsEnabled="False"/>
+                  </WrapPanel>
+                  <TextBox x:Name="RecallTransferResult" IsReadOnly="True" TextWrapping="Wrap" Margin="0,8,0,0"
+                           AutomationProperties.Name="备份与迁移结果"/>
+                </StackPanel>
+              </Expander>
             </StackPanel>
+            </ScrollViewer>
             </Grid>
           </TabItem>
         </TabControl>

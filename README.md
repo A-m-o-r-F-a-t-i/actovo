@@ -32,6 +32,8 @@ Recall indexes cards, documents, facts, workflows, and evolution records. A sear
 
 Save knowledge drafts on your device from the Recall knowledge page. Submit a draft when you are ready to write it to the configured Recall authority.
 
+When a remote authority is unreachable, the knowledge page can show recent entry metadata for up to five minutes. The desktop Recall host page exports encrypted backups and transfer snapshots and verifies them before import into an empty destination.
+
 To move a Recall authority, run `actovo recall freeze` on the old host and copy the complete snapshot directory. Use its `manifest_sha256` with `actovo recall import --snapshot <directory> --manifest-sha256 <value>` on a new host with an empty Recall location. Configure the original encryption key on the new host when the store includes private notes. After import, update the endpoint, certificate fingerprint, epoch, and credentials on every client. The old host remains readable.
 
 To back up an active authority, run `actovo recall backup --directory <directory> --recipient <age-public-key>` and retain the reported manifest digest. Use `actovo recall restore --backup <file> --identity-file <key-file> --manifest-sha256 <digest> --preview` to verify the backup. Omit `--preview` to restore to an empty Recall location. With `--new-authority`, the restored store receives a distinct identity.

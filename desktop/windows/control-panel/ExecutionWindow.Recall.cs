@@ -7,7 +7,10 @@ namespace Actovo.Workbench;
 public partial class ExecutionWindow
 {
     private sealed record RecallItem(string Path, string Label);
+    private sealed record RecallRestore(string Action, string Path, string Digest, string KeyFile, bool NewAuthority);
     private JsonElement _editingRecallDraft;
+    private JsonElement _recallHost;
+    private RecallRestore? _verifiedRecallRestore;
     private bool _updatingRecallDraftList;
 
     private async void RecallSection_Changed(object sender, SelectionChangedEventArgs e)
@@ -22,11 +25,16 @@ public partial class ExecutionWindow
         var view = await _client.DeviceRequestAsync("/v1/recall/authority", token);
         token.ThrowIfCancellationRequested();
         var connection = Field(view, "connection");
+        _recallHost = view;
         var title = connection == "disabled" ? "Recall 已关闭"
             : $"{Field(view, "authority_device_name")}   ·   版本 {Field(view, "store_revision")}";
         if (IsTrue(view, "frozen")) title += "   ·   只读归档";
         RecallAuthority.Text = title;
         RecallHostActions.Visibility = connection == "host" ? Visibility.Visible : Visibility.Collapsed;
+        RecallTransferExport.Visibility = RecallHostActions.Visibility;
+        RecallRestoreApply.IsEnabled = connection != "host" && _verifiedRecallRestore is not null;
+        RecallHostIdentity.Text = connection == "disabled" ? "" :
+            $"Authority ID  {Field(view, "authority_id")}\nEpoch  {Field(view, "authority_epoch")}";
         if (view.TryGetProperty("storage", out var storage) &&
             long.TryParse(Field(storage, "storage_bytes"), out var bytes))
         {
@@ -38,10 +46,82 @@ public partial class ExecutionWindow
             if (storage.TryGetProperty("last_snapshot", out var snapshot) &&
                 DateTimeOffset.TryParse(Field(snapshot, "created_at"), out var created))
                 title += $"\n最近快照 {created.ToLocalTime():g}";
+            if (storage.TryGetProperty("last_backup", out var backup) &&
+                DateTimeOffset.TryParse(Field(backup, "created_at"), out var backedUp))
+                title += $"\n最近备份 {backedUp.ToLocalTime():g}";
         }
         RecallHostSummary.Text = title;
         if (CurrentDeviceView == 2 && RecallDraftToggle.IsChecked == true)
             await LoadRecallDraftsAsync(token);
+    }
+
+    private async void RecallHostAction_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: string action } || !RecallTransferPanel.IsEnabled) return;
+        object request;
+        RecallRestore? restore = null;
+        switch (action)
+        {
+            case "backup":
+                request = new { action, path = RecallBackupDirectory.Text.Trim(), recipient = RecallBackupRecipient.Text.Trim() };
+                break;
+            case "freeze":
+                _ = ulong.TryParse(Field(_recallHost, "authority_epoch"), out var epoch);
+                request = new { action, authority_id = Field(_recallHost, "authority_id"), authority_epoch = epoch };
+                break;
+            default:
+                var source = (RecallRestoreKind.SelectedItem as ComboBoxItem)?.Tag as string ?? "import-transfer";
+                var encrypted = source == "restore-backup";
+                restore = new RecallRestore(source, RecallRestorePath.Text.Trim(), RecallRestoreDigest.Text.Trim(),
+                    encrypted ? RecallRestoreIdentity.Text.Trim() : "", encrypted && RecallRestoreNewAuthority.IsChecked == true);
+                if (action == "install" && restore != _verifiedRecallRestore)
+                {
+                    RecallTransferResult.Text = "请先校验当前恢复来源";
+                    return;
+                }
+                _verifiedRecallRestore = null;
+                request = new { action = restore.Action, path = restore.Path, manifest_sha256 = restore.Digest,
+                    identity_file = restore.KeyFile, new_authority = restore.NewAuthority, preview = action == "preview" };
+                break;
+        }
+        RecallTransferPanel.IsEnabled = false;
+        RecallTransferResult.Clear();
+        try
+        {
+            await RunDeviceQueryAsync(async token =>
+            {
+                var result = await _client.ManageRecallHostAsync(request, token);
+                token.ThrowIfCancellationRequested();
+                if (action == "backup")
+                {
+                    var backup = result.GetProperty("backup");
+                    RecallTransferResult.Text = $"{Field(backup, "backup_path")}\nSHA-256  {Field(backup, "manifest_sha256")}";
+                    await LoadRecallAuthorityAsync(token);
+                }
+                else if (action == "freeze")
+                {
+                    var transfer = result.GetProperty("transfer");
+                    RecallTransferResult.Text = $"{Field(result, "snapshot_path")}\nSHA-256  {Field(transfer, "manifest_sha256")}";
+                    await LoadRecallAuthorityAsync(token);
+                }
+                else
+                {
+                    var snapshot = result.GetProperty("snapshot");
+                    var summary = $"{Field(snapshot, "authority_device_name")} · 版本 {Field(snapshot, "store_revision")}\n{Field(snapshot, "created_at")}";
+                    if (action == "preview")
+                    {
+                        _verifiedRecallRestore = restore;
+                        RecallTransferResult.Text = "来源已校验\n" + summary;
+                    }
+                    else RecallTransferResult.Text = "已导入。将本机 Recall 模式设为主机并重启 Core。\n" + summary;
+                }
+            });
+        }
+        finally
+        {
+            RecallTransferPanel.IsEnabled = true;
+            RecallRestoreApply.IsEnabled = Field(_recallHost, "connection") != "host" && _verifiedRecallRestore is not null;
+        }
     }
 
     private async void RecallMaintenance_Click(object sender, RoutedEventArgs e)
@@ -73,10 +153,12 @@ public partial class ExecutionWindow
     {
         RecallEntries.ItemsSource = null;
         RecallContent.Clear();
+        RecallOfflineStatus.Text = "";
         await RunDeviceQueryAsync(async token =>
         {
             var view = await _client.DeviceRequestAsync("/v1/recall/search?query=" + Escape(RecallQuery.Text.Trim()), token);
             token.ThrowIfCancellationRequested();
+            RecallOfflineStatus.Text = Field(view, "connection") == "offline_copy" ? "离线副本 · 仅显示条目信息" : "";
             RecallEntries.ItemsSource = Rows(view, "entries").Select(row => new RecallItem(Field(row, "path"), Field(row, "title") + "   ·   " + Field(row, "scope"))).ToArray();
         });
     }
@@ -188,11 +270,15 @@ public partial class ExecutionWindow
     private async void RecallEntry_Changed(object sender, SelectionChangedEventArgs e)
     {
         if (RecallEntries.SelectedItem is not RecallItem item) return;
+        RecallContent.Clear();
         await RunDeviceQueryAsync(async token =>
         {
             var view = await _client.DeviceRequestAsync("/v1/recall/entry?path=" + Escape(item.Path), token);
             token.ThrowIfCancellationRequested();
-            RecallContent.Text = view.TryGetProperty("entry", out var entry) ? Field(entry, "content") : "";
+            if (!view.TryGetProperty("entry", out var entry)) return;
+            RecallContent.Text = Field(view, "connection") == "offline_copy"
+                ? $"离线副本 · 版本 {Field(entry, "revision")}\n{Field(entry, "title", item.Path)}"
+                : Field(entry, "content");
         });
     }
 

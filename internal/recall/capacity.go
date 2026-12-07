@@ -2,6 +2,7 @@ package recall
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io/fs"
 	"os"
@@ -24,6 +25,7 @@ type StorageStatus struct {
 	NearLimit     bool                    `json:"near_limit,omitempty"`
 	Kinds         map[string]KindCapacity `json:"kind_limits,omitempty"`
 	LastSnapshot  *Snapshot               `json:"last_snapshot,omitempty"`
+	LastBackup    *Snapshot               `json:"last_backup,omitempty"`
 }
 
 type KindCapacity struct {
@@ -64,6 +66,12 @@ func (s *Store) storageStatus(ctx context.Context) (*StorageStatus, error) {
 	}
 	status.MaxBytes = s.capacity.MaxStorageBytes
 	status.NearLimit = nearCapacity(status.StorageBytes, status.MaxBytes)
+	if raw, err := os.ReadFile(filepath.Join(s.root, "last-backup.json")); err == nil {
+		var backup Snapshot
+		if json.Unmarshal(raw, &backup) == nil && backup.Authority == s.Authority && validRecallID(backup.ID) {
+			status.LastBackup = &backup
+		}
+	}
 	if len(s.capacity.KindBytes) > 0 {
 		status.Kinds = make(map[string]KindCapacity, len(s.capacity.KindBytes))
 		for kind, limit := range s.capacity.KindBytes {

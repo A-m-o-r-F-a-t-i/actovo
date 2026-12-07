@@ -120,11 +120,12 @@ internal fun InterconnectPage(state: WorkbenchUiState, viewModel: WorkbenchViewM
                     }
                 }
                 2 -> {
-                    val authority = viewModel.readInterconnect("/v1/recall/authority")
+                    val authority = viewModel.readInterconnect("/v1/recall/search?query=${Uri.encode(query)}")
                     connection = if (authority.optString("connection") == "disabled") "Recall 已关闭"
                         else "${authority.optString("authority_device_name")} · 版本 ${authority.optLong("store_revision")}"
                     if (authority.optBoolean("frozen")) connection += " · 只读归档"
-                    results = objects(viewModel.readInterconnect("/v1/recall/search?query=${Uri.encode(query)}"), "entries").map {
+                    if (authority.optString("connection") == "offline_copy") connection += " · 离线副本"
+                    results = objects(authority, "entries").map {
                         InterconnectItem(it.optString("path"), it.optString("title"), it.optString("scope"))
                     }
                 }
@@ -143,7 +144,13 @@ internal fun InterconnectPage(state: WorkbenchUiState, viewModel: WorkbenchViewM
         if (state.fixture) return@LaunchedEffect
         try {
             body = when (tab) {
-                2 -> viewModel.readInterconnect("/v1/recall/entry?path=${Uri.encode(row.id)}").optJSONObject("entry")?.optString("content").orEmpty()
+                2 -> {
+                    val value = viewModel.readInterconnect("/v1/recall/entry?path=${Uri.encode(row.id)}")
+                    val entry = value.optJSONObject("entry")
+                    if (entry != null && value.optString("connection") == "offline_copy") {
+                        "离线副本 · 版本 ${entry.optLong("revision")}\n${entry.optString("title", row.id)}"
+                    } else entry?.optString("content").orEmpty()
+                }
                 3 -> {
                     val connected = row.source != "self" && peers.any { it.id == row.source } && row.deviceId.isNotEmpty() &&
                         viewModel.readInterconnect("/v1/peers/${Uri.encode(row.source)}/summary").optString("device_id") == row.deviceId

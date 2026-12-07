@@ -65,7 +65,8 @@ internal static class Program
             await Probe(ProxyOrigin);
             Check(proxyA.Count == 4 && proxyB.Count == 4, "Next probe switches to proxy B without process restart.");
             await Task.WhenAll(Probe(ProxyOrigin), Probe(ProxyOrigin));
-            Check(proxyB.Count == 12, "Concurrent probes own independent native sessions.");
+            Check(proxyB.Count == 12, $"Concurrent probes own independent native sessions. " +
+                $"Proxy A: {proxyA.Count}; proxy B: {proxyB.Count}; requests: {string.Join(", ", proxyB.Requests.Select(request => request.Target))}");
             Check(ReferenceEquals(HttpClient.DefaultProxy, staleProxy), "Application must not mutate global DefaultProxy.");
             Check(proxyA.Requests.Concat(proxyB.Requests).All(request => request.Method == "GET" &&
                 !request.Headers.ContainsKey("Authorization") && !request.Headers.ContainsKey("Cookie")),

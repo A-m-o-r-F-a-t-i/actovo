@@ -83,10 +83,14 @@ func (s *Store) ExportBackup(ctx context.Context, directory, recipientKey string
 	if err := os.Rename(target.Name(), targetPath); err != nil {
 		return Backup{}, err
 	}
-	return Backup{
+	result := Backup{
 		Transfer: Transfer{Snapshot: *snapshot, ManifestDigest: manifestDigest},
 		Path:     targetPath,
-	}, nil
+	}
+	if err := writeJSON(filepath.Join(s.root, "last-backup.json"), snapshot); err != nil {
+		return result, fmt.Errorf("encrypted backup saved to %s; recording its status: %w", targetPath, err)
+	}
+	return result, nil
 }
 
 func packSnapshotFile(ctx context.Context, source *os.Root, tape *tar.Writer, entry snapshotFile) error {

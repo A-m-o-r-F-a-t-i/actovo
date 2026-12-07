@@ -3,6 +3,7 @@ package recall
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -14,6 +15,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/buildinfo"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/config"
@@ -31,6 +33,7 @@ type Router struct {
 	taskDirectory  *peer.Service
 	reloadSettings bool
 	stopSnapshots  func()
+	knowledge      knowledgeCache
 }
 
 type Response struct {
@@ -38,6 +41,7 @@ type Response struct {
 	TaskDirectory *wire.DirectoryPage `json:"task_directory,omitempty"`
 	StoreRevision uint64              `json:"store_revision"`
 	Connection    string              `json:"connection"`
+	CachedAt      *time.Time          `json:"cached_at,omitempty"`
 	Frozen        bool                `json:"frozen,omitempty"`
 	Storage       *StorageStatus      `json:"storage,omitempty"`
 	Entries       []Entry             `json:"entries,omitempty"`
@@ -105,9 +109,13 @@ func (r *Router) LocalStatus(ctx context.Context) (Response, error) {
 }
 
 func (r *Router) Search(ctx context.Context, input SearchRequest) (Response, error) {
+	return r.search(ctx, input, false)
+}
+
+func (r *Router) search(ctx context.Context, input SearchRequest, allowOffline bool) (Response, error) {
 	if r.store == nil {
 		var result Response
-		err := r.remote(ctx, http.MethodPost, "/search", nil, input, "", &result)
+		err := r.remoteRequest(ctx, r.runtimeSettings().Recall, http.MethodPost, "/search", nil, input, "", &result, allowOffline)
 		return result, err
 	}
 	entries, err := r.store.Search(ctx, input)
@@ -120,6 +128,10 @@ func (r *Router) Search(ctx context.Context, input SearchRequest) (Response, err
 }
 
 func (r *Router) Read(ctx context.Context, input ReadRequest) (Response, error) {
+	return r.read(ctx, input, false)
+}
+
+func (r *Router) read(ctx context.Context, input ReadRequest, allowOffline bool) (Response, error) {
 	if (input.Path == "") == (input.EntryID == "") || input.EntryID != "" && !validRecallID(input.EntryID) {
 		return Response{}, errors.New("select a Recall path or entry ID")
 	}
@@ -132,7 +144,7 @@ func (r *Router) Read(ctx context.Context, input ReadRequest) (Response, error) 
 			query.Set("revision", strconv.FormatUint(input.Revision, 10))
 		}
 		var result Response
-		err := r.remote(ctx, http.MethodGet, "/entries", query, nil, "", &result)
+		err := r.remoteRequest(ctx, r.runtimeSettings().Recall, http.MethodGet, "/entries", query, nil, "", &result, allowOffline)
 		return result, err
 	}
 	entry, err := r.store.Read(ctx, input)
@@ -170,6 +182,10 @@ func (r *Router) remote(ctx context.Context, method, route string, query url.Val
 }
 
 func (r *Router) remoteAt(ctx context.Context, settings config.RecallSettings, method, route string, query url.Values, body any, requestID string, result *Response) error {
+	return r.remoteRequest(ctx, settings, method, route, query, body, requestID, result, false)
+}
+
+func (r *Router) remoteRequest(ctx context.Context, settings config.RecallSettings, method, route string, query url.Values, body any, requestID string, result *Response, allowOffline bool) error {
 	if settings.Mode != "client" {
 		return ErrDisabled
 	}
@@ -196,15 +212,14 @@ func (r *Router) remoteAt(ctx context.Context, settings config.RecallSettings, m
 	}
 	target.Path = strings.TrimRight(target.Path, "/") + "/api/recall/v1" + route
 	target.RawQuery = query.Encode()
-	var input io.Reader
+	var raw []byte
 	if body != nil {
-		raw, err := json.Marshal(body)
+		raw, err = json.Marshal(body)
 		if err != nil {
 			return err
 		}
-		input = bytes.NewReader(raw)
 	}
-	request, err := http.NewRequestWithContext(ctx, method, target.String(), input)
+	request, err := http.NewRequestWithContext(ctx, method, target.String(), bytes.NewReader(raw))
 	if err != nil {
 		return err
 	}
@@ -215,17 +230,35 @@ func (r *Router) remoteAt(ctx context.Context, settings config.RecallSettings, m
 	if requestID != "" {
 		request.Header.Set("Idempotency-Key", requestID)
 	}
+	var cacheKey [sha256.Size]byte
+	if allowOffline {
+		profile := fmt.Sprintf("%s\n%d\n%s\n%x\n%x\n", settings.AuthorityID, settings.AuthorityEpoch,
+			settings.AuthorityFingerprint, sha256.Sum256(trustedCertificates), sha256.Sum256([]byte(secret)))
+		cacheKey = sha256.Sum256([]byte(profile + method + " " + target.String() + "\n" + string(raw)))
+	}
 	response, err := client.Do(request)
 	if err != nil {
+		if allowOffline && ctx.Err() == nil && unavailableRecallDial(err) {
+			if cached, ok := r.knowledge.read(cacheKey); ok {
+				*result = cached
+				return nil
+			}
+		}
 		return errors.Join(ErrHostUnavailable, err)
 	}
 	defer response.Body.Close()
 	if response.StatusCode != http.StatusOK {
+		if response.StatusCode == http.StatusUnauthorized || response.StatusCode == http.StatusForbidden {
+			r.knowledge.clear()
+		}
 		var failure struct {
 			Code string `json:"code"`
 		}
 		_ = json.NewDecoder(io.LimitReader(response.Body, 2048)).Decode(&failure)
 		if failure.Code != "" {
+			if failure.Code == ErrAuthorityChanged.Error() {
+				r.knowledge.clear()
+			}
 			for _, known := range []error{ErrAuthorityChanged, ErrAuthorityFrozen, ErrEntryNotFound, ErrRequestConflict, ErrRevisionConflict, ErrDisabled, ErrPrivateKeyUnavailable, ErrTaskDirectoryCursor, ErrInvalidTaskQuery, ErrTaskDirectoryUnavailable, ErrStorageQuota} {
 				if failure.Code == known.Error() {
 					return known
@@ -239,8 +272,12 @@ func (r *Router) remoteAt(ctx context.Context, settings config.RecallSettings, m
 		return err
 	}
 	if result.ID != settings.AuthorityID || result.Epoch != settings.AuthorityEpoch {
+		r.knowledge.clear()
 		return ErrAuthorityChanged
 	}
 	result.Connection = "client"
+	if allowOffline {
+		r.knowledge.save(cacheKey, *result)
+	}
 	return nil
 }
