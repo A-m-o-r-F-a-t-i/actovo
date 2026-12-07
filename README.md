@@ -4,7 +4,7 @@ English · [简体中文](./README.zh-CN.md)
 
 ACTOVO connects MCP clients to devices. Core executes authorized tool calls and records their results. The native Workbench lets users inspect tasks, supply additional instructions, and review approvals.
 
-**ACTOVO 0.0.1 preview is in development.** The project has an independent repository and imports selected AgentDock Workbench data through a separate migration program.
+**ACTOVO v0.0.1 prerelease** · [Releases](https://github.com/A-m-o-r-F-a-t-i/actovo/releases) · [Issues](https://github.com/A-m-o-r-F-a-t-i/actovo/issues) · [Actions](https://github.com/A-m-o-r-F-a-t-i/actovo/actions)
 
 ## Build and start Core
 
@@ -58,4 +58,4 @@ The import report lists new IDs and files that require review. Use `actovo-migra
 
 ## Source and license
 
-ACTOVO Workbench is based on [AgentDock Workbench](https://github.com/A-m-o-r-F-a-t-i/AgentDock-Workbench). The [migration lineage](./docs/project-lineage.md), [license](./LICENSE), and [notices](./NOTICE) record the source and attribution.
+ACTOVO is the independently maintained successor to [AgentDock Workbench](https://github.com/A-m-o-r-F-a-t-i/AgentDock-Workbench), which was based on the Apache-2.0-licensed [uvwt/agentdock](https://github.com/uvwt/agentdock). ACTOVO maintains its own Core contracts, Workbench clients, packaging and releases. The [project lineage](./docs/project-lineage.md), [license](./LICENSE), and [notices](./NOTICE) record the source and attribution.

@@ -23,7 +23,6 @@ internal static class TaskAdminService
     private const int DaclSecurityInformation = 0x4;
     private const int RuntimeStopTimeoutMilliseconds = 15000;
     private const int RuntimeStopPollMilliseconds = 250;
-    private static readonly string[] RuntimeProcessNames = ["ACTOVO.Workbench", "agentdock", "actovo-core"];
 
     internal static int Run(string[] arguments)
     {
@@ -218,6 +217,9 @@ internal static class TaskAdminService
     internal static void StopInstalledRuntime(string runtimeRoot)
     {
         var expectedPaths = InstalledRuntimePaths(runtimeRoot);
+        var processNames = expectedPaths.Select(path => Path.GetFileNameWithoutExtension(path))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
         var deadline = DateTime.UtcNow.AddMilliseconds(RuntimeStopTimeoutMilliseconds);
 
         // The scheduled-task action owns stable and generation tray/Core descendants.
@@ -225,7 +227,7 @@ internal static class TaskAdminService
         while (true)
         {
             var foundTarget = false;
-            foreach (var processName in RuntimeProcessNames)
+            foreach (var processName in processNames)
             {
                 foreach (var process in Process.GetProcessesByName(processName))
                 {
