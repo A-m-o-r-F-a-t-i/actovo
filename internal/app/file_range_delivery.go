@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"maps"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -136,14 +137,47 @@ func (r *Runtime) readFileRange(ctx context.Context, request toolfile.ReadReques
 	return r.fileRangePage(snapshot, metadata, position, limit)
 }
 
-func fileRangeBodyBudget(metadata Result, limit int) int {
-	metadataChars, _ := toolcontract.JSONChars(metadata)
-	return min(toolcontract.ModelVisibleBodyChars, limit) - metadataChars - 1350
+// Count the page metadata before filling content. Reserve the maximum numeric
+// widths in this retained range and the exact continuation identifier width.
+func fileRangeBodyBudget(snapshot *structuredOutputSnapshot, metadata Result, limit int, paged bool) int {
+	draft := maps.Clone(metadata)
+	lastLine := integerArgument(metadata["total_lines"]) + 1
+	class := toolcontract.ClassifyOutput("read_file", map[string]any{"path": snapshot.FilePath})
+	delivery := describeFileRangePage(draft, limit, lastLine, lastLine, "", paged, class)
+	if paged {
+		hexID := strings.Repeat("0", structuredIDBytes*2)
+		draft["continuation_chain_id"] = structuredSnapshotPrefix + hexID
+		draft["next_start_line"] = lastLine
+		setFileRangeFragment(draft, len(snapshot.FileText), len(snapshot.FileText), false)
+		delivery["continuation"] = map[string]any{"cursor": structuredCursorPrefix + hexID}
+	}
+	overhead, _ := toolcontract.JSONChars(draft)
+	return min(toolcontract.ModelVisibleBodyChars, limit-overhead)
+}
+
+func describeFileRangePage(page Result, limit, start, end int, content string, more bool, class toolcontract.OutputClass) map[string]any {
+	delivery := map[string]any{
+		"complete": !more, "limit_chars": limit, "class": class,
+		"sequence_complete": !more, "continuation_required": more, "continuation_available": more,
+	}
+	page["content"] = content
+	page["start_line"], page["end_line"] = start, end
+	page["delivered_range"] = map[string]any{"start_line": start, "end_line": end}
+	page["has_more"], page["truncated"], page["source_complete"] = more, more, true
+	page["delivery"] = delivery
+	return delivery
+}
+
+func setFileRangeFragment(page Result, bytes, chars int, complete bool) {
+	page["long_line_fragment"] = true
+	page["line_offset_bytes"] = bytes
+	page["line_offset_chars"] = chars
+	page["fragment_complete"] = complete
 }
 
 func fileRangeNeedsCursor(snapshot *structuredOutputSnapshot, metadata Result, position structuredPageState, limit int) bool {
 	text := snapshot.FileText[position.ItemIndex:]
-	return len(toolcontract.JSONTextPrefix(text, fileRangeBodyBudget(metadata, limit))) < len(text)
+	return len(toolcontract.JSONTextPrefix(text, fileRangeBodyBudget(snapshot, metadata, limit, false))) < len(text)
 }
 
 func (r *Runtime) fileRangePage(snapshot *structuredOutputSnapshot, metadata Result, position structuredPageState, limit int) (Result, error) {
@@ -154,7 +188,7 @@ func (r *Runtime) fileRangePage(snapshot *structuredOutputSnapshot, metadata Res
 			text = text[:newline+1]
 		}
 	}
-	content := toolcontract.JSONTextPrefix(text, fileRangeBodyBudget(metadata, limit))
+	content := toolcontract.JSONTextPrefix(text, fileRangeBodyBudget(snapshot, metadata, limit, snapshot.ID != ""))
 	if text != "" && content == "" {
 		return nil, toolError("CURSOR_NO_PROGRESS", "The page limit cannot carry the next character and required metadata.", "validation")
 	}
@@ -168,31 +202,21 @@ func (r *Runtime) fileRangePage(snapshot *structuredOutputSnapshot, metadata Res
 	}
 	end := start + len(content)
 	more := end < len(snapshot.FileText)
-	delivery := map[string]any{
-		"complete": !more, "limit_chars": limit, "class": toolcontract.OutputRecoverablePreview,
-		"sequence_complete": !more, "continuation_required": more, "continuation_available": more,
-	}
 	nextLine := position.PathIndex + strings.Count(content, "\n")
 	endLine := nextLine
 	endsAtLine := strings.HasSuffix(content, "\n")
 	if endsAtLine {
 		endLine--
 	}
-	metadata["content"] = content
-	metadata["start_line"], metadata["end_line"] = position.PathIndex, max(position.PathIndex, endLine)
-	metadata["delivered_range"] = map[string]any{"start_line": position.PathIndex, "end_line": max(position.PathIndex, endLine)}
-	metadata["has_more"], metadata["truncated"], metadata["source_complete"] = more, more, true
-	metadata["delivery"] = delivery
+	class := toolcontract.ClassifyOutput("read_file", map[string]any{"path": snapshot.FilePath})
+	delivery := describeFileRangePage(metadata, limit, position.PathIndex, max(position.PathIndex, endLine), content, more, class)
 	if snapshot.ID != "" {
 		metadata["continuation_chain_id"] = snapshot.ID
 	}
 	if fragment {
-		metadata["long_line_fragment"] = true
-		metadata["line_offset_bytes"] = start - position.FileLineStart
-		metadata["line_offset_chars"] = position.FileLineChars
-		metadata["fragment_complete"] = endsAtLine || end == len(snapshot.FileText)
+		setFileRangeFragment(metadata, start-position.FileLineStart, position.FileLineChars, endsAtLine || !more)
 	}
-	if end < len(snapshot.FileText) {
+	if more {
 		next := structuredPageState{PathIndex: nextLine, ItemIndex: end, FileLineStart: end}
 		if !endsAtLine {
 			next.FileLineStart = position.FileLineStart
@@ -230,9 +254,6 @@ func (r *Runtime) continueToolResult(ctx context.Context, p *preparedExecution) 
 	limit := r.resultPageLimit(ctx, requested)
 	if isRequiredPage {
 		return r.continueRequiredPage(ctx, p, snapshot, position, metadata, limit)
-	}
-	if fileRangeBodyBudget(metadata, limit) <= 0 {
-		return nil, toolError("CURSOR_NO_PROGRESS", "The page limit is below the required metadata size.", "validation")
 	}
 	r.structuredOutputMu.Lock()
 	current, retained := r.structuredCursors[cursor]

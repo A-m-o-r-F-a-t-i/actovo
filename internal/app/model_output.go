@@ -102,7 +102,12 @@ func (r *Runtime) prepareModelOutput(p *preparedExecution, result Result) Result
 	if p.outputPolicy.Enabled && p.outputPolicy.MaxChars > 0 {
 		smallCompleteLimit = min(smallCompleteLimit, p.outputPolicy.MaxChars)
 	}
-	if chars, err := toolcontract.JSONChars(result); err == nil && chars <= smallCompleteLimit && p.spec.Name != "apply_patch" && !(p.spec.Name == "session_observe" && result["changed"] == false) && toolcontract.ResolveOutputClass(p.spec.Name, p.args, result) != toolcontract.OutputRequiredFull {
+	if p.spec.Name == writeStdinTool {
+		if limit := integerArgument(p.args["max_output_chars"]); limit > 0 {
+			smallCompleteLimit = min(smallCompleteLimit, limit)
+		}
+	}
+	if chars, err := toolcontract.JSONChars(result); err == nil && chars <= smallCompleteLimit && p.spec.Name != "apply_patch" && !(observesCommandSession(p.spec.Name, p.args) && result["changed"] == false) && toolcontract.ResolveOutputClass(p.spec.Name, p.args, result) != toolcontract.OutputRequiredFull {
 		// A complete small result is retained by the existing final response
 		// journal. Avoid another fsync and duplicate payload for every small call.
 		capture["retained_with"] = "response"
@@ -291,7 +296,7 @@ func (r *Runtime) finishModelOutput(p *preparedExecution, result Result) Result 
 			result["required_action"] = action
 		}
 	}
-	if p.spec.Name == "session_observe" && (result["changed"] == false || result["already_delivered"] == true) {
+	if observesCommandSession(p.spec.Name, p.args) && (result["changed"] == false || result["already_delivered"] == true) {
 		// Diagnostics and binding details remain in the canonical activity source.
 		compact := Result{}
 		for _, key := range []string{"session_id", "status", "operation_status", "effect_state", "execution_performed", "operation", "capture", "delivery", "routine_observation", "changed", "waited_ms", "offset", "next_offset", "exit_code", "command_ok", "already_delivered", "output_source", "source_complete", "outcome_unknown", "activity_warning"} {

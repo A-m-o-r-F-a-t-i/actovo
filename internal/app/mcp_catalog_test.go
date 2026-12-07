@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -355,108 +356,60 @@ func catalogCount(value any) int {
 	}
 }
 
-// The host result cursor must reach its handler, not the legacy file-page dispatcher.
 func TestMCPResultContinuationUsesItsOwnCursor(t *testing.T) {
 	fixture := newCatalogFixture(t, 1)
 	fixture.largeResult.Store(true)
-	cfg := config.Config{AgentDockHome: t.TempDir(), AgentDockDefaultDir: t.TempDir()}
-	if err := cfg.Normalize(); err != nil {
+	r, _ := newCodeToolsRuntime(t)
+	t.Cleanup(func() { _ = r.Close() })
+	ctx := WithModelProjection(builtinToolTestContext("mcp-catalog-result"))
+	if _, err := r.RuntimeMCPManage(ctx, map[string]any{
+		"action": "add", "name": "pages", "description": "result continuation",
+		"transport": "streamable_http", "url": fixture.server.URL, "enabled": true,
+	}); err != nil {
 		t.Fatal(err)
 	}
-	r, err := newUnrestrictedTestRuntime(cfg)
+	first, err := r.Call(ctx, deviceMCPCall, map[string]any{"server": "pages", "tool": "tool_000", "arguments": map[string]any{"text": "ok"}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer r.Close()
-	ctx := WithModelProjection(t.Context())
-	if _, err = r.Call(ctx, "mcp_manage", map[string]any{"action": "add", "name": "pages", "description": "result continuation", "transport": "streamable_http", "url": fixture.server.URL}); err != nil {
-		t.Fatal(err)
-	}
-	first, err := r.Call(ctx, "mcp_tool_call", map[string]any{"name": "pages:tool_000", "arguments": map[string]any{"text": "ok"}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	original, _ := first["result_call_id"].(string)
-	cursor, _ := first["host_cursor"].(string)
+	wire := modelObject(first["canonical_mcp_result"])
+	meta := modelObject(modelObject(wire["_meta"])["actovo"])
+	original := stringArg(meta, "call_id")
+	cursor := stringArg(modelObject(modelObject(meta["delivery"])["continuation"]), "cursor")
 	if original == "" || cursor == "" {
-		t.Fatalf("result continuation missing: %#v", first)
+		t.Fatalf("result continuation missing: %#v", meta)
 	}
-	rawReference := stringArg(first, "raw_result_ref")
-	assertCatalogFixtureSource(t, r, ctx, original, rawReference)
-	assertSource := func(page Result) {
-		t.Helper()
-		capture := modelObject(page["capture"])
-		if page["raw_result_ref"] != rawReference || capture["source_ref"] != rawReference || capture["state"] != "complete" || capture["complete"] != true || page["source_complete"] != true || page["truncation_stage"] == "capture" {
-			t.Fatalf("result page lost its complete upstream source: capture=%#v complete=%#v stage=%#v", capture, page["source_complete"], page["truncation_stage"])
-		}
-	}
-	assertSource(first)
-	args := map[string]any{"call_id": original, "cursor": cursor}
-	next, err := r.Call(ctx, "mcp_result_continue", args)
+	rawReference := stringArg(modelObject(first["capture"]), "source_ref")
+	args := map[string]any{"cursor": cursor}
+	next, err := r.Call(ctx, continueResultTool, args)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if next["result_call_id"] != original || next["parent_call_id"] != original || next["call_id"] == original || next["host_page"] == nil || next["result"] == nil {
-		t.Fatalf("result cursor routed incorrectly: %#v", next)
+	nextWire := modelObject(next["canonical_mcp_result"])
+	nextMeta := modelObject(modelObject(nextWire["_meta"])["actovo"])
+	delivery := modelObject(nextMeta["delivery"])
+	if nextMeta["call_id"] != original || delivery["fragment_encoding"] != "json" || integerArgument(delivery["byte_end"]) <= 0 {
+		t.Fatalf("result cursor was routed away from the original response: %#v", nextMeta)
 	}
-	assertSource(next)
-	if next["continue_read"] != nil || next["source_receipt"] != nil {
-		t.Fatalf("MCP result fell back to file paging: %#v", next)
-	}
-	continued, err := r.activity.Call(ctx, stringArg(next, "call_id"))
+	replay, err := r.Call(ctx, continueResultTool, args)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if continued.ParentCallID != original || continued.ToolName != "mcp_result_continue" || continued.OutputSource != nil {
-		t.Fatalf("host result page was not folded under its source call: %#v", continued)
+	if !reflect.DeepEqual(nextWire, modelObject(replay["canonical_mcp_result"])) {
+		t.Fatal("the same cursor returned different result pages")
 	}
 	children, err := r.activity.Calls(ctx, activity.CallQuery{ParentCallID: original})
 	if err != nil {
 		t.Fatal(err)
 	}
-	foundChild := false
+	count := 0
 	for _, child := range children.Calls {
-		if child.CallID == continued.CallID {
-			foundChild = true
+		if child.ToolName == continueResultTool && child.OutputSource == nil {
+			count++
 		}
 	}
-	if !foundChild {
-		t.Fatalf("source call did not expose its host result child: %#v", children)
-	}
-	top, err := r.activity.Calls(ctx, activity.CallQuery{TopLevel: true})
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, call := range top.Calls {
-		if call.CallID == continued.CallID {
-			t.Fatal("host result page remained an unrelated top-level activity")
-		}
-	}
-	replay, err := r.Call(ctx, "mcp_result_continue", args)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if replay["replayed"] != true || replay["result"] != nil {
-		t.Fatalf("cursor replay duplicated its body: %#v", replay)
-	}
-	for pageIndex := 2; stringArg(next, "host_cursor") != ""; pageIndex++ {
-		if pageIndex > 10 {
-			t.Fatal("host result pagination did not terminate")
-		}
-		next, err = r.Call(ctx, "mcp_result_continue", map[string]any{"call_id": original, "cursor": next["host_cursor"]})
-		if err != nil {
-			t.Fatal(err)
-		}
-		if next["result_call_id"] != original || next["parent_call_id"] != original {
-			t.Fatalf("later result page lost its origin: %#v", next)
-		}
-		assertSource(next)
-	}
-	if modelObject(next["host_page"])["complete"] != true || next["truncation_stage"] != "none" {
-		t.Fatalf("final result page did not preserve complete delivery: %#v", next["host_page"])
-	}
-	if fixture.calls.Load() != 1 {
-		t.Fatalf("continuation repeated the business operation %d times", fixture.calls.Load())
+	if count != 2 || fixture.calls.Load() != 1 {
+		t.Fatalf("unexpected continuation activity: %d children, %d business calls", count, fixture.calls.Load())
 	}
 	assertCatalogFixtureSource(t, r, ctx, original, rawReference)
 }

@@ -16,11 +16,11 @@ const (
 )
 
 type writeStdinRequest struct {
-	SessionID string                `json:"session_id"`
-	Chars     string                `json:"chars"`
-	YieldMS   *int                  `json:"yield_time_ms,omitempty"`
-	Offset    *session.OutputCursor `json:"output_position,omitempty"`
-	MaxChars  *int                  `json:"max_chars,omitempty"`
+	SessionID      string                `json:"session_id"`
+	Chars          string                `json:"chars"`
+	YieldMS        *int                  `json:"yield_time_ms,omitempty"`
+	MaxOutputChars *int                  `json:"max_output_chars,omitempty"`
+	Offset         *session.OutputCursor `json:"output_position,omitempty"`
 }
 
 func commandSessionToolSpecs() []ToolSpec {
@@ -44,8 +44,8 @@ func sessionToolContract(name string, _ config.Config) (ToolContract, bool) {
 	case writeStdinTool:
 		schema = toolcontract.InputObject(map[string]any{
 			"session_id": identifier, "chars": toolcontract.String("Text to send; empty observes only."),
-			"yield_time_ms": toolcontract.BoundedInteger("How long to wait for output.", 0, 300000),
-			"max_chars":     toolcontract.BoundedInteger("Maximum page characters.", 1, toolcontract.ModelVisibleTotalChars),
+			"yield_time_ms":    toolcontract.BoundedInteger("How long to wait for output.", 0, 300000),
+			"max_output_chars": toolcontract.BoundedInteger("Maximum page characters.", 1, toolcontract.ModelVisibleTotalChars),
 			"output_position": toolcontract.InputObject(map[string]any{
 				"stdout": map[string]any{"type": "integer", "minimum": 0},
 				"stderr": map[string]any{"type": "integer", "minimum": 0},
@@ -64,12 +64,16 @@ func sessionToolContract(name string, _ config.Config) (ToolContract, bool) {
 func writeStdinToolHandler(ctx context.Context, r *Runtime, request writeStdinRequest) (Result, error) {
 	if request.Chars == "" {
 		return r.observeCommand(ctx, toolcommand.SessionObserveRequest{
-			Action: "status", SessionID: request.SessionID, WaitMS: request.YieldMS, Offset: request.Offset, MaxOutputBytes: request.MaxChars,
+			Action: "status", SessionID: request.SessionID, WaitMS: request.YieldMS, Offset: request.Offset,
 		})
 	}
 	return r.command.Act(toolcommand.SessionActRequest{
-		Action: "write", SessionID: request.SessionID, Chars: request.Chars, MaxOutputBytes: request.MaxChars,
+		Action: "write", SessionID: request.SessionID, Chars: request.Chars,
 	})
+}
+
+func observesCommandSession(name string, args map[string]any) bool {
+	return name == "session_observe" || name == writeStdinTool && stringArg(args, "chars") == ""
 }
 
 func isSessionTool(name string) bool {

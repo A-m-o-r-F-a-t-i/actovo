@@ -143,8 +143,14 @@ func restoreStructuredResumeArguments(args, stored map[string]any) {
 	}
 }
 
+const (
+	structuredIDBytes        = 16
+	structuredSnapshotPrefix = "sout_"
+	structuredCursorPrefix   = "scur_"
+)
+
 func randomStructuredID(prefix string) (string, error) {
-	var raw [16]byte
+	var raw [structuredIDBytes]byte
 	if _, err := rand.Read(raw[:]); err != nil {
 		return "", err
 	}
@@ -370,7 +376,7 @@ func (r *Runtime) storeStructuredSnapshot(snapshot *structuredOutputSnapshot) (*
 		return nil, toolError("OUTPUT_SNAPSHOT_TOO_LARGE", "The complete snapshot exceeds the retained output limit; read the explicit source when available.", "resource_limit")
 	}
 
-	id, err := randomStructuredID("sout_")
+	id, err := randomStructuredID(structuredSnapshotPrefix)
 	if err != nil {
 		return nil, fmt.Errorf("create structured result snapshot: %w", err)
 	}
@@ -412,7 +418,7 @@ func (r *Runtime) storeStructuredSnapshot(snapshot *structuredOutputSnapshot) (*
 }
 
 func (r *Runtime) newStructuredCursor(snapshotID string, position structuredPageState) (string, error) {
-	id, err := randomStructuredID("scur_")
+	id, err := randomStructuredID(structuredCursorPrefix)
 	if err != nil {
 		return "", fmt.Errorf("create structured result cursor: %w", err)
 	}

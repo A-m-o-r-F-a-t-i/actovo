@@ -27,7 +27,7 @@ func ordinaryOutputSlots(name string, args map[string]any, result Result) ([]out
 		}
 	}
 	switch name {
-	case "exec_command", "session_observe", "session_act":
+	case "exec_command", "session_observe", "session_act", writeStdinTool:
 		if result["command_ok"] == false {
 			add(result, "stderr", "stderr")
 			add(result, "stdout", "stdout")
@@ -106,6 +106,11 @@ func (r *Runtime) applyToolOutputPolicy(p *preparedExecution, result Result) Res
 	budget := min(toolcontract.ModelVisibleBodyChars, max(0, toolcontract.ModelVisibleTotalChars-control))
 	if p.outputPolicy.Enabled && p.outputPolicy.MaxChars > 0 {
 		budget = min(budget, p.outputPolicy.MaxChars)
+	}
+	if p.spec.Name == writeStdinTool {
+		if limit := integerArgument(p.args["max_output_chars"]); limit > 0 {
+			budget = min(budget, limit)
+		}
 	}
 	if toolcontract.ResolveOutputClass(p.spec.Name, p.args, result) == toolcontract.OutputCompactReceipt {
 		budget = min(budget, 1500)
