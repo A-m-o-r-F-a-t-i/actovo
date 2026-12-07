@@ -442,10 +442,10 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
                 var source = task.text("source_id", fallback: device)
                 if local || (localRecall && source == "self") { source = "" }
                 let name = source.isEmpty ? L10n.text("This device") :
-                    task.text("source_name", fallback: endpoints.first(where: { $0.id == source })?.title ?? "")
+                    task.text("source_name", fallback: self.endpoints.first(where: { $0.id == source })?.title ?? "")
                 let total = task["plan_total"].int64Value ?? 0
                 let progress = total > 0 ? "\(task["plan_completed"].int64Value ?? 0)/\(total)" : ""
-                let title = [task.text("title"), task.text("project"), name, taskState(task.text("status")), progress,
+                let title = [task.text("title"), task.text("project"), name, self.taskState(task.text("status")), progress,
                     task.text("freshness") == "cached" ? L10n.text("Offline cache") : ""]
                     .filter { !$0.isEmpty }.joined(separator: "   ·   ")
                 return Row(id: task.text("conversation_id"), title: title, detail: "", sourceID: source,
@@ -464,7 +464,7 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
             let complete = sources.filter { $0.text("state") == "completed" }.count
             let summary = directory ? L10n.format("%d of %d devices loaded", complete, sources.count) : ""
             let details = sources.filter { $0.text("state") != "completed" }.map {
-                $0.text("source_name") + "   ·   " + graphStatus($0.text("state"))
+                $0.text("source_name") + "   ·   " + self.graphStatus($0.text("state"))
             }.joined(separator: "\n")
             let page = TaskPage(rows: (append ? cached?.rows ?? [] : []) + tasks, query: filter,
                 snapshot: value.text("snapshot"), cursor: value.text("next_cursor"), coverage: summary,
