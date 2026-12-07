@@ -221,9 +221,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          args=()
-          if [[ "$TARGET_OS" == linux ]]; then args+=(--verify-musl); fi
-          python3 packaging/build-unix-release.py --os "$TARGET_OS" --arch "$TARGET_ARCH" --commit "$EXPECTED_COMMIT" --output dist/unix --headless-output dist/headless "${args[@]}"
+          set --
+          if [[ "$TARGET_OS" == linux ]]; then set -- --verify-musl; fi
+          python3 packaging/build-unix-release.py --os "$TARGET_OS" --arch "$TARGET_ARCH" --commit "$EXPECTED_COMMIT" --output dist/unix --headless-output dist/headless "$@"
       - name: Native Linux package manager installation and removal
         if: matrix.platform == 'linux'
         env:

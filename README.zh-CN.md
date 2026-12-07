@@ -4,7 +4,7 @@
 
 ACTOVO 将 MCP 客户端连接到设备。Core 执行获准的工具调用并记录结果，原生工作台提供任务查看、补充指令和审批入口。
 
-**ACTOVO 0.0.1 预览版正在开发。** ACTOVO 使用独立仓库，通过迁移程序导入选定的 AgentDock Workbench 数据。
+**ACTOVO v0.0.1 预发布** · [发行下载](https://github.com/A-m-o-r-F-a-t-i/actovo/releases) · [问题反馈](https://github.com/A-m-o-r-F-a-t-i/actovo/issues) · [构建记录](https://github.com/A-m-o-r-F-a-t-i/actovo/actions)
 
 ## 构建并启动 Core
 
@@ -58,4 +58,4 @@ Recall 索引卡片、文档、事实、工作流和演进记录。搜索结果�
 
 ## 来源与许可证
 
-ACTOVO Workbench 源自 [AgentDock Workbench](https://github.com/A-m-o-r-F-a-t-i/AgentDock-Workbench)。仓库保存了[迁移来源](./docs/project-lineage.md)、[许可证](./LICENSE)和[署名说明](./NOTICE)。
+ACTOVO 是 [AgentDock Workbench](https://github.com/A-m-o-r-F-a-t-i/AgentDock-Workbench) 的独立后继项目。AgentDock Workbench 基于采用 Apache License 2.0 的 [uvwt/agentdock](https://github.com/uvwt/agentdock)。ACTOVO 独立维护 Core 合同、工作台客户端、安装包和发行版。[项目沿革](./docs/project-lineage.md)、[许可证](./LICENSE)和[署名说明](./NOTICE)记录了两层来源和版权。

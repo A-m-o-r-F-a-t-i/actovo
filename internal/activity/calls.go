@@ -178,10 +178,12 @@ func (p *callProjection) warning(text string) {
 	}
 }
 func callIndexAdd(index map[string]map[string]bool, key, id string) {
-	if index[key] == nil {
-		index[key] = map[string]bool{}
+	members := index[key]
+	if members == nil {
+		members = map[string]bool{}
+		index[key] = members
 	}
-	index[key][id] = true
+	members[id] = true
 }
 func (p *callProjection) apply(event Event) {
 	if event.Seq <= p.seq {
@@ -214,6 +216,8 @@ func (p *callProjection) apply(event Event) {
 		}
 		call.HistoryIncomplete = ambiguous || (event.Kind != "call.created" && event.Kind != "call.started" && event.Kind != "command.started" && event.Kind != "tool.started")
 		p.calls[id] = call
+		callIndexAdd(p.conversations, call.ConversationID, id)
+		callIndexAdd(p.tasks, call.TaskID, id)
 	}
 	if !p.applyCallBinding(call, event, id) {
 		return

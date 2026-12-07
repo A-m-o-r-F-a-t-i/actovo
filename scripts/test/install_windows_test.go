@@ -558,7 +558,7 @@ func TestWindowsUninstallerPreservesOtherInstallationsStartup(t *testing.T) {
 		t.Fatal("persisted startup identities must be resolved before uninstall mutates runtime.json")
 	}
 }
-func TestWindowsTaskAdminUsesNativeAgentDockHelper(t *testing.T) {
+func TestWindowsTaskAdminUsesNativeActovoHelper(t *testing.T) {
 	data, err := os.ReadFile(filepath.Join("..", "..", "desktop", "windows", "control-panel", "Services", "TaskAdminService.cs"))
 	if err != nil {
 		t.Fatalf("read TaskAdminService.cs: %v", err)
@@ -578,7 +578,8 @@ func TestWindowsTaskAdminUsesNativeAgentDockHelper(t *testing.T) {
 		"set-enabled",
 		"StopInstalledRuntime",
 		"InstalledRuntimePaths",
-		"RuntimeProcessNames = [\"ACTOVO.Workbench\", \"agentdock\", \"actovo-core\"]",
+		"expectedPaths.Select(path => Path.GetFileNameWithoutExtension(path))",
+		"expectedPaths.Contains(Path.GetFullPath(processPath))",
 		"active-version.json",
 		"fallback_version",
 		"--task-name",
@@ -592,6 +593,7 @@ func TestWindowsTaskAdminUsesNativeAgentDockHelper(t *testing.T) {
 		"process.WaitForExit(",
 		"RuntimeFilesReadyForReplacement",
 		"FileAccess.ReadWrite",
+		"Path.Combine(root, \"bin\", \"actovo.exe\")",
 		"Path.Combine(root, \"bin\", \"ACTOVO.Workbench.exe\")",
 		"Path.Combine(generationRoot, \"ACTOVO.Workbench.exe\")",
 	} {

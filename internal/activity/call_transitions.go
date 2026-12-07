@@ -57,12 +57,12 @@ func (p *callProjection) applyCallBinding(call *ExecutionCall, event Event, id s
 	}
 	if oldConversation != call.ConversationID {
 		delete(p.conversations[oldConversation], id)
+		callIndexAdd(p.conversations, call.ConversationID, id)
 	}
 	if oldTask != call.TaskID {
 		delete(p.tasks[oldTask], id)
+		callIndexAdd(p.tasks, call.TaskID, id)
 	}
-	callIndexAdd(p.conversations, call.ConversationID, id)
-	callIndexAdd(p.tasks, call.TaskID, id)
 	call.DisplayTitle, call.TaskThreadID = call.Title, call.ThreadID
 	return true
 }
