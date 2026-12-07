@@ -124,6 +124,48 @@ class WorkbenchViewModel(
 
     internal suspend fun readInterconnect(path: String) = graph.repository.managementClient().get(path)
 
+    internal val peerDrafts = androidx.compose.runtime.mutableStateMapOf<PeerInsertionTarget, String>()
+    internal val peerReceipts = androidx.compose.runtime.mutableStateMapOf<PeerInsertionTarget, String>()
+    internal val peerSending = androidx.compose.runtime.mutableStateMapOf<PeerInsertionTarget, Boolean>()
+    private val peerSubmissions = mutableMapOf<PeerInsertionTarget, Pair<String, String>>()
+
+    internal fun sendPeerInsertion(target: PeerInsertionTarget) {
+        val text = peerDrafts[target].orEmpty()
+        if (text.isBlank() || text.toByteArray(Charsets.UTF_8).size > 8192 || peerSending[target] == true) return
+        val submission = peerSubmissions[target]?.takeIf { it.second == text }
+            ?: (UUID.randomUUID().toString().replace("-", "") to text).also { peerSubmissions[target] = it }
+        peerSending[target] = true
+        peerReceipts[target] = "正在发送"
+        viewModelScope.launch {
+            try {
+                val path = "/v1/peers/${Uri.encode(target.device)}/tasks/${Uri.encode(target.task)}/insertions"
+                val response = graph.repository.managementClient().post(path, JSONObject()
+                    .put("submission_id", submission.first).put("text", submission.second)
+                    .put("conversation_id", target.conversation).put("thread_id", target.thread))
+                peerSubmissions.remove(target)
+                if (peerDrafts[target] == text) peerDrafts.remove(target)
+                peerReceipts[target] = when (response.optString("status")) {
+                    "queued", "pending" -> "已排队"
+                    "delivered" -> "已送达"
+                    "acknowledged" -> "已确认接收"
+                    else -> "已提交"
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: io.github.amorfati.actovo.data.CoreRequestException) {
+                peerReceipts[target] = when (error.errorCode) {
+                    "PEER_ACCESS_DENIED" -> "没有插入权限"
+                    "PEER_TARGET_NOT_FOUND", "PEER_TARGET_CHANGED" -> "目标任务已变化"
+                    else -> "发送结果未知"
+                }
+            } catch (_: Exception) {
+                peerReceipts[target] = "发送结果未知"
+            } finally {
+                peerSending.remove(target)
+            }
+        }
+    }
+
     internal suspend fun reviewRecallCapture(id: String, action: String) = graph.repository.managementClient()
         .post("/v1/recall/inbox/${Uri.encode(id)}", JSONObject().put("action", action))
 

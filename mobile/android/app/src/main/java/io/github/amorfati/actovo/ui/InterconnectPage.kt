@@ -1,9 +1,11 @@
 package io.github.amorfati.actovo.ui
 
 import android.net.Uri
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -15,7 +17,11 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 
-private data class InterconnectItem(val id: String, val title: String, val description: String = "", val source: String = "", val deviceId: String = "")
+private data class InterconnectItem(val id: String, val title: String, val description: String = "", val source: String = "", val deviceId: String = "", val taskId: String = "")
+
+internal data class PeerInsertionTarget(val device: String, val conversation: String, val task: String, val thread: String)
+
+private data class PeerConversationView(val title: String, val calls: List<String>, val insertionTarget: PeerInsertionTarget?)
 
 @Composable
 internal fun InterconnectPage(state: WorkbenchUiState, viewModel: WorkbenchViewModel, modifier: Modifier) {
@@ -26,7 +32,9 @@ internal fun InterconnectPage(state: WorkbenchUiState, viewModel: WorkbenchViewM
     var selection by remember(state.settings, tab, device, query) { mutableStateOf<InterconnectItem?>(null) }
     var recallIsLocal by remember { mutableStateOf(false) }
     var generation by remember { mutableIntStateOf(0) }
-    var peers by remember { mutableStateOf(emptyList<InterconnectItem>()) }
+    var peers by remember(state.settings) { mutableStateOf(emptyList<InterconnectItem>()) }
+    var loadedPeers by remember(state.settings) { mutableIntStateOf(-1) }
+    val listState = rememberLazyListState()
     var results by remember(state.settings, tab, device, query, generation) { mutableStateOf(emptyList<InterconnectItem>()) }
     var requestedPage by remember(state.settings, tab, device, query, generation) { mutableIntStateOf(0) }
     var nextCursor by remember(state.settings, tab, device, query, generation) { mutableStateOf("") }
@@ -35,6 +43,7 @@ internal fun InterconnectPage(state: WorkbenchUiState, viewModel: WorkbenchViewM
     var problem by remember { mutableStateOf("") }
     var reading by remember { mutableStateOf(false) }
     var body by remember(selection, generation) { mutableStateOf("") }
+    var peerConversation by remember(selection, generation) { mutableStateOf<PeerConversationView?>(null) }
     var detailProblem by remember(selection, generation) { mutableStateOf("") }
     var captureWritable by remember(selection, generation) { mutableStateOf(false) }
     var reviewing by remember { mutableStateOf(false) }
@@ -45,36 +54,41 @@ internal fun InterconnectPage(state: WorkbenchUiState, viewModel: WorkbenchViewM
         reading = true
         problem = ""
         try {
-            if (requestedPage == 0) {
+            if (loadedPeers != generation) {
                 val list = viewModel.readInterconnect("/v1/peers")
-                peers = objects(list, "peers").map { InterconnectItem(it.optString("id"), it.optString("display_name").ifBlank { it.optString("id") }) }
+                peers = listOf(InterconnectItem("self", "本机")) + objects(list, "peers").map {
+                    InterconnectItem(it.optString("id"), it.optString("display_name").ifBlank { "远程设备" })
+                }
+                loadedPeers = generation
                 if (device.isNotEmpty() && peers.none { it.id == device }) {
                     device = ""
                     return@LaunchedEffect
                 }
                 connection = if (list.optBoolean("enabled")) {
-                    if (peers.isEmpty()) "尚未配置远程设备" else "选择设备以读取任务"
+                    if (peers.size == 1) "尚未配置远程设备" else ""
                 } else "设备互联已关闭"
             }
             when (tab) {
                 0 -> {
                     val filter = "query=${Uri.encode(query)}"
                     val cursor = "cursor=${Uri.encode(nextCursor)}"
-                    val path = if (device.isEmpty()) "/v1/peer-tasks" else "/v1/peers/${Uri.encode(device)}/tasks"
+                    val directory = device.isEmpty() || device == "self"
+                    val path = if (directory) "/v1/peer-tasks" else "/v1/peers/${Uri.encode(device)}/tasks"
                     val params = when {
+                        requestedPage == 0 && device == "self" -> "$filter&source=self"
                         requestedPage == 0 -> filter
-                        device.isEmpty() -> cursor
+                        directory -> cursor
                         else -> "$filter&snapshot=${Uri.encode(snapshot)}&$cursor"
                     }
                     val page = viewModel.readInterconnect("$path?limit=50&$params")
-                    results = results + taskItems(page, device)
+                    results = results + taskItems(page, device, peers.firstOrNull { it.id == device }?.title.orEmpty())
                     nextCursor = page.optString("next_cursor")
                     snapshot = page.optString("snapshot")
-                    if (device.isEmpty()) connection = sourceProgress(page)
+                    if (directory) connection = sourceProgress(page)
                 }
                 1 -> {
                     results = emptyList()
-                    connection = if (device.isEmpty()) "请选择设备" else {
+                    connection = if (device == "self") "本机" else if (device.isEmpty()) "请选择设备" else {
                         val info = viewModel.readInterconnect("/v1/peers/${Uri.encode(device)}/summary")
                         "${info.optString("display_name")} · ${info.optString("platform")} · ACTOVO ${info.optString("core_version")}"
                     }
@@ -128,7 +142,9 @@ internal fun InterconnectPage(state: WorkbenchUiState, viewModel: WorkbenchViewM
                 3 -> {
                     val connected = row.source != "self" && peers.any { it.id == row.source } && row.deviceId.isNotEmpty() &&
                         viewModel.readInterconnect("/v1/peers/${Uri.encode(row.source)}/summary").optString("device_id") == row.deviceId
-                    if (connected) readPeerConversation(viewModel, row.source, row.id) else "请连接任务所属设备"
+                    if (connected) peerConversation = readPeerConversation(viewModel, row)
+                    else detailProblem = "请连接任务所属设备"
+                    ""
                 }
                 4 -> {
                     val capture = viewModel.readInterconnect("/v1/recall/inbox/${Uri.encode(row.id)}")
@@ -136,7 +152,10 @@ internal fun InterconnectPage(state: WorkbenchUiState, viewModel: WorkbenchViewM
                     captureWritable = draft != null && !capture.optBoolean("frozen")
                     draft?.let { "${it.optString("path")}\n\n${it.optString("content")}" }.orEmpty()
                 }
-                else -> readPeerConversation(viewModel, row.source, row.id)
+                else -> {
+                    peerConversation = readPeerConversation(viewModel, row)
+                    ""
+                }
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -145,7 +164,13 @@ internal fun InterconnectPage(state: WorkbenchUiState, viewModel: WorkbenchViewM
         }
     }
 
-    LazyColumn(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    val selectedTask = selection
+    if ((tab == 0 || tab == 3) && selectedTask != null) {
+        RemoteConversationPage(selectedTask.title, peerConversation, detailProblem, viewModel, modifier) { selection = null }
+        return
+    }
+
+    LazyColumn(modifier, state = listState, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             if (state.fixture) Text("设备互联与 Recall")
             PrimaryScrollableTabRow(selectedTabIndex = tab, edgePadding = 0.dp) {
@@ -175,7 +200,7 @@ internal fun InterconnectPage(state: WorkbenchUiState, viewModel: WorkbenchViewM
         }
         items(results) { row ->
             OutlinedButton(onClick = {
-                if ((tab == 0 || tab == 3) && (row.source.isEmpty() || tab == 3 && row.source == "self" && recallIsLocal)) {
+                if ((tab == 0 || tab == 3) && (row.source.isEmpty() || row.source == "self" && (tab == 0 || recallIsLocal))) {
                     viewModel.selectConversation(WorkbenchItem(row.id, row.title))
                 } else {
                     selection = row
@@ -227,20 +252,60 @@ private fun sourceProgress(page: JSONObject): String {
     return "$complete/${sources.size} 台设备已读完"
 }
 
-private fun taskItems(data: JSONObject, device: String): List<InterconnectItem> =
+private fun taskItems(data: JSONObject, device: String, deviceName: String = ""): List<InterconnectItem> =
     objects(data, "tasks").map {
         val source = it.optString("source_id", device)
-        val name = if (source.isEmpty()) "本机" else it.optString("source_name")
+        val name = if (source.isEmpty() || source == "self" && device == "self") "本机" else it.optString("source_name", deviceName)
         val freshness = if (it.optString("freshness") == "cached") "离线缓存" else ""
+        val progress = it.optInt("plan_total").takeIf { total -> total > 0 }?.let { total -> "${it.optInt("plan_completed")}/$total" }.orEmpty()
+        val status = when (it.optString("status")) {
+            "active" -> "运行中"
+            "blocked" -> "已暂停"
+            "completed" -> "已完成"
+            else -> ""
+        }
         InterconnectItem(it.optString("conversation_id"), it.optString("title"),
-            listOf(it.optString("status"), name, freshness).filter(String::isNotBlank).joinToString(" · "), source, it.optString("device_id"))
+            listOf(it.optString("project"), status, name, progress, freshness).filter(String::isNotBlank).joinToString(" · "),
+            source, it.optString("device_id"), it.optString("task_id"))
     }
 
-private suspend fun readPeerConversation(viewModel: WorkbenchViewModel, device: String, id: String): String {
-    val path = "/v1/peers/${Uri.encode(device)}/conversations/${Uri.encode(id)}"
+private suspend fun readPeerConversation(viewModel: WorkbenchViewModel, row: InterconnectItem): PeerConversationView {
+    val path = "/v1/peers/${Uri.encode(row.source)}/conversations/${Uri.encode(row.id)}"
     val conversation = viewModel.readInterconnect(path)
-    val calls = objects(viewModel.readInterconnect("$path/calls"), "calls")
-    return (listOf(conversation.optString("title")) + calls.map {
+    val calls = objects(viewModel.readInterconnect("$path/calls"), "calls").map {
         it.optString("tool") + " · " + it.optString("status")
-    }).joinToString("\n")
+    }
+    val target = if (conversation.optBoolean("can_insert") && conversation.optString("task_id") == row.taskId) {
+        PeerInsertionTarget(row.source, row.id, row.taskId, conversation.optString("thread_id"))
+    } else null
+    return PeerConversationView(conversation.optString("title", row.title), calls, target)
+}
+
+@Composable
+private fun RemoteConversationPage(
+    title: String, conversation: PeerConversationView?, error: String,
+    viewModel: WorkbenchViewModel, modifier: Modifier, onBack: () -> Unit
+) {
+    BackHandler(onBack = onBack)
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        TextButton(onClick = onBack) { Text("返回任务") }
+        Text(conversation?.title ?: title, style = MaterialTheme.typography.titleLarge)
+        if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
+        if (conversation == null && error.isBlank()) LinearProgressIndicator(Modifier.fillMaxWidth())
+        if (conversation != null) {
+            LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(conversation.calls) { call -> Text(call, modifier = Modifier.testTag("interconnect-detail")) }
+            }
+            val target = conversation.insertionTarget
+            if (target != null) {
+                val draft = viewModel.peerDrafts[target].orEmpty()
+                InsertionTextField(draft) {
+                    if (it.toByteArray(Charsets.UTF_8).size <= 8192) viewModel.peerDrafts[target] = it
+                }
+                Button(onClick = { viewModel.sendPeerInsertion(target) },
+                    enabled = draft.isNotBlank() && viewModel.peerSending[target] != true) { Text("发送插入") }
+                viewModel.peerReceipts[target]?.let { Text(it) }
+            }
+        }
+    }
 }

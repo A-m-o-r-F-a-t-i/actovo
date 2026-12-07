@@ -149,10 +149,22 @@ private fun ActivityPage(state: WorkbenchUiState, viewModel: WorkbenchViewModel,
 }
 
 @Composable
+internal fun InsertionTextField(text: String, onChange: (String) -> Unit) {
+    val bytes = text.toByteArray(StandardCharsets.UTF_8).size
+    OutlinedTextField(
+        value = text,
+        onValueChange = onChange,
+        modifier = Modifier.fillMaxWidth().testTag("insertion-text"),
+        label = { Text("补充要求") },
+        supportingText = { Text("$bytes / 8192 UTF-8 字节") },
+        minLines = 4
+    )
+}
+
+@Composable
 private fun InsertAndStopPage(state: WorkbenchUiState, viewModel: WorkbenchViewModel, modifier: Modifier) {
     val text = state.insertionDraft
     val selected = state.snapshot.conversations.firstOrNull { it.id == state.selectedConversationId }
-    val bytes = text.toByteArray(StandardCharsets.UTF_8).size
     LazyColumn(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
             PageHeader("补充与停止", "向选定对话补充要求，或停止当前执行。")
@@ -164,14 +176,7 @@ private fun InsertAndStopPage(state: WorkbenchUiState, viewModel: WorkbenchViewM
         } else {
             item { SelectedCard(selected) }
             item {
-                OutlinedTextField(
-                    value = text,
-                    onValueChange = viewModel::setInsertionDraft,
-                    modifier = Modifier.fillMaxWidth().testTag("insertion-text"),
-                    label = { Text("补充要求") },
-                    supportingText = { Text("$bytes / 8192 UTF-8 字节") },
-                    minLines = 4
-                )
+                InsertionTextField(text, viewModel::setInsertionDraft)
             }
             item {
                 HorizontalActions(
