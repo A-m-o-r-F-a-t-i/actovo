@@ -63,7 +63,6 @@ swiftc \
   "$ROOT_DIR/desktop/macos/ActovoApp/Sources/AppPaths.swift" \
   "$ROOT_DIR/desktop/macos/ActovoApp/Sources/ACPConfiguration.swift" \
   "$ROOT_DIR/desktop/macos/ActovoApp/Sources/TunnelTokenStore.swift" \
-  "$ROOT_DIR/desktop/macos/ActovoApp/Sources/LegacyDesktopRuntimeMigration.swift" \
   "$ROOT_DIR/desktop/macos/ActovoApp/Sources/UpdateProgressEvent.swift" \
   "$ROOT_DIR/desktop/macos/ActovoApp/Sources/UpdateStatusItemVisibility.swift" \
   "$ROOT_DIR/desktop/macos/ActovoApp/Sources/ServicePortValidation.swift" \

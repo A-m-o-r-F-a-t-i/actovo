@@ -105,6 +105,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         } else {
             // 没有 pending result 时，更新协调文件只能是上一次已结束流程留下的临时状态。
             // 正常启动到这里才允许显示托盘；更新接管分支始终保持隐藏。
+            guard await FirstRunSetup(paths: service.paths).prepare(interactive: !launchedInBackground) else {
+                NSApp.terminate(nil)
+                return
+            }
             setUpdateInProgress(false)
             configureMenuLoginAgentIfNeeded()
             DesktopUpdateServiceState.remove(at: service.paths.updateServiceState)

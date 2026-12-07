@@ -12,6 +12,7 @@ struct AppPaths {
         self.appBundle = appBundle
     }
 
+    var migrationHelper: URL { appBundle.appendingPathComponent("Contents/Helpers/actovo-migrate") }
     var binary: URL { appBundle.appendingPathComponent("Contents/Helpers/actovo") }
     var cloudflared: URL { appBundle.appendingPathComponent("Contents/Helpers/cloudflared") }
     var coreSkillBundle: URL { appBundle.appendingPathComponent("Contents/Resources/core-skills") }

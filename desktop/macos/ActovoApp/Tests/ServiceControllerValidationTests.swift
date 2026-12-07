@@ -28,13 +28,10 @@ struct ServiceControllerValidationTests {
         )
         let service = ServiceController(paths: persistentPaths)
 
-        // 迁移入口必须允许旧结构存在，否则在 begin() 之前就会被自己拦住。
         try service.validatePersistentAppLocation()
-        expectFailure(L10n.text(
-            "A legacy AgentDock background layout was detected. Apply the current settings in the main panel to complete migration first."
-        )) {
-            try service.validateServiceManagementReadiness()
-        }
+        try service.validateServiceManagementReadiness()
+        let original = try String(contentsOf: launchAgents.appendingPathComponent("com.uvwt.agentdock.plist"), encoding: .utf8)
+        precondition(original == "legacy")
         try service.validateBundledServiceDefinition(
             plistName: ServiceController.corePlistName,
             displayName: "AgentDock Core"
@@ -86,85 +83,29 @@ struct ServiceControllerValidationTests {
             ("named", TunnelMode.named),
             ("unexpected", TunnelMode.local),
         ] {
-            try Data("AGENTDOCK_TUNNEL_MODE='\(rawMode)'\n".utf8).write(to: paths.tunnelEnvironment)
+            try Data("ACTOVO_TUNNEL_MODE='\(rawMode)'\n".utf8).write(to: paths.tunnelEnvironment)
             let configuredMode = try service.configuredTunnelMode()
             precondition(configuredMode == expected, rawMode)
         }
     }
 
 
-    private static func verifyLegacyRuntimeMigration(
-        root: URL,
-        appBundle: URL,
-        shouldCommit: Bool
-    ) throws {
-        let name = shouldCommit ? "commit" : "rollback"
-        let home = root.appendingPathComponent("legacy-migration-\(name)", isDirectory: true)
-        let paths = AppPaths(home: home, appBundle: appBundle)
-        let launchAgents = home.appendingPathComponent("Library/LaunchAgents", isDirectory: true)
-        let localBin = home.appendingPathComponent(".local/bin", isDirectory: true)
-        try FileManager.default.createDirectory(at: launchAgents, withIntermediateDirectories: true)
-        try FileManager.default.createDirectory(at: localBin, withIntermediateDirectories: true)
-        try FileManager.default.createDirectory(at: paths.stateDirectory, withIntermediateDirectories: true)
-        try FileManager.default.createDirectory(at: paths.workDirectory, withIntermediateDirectories: true)
-
-        let legacyBinary = localBin.appendingPathComponent("agentdock")
-        let legacyPlist = launchAgents.appendingPathComponent("com.uvwt.agentdock.plist")
-        let stateMarker = paths.stateDirectory.appendingPathComponent("preserve.txt")
-        let workspaceMarker = paths.workDirectory.appendingPathComponent("preserve.txt")
-        try Data("legacy-binary".utf8).write(to: legacyBinary)
-        try Data("legacy-plist".utf8).write(to: legacyPlist)
-        try Data("state".utf8).write(to: stateMarker)
-        try Data("workspace".utf8).write(to: workspaceMarker)
-
-        let migration = LegacyDesktopRuntimeMigration(paths: paths)
-        guard let transaction = try migration.begin() else {
-            preconditionFailure("legacy migration was not detected")
-        }
-        precondition(!FileManager.default.fileExists(atPath: legacyBinary.path))
-        precondition(!FileManager.default.fileExists(atPath: legacyPlist.path))
-
-        if shouldCommit {
-            try transaction.commit()
-            precondition(!FileManager.default.fileExists(atPath: legacyBinary.path))
-            precondition(!FileManager.default.fileExists(atPath: legacyPlist.path))
-        } else {
-            try transaction.rollback()
-            let restoredBinary = try Data(contentsOf: legacyBinary)
-            let restoredPlist = try Data(contentsOf: legacyPlist)
-            precondition(restoredBinary == Data("legacy-binary".utf8))
-            precondition(restoredPlist == Data("legacy-plist".utf8))
-        }
-
-        let preservedState = try Data(contentsOf: stateMarker)
-        let preservedWorkspace = try Data(contentsOf: workspaceMarker)
-        precondition(preservedState == Data("state".utf8))
-        precondition(preservedWorkspace == Data("workspace".utf8))
-        if FileManager.default.fileExists(atPath: paths.appSupport.path) {
-            let leftovers = try FileManager.default.contentsOfDirectory(
-                at: paths.appSupport,
-                includingPropertiesForKeys: nil
-            ).filter { $0.lastPathComponent.hasPrefix(".legacy-runtime-migration-") }
-            precondition(leftovers.isEmpty, "legacy migration backup was not cleaned")
-        }
-    }
-
     private static func testQuickTunnelBootstrap() {
         var values = [
-            "AGENTDOCK_AUTH_TOKEN": "token",
-            "AGENTDOCK_OAUTH_PASSWORD": "password",
-            "AGENTDOCK_OAUTH_TOKEN_SECRET": "secret",
-            "AGENTDOCK_SERVER_URL": "https://stale.trycloudflare.com",
-            "AGENTDOCK_OAUTH_ENABLED": "true",
+            "ACTOVO_AUTH_TOKEN": "token",
+            "ACTOVO_OAUTH_PASSWORD": "password",
+            "ACTOVO_OAUTH_TOKEN_SECRET": "secret",
+            "ACTOVO_SERVER_URL": "https://stale.trycloudflare.com",
+            "ACTOVO_OAUTH_ENABLED": "true",
         ]
 
         QuickTunnelBootstrap.prepareInitialCoreEnvironment(&values)
 
-        precondition(values["AGENTDOCK_SERVER_URL"] == nil)
-        precondition(values["AGENTDOCK_OAUTH_ENABLED"] == "false")
-        precondition(values["AGENTDOCK_AUTH_TOKEN"] == "token")
-        precondition(values["AGENTDOCK_OAUTH_PASSWORD"] == "password")
-        precondition(values["AGENTDOCK_OAUTH_TOKEN_SECRET"] == "secret")
+        precondition(values["ACTOVO_SERVER_URL"] == nil)
+        precondition(values["ACTOVO_OAUTH_ENABLED"] == "false")
+        precondition(values["ACTOVO_AUTH_TOKEN"] == "token")
+        precondition(values["ACTOVO_OAUTH_PASSWORD"] == "password")
+        precondition(values["ACTOVO_OAUTH_TOKEN_SECRET"] == "secret")
     }
 
     private static func testServiceRegistrationStatusClassification() {
