@@ -23,6 +23,8 @@ func registerLocalRecallRoutes(mux *http.ServeMux, authority *recall.Router, cfg
 			writeRuntimeAPIError(w, http.StatusGone, err.Error(), "Refresh the task directory")
 		case errors.Is(err, recall.ErrTaskDirectoryUnavailable):
 			writeRuntimeAPIError(w, http.StatusServiceUnavailable, err.Error(), "Recall task directory unavailable")
+		case errors.Is(err, recall.ErrStorageQuota):
+			writeRuntimeAPIError(w, http.StatusInsufficientStorage, err.Error(), "Recall storage limit reached")
 		case errors.Is(err, recall.ErrAuthorityChanged):
 			writeRuntimeAPIError(w, http.StatusConflict, err.Error(), "Recall authority changed")
 		case errors.Is(err, recall.ErrAuthorityFrozen):
@@ -72,7 +74,7 @@ func registerLocalRecallRoutes(mux *http.ServeMux, authority *recall.Router, cfg
 		reply(w, status, err)
 	}))
 	mux.HandleFunc("GET /v1/recall/authority", localControl(cfg, func(w http.ResponseWriter, r *http.Request) {
-		status, err := authority.Status(r.Context())
+		status, err := authority.LocalStatus(r.Context())
 		reply(w, status, err)
 	}))
 	mux.HandleFunc("GET /v1/recall/search", localControl(cfg, func(w http.ResponseWriter, r *http.Request) {

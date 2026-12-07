@@ -115,24 +115,31 @@ func (s *Store) capture(ctx context.Context, input WriteRequest, requestID strin
 		if err != nil {
 			return nil, err
 		}
+	} else {
+		previous, err := scanCapture(s.db.QueryRowContext(ctx, "SELECT id,state,created_at,draft FROM inbox WHERE request_id=?", requestID))
+		if err == nil {
+			if !reflect.DeepEqual(previous.Draft, draft) {
+				return nil, ErrRequestConflict
+			}
+			return previous, nil
+		}
+		if !errors.Is(err, sql.ErrNoRows) {
+			return nil, err
+		}
+	}
+	if err := s.checkCapacity(ctx, "", 0, int64(len(raw))+recallIndexWriteReserve); err != nil {
+		return nil, err
 	}
 	id, err := randomID()
 	if err != nil {
 		return nil, err
 	}
 	created := time.Now().UTC()
-	_, err = s.db.ExecContext(ctx, "INSERT OR IGNORE INTO inbox VALUES (?,?,?,?,?)", id, requestID, "pending", created.Format(time.RFC3339Nano), raw)
+	_, err = s.db.ExecContext(ctx, "INSERT INTO inbox VALUES (?,?,?,?,?)", id, requestID, "pending", created.Format(time.RFC3339Nano), raw)
 	if err != nil {
 		return nil, err
 	}
-	current, err := scanCapture(s.db.QueryRowContext(ctx, "SELECT id,state,created_at,draft FROM inbox WHERE request_id=?", requestID))
-	if err != nil {
-		return nil, err
-	}
-	if !reflect.DeepEqual(current.Draft, draft) {
-		return nil, ErrRequestConflict
-	}
-	return current, nil
+	return &Capture{ID: id, State: "pending", CreatedAt: created, Draft: draft}, nil
 }
 
 func (s *Store) listCaptures(ctx context.Context) ([]Capture, error) {

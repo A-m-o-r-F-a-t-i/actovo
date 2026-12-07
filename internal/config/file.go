@@ -129,6 +129,8 @@ type PeerEndpoint struct {
 type RecallSettings struct {
 	AuthorityCertificateFile string                      `toml:"authority_certificate_file,omitempty"`
 	TaskDirectory            RecallTaskDirectorySettings `toml:"task_directory"`
+	Snapshots                RecallSnapshotSettings      `toml:"snapshots"`
+	Capacity                 RecallCapacitySettings      `toml:"capacity"`
 	PrivateKeyFile           string                      `toml:"private_key_file,omitempty"`
 	AuthorityID              string                      `toml:"authority_id,omitempty"`
 	AuthorityEpoch           uint64                      `toml:"authority_epoch,omitempty"`
@@ -137,6 +139,16 @@ type RecallSettings struct {
 	AuthorityURL             string                      `toml:"authority_url,omitempty"`
 	AuthorityFingerprint     string                      `toml:"authority_fingerprint,omitempty"`
 	CredentialFile           string                      `toml:"credential_file,omitempty"`
+}
+
+type RecallSnapshotSettings struct {
+	IntervalHours uint `toml:"interval_hours"`
+	Keep          uint `toml:"keep"`
+}
+
+type RecallCapacitySettings struct {
+	MaxStorageBytes int64            `toml:"max_storage_bytes"`
+	KindBytes       map[string]int64 `toml:"kind_bytes,omitempty"`
 }
 
 type RecallCredential struct {
@@ -187,9 +199,13 @@ func DefaultFileSettings() FileSettings {
 		}},
 		PeerMonitor: PeerMonitorSettings{MaxPeers: 16},
 		Update:      UpdateSettings{Channel: UpdateChannelStable},
-		Recall: RecallSettings{Mode: "disabled", TaskDirectory: RecallTaskDirectorySettings{
-			Enabled: true, SourceConcurrency: 4, PageSize: DefaultRecallTaskPageSize, QueryTTLSeconds: 30, IndexRetentionDays: 7,
-		}},
+		Recall: RecallSettings{
+			Mode:      "disabled",
+			Snapshots: RecallSnapshotSettings{Keep: 7},
+			TaskDirectory: RecallTaskDirectorySettings{
+				Enabled: true, SourceConcurrency: 4, PageSize: DefaultRecallTaskPageSize, QueryTTLSeconds: 30, IndexRetentionDays: 7,
+			},
+		},
 	}
 }
 
@@ -315,6 +331,21 @@ func (service FileService) RuntimeConfig(settings FileSettings) (Config, error) 
 	if taskDirectory.Enabled && (taskDirectory.SourceConcurrency < 1 || taskDirectory.SourceConcurrency > 16 ||
 		taskDirectory.PageSize < 1 || taskDirectory.PageSize > 100 || taskDirectory.QueryTTLSeconds < 1 || taskDirectory.QueryTTLSeconds > 30 || taskDirectory.IndexRetentionDays < 0 || taskDirectory.IndexRetentionDays > 365) {
 		return Config{}, errors.New("recall.task_directory requires source_concurrency 1..16, page_size 1..100 and query_ttl_seconds 1..30 and index_retention_days 0..365")
+	}
+	snapshots := settings.Recall.Snapshots
+	if snapshots.IntervalHours > 24*365 || snapshots.Keep > 365 || snapshots.IntervalHours > 0 && snapshots.Keep == 0 {
+		return Config{}, errors.New("recall.snapshots requires interval_hours 0..8760 and keep 1..365 when enabled")
+	}
+	capacity := settings.Recall.Capacity
+	if capacity.MaxStorageBytes < 0 {
+		return Config{}, errors.New("recall.capacity.max_storage_bytes must be nonnegative")
+	}
+	for kind, bytes := range capacity.KindBytes {
+		valid := kind == mcpcontract.RecallPrivateNoteKind ||
+			kind != mcpcontract.RecallMarkdownKind && slices.Contains(mcpcontract.RecallIndexedKinds(), kind)
+		if !valid || bytes <= 0 {
+			return Config{}, fmt.Errorf("recall.capacity.kind_bytes.%s requires a supported kind and a positive limit", kind)
+		}
 	}
 	for _, credential := range settings.Recall.Credentials {
 		if credential.ExpiresAt != "" {

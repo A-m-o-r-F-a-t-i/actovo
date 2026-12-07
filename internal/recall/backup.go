@@ -36,11 +36,16 @@ func (s *Store) ExportBackup(ctx context.Context, directory, recipientKey string
 	if err != nil {
 		return Backup{}, err
 	}
-	snapshot, err := s.Snapshot(ctx)
+	staging, err := os.MkdirTemp(filepath.Join(s.root, "exports"), ".backup-")
 	if err != nil {
 		return Backup{}, err
 	}
-	sourcePath := filepath.Join(s.root, "snapshots", snapshot.ID)
+	defer os.RemoveAll(staging)
+	snapshot, err := s.snapshot(ctx, staging)
+	if err != nil {
+		return Backup{}, err
+	}
+	sourcePath := filepath.Join(staging, snapshot.ID)
 	source, err := os.OpenRoot(sourcePath)
 	if err != nil {
 		return Backup{}, err

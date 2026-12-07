@@ -205,6 +205,8 @@ func writeResponse(w http.ResponseWriter, result Response, err error) {
 		writeError(w, http.StatusForbidden, err.Error())
 	case errors.Is(err, ErrTaskDirectoryUnavailable):
 		writeError(w, http.StatusServiceUnavailable, err.Error())
+	case errors.Is(err, ErrStorageQuota):
+		writeError(w, http.StatusInsufficientStorage, err.Error())
 	case errors.Is(err, ErrTaskDirectoryCursor):
 		writeError(w, http.StatusGone, err.Error())
 	case errors.Is(err, ErrInvalidTaskQuery):

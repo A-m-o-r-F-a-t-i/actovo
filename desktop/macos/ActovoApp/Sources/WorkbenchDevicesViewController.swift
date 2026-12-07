@@ -769,6 +769,15 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
             authority.stringValue = value.text("connection") == "disabled" ? L10n.text("Recall is disabled.") :
                 "\(value.text("authority_device_name"))  ·  \(value.text("connection"))  ·  \(value["store_revision"].int64Value ?? 0)"
             if value["frozen"].boolValue == true { authority.stringValue += "  ·  " + L10n.text("Read-only archive") }
+            let storage = value["storage"]
+            if let bytes = storage["storage_bytes"].int64Value {
+                let used = ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
+                authority.stringValue += "  ·  " + L10n.text("Storage") + " " + used
+                if let limit = storage["max_storage_bytes"].int64Value {
+                    authority.stringValue += " / " + ByteCountFormatter.string(fromByteCount: limit, countStyle: .file)
+                }
+                if storage["near_limit"].boolValue == true { authority.stringValue += "  ·  " + L10n.text("Near storage limit") }
+            }
         }
     }
 

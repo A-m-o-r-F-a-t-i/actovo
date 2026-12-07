@@ -154,6 +154,15 @@ public partial class ExecutionWindow
                 : $"{Field(view, "authority_device_name")}   ·   {Field(view, "connection")}   ·   版本 {Field(view, "store_revision")}";
             if (view.TryGetProperty("frozen", out var frozen) && frozen.ValueKind == JsonValueKind.True)
                 RecallAuthority.Text += "   ·   只读归档";
+            if (view.TryGetProperty("storage", out var storage) &&
+                long.TryParse(Field(storage, "storage_bytes"), out var bytes))
+            {
+                const double mib = 1024 * 1024;
+                RecallAuthority.Text += $"   ·   存储 {bytes / mib:0.0} MiB";
+                if (long.TryParse(Field(storage, "max_storage_bytes"), out var limit))
+                    RecallAuthority.Text += $" / {limit / mib:0.0} MiB";
+                if (IsTrue(storage, "near_limit")) RecallAuthority.Text += "   ·   接近容量上限";
+            }
         });
     }
 

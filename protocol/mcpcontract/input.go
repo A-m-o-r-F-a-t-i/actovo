@@ -1,8 +1,9 @@
 package mcpcontract
 
 const (
-	RecallDocumentKind = "document"
-	RecallMarkdownKind = "markdown"
+	RecallDocumentKind    = "document"
+	RecallMarkdownKind    = "markdown"
+	RecallPrivateNoteKind = "private_note"
 )
 
 func RecallIndexedKinds() []string {

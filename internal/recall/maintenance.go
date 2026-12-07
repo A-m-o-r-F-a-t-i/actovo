@@ -191,6 +191,10 @@ func (s *Store) Reindex(ctx context.Context) error {
 }
 
 func (s *Store) Snapshot(ctx context.Context) (*Snapshot, error) {
+	return s.snapshot(ctx, filepath.Join(s.root, "snapshots"))
+}
+
+func (s *Store) snapshot(ctx context.Context, destination string) (*Snapshot, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	release, err := filelock.Acquire(ctx, filepath.Join(s.root, "write.lock"))
@@ -198,10 +202,10 @@ func (s *Store) Snapshot(ctx context.Context) (*Snapshot, error) {
 		return nil, err
 	}
 	defer release()
-	return s.snapshotLocked(ctx, false)
+	return s.snapshotLocked(ctx, destination, false)
 }
 
-func (s *Store) snapshotLocked(ctx context.Context, transfer bool) (*Snapshot, error) {
+func (s *Store) snapshotLocked(ctx context.Context, base string, transfer bool) (*Snapshot, error) {
 	if err := s.recover(ctx); err != nil {
 		return nil, err
 	}
@@ -214,7 +218,6 @@ func (s *Store) snapshotLocked(ctx context.Context, transfer bool) (*Snapshot, e
 		return nil, err
 	}
 	snapshot := Snapshot{ID: id, Authority: s.Authority, StoreRevision: revision, CreatedAt: time.Now().UTC()}
-	base := filepath.Join(s.root, "snapshots")
 	stage, err := os.MkdirTemp(base, ".building-")
 	if err != nil {
 		return nil, err

@@ -34,6 +34,10 @@ To move a Recall authority, run `actovo recall freeze` on the old host and copy 
 
 To back up an active authority, run `actovo recall backup --directory <directory> --recipient <age-public-key>` and retain the reported manifest digest. Use `actovo recall restore --backup <file> --identity-file <key-file> --manifest-sha256 <digest> --preview` to verify the backup. Omit `--preview` to restore to an empty Recall location. With `--new-authority`, the restored store receives a distinct identity.
 
+Set `interval_hours = 24` and `keep = 7` under `[recall.snapshots]` in the authority's `config.toml`, then restart Core to enable scheduled snapshots. The retention count applies to scheduled snapshots under `recall/snapshots/scheduled`. The authority creates a snapshot when a new revision is available.
+
+Set `max_storage_bytes` under `[recall.capacity]` to limit storage on the authority. Set a kind under `[recall.capacity.kind_bytes]` to limit its current content bytes, for example `document = 104857600`. Restart Core to apply these settings. Admission checks reserve room for index growth. The authority page warns near a configured limit, and entries remain readable and deletable at capacity.
+
 ## Import selected data
 
 Run `actovo-migrate inspect` with `--source` pointing to the stopped AgentDock Workbench state directory and `--destination` pointing to an empty ACTOVO state directory. Then run `actovo-migrate import` with the same directories and `--selection` pointing to a JSON file containing the chosen categories. The following selection adds one artifact by its path relative to the source artifacts directory.

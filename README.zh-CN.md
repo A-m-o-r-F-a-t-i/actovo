@@ -34,6 +34,10 @@ Recall 索引卡片、文档、事实、工作流和演进记录。搜索结果�
 
 备份运行中的 Recall 主机时，运行 `actovo recall backup --directory <目录> --recipient <age 公钥>`，并保存返回的清单摘要。用 `actovo recall restore --backup <文件> --identity-file <密钥文件> --manifest-sha256 <摘要> --preview` 校验备份。移除 `--preview` 可恢复到空 Recall 目录，添加 `--new-authority` 会创建独立主机标识。
 
+在主机的 `config.toml` 中设置 `[recall.snapshots]` 下的 `interval_hours = 24` 和 `keep = 7`，重启 Core 后启用定时快照。保留数量适用于 `recall/snapshots/scheduled` 下的定时快照。主机在有新版本时生成快照。
+
+使用 `[recall.capacity]` 下的 `max_storage_bytes` 限制主机存储容量，使用 `[recall.capacity.kind_bytes]` 下的类型名限制该类当前正文的字节数，例如 `document = 104857600`。重启 Core 后生效。总容量检查为索引增长预留空间。接近任一上限时，主机页面显示容量提示，达到上限后仍可读取和删除条目。
+
 ## 导入选定数据
 
 用 `actovo-migrate inspect` 检查已停止的 AgentDock Workbench 数据目录。通过 `--source` 指定源目录，通过 `--destination` 指定空的 ACTOVO 数据目录。随后运行 `actovo-migrate import`，沿用这两个目录，并通过 `--selection` 传入所选类别的 JSON 文件。以下选择还指定了一个附件，路径相对于源目录的 artifacts 文件夹。

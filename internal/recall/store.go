@@ -19,6 +19,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/A-m-o-r-F-a-t-i/actovo/internal/config"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/fs/atomicfile"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/fs/filelock"
 	"github.com/A-m-o-r-F-a-t-i/actovo/protocol/mcpcontract"
@@ -124,6 +125,7 @@ type Store struct {
 	root      string
 	db        *sql.DB
 	mu        sync.RWMutex
+	capacity  config.RecallCapacitySettings
 }
 
 type entryAccessKey struct{}
@@ -577,6 +579,13 @@ func (s *Store) write(ctx context.Context, input WriteRequest, requestID, restor
 	result.Entry = entry
 	if input.Preview {
 		return result, nil
+	}
+	if input.Action != "delete" {
+		delta := int64(len(body) - len(previous))
+		reserve := recallIndexWriteReserve + int64(2*len(body)+len(form)) + max(0, delta)
+		if err := s.checkCapacity(ctx, entry.Kind, delta, reserve); err != nil {
+			return WriteResult{}, err
+		}
 	}
 	result.Committed, result.StoreRevision = true, entry.Revision
 	pending := pendingWrite{Result: result, Body: body, RequestID: requestID, Fingerprint: fingerprint}

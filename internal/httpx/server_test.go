@@ -1039,6 +1039,105 @@ func TestConfigDocumentRejectsExternalChangesAndPreservesComments(t *testing.T) 
 	}
 }
 
+func TestRecallCapacityRejectsGrowthAndAllowsDeletion(t *testing.T) {
+	cfg := testConfig(t)
+	cfg.Recall.Mode = "host"
+	cfg.Recall.Capacity.KindBytes = map[string]int64{"document": 8}
+	ctx := t.Context()
+	router, err := recall.NewRouter(ctx, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = router.Close() })
+	created, err := router.Write(ctx, recall.WriteRequest{
+		Path: "notes.md", Kind: "markdown", Action: "create", Content: "测试ab",
+	}, "create-at-limit")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = router.Write(ctx, recall.WriteRequest{
+		Path: "notes.md", Action: "append", Content: "+", ExpectedRevision: &created.StoreRevision,
+	}, "")
+	if !errors.Is(err, recall.ErrStorageQuota) {
+		t.Fatalf("kind quota: %v", err)
+	}
+	status, err := router.LocalStatus(ctx)
+	if err != nil || status.Storage == nil || !status.Storage.NearLimit ||
+		status.Storage.Kinds["document"].Bytes != 8 || status.StoreRevision != created.StoreRevision {
+		t.Fatalf("storage status: %+v, %v", status, err)
+	}
+	if err := router.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	cfg.Recall.Capacity.MaxStorageBytes = 1
+	capped, err := recall.NewRouter(ctx, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer capped.Close()
+	_, err = capped.Write(ctx, recall.WriteRequest{
+		Path: "card.md", Kind: "card", Action: "create", Content: "New card",
+	}, "")
+	if !errors.Is(err, recall.ErrStorageQuota) {
+		t.Fatalf("total quota: %v", err)
+	}
+	if _, err := capped.Write(ctx, recall.WriteRequest{
+		Path: "notes.md", Action: "delete", ExpectedRevision: &created.StoreRevision,
+	}, ""); err != nil {
+		t.Fatalf("delete at capacity: %v", err)
+	}
+}
+
+func TestRecallSchedulesSnapshotSeparatelyFromManualSnapshots(t *testing.T) {
+	cfg := testConfig(t)
+	cfg.Recall.Mode = "host"
+	ctx := t.Context()
+	router, err := recall.NewRouter(ctx, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	written, writeErr := router.Write(ctx, recall.WriteRequest{Path: "scheduled.md", Action: "create", Content: "Scheduled content"}, "")
+	manual, snapshotErr := router.Maintain(ctx, recall.MaintenanceRequest{Action: "snapshot"}, "")
+	if err := errors.Join(writeErr, snapshotErr, router.Close()); err != nil {
+		t.Fatal(err)
+	}
+
+	cfg.Recall.Snapshots = config.RecallSnapshotSettings{IntervalHours: 24, Keep: 1}
+	router, err = recall.NewRouter(ctx, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = router.Close() })
+	base := filepath.Join(cfg.AgentDockHome, "recall", "snapshots")
+	deadline := time.Now().Add(10 * time.Second)
+	var manifest []byte
+	for len(manifest) == 0 && time.Now().Before(deadline) {
+		entries, _ := os.ReadDir(filepath.Join(base, "scheduled"))
+		for _, entry := range entries {
+			if entry.IsDir() && !strings.HasPrefix(entry.Name(), ".") {
+				manifest, err = os.ReadFile(filepath.Join(base, "scheduled", entry.Name(), "manifest.json"))
+				if err != nil {
+					t.Fatal(err)
+				}
+			}
+		}
+		if len(manifest) == 0 {
+			time.Sleep(20 * time.Millisecond)
+		}
+	}
+	var actual recall.Snapshot
+	if err := json.Unmarshal(manifest, &actual); err != nil {
+		t.Fatalf("scheduled snapshot manifest: %v", err)
+	}
+	if actual.StoreRevision != written.StoreRevision || actual.Authority != written.Authority || actual.ID == manual.Snapshot.ID {
+		t.Fatalf("unexpected scheduled snapshot: %+v", actual)
+	}
+	if _, err := os.Stat(filepath.Join(base, manual.Snapshot.ID, "manifest.json")); err != nil {
+		t.Fatalf("manual snapshot: %v", err)
+	}
+}
+
 func TestRecallMaintainsHistoryAndPrivateCiphertext(t *testing.T) {
 	cfg := testConfig(t)
 	cfg.Recall.Mode = "host"
@@ -1117,6 +1216,9 @@ func TestRecallMaintainsHistoryAndPrivateCiphertext(t *testing.T) {
 	backup, err := store.ExportBackup(ctx, t.TempDir(), backupKey.Recipient().String())
 	if err != nil {
 		t.Fatal(err)
+	}
+	if staged, err := os.ReadDir(filepath.Join(cfg.AgentDockHome, "recall", "exports")); err != nil || len(staged) != 0 {
+		t.Fatalf("backup left staging data: %v, %v", staged, err)
 	}
 	ciphertext, err := os.ReadFile(backup.Path)
 	if err != nil || !strings.HasPrefix(string(ciphertext), "age-encryption.org/v1") || strings.Contains(string(ciphertext), "First revision") {

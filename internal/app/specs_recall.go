@@ -55,7 +55,7 @@ func recallAuthorityContract(name string, _ config.Config) (ToolContract, bool) 
 }
 
 func recallAuthorityResult(response recall.Response, err error) (Result, error) {
-	for _, known := range []error{recall.ErrDisabled, recall.ErrHostUnavailable, recall.ErrAuthorityChanged, recall.ErrAuthorityFrozen, recall.ErrEntryNotFound, recall.ErrRequestConflict, recall.ErrRevisionConflict, recall.ErrPrivateKeyUnavailable, recall.ErrTaskDirectoryUnavailable, recall.ErrTaskDirectoryCursor, recall.ErrInvalidTaskQuery} {
+	for _, known := range []error{recall.ErrDisabled, recall.ErrHostUnavailable, recall.ErrAuthorityChanged, recall.ErrAuthorityFrozen, recall.ErrEntryNotFound, recall.ErrRequestConflict, recall.ErrRevisionConflict, recall.ErrPrivateKeyUnavailable, recall.ErrTaskDirectoryUnavailable, recall.ErrTaskDirectoryCursor, recall.ErrInvalidTaskQuery, recall.ErrStorageQuota} {
 		if errors.Is(err, known) {
 			return nil, toolError(known.Error(), known.Error(), "recall")
 		}

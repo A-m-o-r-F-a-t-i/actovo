@@ -90,7 +90,7 @@ func (s *Store) FreezeForTransfer(ctx context.Context) (*Transfer, error) {
 	if current, err := s.frozenTransfer(); err != nil || current != nil {
 		return current, err
 	}
-	snapshot, err := s.snapshotLocked(ctx, true)
+	snapshot, err := s.snapshotLocked(ctx, filepath.Join(s.root, "snapshots"), true)
 	if err != nil {
 		return nil, err
 	}

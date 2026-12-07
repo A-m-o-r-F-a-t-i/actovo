@@ -30,6 +30,7 @@ type Router struct {
 	store          *Store
 	taskDirectory  *peer.Service
 	reloadSettings bool
+	stopSnapshots  func()
 }
 
 type Response struct {
@@ -38,6 +39,7 @@ type Response struct {
 	StoreRevision uint64              `json:"store_revision"`
 	Connection    string              `json:"connection"`
 	Frozen        bool                `json:"frozen,omitempty"`
+	Storage       *StorageStatus      `json:"storage,omitempty"`
 	Entries       []Entry             `json:"entries,omitempty"`
 	Entry         *Entry              `json:"entry,omitempty"`
 	Write         *WriteResult        `json:"write,omitempty"`
@@ -59,12 +61,22 @@ func NewRouter(ctx context.Context, config config.Config) (*Router, error) {
 	}
 	var err error
 	r.store, err = Open(ctx, config.AgentDockHome)
-	return r, err
+	if err != nil {
+		return nil, err
+	}
+	r.store.capacity = config.Recall.Capacity
+	if config.Recall.Snapshots.IntervalHours > 0 && config.Recall.Snapshots.Keep > 0 {
+		r.stopSnapshots = r.store.scheduleSnapshots(ctx, config.Recall.Snapshots)
+	}
+	return r, nil
 }
 
 func (r *Router) Close() error {
 	if r.store == nil {
 		return nil
+	}
+	if r.stopSnapshots != nil {
+		r.stopSnapshots()
 	}
 	return r.store.Close()
 }
@@ -81,6 +93,15 @@ func (r *Router) Status(ctx context.Context) (Response, error) {
 	}
 	transfer, err := r.store.frozenTransfer()
 	return Response{Authority: r.store.Authority, StoreRevision: revision, Connection: "host", Frozen: transfer != nil}, err
+}
+
+func (r *Router) LocalStatus(ctx context.Context) (Response, error) {
+	result, err := r.Status(ctx)
+	if err != nil || r.store == nil {
+		return result, err
+	}
+	result.Storage, err = r.store.storageStatus(ctx)
+	return result, err
 }
 
 func (r *Router) Search(ctx context.Context, input SearchRequest) (Response, error) {
@@ -202,7 +223,7 @@ func (r *Router) remote(ctx context.Context, method, route string, query url.Val
 		}
 		_ = json.NewDecoder(io.LimitReader(response.Body, 2048)).Decode(&failure)
 		if failure.Code != "" {
-			for _, known := range []error{ErrAuthorityChanged, ErrAuthorityFrozen, ErrEntryNotFound, ErrRequestConflict, ErrRevisionConflict, ErrDisabled, ErrPrivateKeyUnavailable, ErrTaskDirectoryCursor, ErrInvalidTaskQuery, ErrTaskDirectoryUnavailable} {
+			for _, known := range []error{ErrAuthorityChanged, ErrAuthorityFrozen, ErrEntryNotFound, ErrRequestConflict, ErrRevisionConflict, ErrDisabled, ErrPrivateKeyUnavailable, ErrTaskDirectoryCursor, ErrInvalidTaskQuery, ErrTaskDirectoryUnavailable, ErrStorageQuota} {
 				if failure.Code == known.Error() {
 					return known
 				}

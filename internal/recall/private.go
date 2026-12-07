@@ -16,6 +16,7 @@ import (
 	"filippo.io/age"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/fs/atomicfile"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/fs/filelock"
+	"github.com/A-m-o-r-F-a-t-i/actovo/protocol/mcpcontract"
 )
 
 var ErrPrivateKeyUnavailable = errors.New("RECALL_PRIVATE_KEY_UNAVAILABLE")
@@ -206,6 +207,20 @@ func (s *Store) writePrivate(ctx context.Context, input PrivateRequest, identity
 		}
 		copyErr := json.NewEncoder(ciphertext).Encode(privateBody{Title: input.Title, Content: input.Content})
 		if err := errors.Join(copyErr, ciphertext.Close()); err != nil {
+			return PrivateResult{}, err
+		}
+		size := int64(encoded.Len())
+		delta := size
+		if exists && s.capacity.KindBytes[mcpcontract.RecallPrivateNoteKind] > 0 {
+			original := entry
+			original.Revision = current
+			previousSize, err := s.privateNoteBytes(original)
+			if err != nil {
+				return PrivateResult{}, err
+			}
+			delta -= previousSize
+		}
+		if err := s.checkCapacity(ctx, mcpcontract.RecallPrivateNoteKind, delta, size+recallIndexWriteReserve); err != nil {
 			return PrivateResult{}, err
 		}
 		if err := atomicfile.Write(s.privateVersion(entry), encoded.Bytes(), 0600); err != nil {
