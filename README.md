@@ -30,6 +30,8 @@ Recall indexes accepted knowledge separately from tasks. A configured Recall aut
 
 Recall indexes cards, documents, facts, workflows, and evolution records. A search result contains the entry ID and revision. Pass those values as `entry_id` and `revision` to `recall_read` to retrieve the cited version.
 
+To add semantic ranking, set `embedding_model_file` in `[recall]` on the host to a local UTF-8 word vector file (one word and its space-separated vector per line, up to 64 MiB). Core indexes entries in the background and keeps full-text search available while indexing.
+
 Save knowledge drafts on your device from the Recall knowledge page. Submit a draft when you are ready to write it to the configured Recall authority.
 
 When a remote authority is unreachable, the knowledge page can show recent entry metadata for up to five minutes. The desktop Recall host page exports encrypted backups and transfer snapshots and verifies them before import into an empty destination.

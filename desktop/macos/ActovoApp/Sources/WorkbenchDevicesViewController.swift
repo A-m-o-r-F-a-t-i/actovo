@@ -877,6 +877,12 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
                     authority.stringValue += "\n" + L10n.text(label) + " " + date
                 }
             }
+            if let pending = storage["embedding_pending"].int64Value {
+                authority.stringValue += "\n" + L10n.text("Pending semantic entries") + "  " + String(pending)
+            }
+            if let failure = storage.optionalText("embedding_error") {
+                authority.stringValue += "\n" + L10n.text("Semantic index error") + "  " + failure
+            }
         }
         updateControls()
     }

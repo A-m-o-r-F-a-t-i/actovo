@@ -1152,6 +1152,57 @@ func TestRecallOfflineKnowledgeCopiesAreRedactedAndCredentialBound(t *testing.T)
 	}
 }
 
+func TestRecallHybridSearchIndexesLocallyAndRespectsScope(t *testing.T) {
+	cfg := testConfig(t)
+	cfg.Recall.Mode = "host"
+	cfg.Recall.EmbeddingModelFile = filepath.Join(t.TempDir(), "vectors.txt")
+	model := "3 2\nautomobile 1 0\nvehicle 1 0\norchard 0 1\n"
+	if err := os.WriteFile(cfg.Recall.EmbeddingModelFile, []byte(model), 0600); err != nil {
+		t.Fatal(err)
+	}
+	ctx := t.Context()
+	router, err := recall.NewRouter(ctx, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer router.Close()
+	for _, entry := range []recall.WriteRequest{
+		{Path: "manual.md", Scope: "global", Content: "vehicle maintenance"},
+		{Path: "private-work.md", Scope: "project", Content: "vehicle selection"},
+		{Path: "other.md", Scope: "global", Content: "kiln settings"},
+	} {
+		entry.Action = "create"
+		if _, err := router.Write(ctx, entry, ""); err != nil {
+			t.Fatal(err)
+		}
+	}
+	deadline := time.After(8 * time.Second)
+	ticker := time.NewTicker(30 * time.Millisecond)
+	defer ticker.Stop()
+	for {
+		status, err := router.LocalStatus(ctx)
+		if err != nil || status.Storage == nil || status.Storage.EmbeddingError != "" {
+			t.Fatalf("embedding status = %+v, %v", status.Storage, err)
+		}
+		if pending := status.Storage.EmbeddingPending; pending != nil && *pending == 0 {
+			break
+		}
+		select {
+		case <-ticker.C:
+		case <-deadline:
+			t.Fatal("Recall embedding worker did not index all entries")
+		}
+	}
+	semantic, err := router.Search(ctx, recall.SearchRequest{Query: "automobile", Scope: "global"})
+	if err != nil || len(semantic.Entries) != 1 || semantic.Entries[0].Path != "manual.md" || semantic.Entries[0].Revision != 1 {
+		t.Fatalf("scoped semantic results: %+v, %v", semantic.Entries, err)
+	}
+	lexical, err := router.Search(ctx, recall.SearchRequest{Query: "kiln", IncludeSnippet: true})
+	if err != nil || len(lexical.Entries) != 1 || !strings.Contains(lexical.Entries[0].Snippet, "kiln") {
+		t.Fatalf("lexical results for an out-of-vocabulary query: %+v, %v", lexical.Entries, err)
+	}
+}
+
 func TestRecallCapacityRejectsGrowthAndAllowsDeletion(t *testing.T) {
 	cfg := testConfig(t)
 	cfg.Recall.Mode = "host"

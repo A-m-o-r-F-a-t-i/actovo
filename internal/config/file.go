@@ -132,6 +132,7 @@ type RecallSettings struct {
 	Snapshots                RecallSnapshotSettings      `toml:"snapshots"`
 	Capacity                 RecallCapacitySettings      `toml:"capacity"`
 	PrivateKeyFile           string                      `toml:"private_key_file,omitempty"`
+	EmbeddingModelFile       string                      `toml:"embedding_model_file,omitempty"`
 	AuthorityID              string                      `toml:"authority_id,omitempty"`
 	AuthorityEpoch           uint64                      `toml:"authority_epoch,omitempty"`
 	Credentials              []RecallCredential          `toml:"credentials,omitempty"`

@@ -126,6 +126,7 @@ type Store struct {
 	db        *sql.DB
 	mu        sync.RWMutex
 	capacity  config.RecallCapacitySettings
+	embedding embeddingState
 }
 
 type entryAccessKey struct{}
@@ -243,6 +244,7 @@ func (s *Store) initialize(ctx context.Context) error {
 		"CREATE TABLE IF NOT EXISTS versions (path TEXT NOT NULL, revision INTEGER NOT NULL, version_json BLOB NOT NULL, PRIMARY KEY(path,revision))",
 		"CREATE INDEX IF NOT EXISTS versions_revision ON versions(revision)",
 		"CREATE VIRTUAL TABLE IF NOT EXISTS entry_search USING fts5(id UNINDEXED, title, body, tokenize='unicode61')",
+		createEmbeddingTable,
 		"CREATE TABLE IF NOT EXISTS store_state (id INTEGER PRIMARY KEY CHECK (id=1), revision INTEGER NOT NULL)",
 		"INSERT OR IGNORE INTO store_state VALUES (1, 0)",
 		"CREATE TABLE IF NOT EXISTS task_directory (requester TEXT NOT NULL, src TEXT NOT NULL, task TEXT NOT NULL, title_norm TEXT NOT NULL, status TEXT NOT NULL, updated INTEGER NOT NULL, fetch_started INTEGER NOT NULL, query_id TEXT NOT NULL, summary BLOB NOT NULL, PRIMARY KEY(requester,src,task))",
@@ -342,34 +344,53 @@ func (s *Store) Search(ctx context.Context, input SearchRequest) ([]Entry, error
 			metadata + cond + " AND entry_search MATCH ? ORDER BY bm25(entry_search), e.revision DESC LIMIT ?"
 		args = append(args, strings.Join(words, " AND "))
 	}
-	args = append(args, limit)
-	rows, err := s.db.QueryContext(ctx, query, args...)
+	rows, err := s.db.QueryContext(ctx, query, append(args, limit)...)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 	result := []Entry{}
 	for rows.Next() {
-		var entry Entry
-		var updated string
-		var version []byte
-		if err := rows.Scan(&entry.ID, &entry.Path, &entry.Kind, &entry.Scope, &entry.Title, &entry.Revision, &updated, &version, &entry.Snippet); err != nil {
+		entry, err := s.scanSearchEntry(rows, input.IncludeSnippet)
+		if err != nil {
 			return nil, err
-		}
-		if len(version) != 0 {
-			if err := json.Unmarshal(version, &entry.EntryMetadata); err != nil {
-				return nil, err
-			}
-		}
-		entry.UpdatedAt, _ = time.Parse(time.RFC3339Nano, updated)
-		entry.Citation = s.citation(entry)
-		entry.Facts = nil
-		if !input.IncludeSnippet {
-			entry.Snippet = ""
 		}
 		result = append(result, entry)
 	}
-	return result, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	if len(words) == 0 {
+		return result, nil
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	embeddingQuery := columns + "'',m.vector FROM entries e JOIN entry_embeddings m ON m.id=e.id AND m.revision=e.revision" +
+		metadata + cond + " AND m.model=? AND length(m.vector)>1 ORDER BY e.revision DESC LIMIT 4096"
+	return s.hybridSearch(ctx, input.Query, embeddingQuery, args[:len(args)-1], result, limit)
+}
+
+func (s *Store) scanSearchEntry(rows *sql.Rows, includeSnippet bool, extra ...any) (Entry, error) {
+	var entry Entry
+	var updated string
+	var version []byte
+	fields := []any{&entry.ID, &entry.Path, &entry.Kind, &entry.Scope, &entry.Title, &entry.Revision, &updated, &version, &entry.Snippet}
+	if err := rows.Scan(append(fields, extra...)...); err != nil {
+		return Entry{}, err
+	}
+	if len(version) != 0 {
+		if err := json.Unmarshal(version, &entry.EntryMetadata); err != nil {
+			return Entry{}, err
+		}
+	}
+	entry.UpdatedAt, _ = time.Parse(time.RFC3339Nano, updated)
+	entry.Citation = s.citation(entry)
+	entry.Facts = nil
+	if !includeSnippet {
+		entry.Snippet = ""
+	}
+	return entry, nil
 }
 
 func (s *Store) Read(ctx context.Context, input ReadRequest) (Entry, error) {
@@ -738,6 +759,9 @@ func (s *Store) commit(ctx context.Context, pending pendingWrite) error {
 		return err
 	}
 	if deleted {
+		if _, err := tx.ExecContext(ctx, "DELETE FROM entry_embeddings WHERE id=?", entry.ID); err != nil {
+			return err
+		}
 		if _, err := tx.ExecContext(ctx, "DELETE FROM entries WHERE id=?", entry.ID); err != nil {
 			return err
 		}

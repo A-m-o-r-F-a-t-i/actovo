@@ -888,6 +888,8 @@
 "Revision" = "版本";
 "Backup and authority transfer" = "加密备份与主机迁移";
 "Last backup" = "最近备份";
+"Pending semantic entries" = "待语义索引条目";
+"Semantic index error" = "语义索引错误";
 "Use a new authority ID" = "使用新主机标识";
 "Install on this device" = "导入到本机";
 "age public recipient" = "age 公钥";

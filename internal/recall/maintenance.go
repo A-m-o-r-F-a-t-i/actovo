@@ -187,6 +187,12 @@ func (s *Store) Reindex(ctx context.Context) error {
 	if _, err := tx.ExecContext(ctx, "DELETE FROM entry_search"); err != nil {
 		return err
 	}
+	if _, err := tx.ExecContext(ctx, createEmbeddingTable); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, "DELETE FROM entry_embeddings"); err != nil {
+		return err
+	}
 	for _, entry := range entries {
 		content, err := os.ReadFile(s.versionPath(entry))
 		if err != nil {

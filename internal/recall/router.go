@@ -33,6 +33,7 @@ type Router struct {
 	taskDirectory  *peer.Service
 	reloadSettings bool
 	stopSnapshots  func()
+	stopEmbeddings func()
 	knowledge      knowledgeCache
 }
 
@@ -69,6 +70,12 @@ func NewRouter(ctx context.Context, config config.Config) (*Router, error) {
 		return nil, err
 	}
 	r.store.capacity = config.Recall.Capacity
+	if model := config.Recall.EmbeddingModelFile; model != "" {
+		if !filepath.IsAbs(model) {
+			model = filepath.Join(filepath.Dir(config.SettingsFile), model)
+		}
+		r.stopEmbeddings = r.store.scheduleEmbeddings(ctx, model)
+	}
 	if config.Recall.Snapshots.IntervalHours > 0 && config.Recall.Snapshots.Keep > 0 {
 		r.stopSnapshots = r.store.scheduleSnapshots(ctx, config.Recall.Snapshots)
 	}
@@ -81,6 +88,9 @@ func (r *Router) Close() error {
 	}
 	if r.stopSnapshots != nil {
 		r.stopSnapshots()
+	}
+	if r.stopEmbeddings != nil {
+		r.stopEmbeddings()
 	}
 	return r.store.Close()
 }

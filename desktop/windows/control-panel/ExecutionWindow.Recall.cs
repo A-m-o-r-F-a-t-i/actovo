@@ -49,6 +49,10 @@ public partial class ExecutionWindow
             if (storage.TryGetProperty("last_backup", out var backup) &&
                 DateTimeOffset.TryParse(Field(backup, "created_at"), out var backedUp))
                 title += $"\n最近备份 {backedUp.ToLocalTime():g}";
+            if (storage.TryGetProperty("embedding_pending", out var pending))
+                title += $"\n待语义索引 {pending.GetInt64()} 项";
+            if (storage.TryGetProperty("embedding_error", out var failure))
+                title += $"\n语义索引：{failure.GetString()}";
         }
         RecallHostSummary.Text = title;
         if (CurrentDeviceView == 2 && RecallDraftToggle.IsChecked == true)
@@ -57,7 +61,7 @@ public partial class ExecutionWindow
 
     private async void RecallHostAction_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is not Button { Tag: string action } || !RecallTransferPanel.IsEnabled) return;
+        if (sender is not System.Windows.Controls.Button { Tag: string action } || !RecallTransferPanel.IsEnabled) return;
         object request;
         RecallRestore? restore = null;
         switch (action)
