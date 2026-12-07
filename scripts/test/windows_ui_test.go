@@ -242,7 +242,7 @@ func TestWindowsControlPanelManagesHeavyPluginsWithoutDuplicateTopLevelRows(t *t
 			`string.IsNullOrWhiteSpace(skill.Plugin)`,
 			`string.IsNullOrWhiteSpace(server.Plugin)`,
 		},
-		filepath.Join("Services", "RuntimeService.cs"): {
+		filepath.Join("Services", "RuntimeService.Capabilities.cs"): {
 			`"/internal/runtime/plugins"`,
 			`"/internal/runtime/skills"`,
 			`"/internal/runtime/mcp"`,
@@ -292,6 +292,7 @@ func TestWindowsControlPanelRemovesPluginPackageActionsOnly(t *testing.T) {
 	for _, relative := range []string{
 		"MainWindow.xaml", "MainWindow.Capabilities.cs",
 		filepath.Join("Services", "RuntimeService.cs"),
+		filepath.Join("Services", "RuntimeService.Capabilities.cs"),
 		filepath.Join("Resources", "UiStrings.resx"),
 		filepath.Join("Resources", "UiStrings.zh-CN.resx"),
 	} {

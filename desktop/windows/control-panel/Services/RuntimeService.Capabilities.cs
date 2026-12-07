@@ -10,6 +10,61 @@ public sealed partial class RuntimeService
 {
     private readonly object _capabilityLogGate = new();
 
+    public AcpAdapterResolution ResolveAcpAdapter(
+        string agent,
+        string configuredCommand = "",
+        IReadOnlyList<string>? configuredArguments = null) =>
+        AcpAdapterResolver.Resolve(agent, RuntimeRoot, configuredCommand, configuredArguments);
+
+    public Task<CapabilityInventory> GetCapabilityInventoryAsync(CancellationToken cancellationToken = default) =>
+        GetCapabilityInventoryAsync(null, cancellationToken);
+
+    public async Task SetSkillEnabledAsync(string skill, bool enabled, CancellationToken cancellationToken = default) =>
+        _ = await SendRuntimeApiAsync<JsonElement>(
+            HttpMethod.Post,
+            "/internal/runtime/skills",
+            new { action = enabled ? "enable" : "disable", skill },
+            cancellationToken);
+
+    public async Task SetMcpEnabledAsync(string name, bool enabled, CancellationToken cancellationToken = default) =>
+        _ = await SendRuntimeApiAsync<JsonElement>(
+            HttpMethod.Post,
+            "/internal/runtime/mcp",
+            new { action = enabled ? "enable" : "disable", name },
+            cancellationToken);
+
+    public async Task SetPluginEnabledAsync(string name, bool enabled, CancellationToken cancellationToken = default) =>
+        _ = await SendRuntimeApiAsync<JsonElement>(
+            HttpMethod.Post,
+            "/internal/runtime/plugins",
+            new { action = enabled ? "enable" : "disable", name },
+            cancellationToken);
+
+    public async Task SetPluginMemberEnabledAsync(
+        string plugin,
+        string memberType,
+        string member,
+        bool enabled,
+        CancellationToken cancellationToken = default) =>
+        _ = await SendRuntimeApiAsync<JsonElement>(
+            HttpMethod.Post,
+            "/internal/runtime/plugins",
+            new
+            {
+                action = enabled ? "member_enable" : "member_disable",
+                name = plugin,
+                member_type = memberType,
+                member
+            },
+            cancellationToken);
+
+    public async Task RemovePluginAsync(string name, CancellationToken cancellationToken = default) =>
+        _ = await SendRuntimeApiAsync<JsonElement>(
+            HttpMethod.Post,
+            "/internal/runtime/plugins",
+            new { action = "remove", name },
+            cancellationToken);
+
     public Task<JsonElement> ReviewLocalPluginAsync(string source, CancellationToken cancellationToken = default) =>
         SendRuntimeApiAsync<JsonElement>(HttpMethod.Post, "/internal/runtime/plugins",
             new { action = "validate", source }, cancellationToken);
