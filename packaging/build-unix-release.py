@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import platform
+import plistlib
 import re
 import shutil
 import subprocess
@@ -101,14 +102,94 @@ cp -a "{package}/usr/." "%{{buildroot}}/usr/"
         return [deb,rpm]
 
 
+def headless_unix_packages(
+    stage: Path, output: Path, platform_name: str, arch: str, version: str, commit: str, verify_musl: bool
+) -> None:
+    output.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix='actovo-headless-') as temporary:
+        root = Path(temporary) / 'core'
+        binaries = root / 'bin'
+        resources = root / 'share/actovo'
+        services = resources / 'services'
+        binaries.mkdir(parents=True)
+        services.mkdir(parents=True)
+        shutil.copy2(stage / 'bin/agentdock', binaries / 'actovo')
+        shutil.copy2(stage / 'bin/actovo-migrate', binaries)
+        shutil.copytree(stage / 'share/agentdock/core-skills', resources / 'core-skills')
+        shutil.copy2(ROOT / 'LICENSE', resources)
+        shutil.copy2(ROOT / 'packaging/core/config.example.toml', resources)
+        assets = []
+        musl_verified = False
+        if platform_name == 'darwin':
+            prefix = '/usr/local/actovo-core'
+            for label, daemon in [('io.actovo.core', False), ('io.actovo.core.daemon', True)]:
+                plist = {
+                    'Label': label,
+                    'ProgramArguments': [f'{prefix}/bin/actovo', 'serve'],
+                    'RunAtLoad': True,
+                }
+                if daemon:
+                    plist['UserName'] = 'actovo'
+                    plist['ProgramArguments'] += ['--config', '/etc/actovo/config.toml']
+                with (services / (label + '.plist')).open('wb') as stream:
+                    plistlib.dump(plist, stream)
+            pkg = output / f'ACTOVO-Core-Setup-macos-{arch}-v{version}.pkg'
+            run('pkgbuild', '--root', str(root), '--identifier', 'io.actovo.core',
+                '--version', version, '--install-location', prefix, str(pkg))
+            assets.append(pkg)
+        else:
+            (services / 'actovo.service').write_text(
+                '[Unit]\nDescription=ACTOVO Core\nAfter=network.target\n\n'
+                '[Service]\nType=simple\nUser=actovo\n'
+                'ExecStart=/usr/local/bin/actovo serve --config /etc/actovo/config.toml\n'
+                '\n[Install]\nWantedBy=multi-user.target\n',
+                encoding='utf-8',
+            )
+        platform_label = 'macos' if platform_name == 'darwin' else platform_name
+        def archive_variant(variant: str) -> None:
+            archive = output / f'ACTOVO-Core-{platform_label}-{arch}{variant}-v{version}.tar.gz'
+            with tarfile.open(archive, 'w:gz') as tar:
+                tar.add(binaries, arcname='bin')
+                tar.add(root / 'share', arcname='share')
+            assets.append(archive)
+
+        archive_variant('')
+        if platform_name == 'linux' and verify_musl:
+            packaged = json.loads(run(
+                'docker', 'run', '--rm', '--network', 'none',
+                '--mount', f'type=bind,source={root},target=/payload,readonly',
+                'alpine:3.23', '/payload/bin/actovo', 'version', '--json',
+            ))
+            if (packaged['version'], packaged['commit'], packaged['platform']) != (version, commit[:12], f'linux/{arch}'):
+                raise RuntimeError(f'Alpine Core identity mismatch: {packaged}')
+            musl_verified = True
+            archive_variant('-musl')
+        for asset in assets:
+            checksum(asset)
+        report = {
+            'version': version, 'commit': commit, 'platform': f'{platform_name}/{arch}',
+            'product_name': 'ACTOVO Core', 'native_execution': 'passed', 'musl_execution': musl_verified,
+            'assets': {asset.name: digest(asset) for asset in assets},
+        }
+        (output / f'verification-core-{platform_name}-{arch}.json').write_text(
+            json.dumps(report, indent=2) + '\n', encoding='utf-8',
+        )
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument('--os', choices=['linux','darwin'], required=True)
     parser.add_argument('--arch', choices=['amd64','arm64'], required=True)
     parser.add_argument('--commit', required=True)
     parser.add_argument('--output', type=Path, required=True)
+    parser.add_argument('--headless-output', type=Path, help='Build ACTOVO Core archives and native installers')
+    parser.add_argument('--verify-musl', action='store_true', help='Verify the static Linux payload in Alpine')
     parser.add_argument('--android-core', action='store_true', help='Build the Android Core payload without desktop migration tools')
     args = parser.parse_args()
+    if args.verify_musl and (args.os != 'linux' or args.headless_output is None):
+        parser.error('--verify-musl requires Linux headless packaging')
+    if args.android_core and args.headless_output is not None:
+        parser.error('--android-core excludes desktop headless installers')
     if args.android_core and (args.os, args.arch) != ('linux', 'arm64'):
         parser.error('--android-core requires linux/arm64')
     native_os = 'darwin' if platform.system() == 'Darwin' else platform.system().lower()
@@ -150,6 +231,8 @@ def main() -> None:
             tar.add(stage/'bin',arcname='bin')
             tar.add(stage/'share',arcname='share')
         assets = [archive]
+        if args.headless_output is not None:
+            headless_unix_packages(stage, args.headless_output.resolve(), args.os, args.arch, version, commit, args.verify_musl)
         if args.os == 'linux' and not args.android_core:
             assets.extend(linux_packages(stage,output,version,args.arch))
         for asset in assets:checksum(asset)

@@ -13,6 +13,8 @@ param(
     [string] $CloudflaredBinary,
     [Parameter(Mandatory = $true)]
     [string] $OutputDirectory,
+    [string] $CorePayloadDirectory = '',
+    [string] $CoreOutputDirectory = '',
     [switch] $SignedBuild
 )
 
@@ -153,6 +155,23 @@ try {
     $minimumExpectedSize = (Get-Item -LiteralPath $archivePath).Length + 1MB
     if ((Get-Item -LiteralPath $setupPath).Length -lt $minimumExpectedSize) {
         throw 'Offline Setup is unexpectedly small and may not contain cloudflared.'
+    }
+
+    if ($CorePayloadDirectory) {
+        $corePayload = (Resolve-Path -LiteralPath $CorePayloadDirectory).Path
+        $coreOutput = (Resolve-Path -LiteralPath $CoreOutputDirectory).Path
+        $coreArguments = @(
+            "/DAppVersion=$Version",
+            "/DTargetArchitecture=$Architecture",
+            "/DOutputDir=$coreOutput",
+            "/DCorePayloadDir=$corePayload"
+        )
+        if ($Architecture -eq 'arm64') { $coreArguments += '/DWindowsARM64=1' }
+        if ($SignedBuild) { $coreArguments += @('/DSignedBuild=1', "/Sagentdock-sign=$signCommand") }
+        & $iscc @coreArguments (Join-Path $PSScriptRoot 'ActovoCore.iss')
+        if ($LASTEXITCODE -ne 0) { throw "ACTOVO Core Setup compilation failed with exit code $LASTEXITCODE." }
+        $coreSetup = Resolve-RequiredFile -Path (Join-Path $coreOutput "ACTOVO-Core-Setup-windows-$Architecture-v$Version.exe") -Description 'ACTOVO Core Setup'
+        if ($SignedBuild) { & (Join-Path $PSScriptRoot 'sign-windows.ps1') -Path $coreSetup -VerifyOnly }
     }
 
     Write-Host "Offline Windows Setup created: $setupPath"

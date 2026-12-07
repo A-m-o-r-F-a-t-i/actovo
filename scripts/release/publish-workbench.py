@@ -36,12 +36,15 @@ def android_candidate_asset_name(version: str) -> str:
 
 
 def android_public_asset_name(version: str) -> str:
+    if version.startswith('0.'):
+        return f'ACTOVO-Android-arm64-v{version}.apk'
     suffix='Android.apk' if stable_android_release_required(version) else 'Android-test-signed.apk'
     return f'ACTOVO-Workbench-{version}-{suffix}'
 
 
 def macos_asset_names(version: str) -> tuple[str,str]:
-    dmg=f'ACTOVO-Workbench-{version}-macos-universal.dmg' if tuple(map(int,version.split('.'))) >= (1,1,9) else 'AgentDock-macos-universal.dmg'
+    current = version.startswith('0.') or tuple(map(int,version.split('.'))) >= (1,1,9)
+    dmg=f'ACTOVO-Workbench-{version}-macos-universal.dmg' if current else 'AgentDock-macos-universal.dmg'
     return dmg,'ACTOVO-macos-universal.zip'
 
 
@@ -89,9 +92,23 @@ def identity(report: dict,version: str,commit: str) -> None:
 
 def windows_setup_names(version: str) -> list[str]:
     """Preserve historical Release names while versioning user installers from 1.1.9."""
-    prefix=f'ACTOVO-Workbench-{version}-Setup' if tuple(map(int,version.split('.'))) >= (1,1,9) else 'AgentDockSetup'
+    current = version.startswith('0.') or tuple(map(int,version.split('.'))) >= (1,1,9)
+    prefix=f'ACTOVO-Workbench-{version}-Setup' if current else 'AgentDockSetup'
     return [f'{prefix}-{arch}.exe' for arch in ['amd64','arm64']]
 
+
+def headless_assets(version: str) -> list[str]:
+    assets = []
+    for arch in ('amd64', 'arm64'):
+        assets.extend([
+            f'ACTOVO-Core-Setup-windows-{arch}-v{version}.exe',
+            f'ACTOVO-Core-windows-{arch}-v{version}.zip',
+            f'ACTOVO-Core-Setup-macos-{arch}-v{version}.pkg',
+            f'ACTOVO-Core-macos-{arch}-v{version}.tar.gz',
+            f'ACTOVO-Core-linux-{arch}-v{version}.tar.gz',
+            f'ACTOVO-Core-linux-{arch}-musl-v{version}.tar.gz',
+        ])
+    return assets
 
 def expected_payloads(version: str) -> list[str]:
     macos_dmg,macos_zip=macos_asset_names(version)
@@ -101,9 +118,9 @@ def expected_payloads(version: str) -> list[str]:
         f'actovo-workbench_{version}_amd64.deb',f'actovo-workbench_{version}_arm64.deb',
         f'actovo-workbench-{version}-1.x86_64.rpm',f'actovo-workbench-{version}-1.aarch64.rpm',
         'install.sh','install.ps1']
-    if tuple(map(int,version.split('.'))) >= (1,1,8):
+    if version.startswith('0.') or tuple(map(int,version.split('.'))) >= (1,1,8):
         payloads.append(android_public_asset_name(version))
-    return payloads
+    return payloads + (headless_assets(version) if version.startswith('0.') else [])
 
 
 def public_installers(version: str) -> list[str]:
@@ -116,7 +133,7 @@ def public_installers(version: str) -> list[str]:
         f'actovo-workbench-{version}-1.x86_64.rpm',
         f'actovo-workbench-{version}-1.aarch64.rpm',
     ]
-    if tuple(map(int,version.split('.'))) >= (1,1,8):
+    if version.startswith('0.') or tuple(map(int,version.split('.'))) >= (1,1,8):
         installers.append(android_public_asset_name(version))
     return installers
 
@@ -136,7 +153,13 @@ def public_update_assets() -> list[str]:
 
 def public_release_assets(version: str) -> list[str]:
     """Return installers plus the verified archives consumed by self-update."""
-    return public_installers(version) + public_update_assets()
+    core = []
+    if version.startswith('0.'):
+        for name in headless_assets(version):
+            core.append(name)
+            if name.endswith(('.zip', '.tar.gz')):
+                core.append(name + '.sha256')
+    return public_installers(version) + public_update_assets() + core
 
 
 def obsolete_public_installers(version: str) -> set[str]:
@@ -214,7 +237,7 @@ def assemble(inputs: Path,dist: Path,version: str,commit: str,prerelease: bool=F
     android = None
     android_release = None
     stable_android = stable_android_release_required(version)
-    if tuple(map(int,version.split('.'))) >= (1,1,8):
+    if version.startswith('0.') or tuple(map(int,version.split('.'))) >= (1,1,8):
         android=read_report(inputs,'verification-android.json');identity(android,version,commit)
         expected_apis={26,33,34,35,37}
         candidate_name=android_candidate_asset_name(version)
@@ -263,7 +286,25 @@ def assemble(inputs: Path,dist: Path,version: str,commit: str,prerelease: bool=F
             reports.append(dict(android,assets={}))
             reports.append(android_release)
         else:
+            if candidate_name != android_public_asset_name(version):
+                android = dict(android, assets={android_public_asset_name(version): candidate_assets[candidate_name]})
             reports.append(android)
+    if version.startswith('0.'):
+        native_core = set()
+        for platform in ('linux', 'darwin'):
+            for arch in ('amd64', 'arm64'):
+                core = read_report(inputs / 'headless', f'verification-core-{platform}-{arch}.json')
+                identity(core, version, commit)
+                if (core['platform'] != f'{platform}/{arch}' or core['native_execution'] != 'passed' or
+                        platform == 'linux' and core['musl_execution'] is not True):
+                    raise RuntimeError('Missing native ACTOVO Core runtime verification')
+                native_core.update(core['assets'])
+                reports.append(core)
+        windows_core = windows.get('headless_assets', {})
+        native_core.update(windows_core)
+        if native_core != set(headless_assets(version)):
+            raise RuntimeError('Incomplete ACTOVO Core artifact matrix')
+        reports.append({'platform': 'windows', 'assets': windows_core, 'version': version, 'commit': commit})
     scope=read_report(inputs/'windows','verification-scope.json');identity(scope,version,commit)
     if scope.get('resolved_commit')!=commit or scope.get('linux_tested_commit')!=commit:
         raise RuntimeError('Windows workflow lost its immutable validation source')
@@ -277,12 +318,15 @@ def assemble(inputs: Path,dist: Path,version: str,commit: str,prerelease: bool=F
             shutil.copy2(source,dist/name)
             (dist/(name+'.sha256')).write_text(f'{digest(source)}  {name}\n',encoding='utf-8')
         else:
-            source=locate(inputs,name)
-            expected=f'{digest(source)}  {name}'
-            if locate(inputs,name+'.sha256').read_text(encoding='utf-8-sig').strip()!=expected:
+            source_name = android_candidate_asset_name(version) if (
+                version.startswith('0.') and name == android_public_asset_name(version)
+            ) else name
+            source=locate(inputs,source_name)
+            expected=f'{digest(source)}  {source_name}'
+            if locate(inputs,source_name+'.sha256').read_text(encoding='utf-8-sig').strip()!=expected:
                 raise RuntimeError(f'Invalid published checksum: {name}')
             shutil.copy2(source,dist/name)
-            shutil.copy2(locate(inputs,name+'.sha256'),dist/(name+'.sha256'))
+            (dist/(name+'.sha256')).write_text(f'{digest(source)}  {name}\n',encoding='utf-8')
     actual={name:digest(dist/name) for name in payloads}
     for report in reports:
         for name,checksum in report['assets'].items():
@@ -304,6 +348,19 @@ def assemble(inputs: Path,dist: Path,version: str,commit: str,prerelease: bool=F
     if {path.name for path in dist.iterdir()}!=allowed:
         raise RuntimeError('Staging directory contains unexpected artifacts')
     return manifest
+
+
+def latest_stable_release() -> dict | None:
+    try:
+        return json.loads(run('gh', 'api', f'repos/{REPOSITORY}/releases/latest'))
+    except subprocess.CalledProcessError as error:
+        try:
+            details = json.loads(error.output or '{}')
+        except json.JSONDecodeError:
+            raise error
+        if str(details.get('status')) != '404':
+            raise
+        return None
 
 
 def find_release(tag: str) -> dict | None:
@@ -390,8 +447,8 @@ def publish(dist: Path,version: str,commit: str,prerelease: bool=False,
     accepted_replacement_titles={title,legacy_title}
     prerelease_field='prerelease='+str(prerelease).lower()
     latest_field='make_latest='+('false' if prerelease else 'true')
-    latest_before=json.loads(run('gh','api',f'repos/{REPOSITORY}/releases/latest')) if prerelease or replace_stable else None
-    previous_latest=latest_before.get('id') if prerelease else None
+    latest_before=latest_stable_release() if prerelease or replace_stable else None
+    previous_latest=(latest_before or {}).get('id') if prerelease else None
     notes=ROOT/f'docs/releases/{tag}.md'
     if not notes.is_file():raise RuntimeError('Final release notes are missing')
     public_names=public_release_assets(version)
@@ -510,7 +567,7 @@ def publish(dist: Path,version: str,commit: str,prerelease: bool=False,
     _,published_tag_commit=remote_tag_identity(tag)
     if published_tag_commit!=commit:
         raise RuntimeError('Published release tag does not match the verified source')
-    if prerelease and json.loads(run('gh','api',f'repos/{REPOSITORY}/releases/latest')).get('id')!=previous_latest:
+    if prerelease and (latest_stable_release() or {}).get('id')!=previous_latest:
         raise RuntimeError('Prerelease unexpectedly changed the stable Latest release')
     print(published['html_url'])
     if summary:=os.environ.get('GITHUB_STEP_SUMMARY'):

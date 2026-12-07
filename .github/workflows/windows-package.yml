@@ -352,6 +352,7 @@ jobs:
           name: ${{ steps.metadata.outputs.artifact_name }}
           path: |
             dist/windows-package/release/*
+            dist/windows-package/headless/*
             dist/windows-package/build-report.json
             dist/windows-package/verification.json
             dist/windows-package/verification-scope.json

@@ -14,7 +14,8 @@ $repository = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 if ([string]::IsNullOrWhiteSpace($OutputDirectory)) { $OutputDirectory = Join-Path $repository 'dist\windows-release' }
 $outputRoot = [IO.Path]::GetFullPath($OutputDirectory)
 $releaseRoot = Join-Path $outputRoot 'release'
-New-Item -ItemType Directory -Force -Path $outputRoot,$releaseRoot | Out-Null
+$headlessRoot = Join-Path $outputRoot 'headless'
+New-Item -ItemType Directory -Force -Path $outputRoot,$releaseRoot,$headlessRoot | Out-Null
 $version = (& go -C $repository run ./tools/release version).Trim()
 if ($LASTEXITCODE -ne 0 -or $version -notmatch '^\d+\.\d+\.\d+$') { throw 'Could not read the release version.' }
 if ($version -eq '1.1.2' -and -not $Candidate) {
@@ -39,6 +40,7 @@ function Write-Checksum([string] $Path) {
     [IO.File]::WriteAllText("$Path.sha256", "$hash  $([IO.Path]::GetFileName($Path))`n", $utf8)
 }
 
+$headlessAssets = [ordered]@{}
 Push-Location $repository
 try {
     if ([string]::IsNullOrWhiteSpace($CloudflaredBinary)) {
@@ -89,15 +91,37 @@ try {
         $paths = @('actovo.exe','actovo-migrate.exe','ACTOVO.Workbench.exe','actovo-arbiter.exe','actovo-shim.exe','actovo-tray-shim.exe','actovo.ico','share','wsl-helper').ForEach({ Join-Path $payload $_ })
         Compress-Archive -LiteralPath $paths -DestinationPath $archive -Force
         Write-Checksum $archive
+        $corePayload = Join-Path $outputRoot "core-payload-$architecture"
+        $coreShare = Join-Path $corePayload 'share\actovo'
+        New-Item -ItemType Directory -Force -Path $coreShare | Out-Null
+        $coreBinaries = @('actovo.exe', 'actovo-migrate.exe').ForEach({ Join-Path $payload $_ })
+        Copy-Item -LiteralPath $coreBinaries -Destination $corePayload -Force
+        Copy-Item -LiteralPath (Join-Path $payload 'share\agentdock\core-skills') -Destination $coreShare -Recurse -Force
+        $coreResources = @(
+            (Join-Path $repository 'LICENSE'),
+            (Join-Path $repository 'packaging\core\config.example.toml'),
+            (Join-Path $PSScriptRoot 'assets\actovo.ico')
+        )
+        Copy-Item -LiteralPath $coreResources -Destination $coreShare -Force
+        $coreArchive = Join-Path $headlessRoot "ACTOVO-Core-windows-$architecture-v$version.zip"
+        $coreFiles = @('actovo.exe', 'actovo-migrate.exe', 'share').ForEach({ Join-Path $corePayload $_ })
+        Compress-Archive -LiteralPath $coreFiles -DestinationPath $coreArchive -Force
+        Write-Checksum $coreArchive
         $parameters = @{
             Version=$version; Architecture=$architecture; AgentDockArchive=$archive
             AgentDockChecksumFile="$archive.sha256"; CloudflaredBinary=$CloudflaredBinary; OutputDirectory=$releaseRoot
+            CorePayloadDirectory=$corePayload; CoreOutputDirectory=$headlessRoot
         }
         if ($SignedBuild) { $parameters.SignedBuild=$true }
         & (Join-Path $PSScriptRoot 'build-windows-offline-setup.ps1') @parameters
         $setup = Join-Path $releaseRoot "ACTOVO-Workbench-$version-Setup-$architecture.exe"
         if (-not (Test-Path -LiteralPath $setup -PathType Leaf)) { throw "Setup payload is missing: $architecture" }
         Write-Checksum $setup
+        $coreSetup = Join-Path $headlessRoot "ACTOVO-Core-Setup-windows-$architecture-v$version.exe"
+        Write-Checksum $coreSetup
+        foreach ($coreAsset in @($coreArchive, $coreSetup)) {
+            $headlessAssets[[IO.Path]::GetFileName($coreAsset)] = (Get-FileHash -LiteralPath $coreAsset -Algorithm SHA256).Hash.ToLowerInvariant()
+        }
         Write-Host "Windows $architecture release assets ready."
     }
     Copy-Item -LiteralPath (Join-Path $repository 'scripts\install\install.ps1') -Destination (Join-Path $releaseRoot 'install.ps1') -Force
@@ -106,6 +130,7 @@ try {
         version=$version; channel=$(if($Candidate){'candidate-not-released'}else{'release'}); source_dirty=($sourceChanges.Count -gt 0); changed_paths=$sourceChanges; commit=$commit; build_date=$buildDate; platforms=@($Architectures | ForEach-Object {"windows/$_"})
         agentdock_authenticode=$(if($SignedBuild){'signed'}else{'unsigned'}); cloudflared_authenticode='valid'
         wsl_helpers='Windows feature payload only; no separate Linux release'
+        headless_assets=$headlessAssets
     } | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $outputRoot 'build-report.json') -Encoding utf8NoBOM
 } finally {
     $env:GOOS=$originalGoOS; $env:GOARCH=$originalGoArch; $env:CGO_ENABLED=$originalCGO

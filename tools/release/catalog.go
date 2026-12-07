@@ -55,7 +55,7 @@ func verifyDist(dir string, stdout io.Writer) error {
 
 func ReleaseCatalog() []Artifact {
 	payloads := []Artifact{
-		{Name: "ACTOVO-Workbench-" + buildinfo.Version + "-Android.apk", Kind: "android-package", Platform: "android", Arch: "arm64", Required: true, PublicContract: true},
+		{Name: "ACTOVO-Android-arm64-v" + buildinfo.Version + ".apk", Kind: "android-package", Platform: "android", Arch: "arm64", Required: true, PublicContract: true},
 		{Name: "agentdock_linux_amd64.tar.gz", Kind: "binary-archive", Platform: "linux", Arch: "amd64", Required: true, PublicContract: true},
 		{Name: "agentdock_linux_arm64.tar.gz", Kind: "binary-archive", Platform: "linux", Arch: "arm64", Required: true, PublicContract: true},
 		{Name: "agentdock_darwin_amd64.tar.gz", Kind: "binary-archive", Platform: "darwin", Arch: "amd64", Required: true, PublicContract: true},
@@ -70,6 +70,21 @@ func ReleaseCatalog() []Artifact {
 		{Name: "actovo-workbench-" + buildinfo.Version + "-1.aarch64.rpm", Kind: "rpm-package", Platform: "linux", Arch: "arm64", Required: true, PublicContract: true},
 		{Name: "ACTOVO-Workbench-" + buildinfo.Version + "-Setup-amd64.exe", Kind: "setup", Platform: "windows", Arch: "amd64", Required: true, PublicContract: true},
 		{Name: "ACTOVO-Workbench-" + buildinfo.Version + "-Setup-arm64.exe", Kind: "setup", Platform: "windows", Arch: "arm64", Required: true, PublicContract: true},
+	}
+	versionTag := "v" + buildinfo.Version
+	for _, arch := range []string{"amd64", "arm64"} {
+		for _, item := range []struct{ name, kind, platform string }{
+			{"ACTOVO-Core-Setup-windows-" + arch + "-" + versionTag + ".exe", "setup", "windows"},
+			{"ACTOVO-Core-windows-" + arch + "-" + versionTag + ".zip", "binary-archive", "windows"},
+			{"ACTOVO-Core-Setup-macos-" + arch + "-" + versionTag + ".pkg", "setup", "darwin"},
+			{"ACTOVO-Core-macos-" + arch + "-" + versionTag + ".tar.gz", "binary-archive", "darwin"},
+			{"ACTOVO-Core-linux-" + arch + "-" + versionTag + ".tar.gz", "binary-archive", "linux"},
+			{"ACTOVO-Core-linux-" + arch + "-musl-" + versionTag + ".tar.gz", "binary-archive", "linux"},
+		} {
+			payloads = append(payloads, Artifact{
+				Name: item.name, Kind: item.kind, Platform: item.platform, Arch: arch, Required: true, PublicContract: true,
+			})
+		}
 	}
 	scripts := []Artifact{
 		{Name: "install.sh", Kind: "bootstrap", Platform: "unix", Required: true},

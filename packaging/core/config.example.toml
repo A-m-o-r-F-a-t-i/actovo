@@ -1,0 +1,7 @@
+product = "actovo"
+schema_version = 1
+revision = 1
+
+[server]
+host = "127.0.0.1"
+port = 8765

@@ -12,7 +12,7 @@ import (
 func TestReleaseCatalogPublishesInstallersAndUpdaterPayloads(t *testing.T) {
 	catalog := ReleaseCatalog()
 	expected := map[string]bool{
-		"ACTOVO-Workbench-" + buildinfo.Version + "-Android.apk":         false,
+		"ACTOVO-Android-arm64-v" + buildinfo.Version + ".apk":            false,
 		"ACTOVO-Workbench-" + buildinfo.Version + "-macos-universal.dmg": false,
 		"actovo-workbench_" + buildinfo.Version + "_amd64.deb":           false,
 		"actovo-workbench_" + buildinfo.Version + "_arm64.deb":           false,
@@ -34,6 +34,23 @@ func TestReleaseCatalogPublishesInstallersAndUpdaterPayloads(t *testing.T) {
 		expected[name] = false
 		expected[name+".sha256"] = false
 	}
+	versionTag := "v" + buildinfo.Version
+	for _, arch := range []string{"amd64", "arm64"} {
+		for _, name := range []string{
+			"ACTOVO-Core-Setup-windows-" + arch + "-" + versionTag + ".exe",
+			"ACTOVO-Core-Setup-macos-" + arch + "-" + versionTag + ".pkg",
+		} {
+			expected[name] = false
+		}
+		for _, name := range []string{
+			"ACTOVO-Core-windows-" + arch + "-" + versionTag + ".zip",
+			"ACTOVO-Core-macos-" + arch + "-" + versionTag + ".tar.gz",
+			"ACTOVO-Core-linux-" + arch + "-" + versionTag + ".tar.gz",
+			"ACTOVO-Core-linux-" + arch + "-musl-" + versionTag + ".tar.gz",
+		} {
+			expected[name], expected[name+".sha256"] = false, false
+		}
+	}
 	for _, artifact := range catalog {
 		if !artifact.PublicContract {
 			continue
@@ -53,12 +70,12 @@ func TestReleaseCatalogPublishesInstallersAndUpdaterPayloads(t *testing.T) {
 	}
 }
 
-func TestReleaseCatalogUsesSingleStableAndroidInstaller(t *testing.T) {
-	stableAPK := "ACTOVO-Workbench-" + buildinfo.Version + "-Android.apk"
+func TestReleaseCatalogUsesSingleAndroidInstaller(t *testing.T) {
+	androidAPK := "ACTOVO-Android-arm64-v" + buildinfo.Version + ".apk"
 	legacyAPK := "ACTOVO-Workbench-" + buildinfo.Version + "-Android-test-signed.apk"
 	expected := map[string]bool{
-		stableAPK:             false,
-		stableAPK + ".sha256": false,
+		androidAPK:             false,
+		androidAPK + ".sha256": false,
 	}
 	for _, artifact := range ReleaseCatalog() {
 		if artifact.Name == legacyAPK || artifact.Name == legacyAPK+".sha256" {
