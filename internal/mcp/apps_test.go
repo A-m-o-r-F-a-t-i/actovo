@@ -145,17 +145,17 @@ func TestMCPAppsCanBeDisabledWithoutRemovingTools(t *testing.T) {
 		AgentDockHome:       filepath.Join(root, ".actovo"),
 	}, false)
 
-	tools := map[string]*mcpsdk.Tool{}
-	for tool, err := range harness.session.Tools(t.Context(), nil) {
-		if err != nil {
-			t.Fatalf("Tools() error = %v", err)
+	const host = "mcp-apps-disabled"
+	for _, bundle := range []string{"task-lifecycle", "artifact-publishing"} {
+		if result := callToolForHost(t, harness, host, "load_tool_bundle", map[string]any{"bundle": bundle}); result.IsError {
+			t.Fatalf("load %s with MCP Apps disabled: %#v", bundle, result)
 		}
-		tools[tool.Name] = tool
 	}
-	if tools["agentdock_context"] == nil || tools["apply_patch"] == nil || tools["task_manage"] == nil {
-		t.Fatalf("core tools disappeared when MCP Apps UI was disabled: %#v", tools)
-	}
-	for _, name := range []string{"agentdock_context", "apply_patch", "task_manage", "mcp_tool_call", "file_publish"} {
+	tools := listToolsForHost(t, harness, host)
+	for _, name := range []string{"workspace_context", "apply_patch", "task__create", "device_mcp_call", "file_publish"} {
+		if tools[name] == nil {
+			t.Fatalf("%s disappeared when MCP Apps UI was disabled", name)
+		}
 		if ui := tools[name].Meta["ui"]; ui != nil {
 			t.Fatalf("%s still exposes Apps UI metadata while disabled: %#v", name, ui)
 		}
@@ -572,15 +572,12 @@ func TestMCPAppsExposeACPViewOnlyWhenACPEnabled(t *testing.T) {
 		}
 		tools[tool.Name] = tool
 	}
-	if want := len(harness.server.ToolNames()); len(tools) != want {
-		t.Fatalf("tools/list count=%d, want registry %d", len(tools), want)
+	if len(tools) != 19 {
+		t.Fatalf("default tools/list count=%d with ACP enabled, want 19", len(tools))
 	}
-	assertToolUIResource(t, tools["acp_session"], protocol.ACPStatusUIResourceURI)
-	for _, name := range []string{"acp_prompt", "acp_interaction"} {
-		if tool := tools[name]; tool == nil {
-			t.Fatalf("%s was not exposed", name)
-		} else if tool.Meta["ui"] != nil {
-			t.Fatalf("%s should not bind a static ACP widget: %#v", name, tool.Meta)
+	for _, name := range []string{"acp_session", "acp_prompt", "acp_interaction"} {
+		if tools[name] != nil {
+			t.Fatalf("%s entered the fixed default model directory", name)
 		}
 	}
 
@@ -591,7 +588,7 @@ func TestMCPAppsExposeACPViewOnlyWhenACPEnabled(t *testing.T) {
 	if len(read.Contents) != 1 || !strings.Contains(read.Contents[0].Text, "acp_status") {
 		t.Fatalf("ACP resource contents = %#v", read.Contents)
 	}
-	for _, marker := range []string{"message-role", `message.role!=="user"&&message.role!=="assistant"`, "No user or assistant messages in this AgentDock process.", `session.agent||(isObject(state.agent)`, `const latest=[...state.messages].reverse().find`, `compactRows.push(el("span","compact-summary",latest.content))`, `const sessionMeta=[session.status||state.status,session.agent||"",session.cwd||""]`, `compactShell({action:state.action||"status",title:identity}`} {
+	for _, marker := range []string{"message-role", `message.role!=="user"&&message.role!=="assistant"`, "No user or assistant messages in this ACTOVO process.", `session.agent||(isObject(state.agent)`, `const latest=[...state.messages].reverse().find`, `compactRows.push(el("span","compact-summary",latest.content))`, `const sessionMeta=[session.status||state.status,session.agent||"",session.cwd||""]`, `compactShell({action:state.action||"status",title:identity}`} {
 		if !strings.Contains(read.Contents[0].Text, marker) {
 			t.Fatalf("ACP resource missing conversation marker %q", marker)
 		}

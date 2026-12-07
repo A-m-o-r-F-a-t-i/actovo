@@ -73,38 +73,38 @@ func TestOutputBudgetBothAdaptersPreserveCopiesAndInsertion(t *testing.T) {
 			if utf8.RuneCountInString(business) > 512 || strings.Contains(business, visible) || strings.Contains(business, id) {
 				t.Fatal("compatibility text duplicated the structured body or insertion")
 			}
-			continuation := asMap(asMap(structured["continue_read"])["arguments"])
-			if len(continuation) == 0 {
-				policy := asMap(structured["output_policy"])
-				continuation = asMap(asMap(policy["continue_read"])["arguments"])
-			}
-			if continuation["path"] == nil {
-				t.Fatal("adapter lost retained source continuation")
+			delivery := asMap(structured["delivery"])
+			cursor, _ := asMap(delivery["continuation"])["cursor"].(string)
+			if cursor == "" || delivery["continuation_required"] != true {
+				t.Fatalf("adapter lost the retained result cursor: %#v", delivery)
 			}
 			ack := call("insertion_ack", supplementReceipts(t, envelope))
 			if ack["isError"] == true {
 				t.Fatalf("supplement receipt failed: %v", ack)
 			}
-			page := call("read_file", continuation)
+			page := call("continue_tool_result", map[string]any{"cursor": cursor})
 			pageData := asMap(page["structuredContent"])
 			pageBody, _ := pageData["content"].(string)
-			if page["isError"] == true || utf8.RuneCountInString(pageBody) > 1000 {
-				t.Fatal("adapter could not read its source reference")
+			if page["isError"] == true || pageBody == "" || utf8.RuneCountInString(pageBody) > 1000 || !strings.HasPrefix(body, visible+pageBody) {
+				t.Fatalf("adapter could not resume at the retained source position: %#v", pageData)
 			}
 			if asMap(pageData["agentdock_guidance"])["response_additions"] != nil {
 				t.Fatal("source read claimed insertion twice")
 			}
-			callID, _ := structured["call_id"].(string)
 			replayed, err := activity.New(filepath.Join(h.runtime.Config().AgentDockHome, "tasks", "activity"), activity.Options{})
 			if err != nil {
 				t.Fatal(err)
 			}
-			detail, err := replayed.Call(local, callID)
-			if err != nil {
-				t.Fatal(err)
+			chain, _ := structured["continuation_chain_id"].(string)
+			if chain == "" || pageData["continuation_chain_id"] != chain {
+				t.Fatal("the adapters changed the retained file range identity")
 			}
-			if detail.OutputSource == nil || detail.OutputSource.Ref == "" {
-				t.Fatal("transport journaling lost retained source")
+			for _, observed := range []map[string]any{structured, pageData} {
+				callID, _ := observed["call_id"].(string)
+				saved, err := replayed.ReadCallPayloadCharacters(local, callID, "response", 0, 12000)
+				if err != nil || !strings.Contains(saved.Text, chain) || !strings.Contains(saved.Text, "delivered_range") {
+					t.Fatalf("journal lost the delivered file range for %s: %v", callID, err)
+				}
 			}
 		})
 	}

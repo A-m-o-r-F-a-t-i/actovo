@@ -14,7 +14,7 @@ import (
 
 func thinDeviceMCPResponse(ctx context.Context, arguments map[string]any, result app.Result, failure error) map[string]any {
 	response := maps.Clone(asMap(result["canonical_mcp_result"]))
-	if response == nil {
+	if len(response) == 0 {
 		response = map[string]any{"content": []any{}}
 		trace := requesttrace.Read(ctx)
 		state, _ := result["execution_state"].(string)
@@ -31,6 +31,18 @@ func thinDeviceMCPResponse(ctx context.Context, arguments map[string]any, result
 			if value, ok := result[key]; ok {
 				metadata[key] = value
 			}
+		}
+		if result["status"] == "pending_approval" {
+			metadata["status"] = "pending_approval"
+			metadata["executed"] = false
+			metadata["error_code"] = "approval_required"
+			metadata["stage"] = "approval"
+			metadata["retryable"] = false
+			metadata["required_action"] = "wait_for_approval"
+			if action, _ := result["next_required_action"].(string); action != "" {
+				response["content"] = []any{map[string]any{"type": "text", "text": action}}
+			}
+			response["isError"] = true
 		}
 		response["_meta"] = map[string]any{"actovo": metadata}
 	}

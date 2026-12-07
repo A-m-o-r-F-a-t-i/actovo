@@ -41,7 +41,7 @@ func TestStandardMacOSPaths(t *testing.T) {
 	}
 }
 
-func TestPlatformHealthCandidatesReadsMacOSAgentDockEnv(t *testing.T) {
+func TestPlatformHealthCandidatesReadsMacOSActovoEnv(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("USERPROFILE", home)
@@ -50,7 +50,7 @@ func TestPlatformHealthCandidatesReadsMacOSAgentDockEnv(t *testing.T) {
 	if err := os.MkdirAll(appSupport, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	serviceEnv := []byte("ACTOVO_HOST=0.0.0.0\nAGENTDOCK_PORT='18766'\n")
+	serviceEnv := []byte("ACTOVO_HOST=0.0.0.0\nACTOVO_PORT='18766'\n")
 	if err := os.WriteFile(filepath.Join(appSupport, "agentdock.env"), serviceEnv, 0o600); err != nil {
 		t.Fatal(err)
 	}

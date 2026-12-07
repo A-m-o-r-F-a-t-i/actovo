@@ -338,6 +338,7 @@ jobs:
             OfflineCloudflaredBinary = $env:AMD64_CLOUDFLARED
             ImportSource = $source
             ImportSelection = $selection
+            RegisterStartup = $true
             TunnelMode = 'none'
             Port = $port
             StartupValueName = 'ACTOVO-Import-CI'

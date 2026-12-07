@@ -5,6 +5,7 @@ import (
 	"sort"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/activity"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/config"
@@ -207,7 +208,8 @@ func assertSchemaPropertyMatchesGoType(t *testing.T, path string, schema map[str
 	matches := true
 	switch schemaType {
 	case "string":
-		matches = goType.Kind() == reflect.String
+		matches = goType.Kind() == reflect.String ||
+			(goType == reflect.TypeFor[time.Time]() && schema["format"] == "date-time")
 	case "integer":
 		matches = goType.Kind() >= reflect.Int && goType.Kind() <= reflect.Int64 || goType.Kind() >= reflect.Uint && goType.Kind() <= reflect.Uint64
 	case "number":
