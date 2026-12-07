@@ -12,6 +12,7 @@ import (
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/commandcompletion"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/insertion"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/peer"
+	"github.com/A-m-o-r-F-a-t-i/actovo/internal/taskstate"
 )
 
 const InsertionEligibility = 180 * time.Second
@@ -76,6 +77,14 @@ func (r *Runtime) enqueueConversationInsertion(ctx context.Context, conversation
 				return nil, insertion.ErrConflict
 			}
 			return Result{"insertion": item, "server_now": time.Now().UTC()}, nil
+		}
+	}
+	if taskID != "" {
+		task, taskErr := r.tasks.Get(taskID)
+		thread, threadErr := r.tasks.GetThread(taskID, threadID)
+		if taskErr != nil || threadErr != nil || task.TrashedAt != nil || task.Status != taskstate.StatusActive ||
+			task.WorkspaceID != record.State.WorkspaceID || thread.WorkspaceID != record.State.WorkspaceID || thread.Status != "open" {
+			return nil, toolError("PEER_TARGET_CHANGED", "The target task or run no longer accepts insertions.", "conflict")
 		}
 	}
 	_, statistics, err := r.activity.CallStatistics(ctx)

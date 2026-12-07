@@ -23,7 +23,7 @@ internal data class PeerInsertionScope(val device: String, val conversation: Str
 internal data class PeerInsertionTarget(val scope: PeerInsertionScope, val thread: String)
 
 private data class PeerConversationView(
-    val title: String, val calls: List<String>, val insertionTarget: PeerInsertionTarget?,
+    val title: String, val context: String, val plan: List<String>, val calls: List<String>, val insertionTarget: PeerInsertionTarget?,
     val receiptScope: PeerInsertionScope?
 )
 
@@ -290,15 +290,21 @@ private suspend fun readPeerConversation(viewModel: WorkbenchViewModel, row: Int
     val path = "/v1/peers/${Uri.encode(row.source)}/conversations/${Uri.encode(row.id)}"
     val conversation = viewModel.readInterconnect(path)
     val calls = objects(viewModel.readInterconnect("$path/calls"), "calls").map {
-        it.optString("tool") + " · " + it.optString("status")
+        val elapsed = it.optLong("elapsed_ms", -1).takeIf { value -> value >= 0 }?.let { value -> "$value ms" }.orEmpty()
+        listOf(it.optString("tool"), it.optString("server"), it.optString("tool_route"), it.optString("status"), elapsed)
+            .filter(String::isNotBlank).joinToString(" · ")
     }
+    val selectedTask = conversation.optString("summary_task_id") == row.taskId
+    val context = listOf(conversation.optString("workspace_name"), conversation.optString("task_status").takeIf { selectedTask }.orEmpty())
+        .filter(String::isNotBlank).joinToString(" · ")
+    val plan = if (selectedTask) objects(conversation, "plan").map { it.optString("status") + " · " + it.optString("title") } else emptyList()
     val scope = PeerInsertionScope(row.source, row.id, row.taskId)
     val thread = conversation.optString("thread_id")
     val target = if (conversation.optBoolean("can_insert") && conversation.optString("task_id") == row.taskId && thread.isNotEmpty()) {
         PeerInsertionTarget(scope, thread)
     } else null
     val receiptScope = scope.takeIf { conversation.optBoolean("can_check_insertion") }
-    return PeerConversationView(conversation.optString("title", row.title), calls, target, receiptScope)
+    return PeerConversationView(conversation.optString("title", row.title), context, plan, calls, target, receiptScope)
 }
 
 @Composable
@@ -313,7 +319,9 @@ private fun RemoteConversationPage(
         if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
         if (conversation == null && error.isBlank()) LinearProgressIndicator(Modifier.fillMaxWidth())
         if (conversation != null) {
+            if (conversation.context.isNotBlank()) Text(conversation.context, style = MaterialTheme.typography.bodySmall)
             LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(conversation.plan) { step -> Text(step) }
                 items(conversation.calls) { call -> Text(call, modifier = Modifier.testTag("interconnect-detail")) }
             }
             val activeTarget = conversation.insertionTarget

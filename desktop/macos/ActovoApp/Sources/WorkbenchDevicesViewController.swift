@@ -92,7 +92,7 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
     private var submissions: [InsertionTarget: Draft] = [:]
     private var lastSubmission: [InsertionScope: InsertionTarget] = [:]
     private var sending: Set<InsertionTarget> = []
-    private var peerConversation: (path: String, title: String, device: String)?
+    private var peerConversation: (path: String, title: String, source: String, task: String, plan: [String])?
     private var peerCalls: [WorkbenchCall] = []
     private var peerCallCursor: UInt64 = 0
     private var loadingDevices = false
@@ -715,8 +715,14 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
             } else if conversation["can_check_insertion"].boolValue == true {
                 showComposer(for: lastSubmission[scope])
             }
-            peerConversation = (path, conversation.text("title", fallback: row.title),
-                endpoints.first(where: { $0.id == row.sourceID })?.title ?? L10n.text("Remote device"))
+            let device = endpoints.first(where: { $0.id == row.sourceID })?.title ?? L10n.text("Remote device")
+            let source = [device, conversation.text("workspace_name")].filter { !$0.isEmpty }.joined(separator: " · ")
+            let selectedTask = conversation.text("summary_task_id") == row.taskID
+            let task = selectedTask ? [conversation.text("task_title"), WorkbenchFormatting.state(conversation.text("task_status"))].filter { !$0.isEmpty }.joined(separator: " · ") : ""
+            let plan = selectedTask ? (conversation["plan"].arrayValue ?? []).map {
+                WorkbenchFormatting.state($0.text("status")) + "  " + $0.text("title")
+            } : []
+            peerConversation = (path, conversation.text("title", fallback: row.title), source, task, plan)
             peerCalls = []
             appendPeerCalls(calls)
             conversationOpen = true
@@ -730,12 +736,14 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
             let item = WorkbenchCall(json: .object([
                 "call_id": call["id"], "tool_name": call["tool"], "title": call["title"],
                 "status": call["status"], "updated_seq": call["sequence"], "last_activity_at": call["updated_at"],
+                "started_at": call["started_at"], "elapsed_ms": call["elapsed_ms"],
+                "summary": .string([call.text("server"), call.text("tool_route"), call.text("outcome")].filter { !$0.isEmpty }.joined(separator: " · ")),
             ]))
             if !peerCalls.contains(where: { $0.id == item.id }) { peerCalls.append(item) }
         }
         peerCallCursor = value["has_more"].boolValue == true ? value.unsigned("next_before") : 0
         let target = insertionTarget
-        timeline.renderPeer(title: context.title, device: context.device, calls: peerCalls,
+        timeline.renderPeer(title: context.title, device: context.source, task: context.task, plan: context.plan, calls: peerCalls,
                             hasOlder: peerCallCursor > 0, canInsert: canSendInsertion)
         if let target { renderInsertion(target) }
     }

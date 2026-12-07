@@ -122,7 +122,8 @@ func TestPeerInsertionStatusIsBoundToSubmissionAndCredential(t *testing.T) {
 	first := scopeRead(t, r, host)
 	conversation := stringArg(first, "conversation_id")
 	target, err := r.PeerConversation(t.Context(), conversation)
-	if err != nil || target.TaskID == "" || target.ThreadID == "" {
+	if err != nil || target.TaskID == "" || target.ThreadID == "" || target.SummaryTaskID != target.TaskID ||
+		target.TaskTitle != "Peer task" || target.TaskStatus != "active" || len(target.Plan) != 1 || target.Plan[0].Title != "Verify fixture" {
 		t.Fatalf("no peer target: %#v, %v", target, err)
 	}
 	const submission = "submission-1"

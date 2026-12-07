@@ -482,6 +482,14 @@ public partial class ExecutionWindow
             _peerConversationPath = path;
             ShowPeerCalls(calls, append: false);
             PeerConversationTitle.Text = Field(detail, "title", task.Title);
+            var deviceName = PeerDevicesList.Items.OfType<PeerDevice>().FirstOrDefault(device => device.Id == task.DeviceId)?.Name ?? task.DeviceId;
+            var selectedTask = Field(detail, "summary_task_id") == task.TaskId;
+            PeerConversationContext.Text = string.Join(" · ", new[] { deviceName, Field(detail, "workspace_name"),
+                selectedTask ? ExecutionJson.State(Field(detail, "task_status")) : "" }.Where(value => value.Length > 0));
+            var steps = selectedTask ? Rows(detail, "plan").Select(step => $"{ExecutionJson.State(Field(step, "status"))}  {Field(step, "title")}").ToArray() : [];
+            PeerPlanSteps.ItemsSource = steps;
+            PeerConversationPlan.IsExpanded = false;
+            PeerConversationPlan.Visibility = steps.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
             DeviceViews.Visibility = Visibility.Collapsed;
             PeerConversationView.Visibility = Visibility.Visible;
         });
@@ -510,6 +518,9 @@ public partial class ExecutionWindow
             title = Field(row, "title"),
             status = Field(row, "status"),
             last_activity_at = Field(row, "updated_at"),
+            updated_seq = row.TryGetProperty("sequence", out var sequence) ? sequence : default(JsonElement?),
+            elapsed_ms = row.TryGetProperty("elapsed_ms", out var elapsed) ? elapsed : default(JsonElement?),
+            summary = string.Join(" · ", new[] { Field(row, "server"), Field(row, "tool_route"), Field(row, "outcome") }.Where(value => value.Length > 0)),
         })));
         var current = append && PeerCallTimeline.ItemsSource is IEnumerable<ExecutionCallRow> existing ? existing : [];
         var byId = current.Concat(rows).DistinctBy(row => row.Id).OrderByDescending(row => row.LastActivityAt).ToArray();

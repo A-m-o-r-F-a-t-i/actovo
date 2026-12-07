@@ -356,6 +356,12 @@ jobs:
       - name: Lint, unit test and build APKs
         run: bash scripts/ci/parallel-android/run-gradle-candidate.sh
 
+      - name: Share resolved dependencies with the emulator matrix
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: wb07-gradle-modules-${{ env.SOURCE_SHA }}-${{ github.run_id }}-${{ github.run_attempt }}
+
       - name: Stage test-signed candidates
         shell: bash
         run: |
@@ -467,7 +473,13 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: ${{ env.GRADLE_VERSION }}
-          cache-read-only: true
+          cache-disabled: true
+
+      - name: Restore dependencies resolved by the matching build
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: wb07-gradle-modules-${{ env.SOURCE_SHA }}-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Enable KVM
         run: '[[ ! -e /dev/kvm ]] || sudo chmod 666 /dev/kvm'

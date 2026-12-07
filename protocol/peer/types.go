@@ -83,14 +83,25 @@ type DirectoryPage struct {
 }
 
 type Conversation struct {
-	CanInsert         bool      `json:"can_insert,omitempty"`
-	CanCheckInsertion bool      `json:"can_check_insertion,omitempty"`
-	ID                string    `json:"conversation_id"`
-	Title             string    `json:"title"`
-	TaskID            string    `json:"task_id,omitempty"`
-	ThreadID          string    `json:"thread_id,omitempty"`
-	WorkspaceID       string    `json:"-"`
-	UpdatedAt         time.Time `json:"updated_at"`
+	CanInsert         bool       `json:"can_insert,omitempty"`
+	CanCheckInsertion bool       `json:"can_check_insertion,omitempty"`
+	ID                string     `json:"conversation_id"`
+	Title             string     `json:"title"`
+	TaskID            string     `json:"task_id,omitempty"`
+	ThreadID          string     `json:"thread_id,omitempty"`
+	WorkspaceID       string     `json:"-"`
+	WorkspaceName     string     `json:"workspace_name,omitempty"`
+	TaskTitle         string     `json:"task_title,omitempty"`
+	SummaryTaskID     string     `json:"summary_task_id,omitempty"`
+	TaskStatus        string     `json:"task_status,omitempty"`
+	RunStatus         string     `json:"run_status,omitempty"`
+	Plan              []PlanStep `json:"plan,omitempty"`
+	UpdatedAt         time.Time  `json:"updated_at"`
+}
+
+type PlanStep struct {
+	Title  string `json:"title"`
+	Status string `json:"status"`
 }
 
 type Call struct {
@@ -100,6 +111,11 @@ type Call struct {
 	Status    string    `json:"status"`
 	UpdatedAt time.Time `json:"updated_at"`
 	Sequence  uint64    `json:"sequence"`
+	StartedAt time.Time `json:"started_at,omitzero"`
+	ElapsedMS int64     `json:"elapsed_ms,omitempty"`
+	Server    string    `json:"server,omitempty"`
+	ToolRoute string    `json:"tool_route,omitempty"`
+	Outcome   string    `json:"outcome,omitempty"`
 }
 
 type ConversationCalls struct {

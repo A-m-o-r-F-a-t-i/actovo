@@ -73,17 +73,63 @@ func (r *Runtime) PeerConversation(ctx context.Context, id string) (wire.Convers
 	if err != nil {
 		return wire.Conversation{}, err
 	}
-	if conversation.TrashedAt != nil {
+	if conversation.TrashedAt != nil || !peer.AllowsWorkspace(ctx, conversation.State.WorkspaceID) {
 		return wire.Conversation{}, errors.New("conversation is unavailable")
 	}
+	redactor := r.executionRedactor(nil)
 	view := wire.Conversation{
-		ID: conversation.ID, Title: conversation.Title, UpdatedAt: conversation.UpdatedAt,
+		ID: conversation.ID, Title: redactor.Text(conversation.Title, 256), UpdatedAt: conversation.UpdatedAt,
 		WorkspaceID: conversation.State.WorkspaceID,
+	}
+	if view.WorkspaceID != "" {
+		if record, err := r.workspaceRegistry.Select(ctx, view.WorkspaceID, ""); err == nil {
+			view.WorkspaceName = redactor.Text(record.Name, 128)
+		}
 	}
 	if conversation.TerminatedAt == nil {
 		view.TaskID, view.ThreadID = conversation.State.ActiveTaskID, conversation.State.ActiveTaskThreadID
 	}
+	taskID := view.TaskID
+	if taskID == "" && len(conversation.TaskIDs) > 0 {
+		taskID = conversation.TaskIDs[len(conversation.TaskIDs)-1]
+	}
+	if taskID == "" {
+		return view, nil
+	}
+	task, err := r.tasks.Get(taskID)
+	if err != nil || task.WorkspaceID != view.WorkspaceID || task.TrashedAt != nil {
+		view.TaskID, view.ThreadID = "", ""
+		return view, nil
+	}
+	view.SummaryTaskID, view.TaskTitle, view.TaskStatus = task.ID, redactor.Text(task.Title, 256), string(task.Status)
+	threadID := cmp.Or(view.ThreadID, task.ActiveThreadID, taskstate.MainThreadID)
+	thread, err := r.tasks.GetThread(taskID, threadID)
+	if err == nil && thread.WorkspaceID == view.WorkspaceID {
+		view.RunStatus = thread.Status
+		view.UpdatedAt = maxPeerTime(view.UpdatedAt, task.UpdatedAt, thread.UpdatedAt)
+		for _, step := range thread.Plan {
+			view.Plan = append(view.Plan, wire.PlanStep{Title: redactor.Text(step.Step, 160), Status: step.Status})
+		}
+		if len(view.Plan) == 0 {
+			for _, step := range thread.Steps[:min(len(thread.Steps), taskstate.MaxPlanSteps)] {
+				view.Plan = append(view.Plan, wire.PlanStep{Title: redactor.Text(step.Title, 160), Status: step.Status})
+			}
+		}
+	}
+	if task.Status != taskstate.StatusActive || view.RunStatus != "open" {
+		view.ThreadID = ""
+	}
 	return view, nil
+}
+
+func maxPeerTime(a, b, c time.Time) time.Time {
+	if b.After(a) {
+		a = b
+	}
+	if c.After(a) {
+		return c
+	}
+	return a
 }
 
 func (r *Runtime) PeerConversationCalls(ctx context.Context, id string, before uint64) (wire.ConversationCalls, error) {
@@ -99,7 +145,14 @@ func (r *Runtime) PeerConversationCalls(ctx context.Context, id string, before u
 		if !peer.AllowsWorkspace(ctx, call.WorkspaceID) {
 			continue
 		}
-		result.Calls = append(result.Calls, wire.Call{ID: call.CallID, Tool: call.ToolName, Title: call.ToolName, Status: call.Status, UpdatedAt: call.UpdatedAt, Sequence: call.UpdatedSeq})
+		view := wire.Call{ID: call.CallID, Tool: call.ToolName, Title: call.ToolName, Status: call.Status,
+			UpdatedAt: call.UpdatedAt, StartedAt: call.StartedAt, Sequence: call.UpdatedSeq, ElapsedMS: call.ElapsedMS}
+		if call.ToolExecution != nil {
+			view.Server = call.ToolExecution.Server
+			view.ToolRoute = call.ToolExecution.QualifiedName
+			view.Outcome = call.ToolExecution.OperationStatus
+		}
+		result.Calls = append(result.Calls, view)
 	}
 	return result, nil
 }

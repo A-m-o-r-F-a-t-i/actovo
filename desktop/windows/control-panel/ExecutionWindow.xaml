@@ -466,6 +466,10 @@
             <Button DockPanel.Dock="Right" x:Name="PeerCallsMore" Content="更早记录" Click="PeerCallsMore_Click" Visibility="Collapsed"/>
             <TextBlock x:Name="PeerConversationTitle" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
           </DockPanel>
+          <TextBlock x:Name="PeerConversationContext" DockPanel.Dock="Top" Style="{StaticResource MutedText}" TextWrapping="Wrap"/>
+          <Expander x:Name="PeerConversationPlan" DockPanel.Dock="Top" Header="任务计划" Visibility="Collapsed" Margin="0,4,0,8">
+            <ItemsControl x:Name="PeerPlanSteps"/>
+          </Expander>
           <ContentControl x:Name="PeerInsertionHost" DockPanel.Dock="Bottom" Margin="0,8,0,0"
                           HorizontalContentAlignment="Stretch" Visibility="Collapsed"/>
           <ListBox x:Name="PeerCallTimeline" ItemTemplateSelector="{StaticResource CompactTimelineSelector}"

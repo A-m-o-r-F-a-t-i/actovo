@@ -187,12 +187,16 @@ final class WorkbenchTimelineViewController: NSViewController, NSTableViewDataSo
         }
     }
 
-    func renderPeer(title: String, device: String, calls: [WorkbenchCall], hasOlder: Bool, canInsert: Bool) {
+    func renderPeer(title: String, device: String, task: String = "", plan: [String] = [], calls: [WorkbenchCall], hasOlder: Bool, canInsert: Bool) {
         checkInsertionButton.isHidden = true
         titleLabel.stringValue = title
         metadataLabel.stringValue = device
-        taskBadge.isHidden = true
-        statusBanner.isHidden = true
+        taskBadge.stringValue = task
+        taskBadge.isHidden = task.isEmpty
+        statusBanner.stringValue = plan.prefix(2).joined(separator: "\n")
+        statusBanner.toolTip = plan.isEmpty ? nil : plan.joined(separator: "\n")
+        statusBanner.textColor = WorkbenchPalette.secondaryText
+        statusBanner.isHidden = plan.isEmpty
         loadOlderButton.isHidden = !hasOlder
         renderEntries(calls: calls, insertions: [], selection: selectedEntryID)
         composer.isEditable = canInsert

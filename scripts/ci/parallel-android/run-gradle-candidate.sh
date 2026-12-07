@@ -6,7 +6,7 @@ version_code=$((101090000 + GITHUB_RUN_NUMBER))
 mkdir -p evidence/build
 set +e
 gradle -p mobile/android --no-daemon --stacktrace --warning-mode all \
-  lintDebug testDebugUnitTest assembleDebug assembleRelease assembleDebugAndroidTest \
+  lintDebug testDebugUnitTest assembleDebug assembleRelease assembleDebugAndroidTest :release-check:assembleRelease \
   -PagentdockAndroidVersionCode="$version_code" \
   -PagentdockCandidateSha="$SOURCE_SHA" \
   -PagentdockCandidateRunId="$GITHUB_RUN_ID" \
