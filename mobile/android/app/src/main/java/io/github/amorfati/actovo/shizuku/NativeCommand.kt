@@ -5,11 +5,12 @@ import java.io.File
 /** Handles stay private to a single supervisor thread. No Android system API is emulated. */
 object NativeCommand {
     const val RUNNING = -1000
+    private const val LIBRARY = "actovo_exec"
     private var loaded = false
     @Synchronized fun initialize(directory: String? = null) {
         if (loaded) return
-        val file = directory?.let { File(it, "libagentdock_exec.so") }
-        if (file != null && file.isFile) System.load(file.absolutePath) else System.loadLibrary("agentdock_exec")
+        val file = directory?.let { File(it, System.mapLibraryName(LIBRARY)) }
+        if (file != null && file.isFile) System.load(file.absolutePath) else System.loadLibrary(LIBRARY)
         loaded = true
     }
     @JvmStatic external fun spawn(command: ByteArray, workdir: ByteArray, environment: Array<ByteArray>, tty: Boolean): Long

@@ -18,7 +18,7 @@
 #include <termios.h>
 #include <unistd.h>
 
-#define JNI_FN(name) Java_dev_actovo_workbench_shizuku_NativeCommand_##name
+#define JNI_FN(name) Java_io_github_amorfati_actovo_shizuku_NativeCommand_##name
 #define RUNNING (-1000)
 struct owned { pid_t pid; int input, output, error, tty; };
 
