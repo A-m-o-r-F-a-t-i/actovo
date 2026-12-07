@@ -22,7 +22,7 @@ val candidateRunAttempt = providers.gradleProperty("agentdockCandidateRunAttempt
 android {
     namespace = "io.github.amorfati.actovo"
     compileSdk = 37
-    ndkVersion = "27.2.12479018"
+    ndkVersion = providers.gradleProperty("actovoNdkVersion").get()
 
     defaultConfig {
         applicationId = "io.github.amorfati.actovo"
@@ -69,7 +69,10 @@ android {
     }
 
     externalNativeBuild {
-        cmake { path = file("src/main/cpp/CMakeLists.txt"); version = "3.22.1" }
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+            version = providers.gradleProperty("actovoCMakeVersion").get()
+        }
     }
     sourceSets["main"].assets.srcDir("../termux")
 

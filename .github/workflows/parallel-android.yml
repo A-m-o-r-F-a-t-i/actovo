@@ -468,7 +468,7 @@ jobs:
       - name: Prepare preinstalled Android SDK
         env:
           ANDROID_SYSTEM_IMAGE_API_LEVEL: ${{ matrix.runner_api }}
-        run: bash scripts/ci/parallel-android/prepare-runner-sdk.sh
+        run: bash scripts/ci/parallel-android/prepare-runner-sdk.sh --native
 
       - uses: gradle/actions/setup-gradle@v4
         with:

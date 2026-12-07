@@ -38,13 +38,14 @@ EOF
 
 run_prepare() {
   local sdk="$1" image_api="$2" tools="$3" output="$4"
+  shift 4
   ANDROID_SDK_ROOT="$sdk" \
   ANDROID_COMPILE_SDK=37 \
   ANDROID_BUILD_TOOLS=37.0.0 \
   ANDROID_SYSTEM_IMAGE_API_LEVEL="$image_api" \
   RUNNER_TEMP="$temporary_root/runner-temp" \
   PATH="$tools:/usr/bin:/bin" \
-  bash "$script" > "$output" 2>&1
+  bash "$script" "$@" > "$output" 2>&1
 }
 
 mkdir -p "$temporary_root/runner-temp"
@@ -55,6 +56,29 @@ make_sdk "$sdk35" 20.0
 make_base_tools "$tools35"
 run_prepare "$sdk35" 35 "$tools35" "$temporary_root/api35.txt"
 grep -Fx '20.0' "$temporary_root/api35.txt" >/dev/null
+
+cat > "$sdk35/cmdline-tools/latest/bin/sdkmanager" <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+[[ "$1" == "--sdk_root=$ANDROID_SDK_ROOT" && "$2" == "--install" && $# -eq 4 ]]
+shift 2
+for package in "$@"; do
+  folder="$ANDROID_SDK_ROOT/${package/;/\/}"
+  case "$package" in
+    ndk\;*)
+      mkdir -p "$folder"
+      printf 'Pkg.Revision=%s\n' "${package#*;}" > "$folder/source.properties"
+      ;;
+    cmake\;*)
+      mkdir -p "$folder/bin"
+      printf '#!/bin/sh\n' > "$folder/bin/cmake"
+      chmod +x "$folder/bin/cmake"
+      ;;
+    *) exit 64 ;;
+  esac
+done
+EOF
+run_prepare "$sdk35" 35 "$tools35" "$temporary_root/api35-native.txt" --native
 
 fallback_home="$temporary_root/fallback-home"
 fallback_sdk="$fallback_home/Android/Sdk"

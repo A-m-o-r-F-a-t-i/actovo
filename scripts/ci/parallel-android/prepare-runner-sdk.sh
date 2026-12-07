@@ -181,6 +181,26 @@ fi
 [[ -d "$platform" ]]
 [[ -d "$sdk_root/build-tools/${ANDROID_BUILD_TOOLS:?ANDROID_BUILD_TOOLS is required}" ]]
 [[ -x "$sdk_root/platform-tools/adb" ]]
+
+if [[ "${1:-}" == --native ]]; then
+  repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
+  properties="$repo_root/mobile/android/gradle.properties"
+  ndk_version="$(sed -n 's/^actovoNdkVersion=//p' "$properties")"
+  cmake_version="$(sed -n 's/^actovoCMakeVersion=//p' "$properties")"
+  ndk_version="${ndk_version%$'\r'}"
+  cmake_version="${cmake_version%$'\r'}"
+  [[ "$ndk_version" =~ ^[0-9]+([.][0-9]+)*$ && "$cmake_version" =~ ^[0-9]+([.][0-9]+)*$ ]]
+  ndk="$sdk_root/ndk/$ndk_version/source.properties"
+  cmake="$sdk_root/cmake/$cmake_version/bin/cmake"
+  native_packages=()
+  [[ -s "$ndk" ]] || native_packages+=("ndk;$ndk_version")
+  [[ -x "$cmake" ]] || native_packages+=("cmake;$cmake_version")
+  if (( ${#native_packages[@]} )); then
+    "$sdkmanager_path" --sdk_root="$sdk_root" --install "${native_packages[@]}"
+  fi
+  [[ -s "$ndk" && -x "$cmake" ]]
+fi
+
 if [[ -n "${GITHUB_ENV:-}" ]]; then
   printf 'ANDROID_HOME=%s\nANDROID_SDK_ROOT=%s\n' "$sdk_root" "$sdk_root" >> "$GITHUB_ENV"
 fi
