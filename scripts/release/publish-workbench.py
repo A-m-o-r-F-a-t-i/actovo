@@ -154,9 +154,10 @@ def public_update_assets() -> list[str]:
 
 
 def public_release_assets(version: str) -> list[str]:
-    """Return installers plus the verified archives consumed by self-update."""
+    """Return installers, bootstrap scripts and the archives used by self-update."""
     core = []
     if version.startswith('0.'):
+        core.extend(['install.sh', 'install.sh.sha256', 'install.ps1', 'install.ps1.sha256'])
         for name in headless_assets(version):
             core.append(name)
             if name.endswith(('.zip', '.tar.gz')):
@@ -428,7 +429,7 @@ def remote_tag_identity(tag: str) -> tuple[str | None,str | None]:
     return direct,resolved
 
 
-def write_release_tag(tag: str,commit: str,title: str,expected_ref: str | None=None) -> None:
+def write_release_tag(tag: str,commit: str,expected_ref: str | None=None) -> None:
     # A release tag is an immutable source pointer here, not a signed identity.
     # Use a lightweight local ref so recovery works in clean CI checkouts that
     # deliberately have no git author configuration.
@@ -455,6 +456,7 @@ def publish(dist: Path,version: str,commit: str,prerelease: bool=False,
         raise RuntimeError('Stable replacement must remain on the stable release channel')
     replacement_requested=replace_published or replace_stable
     tag='v'+version
+    protocol_tag='protocol/'+tag if version=='0.0.1' else None
     title=f'{PRODUCT} {version}' + (' Pre-release' if prerelease else '')
     if version=='0.0.1':
         title='ACTOVO 0.0.1 · 预发布'
@@ -497,6 +499,9 @@ def publish(dist: Path,version: str,commit: str,prerelease: bool=False,
             raise RuntimeError('Published release is immutable and cannot be replaced')
     release_target=str(record.get('target_commitish','')).lower() if record is not None else ''
     release_was_draft=bool(record.get('draft')) if record is not None else False
+    protocol_commit=remote_tag_identity(protocol_tag)[1] if protocol_tag else None
+    if protocol_commit is not None and protocol_commit!=commit:
+        raise RuntimeError('Remote protocol tag does not match the verified source')
     tag_ref,tag_commit=remote_tag_identity(tag)
     if replacement_requested and tag_ref is not None and tag_commit!=commit:
         allowed_targets={tag_commit}
@@ -509,7 +514,7 @@ def publish(dist: Path,version: str,commit: str,prerelease: bool=False,
     if tag_ref is None:
         if record is not None:
             raise RuntimeError('Existing release has no remote tag; preserve it for inspection')
-        write_release_tag(tag,commit,title)
+        write_release_tag(tag,commit)
         tag_ref,tag_commit=remote_tag_identity(tag)
     elif tag_commit!=commit and not replacement_requested:
         raise RuntimeError('Remote release tag does not match the verified source')
@@ -537,7 +542,7 @@ def publish(dist: Path,version: str,commit: str,prerelease: bool=False,
     elif replace_stable and (record.get('prerelease') is not True or record.get('name') not in accepted_replacement_titles):
         raise RuntimeError('Stable replacement recovery requires the original stable release draft')
     if replacement_requested and tag_commit!=commit:
-        write_release_tag(tag,commit,title,tag_ref)
+        write_release_tag(tag,commit,tag_ref)
         tag_ref,tag_commit=remote_tag_identity(tag)
     record=json.loads(run('gh','api',endpoint))
     if record.get('id')!=release_id or record.get('tag_name')!=tag or not record.get('draft'):
@@ -572,6 +577,11 @@ def publish(dist: Path,version: str,commit: str,prerelease: bool=False,
     if record.get('id')!=release_id or record.get('tag_name')!=tag or not record.get('draft'):
         raise RuntimeError('Release identity or draft state changed before publication')
     if missing_release_assets(record,expected):raise RuntimeError('Remote draft asset set is incomplete')
+    if protocol_tag:
+        if protocol_commit is None:
+            write_release_tag(protocol_tag,commit)
+        elif remote_tag_identity(protocol_tag)[1]!=commit:
+            raise RuntimeError('Remote protocol tag changed before publication')
     run('gh','api','--method','PATCH',endpoint,'-F','draft=false','-F',prerelease_field,
         '-f',latest_field,'-f',f'target_commitish={commit}','-f',f'name={title}','-F',f'body=@{notes}')
     published=json.loads(run('gh','api',endpoint if prerelease else f'repos/{REPOSITORY}/releases/latest'))
@@ -582,6 +592,8 @@ def publish(dist: Path,version: str,commit: str,prerelease: bool=False,
     _,published_tag_commit=remote_tag_identity(tag)
     if published_tag_commit!=commit:
         raise RuntimeError('Published release tag does not match the verified source')
+    if protocol_tag and remote_tag_identity(protocol_tag)[1]!=commit:
+        raise RuntimeError('Published protocol tag does not match the verified source')
     if prerelease and (latest_stable_release() or {}).get('id')!=previous_latest:
         raise RuntimeError('Prerelease unexpectedly changed the stable Latest release')
     print(published['html_url'])

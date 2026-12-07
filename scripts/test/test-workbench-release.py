@@ -83,7 +83,9 @@ class ReleaseGate(unittest.TestCase):
             'ACTOVO-Workbench-macos-arm64-v0.0.1.dmg',
         ])
         self.assertTrue(set(desktop).issubset(release.expected_payloads('0.0.1')))
-        self.assertIn('ACTOVO-macos-universal.zip', release.public_release_assets('0.0.1'))
+        published = release.public_release_assets('0.0.1')
+        self.assertEqual({name for name in published if not name.endswith('.sha256')},
+                         set(release.expected_payloads('0.0.1')))
 
     def test_repository_license_is_preserved(self):
         license_text=(ROOT/'LICENSE').read_text()
@@ -402,6 +404,7 @@ class PublicationGate(unittest.TestCase):
         self.record={'id':123,'tag_name':self.tag,'target_commitish':self.commit,'draft':True,'prerelease':False,'immutable':False,'name':'ACTOVO Workbench 1.1.7','assets':[self.asset],'html_url':'https://github.com/example/release'}
         self.commands=[];self.lookup=[]
         self.remote_tag_ref=self.commit;self.remote_tag_commit=self.commit;self.pending_tag_commit=None
+        self.protocol_tag_commit=None
         self.stable=dict(self.record,id=99,tag_name='v1.1.6',draft=False)
         self.latest=self.stable
         for mock in [patch.object(release,'ROOT',self.root),patch.object(release,'public_release_assets',return_value=['package.zip']),patch.dict(os.environ,{'GITHUB_REPOSITORY':release.REPOSITORY,'GITHUB_STEP_SUMMARY':''}),patch.object(release,'run',side_effect=self.fake_command)]:
@@ -409,6 +412,8 @@ class PublicationGate(unittest.TestCase):
     def fake_command(self,*args):
         self.commands.append(args)
         if args[:2]==('git','ls-remote'):
+            if args[-2].startswith('refs/tags/protocol/'):
+                return f'{self.protocol_tag_commit}\t{args[-2]}' if self.protocol_tag_commit else ''
             if self.remote_tag_ref is None:return ''
             lines=[self.remote_tag_ref+'\trefs/tags/'+self.tag]
             if self.remote_tag_commit!=self.remote_tag_ref:lines.append(self.remote_tag_commit+'\trefs/tags/'+self.tag+'^{}')
@@ -417,6 +422,9 @@ class PublicationGate(unittest.TestCase):
             self.pending_tag_commit=args[-1]
             return ''
         if args[:2]==('git','push'):
+            if args[-1].startswith('refs/tags/protocol/'):
+                self.protocol_tag_commit=self.pending_tag_commit
+                return ''
             lease=next((value for value in args if value.startswith('--force-with-lease=')),None)
             if lease is not None:
                 self.assertEqual(lease,f'--force-with-lease=refs/tags/{self.tag}:{self.remote_tag_ref}')
@@ -644,8 +652,17 @@ class PublicationGate(unittest.TestCase):
         self.tag='v0.0.1'
         self.record['tag_name']=self.tag
         (self.root/'docs/releases/v0.0.1.md').write_text('ACTOVO release notes')
+        self.protocol_tag_commit='b'*40
+        with self.assertRaisesRegex(RuntimeError,'Remote protocol tag does not match'):
+            release.publish(self.dist,'0.0.1',self.commit,True)
+        self.assertEqual(self.mutations(),[])
+
+        self.protocol_tag_commit=None
         release.publish(self.dist,'0.0.1',self.commit,True)
         self.assertEqual(self.record['name'],'ACTOVO 0.0.1 · 预发布')
+        self.assertEqual(self.protocol_tag_commit,self.remote_tag_commit)
+        tag_push=('git','push','origin','refs/tags/protocol/v0.0.1:refs/tags/protocol/v0.0.1')
+        self.assertLess(self.commands.index(tag_push),self.commands.index(self.mutations()[-1]))
         self.assertIn('make_latest=false',self.mutations()[-1])
         self.assertEqual(self.latest['id'],99)
 

@@ -473,24 +473,26 @@ jobs:
           name: container-core-${{ github.run_id }}
           path: input/container
       - name: Publish verified Core image
+        id: core_image
         if: inputs.publish == true
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.resolve-source.outputs.version }}
-          PRERELEASE: ${{ inputs.prerelease }}
         run: |
           set -euo pipefail
           sudo apt-get update
           sudo apt-get install -y skopeo
           printf '%s\n' "$GH_TOKEN" | skopeo login --username "$GITHUB_ACTOR" --password-stdin ghcr.io
-          image="ghcr.io/a-m-o-r-f-a-t-i/actovo:v$VERSION"
-          skopeo copy --all "oci-archive:input/container/actovo-core.oci.tar" "docker://$image"
-          skopeo inspect --raw "docker://$image" | jq -e '
+          image="ghcr.io/a-m-o-r-f-a-t-i/actovo"
+          index="$(mktemp)"
+          trap 'rm -f -- "$index"' EXIT
+          skopeo copy --all "oci-archive:input/container/actovo-core.oci.tar" "docker://$image:v$VERSION"
+          skopeo inspect --raw "docker://$image:v$VERSION" >"$index"
+          jq -e '
             [.manifests[].platform | select(.os == "linux") | .architecture] | sort == ["amd64","arm64"]
-          '
-          if [[ "$PRERELEASE" == true ]]; then
-            skopeo copy --all --preserve-digests "docker://$image" "docker://${image%:*}:prerelease"
-          fi
+          ' "$index"
+          checksum="$(sha256sum "$index")"
+          printf 'reference=%s@sha256:%s\n' "$image" "${checksum%% *}" >>"$GITHUB_OUTPUT"
       - name: Publish only verified complete release
         if: github.event_name == 'push' || inputs.publish == true
         env:
@@ -503,3 +505,10 @@ jobs:
           args=()
           if [[ "$PRERELEASE" == true ]]; then args+=(--prerelease); fi
           python3 scripts/release/publish-workbench.py --input input --dist dist/release --version "$EXPECTED_VERSION" --commit "$EXPECTED_COMMIT" --publish "${args[@]}"
+      - name: Update the prerelease image channel
+        if: inputs.publish == true && inputs.prerelease == true
+        env:
+          IMAGE_REF: ${{ steps.core_image.outputs.reference }}
+        run: |
+          set -euo pipefail
+          skopeo copy --all --preserve-digests "docker://$IMAGE_REF" "docker://${IMAGE_REF%@*}:prerelease"
