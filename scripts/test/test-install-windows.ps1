@@ -481,12 +481,14 @@ if ($null -eq $taskStateFunction) {
     throw "$InstallerPath does not define Get-AgentDockTaskState"
 }
 $taskStateProbePreamble = @'
+$managedTaskName = 'ACTOVO'
 function Test-AgentDockTaskEligible {
     return $true
 }
 function Get-ScheduledTask {
     [CmdletBinding()]
     param([string] $TaskName, [string] $TaskPath)
+    if ($TaskName -ne 'ACTOVO') { throw "Unexpected scheduled task: $TaskName" }
     throw 'simulated Task Scheduler failure'
 }
 '@
@@ -541,6 +543,7 @@ if ($null -eq $elevationFunction) {
 }
 
 $elevationProbePreamble = @'
+$managedTaskName = 'ACTOVO'
 $script:mockStartProcessMode = 'reject'
 $script:mockStartProcessFilePath = ''
 $script:mockStartProcessArguments = ''
@@ -578,7 +581,7 @@ if ($result.Started -ne $false -or $result.ErrorMessage -notlike '*simulated Run
     throw "RunAs pre-start rejection was not returned as a recoverable result: $($result | Out-String)"
 }
 if ($script:mockStartProcessFilePath -notlike '*ACTOVO.Workbench.exe' -or
-    $script:mockStartProcessArguments -notlike '*--task-admin prepare-elevated*' -or
+    $script:mockStartProcessArguments -notlike '*--task-admin prepare-elevated --task-name ACTOVO*' -or
     $script:mockStartProcessArguments -like '*--script*') {
     throw "UAC must elevate the fixed AgentDock task helper instead of PowerShell: $script:mockStartProcessFilePath $script:mockStartProcessArguments"
 }

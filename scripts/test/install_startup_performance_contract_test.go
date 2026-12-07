@@ -26,20 +26,20 @@ func TestWindowsSetupUsesFastModernInstallPaths(t *testing.T) {
 	}
 	loadBlock := inno[loadStart : loadStart+loadEnd]
 	for _, required := range []string{
-		"TryRuntimePrivilegeMode", "LegacyTask := False",
+		"TryRuntimePrivilegeMode", "ManagedTask := False",
 		"if not TryRuntimePrivilegeMode(PrivilegeMode) then",
 		"PrivilegeMode := ''",
-		"LegacyTask := LegacyAgentDockScheduledTaskExists()",
+		"ManagedTask := ManagedCoreTaskExists()",
 	} {
 		if !strings.Contains(loadBlock, required) {
 			t.Fatalf("modern install detection is missing %q", required)
 		}
 	}
-	if strings.Count(loadBlock, "LegacyAgentDockScheduledTaskExists()") != 1 {
+	if strings.Count(loadBlock, "ManagedCoreTaskExists()") != 1 {
 		t.Fatal("legacy scheduled-task fallback is evaluated more than once")
 	}
 	for _, required := range []string{
-		"LegacyTaskDetectionComplete", "LegacyTaskDetected",
+		"ManagedTaskDetectionComplete", "ManagedTaskDetected",
 		"Exec(", "SW_HIDE", "ewWaitUntilTerminated",
 	} {
 		if !strings.Contains(inno, required) {
@@ -47,7 +47,7 @@ func TestWindowsSetupUsesFastModernInstallPaths(t *testing.T) {
 		}
 	}
 
-	legacyStart := strings.Index(inno, "function LegacyAgentDockScheduledTaskExists()")
+	legacyStart := strings.Index(inno, "function ManagedCoreTaskExists()")
 	if legacyStart < 0 {
 		t.Fatal("legacy scheduled-task probe is missing")
 	}

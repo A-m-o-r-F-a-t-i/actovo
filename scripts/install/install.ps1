@@ -33,6 +33,7 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
+$managedTaskName = 'ACTOVO'
 
 function Invoke-SetupRuntimeProcess {
     param(
@@ -664,7 +665,7 @@ function Get-AgentDockTaskState {
     }
 
     try {
-        $task = Get-ScheduledTask -TaskName 'AgentDock' -TaskPath '\' -ErrorAction SilentlyContinue
+        $task = Get-ScheduledTask -TaskName $managedTaskName -TaskPath '\' -ErrorAction SilentlyContinue
     } catch {
         # fresh standard installs do not require Task Scheduler. Record capability failure instead of
         # letting ScheduledTasks/WMI/COM terminate the installer before it can write diagnostics.
@@ -748,7 +749,7 @@ function Start-ElevatedAgentDockTaskAction {
         [pscustomobject] $TaskUser
     )
 
-    $arguments = "--task-admin $Action"
+    $arguments = "--task-admin $Action --task-name $managedTaskName"
     if (-not [string]::IsNullOrWhiteSpace($BackupDirectory)) {
         $arguments += " --backup-directory `"$BackupDirectory`""
     }
@@ -788,7 +789,7 @@ function Start-ElevatedAgentDockTaskAction {
 }
 
 function Enable-AgentDockTask {
-    Enable-ScheduledTask -TaskName 'AgentDock' -TaskPath '\' -ErrorAction Stop | Out-Null
+    Enable-ScheduledTask -TaskName $managedTaskName -TaskPath '\' -ErrorAction Stop | Out-Null
 }
 
 function Start-AgentDockTask {
@@ -800,7 +801,7 @@ function Start-AgentDockTask {
     if (-not (Test-Path -LiteralPath $AgentDockBinary -PathType Leaf)) {
         throw "AgentDock native task launcher was not found: $AgentDockBinary"
     }
-    $arguments = @('service', 'task-start', '--task-name', 'AgentDock')
+    $arguments = @('service', 'task-start', '--task-name', $managedTaskName)
     if (-not [string]::IsNullOrWhiteSpace($ExpectedUserSid)) {
         $arguments += @('--expected-user-sid', $ExpectedUserSid)
     }
@@ -2460,7 +2461,7 @@ exit `$LASTEXITCODE
             '--defer-commit'
         )
         if ($effectivePrivilegeMode -eq 'elevated') {
-            $engineArgs += @('--task-name', 'AgentDock')
+            $engineArgs += @('--task-name', $managedTaskName)
         }
         if ((-not $RegisterStartup) -or ($InstallChannel -eq 'setup' -and -not $existingInstallDetected)) {
             # Setup always leaves Core activation to the Windows adapter below so fresh, repair,
@@ -2775,7 +2776,7 @@ exit `$LASTEXITCODE
             [void] (Stop-CloudflaredForUpgrade -BinaryPath $cloudflaredBinary)
         }
         if ($effectivePrivilegeMode -eq 'elevated') {
-            Stop-ScheduledTask -TaskName 'AgentDock' -TaskPath '\' -ErrorAction SilentlyContinue
+            Stop-ScheduledTask -TaskName $managedTaskName -TaskPath '\' -ErrorAction SilentlyContinue
             Start-Sleep -Milliseconds 500
         }
 
@@ -2847,6 +2848,7 @@ exit `$LASTEXITCODE
                     -BackupDirectory $taskBackupDirectory `
                     -AdminLauncherPath $sourceTrayBinary `
                     -LauncherPath '' `
+                    -RuntimeRoot $runtimeDir `
                     -TaskUser $taskUser
                 if (-not $restoreTaskActionResult.Started) {
                     throw "Administrator approval for AgentDock rollback was not completed: $($restoreTaskActionResult.ErrorMessage)"

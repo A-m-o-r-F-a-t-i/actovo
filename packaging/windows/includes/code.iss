@@ -9,8 +9,8 @@ var
   ExistingInstallDetected: Boolean;
   ExistingInstallVersion: String;
   ExistingInstallSource: String;
-  LegacyTaskDetectionComplete: Boolean;
-  LegacyTaskDetected: Boolean;
+  ManagedTaskDetectionComplete: Boolean;
+  ManagedTaskDetected: Boolean;
   ResolvedInstallRoot: String;
   RequestedTunnelMode: String;
   RequestedServerURL: String;
@@ -116,23 +116,23 @@ begin
   Result := False;
 end;
 
-function LegacyAgentDockScheduledTaskExists(): Boolean;
+function ManagedCoreTaskExists(): Boolean;
 var
   ExitCode: Integer;
   SchTasksPath: String;
 begin
-  if LegacyTaskDetectionComplete then
+  if ManagedTaskDetectionComplete then
   begin
-    Result := LegacyTaskDetected;
+    Result := ManagedTaskDetected;
     Exit;
   end;
-  LegacyTaskDetectionComplete := True;
-  LegacyTaskDetected := False;
+  ManagedTaskDetectionComplete := True;
+  ManagedTaskDetected := False;
 
   SchTasksPath := ExpandConstant('{sys}\schtasks.exe');
   if not FileExists(SchTasksPath) then
   begin
-    Log('Windows schtasks.exe is unavailable; skipping legacy AgentDock task detection.');
+    Log('Windows schtasks.exe is unavailable; skipping ACTOVO task detection.');
     Result := False;
     Exit;
   end;
@@ -140,7 +140,7 @@ begin
   { This read-only probe runs in the current Setup session. SW_HIDE prevents a
     console window and avoids the Task Scheduler launch broker used by commands
     that must outlive or cross the Setup process boundary. }
-  LegacyTaskDetected :=
+  ManagedTaskDetected :=
     Exec(
       SchTasksPath,
       '/Query /TN "\ACTOVO"',
@@ -149,9 +149,9 @@ begin
       ewWaitUntilTerminated,
       ExitCode) and
     (ExitCode = 0);
-  Result := LegacyTaskDetected;
+  Result := ManagedTaskDetected;
   if Result then
-    Log('AgentDock legacy scheduled task detected.');
+    Log('ACTOVO scheduled task detected.');
 end;
 
 function TryRuntimePrivilegeMode(var PrivilegeMode: String): Boolean;
@@ -191,23 +191,23 @@ procedure LoadExistingSettings();
 var
   RunKey: String;
   PrivilegeMode: String;
-  LegacyTask: Boolean;
+  ManagedTask: Boolean;
 begin
   if not ExistingInstallDetected then
     Exit;
 
-  LegacyTask := False;
+  ManagedTask := False;
   if not TryRuntimePrivilegeMode(PrivilegeMode) then
     PrivilegeMode := '';
-  LegacyTask := LegacyAgentDockScheduledTaskExists();
+  ManagedTask := ManagedCoreTaskExists();
   RunKey := 'Software\Microsoft\Windows\CurrentVersion\Run';
   StartupPage.Values[0] :=
     RegValueExists(HKCU, RunKey, 'AgentDock') or
     RegValueExists(HKCU, RunKey, 'AgentDockTray') or
     (CompareText(PrivilegeMode, 'elevated') = 0) or
-    LegacyTask;
+    ManagedTask;
   StartupPage.Values[1] :=
-    (CompareText(PrivilegeMode, 'elevated') = 0) or LegacyTask;
+    (CompareText(PrivilegeMode, 'elevated') = 0) or ManagedTask;
 end;
 
 procedure ApplyExistingInstallPresentation();

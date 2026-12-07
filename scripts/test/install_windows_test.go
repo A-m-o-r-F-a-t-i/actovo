@@ -275,8 +275,16 @@ func TestInstallWindowsUsesChecksumsDPAPIAndCurrentUserStartup(t *testing.T) {
 			t.Fatalf("Installer Engine must receive the adapter's exact Windows startup identity: %s", identity)
 		}
 	}
-	if !strings.Contains(script, "$engineArgs += @('--task-name', 'AgentDock')") {
-		t.Fatal("elevated Engine installs must receive the real AgentDock scheduled task name")
+	if !strings.Contains(script, "$managedTaskName = 'ACTOVO'") ||
+		!strings.Contains(script, "$engineArgs += @('--task-name', $managedTaskName)") ||
+		!strings.Contains(script, "--task-admin $Action --task-name $managedTaskName") ||
+		!strings.Contains(script, "Enable-ScheduledTask -TaskName $managedTaskName") {
+		t.Fatal("the Windows adapter, elevated helper, and installer engine must manage the same ACTOVO task")
+	}
+	taskRollback := strings.Index(script, "$restoreTaskActionResult = Start-ElevatedAgentDockTaskAction")
+	if taskRollback < 0 ||
+		!strings.Contains(strings.SplitN(script[taskRollback:], "-TaskUser $taskUser", 2)[0], "-RuntimeRoot $runtimeDir") {
+		t.Fatal("task rollback must pass the installation root required by TaskAdminService")
 	}
 	if strings.Contains(script, "Write-ActiveVersionState") {
 		t.Fatal("active-version.json is engine-owned; install.ps1 must not define or call Write-ActiveVersionState")
@@ -444,7 +452,7 @@ func TestWindowsUninstallerCleansManagedTunnelState(t *testing.T) {
 		"'quick-tunnel-url.txt'",
 		"$runtimeManifestPath = Join-Path $runtimeDir 'runtime.json'",
 		"$runtimeManifest.agentdock_task_name",
-		"$managedTaskName = 'AgentDock'",
+		"$TaskName -eq 'AgentDock'",
 		"Remove-AgentDockScheduledTask",
 		"-AdminLauncherPath $trayBinary",
 		"--task-admin remove",
@@ -677,9 +685,9 @@ func TestWindowsSetupKeepsPublicAccessExplicitAndSecretsOffCommandLine(t *testin
 		"ExistingInstallSource := 'setup'",
 		"ExistingInstallSource := 'powershell'",
 		"LoadExistingSettings",
-		"LegacyAgentDockScheduledTaskExists",
+		"ManagedCoreTaskExists",
 		"/Query /TN \"\\ACTOVO\"",
-		"AgentDock legacy scheduled task detected.",
+		"ACTOVO scheduled task detected.",
 		"RequestedTunnelMode",
 		"RequestedServerURL",
 		"-TunnelMode ",

@@ -134,7 +134,7 @@ function Remove-AgentDockScheduledTask {
         [string] $TaskName
     )
 
-    if ([string]::IsNullOrWhiteSpace($TaskName)) {
+    if ([string]::IsNullOrWhiteSpace($TaskName) -or $TaskName -eq 'AgentDock') {
         return
     }
     $task = Get-ScheduledTask -TaskName $TaskName -TaskPath '\' -ErrorAction SilentlyContinue
@@ -206,12 +206,6 @@ if (Test-Path -LiteralPath $runtimeManifestPath -PathType Leaf) {
     } catch {
         Write-Warning "Unable to read runtime.json while resolving the managed scheduled task: $($_.Exception.Message)"
     }
-} elseif ($StartupValueName -eq 'AgentDock' -and
-    $CloudflaredStartupValueName -eq 'AgentDockCloudflared' -and
-    $TrayStartupValueName -eq 'AgentDockTray') {
-    # Legacy pre-manifest installs used the fixed task name. Keep that one-time cleanup path without
-    # making a valid standard-mode runtime delete a task owned by another installation.
-    $managedTaskName = 'AgentDock'
 }
 
 $engineUninstallPrepared = $false

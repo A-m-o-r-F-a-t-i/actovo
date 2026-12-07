@@ -84,7 +84,7 @@ function Get-ActiveGenerationPaths {
 }
 
 function Assert-ElevatedAgentDockTask {
-    $task = Get-ScheduledTask -TaskName 'AgentDock' -TaskPath '\' -ErrorAction Stop
+    $task = Get-ScheduledTask -TaskName 'ACTOVO' -TaskPath '\' -ErrorAction Stop
     if ($task.Principal.RunLevel.ToString() -ne 'Highest') {
         throw "AgentDock task does not use the highest run level: $($task.Principal.RunLevel)"
     }
@@ -215,7 +215,7 @@ function Start-AgentDockScheduledTask {
     if (-not (Test-Path -LiteralPath $agentDockBinary -PathType Leaf)) {
         throw "Installed AgentDock stable binary is missing: $agentDockBinary"
     }
-    & $agentDockBinary service task-start --task-name 'AgentDock' | Out-Null
+    & $agentDockBinary service task-start --task-name 'ACTOVO' | Out-Null
     if ($LASTEXITCODE -ne 0) {
         throw "AgentDock native task-start failed with exit code $LASTEXITCODE."
     }
@@ -223,7 +223,7 @@ function Start-AgentDockScheduledTask {
 
 function Assert-TaskStopKillsCore {
     $generation = Get-ActiveGenerationPaths
-    Stop-ScheduledTask -TaskName 'AgentDock' -TaskPath '\' -ErrorAction Stop
+    Stop-ScheduledTask -TaskName 'ACTOVO' -TaskPath '\' -ErrorAction Stop
     $deadline = [DateTime]::UtcNow.AddSeconds(15)
     do {
         $remainingCore = @(Get-CimInstance Win32_Process | Where-Object {
@@ -356,7 +356,7 @@ $oldReleaseBaseUrl = $env:ACTOVO_RELEASE_BASE_URL
 $oldCloudflaredReleaseBaseUrl = $env:ACTOVO_CLOUDFLARED_RELEASE_BASE_URL
 
 try {
-    Unregister-ScheduledTask -TaskName 'AgentDock' -TaskPath '\' -Confirm:$false -ErrorAction SilentlyContinue
+    Unregister-ScheduledTask -TaskName 'ACTOVO' -TaskPath '\' -Confirm:$false -ErrorAction SilentlyContinue
     Remove-Item -LiteralPath $InstallRoot -Recurse -Force -ErrorAction SilentlyContinue
     New-Item -ItemType Directory -Path (Join-Path $InstallRoot 'bin') -Force | Out-Null
     # Legacy migration only applies to a real pre-generation install. Keep the fixture
@@ -463,7 +463,7 @@ try {
     if ($manifest.local_mcp_url -ne "http://127.0.0.1:$Port/mcp") {
         throw "Unexpected local MCP URL: $($manifest.local_mcp_url)"
     }
-    if ($manifest.privilege_mode -ne 'elevated' -or $manifest.agentdock_task_name -ne 'AgentDock') {
+    if ($manifest.privilege_mode -ne 'elevated' -or $manifest.agentdock_task_name -ne 'ACTOVO') {
         throw "Setup did not enable the elevated core: $($manifest.privilege_mode) / $($manifest.agentdock_task_name)"
     }
 
@@ -482,9 +482,9 @@ try {
     Assert-ElevatedCoreLifecycle
     Assert-TaskStopKillsCore
 
-    Write-Host 'Creating a running legacy AgentDock scheduled task for migration testing.'
-    Stop-ScheduledTask -TaskName 'AgentDock' -TaskPath '\' -ErrorAction SilentlyContinue
-    Unregister-ScheduledTask -TaskName 'AgentDock' -TaskPath '\' -Confirm:$false -ErrorAction Stop
+    Write-Host 'Creating a running ACTOVO task with the previous launcher for repair testing.'
+    Stop-ScheduledTask -TaskName 'ACTOVO' -TaskPath '\' -ErrorAction SilentlyContinue
+    Unregister-ScheduledTask -TaskName 'ACTOVO' -TaskPath '\' -Confirm:$false -ErrorAction Stop
     $generation = Get-ActiveGenerationPaths
     Stop-ProcessByPath -ProcessName 'actovo-core' -BinaryPath $generation.Core
     Stop-ProcessByPath -ProcessName 'agentdock' -BinaryPath $binaryPath
@@ -497,11 +497,11 @@ try {
         -Argument "-NoLogo -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$launcherPath`""
     $legacyTaskTrigger = New-ScheduledTaskTrigger -AtLogOn
     Register-ScheduledTask `
-        -TaskName 'AgentDock' `
+        -TaskName 'ACTOVO' `
         -TaskPath '\' `
         -Action $legacyTaskAction `
         -Trigger $legacyTaskTrigger `
-        -Description 'AgentDock legacy migration test' `
+        -Description 'ACTOVO launcher repair test' `
         -Force | Out-Null
     Start-AgentDockScheduledTask
     $legacyDeadline = [DateTime]::UtcNow.AddSeconds(20)
@@ -509,14 +509,14 @@ try {
         Start-Sleep -Milliseconds 500
         try {
             $legacyHealth = Invoke-WebRequest -UseBasicParsing -Uri $healthUrl -TimeoutSec 2
-            $legacyTask = Get-ScheduledTask -TaskName 'AgentDock' -TaskPath '\' -ErrorAction Stop
+            $legacyTask = Get-ScheduledTask -TaskName 'ACTOVO' -TaskPath '\' -ErrorAction Stop
             if ($legacyHealth.StatusCode -eq 200 -and $legacyTask.State -eq 'Running') {
                 break
             }
         } catch {
         }
         if ([DateTime]::UtcNow -ge $legacyDeadline) {
-            throw 'Legacy AgentDock scheduled task did not start a healthy server.'
+            throw 'The pre-repair ACTOVO task did not start a healthy server.'
         }
     } while ($true)
 
@@ -542,8 +542,8 @@ try {
     if ($repairLog -notmatch 'existing installation detected: source=setup') {
         throw 'Setup did not recognize the existing Setup-managed installation.'
     }
-    if ($repairLog -notmatch 'AgentDock legacy scheduled task detected') {
-        throw 'Setup did not detect the legacy AgentDock scheduled task.'
+    if ($repairLog -notmatch 'ACTOVO scheduled task detected') {
+        throw 'Setup did not detect the ACTOVO scheduled task.'
     }
     Assert-ElevatedAgentDockTask
     Assert-CoreRunsWithoutConsole
@@ -648,7 +648,7 @@ try {
             throw "HKCU startup value remained after Setup uninstall: $name"
         }
     }
-    if ($null -ne (Get-ScheduledTask -TaskName 'AgentDock' -TaskPath '\' -ErrorAction SilentlyContinue)) {
+    if ($null -ne (Get-ScheduledTask -TaskName 'ACTOVO' -TaskPath '\' -ErrorAction SilentlyContinue)) {
         throw 'AgentDock scheduled task remained after Setup uninstall.'
     }
 
@@ -665,8 +665,8 @@ try {
 } finally {
     $env:ACTOVO_RELEASE_BASE_URL = $oldReleaseBaseUrl
     $env:ACTOVO_CLOUDFLARED_RELEASE_BASE_URL = $oldCloudflaredReleaseBaseUrl
-    Stop-ScheduledTask -TaskName 'AgentDock' -TaskPath '\' -ErrorAction SilentlyContinue
-    Unregister-ScheduledTask -TaskName 'AgentDock' -TaskPath '\' -Confirm:$false -ErrorAction SilentlyContinue
+    Stop-ScheduledTask -TaskName 'ACTOVO' -TaskPath '\' -ErrorAction SilentlyContinue
+    Unregister-ScheduledTask -TaskName 'ACTOVO' -TaskPath '\' -Confirm:$false -ErrorAction SilentlyContinue
     foreach ($process in @($setupProcess, $repairProcess, $uninstallProcess)) {
         if ($process -and -not $process.HasExited) {
             Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue
