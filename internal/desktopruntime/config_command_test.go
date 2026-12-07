@@ -13,12 +13,6 @@ func TestValidateConfigUpdate(t *testing.T) {
 		t.Fatalf("valid config rejected: %v", err)
 	}
 
-	validCDP := valid
-	validCDP.BrowserCDPURL = "http://browser.internal:9222"
-	if err := validateConfigUpdate(validCDP); err != nil {
-		t.Fatalf("valid CDP config rejected: %v", err)
-	}
-
 	validBuiltinACP := valid
 	validBuiltinACP.ACPEnabled = true
 	validBuiltinACP.ACPDefaultProfile = "grok"
@@ -78,9 +72,6 @@ func TestValidateConfigUpdate(t *testing.T) {
 		{Port: 8765, LogLevel: "info"},
 		{RuntimeRoot: "runtime", Port: 0, LogLevel: "info"},
 		{RuntimeRoot: "runtime", Port: 8765, LogLevel: "verbose"},
-		{RuntimeRoot: "runtime", Port: 8765, LogLevel: "info", BrowserCDPURL: "file:///tmp/cdp"},
-		{RuntimeRoot: "runtime", Port: 8765, LogLevel: "info", BrowserCDPURL: "http://user:pass@browser.internal:9222"},
-		{RuntimeRoot: "runtime", Port: 8765, LogLevel: "info", BrowserCDPURL: "http://browser.internal:9222/#fragment"},
 		{RuntimeRoot: "runtime", Port: 8765, LogLevel: "info", ACPEnabled: true},
 		{RuntimeRoot: "runtime", Port: 8765, LogLevel: "info", ACPEnabled: true, ACPProfiles: []agentconfig.ACPProfile{{ID: "other", Kind: "other", Enabled: true}}},
 		{RuntimeRoot: "runtime", Port: 8765, LogLevel: "info", ACPEnabled: true, ACPProfiles: []agentconfig.ACPProfile{{ID: "custom", Kind: "custom", Enabled: true}}, ACPDefaultProfile: "custom"},

@@ -16,6 +16,8 @@ ACTOVO connects MCP clients to devices. Core executes authorized tool calls and 
 
 Core offers 19 tools by default. Use `load_tool_bundle` for task lifecycle and Recall tools. The `workspace_context` tool selects and reads the current workspace. When a result includes a delivery cursor, use `continue_tool_result` to read the frozen result.
 
+The updater uses the stable channel by default. To opt into prereleases, set `update.channel` to `"prerelease"` in `config.toml`, then run `actovo update --check`.
+
 ## Device tasks and Recall
 
 The Workbench has native Windows, macOS, and Android clients. Peer connections let a user browse task summaries and open conversations on the device where they run. The target device evaluates each operation, including supplemental instructions.

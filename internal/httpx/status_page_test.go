@@ -12,7 +12,6 @@ func TestStatusPageRendersConnectionAndResourceLinks(t *testing.T) {
 	cfg.OAuthServerURL = "https://agentdock.example.com"
 	cfg.OAuthEnabled = true
 	cfg.ACPEnabled = true
-	cfg.BrowserEnabled = true
 	cfg.Recall.Mode = "host"
 
 	response := httptest.NewRecorder()

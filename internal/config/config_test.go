@@ -36,9 +36,6 @@ func TestNormalizeDefaultsToUserDirectories(t *testing.T) {
 	if cfg.AgentDockDefaultDir != wantDefault {
 		t.Fatalf("AgentDockDefaultDir = %q, want %q", cfg.AgentDockDefaultDir, wantDefault)
 	}
-	if cfg.BrowserExecutablePath != "" {
-		t.Fatalf("BrowserExecutablePath = %q, want empty auto-detection", cfg.BrowserExecutablePath)
-	}
 }
 
 func TestFromEnvParsesCommandEnvironmentMapping(t *testing.T) {
@@ -429,15 +426,6 @@ func TestNormalizeValidatesOAuthAccessTokenTTL(t *testing.T) {
 				t.Fatalf("Normalize() error = %v, want OAuth access token TTL error", err)
 			}
 		})
-	}
-}
-
-func TestNormalizeRejectsRelativeBrowserExecutablePath(t *testing.T) {
-	home := t.TempDir()
-	setTestUserHome(t, home)
-	cfg := Config{BrowserExecutablePath: "relative/chromium"}
-	if err := cfg.Normalize(); err == nil || !strings.Contains(err.Error(), "BrowserExecutablePath must resolve to an absolute path") {
-		t.Fatalf("Normalize() error = %v, want absolute BrowserExecutablePath error", err)
 	}
 }
 

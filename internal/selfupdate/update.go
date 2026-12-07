@@ -23,10 +23,14 @@ import (
 	"time"
 
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/buildinfo"
+	"github.com/A-m-o-r-F-a-t-i/actovo/internal/config"
+	"github.com/A-m-o-r-F-a-t-i/actovo/internal/desktopruntime"
 )
 
 const (
-	defaultReleaseAPI             = "https://api.github.com/repos/A-m-o-r-F-a-t-i/actovo/releases/latest"
+	releasesAPI                   = "https://api.github.com/repos/A-m-o-r-F-a-t-i/actovo/releases"
+	defaultReleaseAPI             = releasesAPI + "/latest"
+	prereleaseAPI                 = releasesAPI + "?per_page=100"
 	maxReleaseArchiveBytes        = 256 << 20
 	maxDesktopArchiveBytes        = 512 << 20
 	maxExtractedPayloadBytes      = 64 << 20
@@ -35,9 +39,13 @@ const (
 	coreSkillBundlePrefix         = "share/agentdock/core-skills/"
 )
 
+var errNoRelease = errors.New("no published release")
+
 type release struct {
-	TagName string         `json:"tag_name"`
-	Assets  []releaseAsset `json:"assets"`
+	TagName    string         `json:"tag_name"`
+	Assets     []releaseAsset `json:"assets"`
+	Draft      bool           `json:"draft"`
+	Prerelease bool           `json:"prerelease"`
 }
 
 type releaseAsset struct {
@@ -73,6 +81,7 @@ type options struct {
 	GOOS                  string
 	GOARCH                string
 	ReleaseAPI            string
+	Prerelease            bool
 	HTTPClient            *http.Client
 	Output                io.Writer
 	Progress              updateProgressReporter
@@ -100,7 +109,7 @@ type applyResult struct {
 }
 
 func Run(ctx context.Context, output io.Writer) error {
-	opts, err := runtimeOptions(output)
+	opts, err := onlineOptions(output)
 	if err != nil {
 		return err
 	}
@@ -108,7 +117,7 @@ func Run(ctx context.Context, output io.Writer) error {
 }
 
 func RunWithProgress(ctx context.Context, output io.Writer, progressOutput io.Writer) error {
-	opts, err := runtimeOptions(output)
+	opts, err := onlineOptions(output)
 	if err != nil {
 		return err
 	}
@@ -129,7 +138,7 @@ func RunWithProgress(ctx context.Context, output io.Writer, progressOutput io.Wr
 }
 
 func Check(ctx context.Context) (CheckResult, error) {
-	opts, err := runtimeOptions(io.Discard)
+	opts, err := onlineOptions(io.Discard)
 	if err != nil {
 		return CheckResult{}, err
 	}
@@ -164,6 +173,38 @@ func runtimeOptions(output io.Writer) (options, error) {
 		VerifyBinary:          verifyBinaryVersion,
 		ExtractDesktop:        extractDesktopUpdateArchive,
 	}, nil
+}
+
+func onlineOptions(output io.Writer) (options, error) {
+	opts, err := runtimeOptions(output)
+	if err != nil {
+		return options{}, err
+	}
+	explicit := strings.TrimSpace(os.Getenv("ACTOVO_CONFIG"))
+	if explicit == "" && runtime.GOOS == "windows" && strings.TrimSpace(os.Getenv("ACTOVO_HOME")) == "" {
+		if manifest, err := desktopruntime.LoadForBinary(opts.ExecutablePath); err == nil && manifest.AgentDockHome != "" {
+			explicit = filepath.Join(manifest.AgentDockHome, config.ConfigFileName)
+		}
+	}
+	path, err := config.ResolveSettingsFile(explicit)
+	if err != nil {
+		return options{}, err
+	}
+	settings, err := (config.FileService{Path: path}).Load()
+	if errors.Is(err, os.ErrNotExist) && strings.TrimSpace(os.Getenv("ACTOVO_CONFIG")) == "" {
+		return opts, nil
+	}
+	if err != nil {
+		return options{}, err
+	}
+	switch settings.Update.Channel {
+	case "", config.UpdateChannelStable:
+	case config.UpdateChannelPrerelease:
+		opts.ReleaseAPI, opts.Prerelease = prereleaseAPI, true
+	default:
+		return options{}, errors.New("update.channel must be stable or prerelease")
+	}
+	return opts, nil
 }
 
 func run(ctx context.Context, opts options) error {
@@ -388,16 +429,30 @@ func inspectUpdate(ctx context.Context, opts options) (updateInspection, error) 
 	if opts.HTTPClient == nil {
 		return updateInspection{}, errors.New("更新 HTTP 客户端不能为空")
 	}
-	latest, err := fetchLatestRelease(ctx, opts.HTTPClient, opts.ReleaseAPI)
-	if err != nil {
-		return updateInspection{}, err
-	}
-
 	currentVersion := normalizeVersion(opts.CurrentVersion)
-	targetVersion := normalizeVersion(latest.TagName)
 	if currentVersion == "vdev" || currentVersion == "" {
 		return updateInspection{}, errors.New("当前是开发构建，无法通过 actovo update 判断可升级版本")
 	}
+	var latest release
+	var err error
+	if opts.Prerelease {
+		latest, err = fetchLatestPrerelease(ctx, opts.HTTPClient, opts.ReleaseAPI)
+	} else {
+		latest, err = fetchLatestRelease(ctx, opts.HTTPClient, opts.ReleaseAPI)
+	}
+	if errors.Is(err, errNoRelease) {
+		message := "尚无正式版"
+		if opts.Prerelease {
+			message = "尚无预发布版本"
+		}
+		return updateInspection{Result: CheckResult{
+			CurrentVersion: currentVersion, DesktopCurrentVersion: normalizeVersion(opts.DesktopCurrentVersion), Message: message,
+		}}, nil
+	}
+	if err != nil {
+		return updateInspection{}, err
+	}
+	targetVersion := normalizeVersion(latest.TagName)
 
 	desktopVersion := normalizeVersion(opts.DesktopCurrentVersion)
 	desktopNeedsUpdate := false
@@ -486,30 +541,66 @@ func inspectUpdate(ctx context.Context, opts options) (updateInspection, error) 
 }
 
 func fetchLatestRelease(ctx context.Context, client *http.Client, endpoint string) (release, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
-	if err != nil {
-		return release{}, fmt.Errorf("创建 Release 请求失败: %w", err)
-	}
-	req.Header.Set("Accept", "application/vnd.github+json")
-	req.Header.Set("User-Agent", "agentdock/"+buildinfo.Version)
-	resp, err := client.Do(req)
-	if err != nil {
-		return release{}, fmt.Errorf("查询最新 Release 失败: %w", err)
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
-		return release{}, fmt.Errorf("查询最新 Release 失败: HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(body)))
-	}
 	var latest release
-	decoder := json.NewDecoder(io.LimitReader(resp.Body, 2<<20))
-	if err := decoder.Decode(&latest); err != nil {
-		return release{}, fmt.Errorf("解析最新 Release 失败: %w", err)
+	if err := fetchReleaseJSON(ctx, client, endpoint, &latest); err != nil {
+		return release{}, err
+	}
+	if latest.Draft || latest.Prerelease {
+		return release{}, errNoRelease
 	}
 	if normalizeVersion(latest.TagName) == "" {
 		return release{}, errors.New("最新 Release 缺少 tag_name")
 	}
 	return latest, nil
+}
+
+func fetchLatestPrerelease(ctx context.Context, client *http.Client, endpoint string) (release, error) {
+	var releases []release
+	if err := fetchReleaseJSON(ctx, client, endpoint, &releases); err != nil {
+		return release{}, err
+	}
+	var latest release
+	for _, candidate := range releases {
+		if candidate.Draft || !candidate.Prerelease {
+			continue
+		}
+		if _, valid := compareVersions(candidate.TagName, candidate.TagName); !valid {
+			continue
+		}
+		if comparison, comparable := compareVersions(candidate.TagName, latest.TagName); !comparable || comparison > 0 {
+			latest = candidate
+		}
+	}
+	if latest.TagName == "" {
+		return release{}, errNoRelease
+	}
+	return latest, nil
+}
+
+func fetchReleaseJSON(ctx context.Context, client *http.Client, endpoint string, output any) error {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
+	if err != nil {
+		return fmt.Errorf("创建 Release 请求失败: %w", err)
+	}
+	req.Header.Set("Accept", "application/vnd.github+json")
+	req.Header.Set("User-Agent", "actovo/"+buildinfo.Version)
+	resp, err := client.Do(req)
+	if err != nil {
+		return fmt.Errorf("查询最新 Release 失败: %w", err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode == http.StatusNotFound {
+		return errNoRelease
+	}
+	if resp.StatusCode != http.StatusOK {
+		body, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
+		return fmt.Errorf("查询最新 Release 失败: HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(body)))
+	}
+	decoder := json.NewDecoder(io.LimitReader(resp.Body, 8<<20))
+	if err := decoder.Decode(output); err != nil {
+		return fmt.Errorf("解析最新 Release 失败: %w", err)
+	}
+	return nil
 }
 
 func download(ctx context.Context, client *http.Client, rawURL string, limit int64) ([]byte, error) {

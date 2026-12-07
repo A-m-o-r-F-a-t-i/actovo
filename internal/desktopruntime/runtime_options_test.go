@@ -43,7 +43,6 @@ func TestRuntimeOptionsRejectInvalidBeforeWrite(t *testing.T) {
 	for name, modify := range map[string]func(*RuntimeOptions){
 		"relative directory":                  func(o *RuntimeOptions) { o.DefaultDir = "relative" },
 		"missing explicit instructions":       func(o *RuntimeOptions) { o.InstructionsFile = filepath.Join(root, "missing.md") },
-		"missing browser":                     func(o *RuntimeOptions) { o.BrowserExecutablePath = filepath.Join(root, "missing.exe") },
 		"concurrency zero":                    func(o *RuntimeOptions) { o.ACPMaxPrompts = 0 },
 		"concurrency high":                    func(o *RuntimeOptions) { o.ACPMaxPrompts = 9 },
 		"timeout low":                         func(o *RuntimeOptions) { o.ACPInteractionMS = 999 },
@@ -91,44 +90,31 @@ func TestRuntimeOptionsNormalizeCIDRsAndExplicitInstructions(t *testing.T) {
 	}
 }
 
-func TestRuntimeOptionsStartupPreservesRemovedBrowser(t *testing.T) {
+func TestRuntimeOptionsDropsRetiredBrowserSetting(t *testing.T) {
 	root := t.TempDir()
-	browser := filepath.Join(root, "browser.exe")
-	if err := os.WriteFile(browser, []byte("browser"), 0600); err != nil {
-		t.Fatal(err)
-	}
-	options := defaultRuntimeOptions()
-	options.DefaultDir = root
-	options.BrowserExecutablePath = browser
-	saved, err := normalizeRuntimeOptions(options)
+	data, err := json.Marshal(map[string]any{
+		"default_dir": root, "agents_autoload": false, "browser_executable_path": "removed/browser.exe",
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Remove(browser); err != nil {
+	var options RuntimeOptions
+	if err := json.Unmarshal(data, &options); err != nil {
 		t.Fatal(err)
 	}
-	startup, err := normalizeRuntimeOptionsForStartup(saved)
+	options, err = normalizeRuntimeOptions(options)
 	if err != nil {
-		t.Fatalf("saved optional browser blocked startup after removal: %v", err)
+		t.Fatal(err)
 	}
-	if startup.BrowserExecutablePath != browser {
-		t.Fatalf("startup changed saved browser path: %q", startup.BrowserExecutablePath)
+	env, err := options.environment()
+	if err != nil || env["ACTOVO_DEFAULT_DIR"] != root || env["ACTOVO_AGENTS_AUTOLOAD"] != "false" {
+		t.Fatalf("other settings were not applied: %#v, %v", env, err)
 	}
-	if _, err := normalizeRuntimeOptions(saved); err == nil {
-		t.Fatal("saving an unavailable browser must still fail")
+	stored, err := json.Marshal(options)
+	if err != nil || strings.Contains(string(stored), "browser") {
+		t.Fatalf("retired settings were saved again: %s, %v", stored, err)
 	}
-	for name, modify := range map[string]func(*RuntimeOptions){
-		"relative browser":     func(o *RuntimeOptions) { o.BrowserExecutablePath = "browser.exe" },
-		"invalid browser path": func(o *RuntimeOptions) { o.BrowserExecutablePath = browser + "\x00" },
-		"missing instructions": func(o *RuntimeOptions) { o.InstructionsFile = filepath.Join(root, "missing.md") },
-		"invalid proxy":        func(o *RuntimeOptions) { o.TrustedProxyCIDRs = []string{"all"} },
-	} {
-		t.Run(name, func(t *testing.T) {
-			invalid := saved
-			modify(&invalid)
-			if _, err := normalizeRuntimeOptionsForStartup(invalid); err == nil {
-				t.Fatal("startup accepted invalid saved settings")
-			}
-		})
+	if _, exists := env["ACTOVO_BROWSER_EXECUTABLE_PATH"]; exists {
+		t.Fatal("retired setting reached the runtime environment")
 	}
 }

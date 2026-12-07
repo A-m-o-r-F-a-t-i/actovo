@@ -318,6 +318,49 @@ func TestInspectUpdateReportsCurrentVersion(t *testing.T) {
 	}
 }
 
+func TestInspectUpdateKeepsPrereleasesOnExplicitChannel(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/latest" {
+			http.NotFound(w, r)
+			return
+		}
+		_ = json.NewEncoder(w).Encode([]release{
+			{TagName: "v1.0.0"},
+			{TagName: "v0.9.0", Draft: true, Prerelease: true},
+			{TagName: "v0.0.3", Prerelease: true},
+			{TagName: "v0.0.10", Prerelease: true, Assets: []releaseAsset{
+				{Name: "agentdock_windows_amd64.zip", URL: "https://example.invalid/archive"},
+				{Name: "agentdock_windows_amd64.zip.sha256", URL: "https://example.invalid/checksum"},
+			}},
+			{TagName: "v0.0.9", Prerelease: true},
+		})
+	}))
+	defer server.Close()
+
+	path := filepath.Join(t.TempDir(), "config.toml")
+	t.Setenv("ACTOVO_CONFIG", path)
+	if err := os.WriteFile(path, []byte("[update]\nchannel = 'prerelease'\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	opts, err := onlineOptions(io.Discard)
+	if err != nil || !opts.Prerelease || opts.ReleaseAPI != prereleaseAPI {
+		t.Fatalf("explicit channel did not select the ACTOVO prerelease API: %s, %v", opts.ReleaseAPI, err)
+	}
+	opts.GOOS, opts.GOARCH = "windows", "amd64"
+	opts.DesktopOnly, opts.DesktopTargetPath, opts.DesktopCurrentVersion = false, "", ""
+	opts.CurrentVersion, opts.ReleaseAPI, opts.HTTPClient = "0.0.1", server.URL, server.Client()
+	preview, err := inspectUpdate(t.Context(), opts)
+	if err != nil || !preview.Result.UpdateAvailable || preview.Result.LatestVersion != "v0.0.10" {
+		t.Fatalf("expected newest published prerelease: %#v, %v", preview.Result, err)
+	}
+
+	opts.Prerelease, opts.ReleaseAPI = false, server.URL+"/latest"
+	stable, err := inspectUpdate(t.Context(), opts)
+	if err != nil || stable.Result.UpdateAvailable || stable.Result.LatestVersion != "" || stable.Result.Message != "尚无正式版" {
+		t.Fatalf("empty stable channel picked a release: %#v, %v", stable.Result, err)
+	}
+}
+
 func TestRunDownloadsVerifiesAndAppliesRelease(t *testing.T) {
 	archive := makeTarGz(t, "bin/agentdock", []byte("new-binary"))
 	digest := sha256.Sum256(archive)

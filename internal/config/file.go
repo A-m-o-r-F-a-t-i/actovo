@@ -21,6 +21,8 @@ import (
 
 const SettingsSchemaVersion = 1
 const ConfigFileName = "config.toml"
+const UpdateChannelStable = "stable"
+const UpdateChannelPrerelease = "prerelease"
 
 var ErrSettingsConflict = errors.New("configuration revision changed")
 
@@ -36,6 +38,11 @@ type FileSettings struct {
 	PeerMonitor   PeerMonitorSettings    `toml:"peer_monitor"`
 	Recall        RecallSettings         `toml:"recall"`
 	Interconnect  InterconnectSettings   `toml:"interconnect"`
+	Update        UpdateSettings         `toml:"update"`
+}
+
+type UpdateSettings struct {
+	Channel string `toml:"channel"`
 }
 
 type RuntimeSettings struct {
@@ -178,6 +185,7 @@ func DefaultFileSettings() FileSettings {
 			ProtectRawDiskWrite: &raw, ProtectMultiVolumeDestruction: &multiple,
 		}},
 		PeerMonitor: PeerMonitorSettings{MaxPeers: 16},
+		Update:      UpdateSettings{Channel: UpdateChannelStable},
 		Recall: RecallSettings{Mode: "disabled", TaskDirectory: RecallTaskDirectorySettings{
 			Enabled: true, SourceConcurrency: 4, PageSize: DefaultRecallTaskPageSize, QueryTTLSeconds: 30, IndexRetentionDays: 7,
 		}},
@@ -285,6 +293,9 @@ func (service FileService) RuntimeConfig(settings FileSettings) (Config, error) 
 	}
 	if settings.Execution.ContextTimeoutMS < 100 || settings.Execution.ContextTimeoutMS > 30000 {
 		return Config{}, errors.New("execution.context_timeout_ms must be in 100..30000")
+	}
+	if settings.Update.Channel != "" && settings.Update.Channel != UpdateChannelStable && settings.Update.Channel != UpdateChannelPrerelease {
+		return Config{}, errors.New("update.channel must be stable or prerelease")
 	}
 	if settings.PeerMonitor.MaxPeers < 1 || len(settings.PeerMonitor.Peers) > settings.PeerMonitor.MaxPeers {
 		return Config{}, errors.New("peer_monitor.max_peers must be positive and cover all configured peers")

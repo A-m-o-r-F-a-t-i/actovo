@@ -37,7 +37,7 @@ func scopeRead(t *testing.T, r *Runtime, ctx context.Context) Result {
 	return result
 }
 func TestExecutionNoToolSchemaPublishesConversationIdentity(t *testing.T) {
-	for _, definition := range toolDefinitionsForConfig(config.Config{BrowserEnabled: true, ACPEnabled: true}) {
+	for _, definition := range toolDefinitionsForConfig(config.Config{ACPEnabled: true}) {
 		props, _ := definition.InputSchema["properties"].(map[string]any)
 		for _, key := range []string{"conversation_id", "call_id", "parent_call_id", "binding_quality", "binding_revision", "source_owner_key"} {
 			if key == "call_id" && (definition.Name == "mcp_result_continue" || definition.Name == "mcp_result_raw") {

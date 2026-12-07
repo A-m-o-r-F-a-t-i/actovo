@@ -16,6 +16,8 @@ ACTOVO 将 MCP 客户端连接到设备。Core 执行获准的工具调用并记
 
 Core 默认提供 19 个工具。用 `load_tool_bundle` 加载任务生命周期和 Recall 工具。通过 `workspace_context` 选择工作区并读取规则。结果带有交付游标时，用 `continue_tool_result` 继续读取同一次调用已经保留的结果。
 
+更新器默认查找正式版。要接收预发布，请在 `config.toml` 中将 `update.channel` 设为 `"prerelease"`，再运行 `actovo update --check`。
+
 ## 设备任务与 Recall
 
 Windows、macOS 和 Android 提供原生工作台。通过 Peer 连接可浏览任务摘要，并在任务所属设备上打开对话。补充指令由目标设备按当前任务和授权处理。

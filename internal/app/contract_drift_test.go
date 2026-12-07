@@ -24,8 +24,7 @@ import (
 
 func TestAllToolDefinitionsHaveStrictCompilableInputContracts(t *testing.T) {
 	cfg := config.Config{
-		BrowserEnabled: true,
-		ACPEnabled:     true,
+		ACPEnabled: true,
 	}
 	for _, definition := range toolDefinitionsForConfig(cfg) {
 		if got := definition.InputSchema["additionalProperties"]; got != false {

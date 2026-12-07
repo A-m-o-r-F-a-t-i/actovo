@@ -7,7 +7,6 @@ import (
 	"flag"
 	"fmt"
 	"io"
-	"net/url"
 	"path/filepath"
 	"strings"
 
@@ -16,18 +15,15 @@ import (
 
 // ConfigUpdateRequest 是桌面端保存日常运行设置时使用的结构化请求。
 type ConfigUpdateRequest struct {
-	RuntimeOptions          *RuntimeOptions
-	RuntimeRoot             string
-	Port                    int
-	LogLevel                string
-	OAuthAccessTokenTTL     string
-	MCPAppsEnabled          bool
-	BrowserEnabled          bool
-	BrowserCDPURL           string
-	BrowserReuseExistingCDP bool
-	ACPEnabled              bool
-	ACPProfiles             []agentconfig.ACPProfile
-	ACPDefaultProfile       string
+	RuntimeOptions      *RuntimeOptions
+	RuntimeRoot         string
+	Port                int
+	LogLevel            string
+	OAuthAccessTokenTTL string
+	MCPAppsEnabled      bool
+	ACPEnabled          bool
+	ACPProfiles         []agentconfig.ACPProfile
+	ACPDefaultProfile   string
 }
 
 func RunConfigCommand(ctx context.Context, args []string, stdout, stderr io.Writer) error {
@@ -45,9 +41,6 @@ func RunConfigCommand(ctx context.Context, args []string, stdout, stderr io.Writ
 		logLevel := flags.String("log-level", "info", "日志级别")
 		oauthAccessTokenTTL := flags.String("oauth-access-token-ttl", "", "OAuth Access Token 有效期；留空表示继承环境变量或使用默认值")
 		mcpAppsEnabled := flags.Bool("mcp-apps-enabled", true, "启用 MCP Apps UI")
-		browserEnabled := flags.Bool("browser-enabled", false, "启用浏览器")
-		browserCDPURL := flags.String("browser-cdp-url", "", "已有 Chromium CDP 地址")
-		browserReuseExistingCDP := flags.Bool("browser-reuse-existing-cdp", false, "自动发现并复用唯一已有 CDP")
 		acpEnabled := flags.Bool("acp-enabled", false, "启用 Coding Agent")
 		acpProfilesJSON := flags.String("acp-profiles-json", "", "多个 ACP Profile 的 JSON 数组")
 		acpDefaultProfile := flags.String("acp-default-profile", "", "默认 ACP Profile ID")
@@ -80,17 +73,14 @@ func RunConfigCommand(ctx context.Context, args []string, stdout, stderr io.Writ
 			}
 		}
 		request := ConfigUpdateRequest{
-			RuntimeRoot:             strings.TrimSpace(*runtimeRoot),
-			Port:                    *port,
-			LogLevel:                strings.ToLower(strings.TrimSpace(*logLevel)),
-			OAuthAccessTokenTTL:     strings.TrimSpace(*oauthAccessTokenTTL),
-			MCPAppsEnabled:          *mcpAppsEnabled,
-			BrowserEnabled:          *browserEnabled,
-			BrowserCDPURL:           strings.TrimSpace(*browserCDPURL),
-			BrowserReuseExistingCDP: *browserReuseExistingCDP,
-			ACPEnabled:              *acpEnabled,
-			ACPProfiles:             acpProfiles,
-			ACPDefaultProfile:       strings.TrimSpace(*acpDefaultProfile),
+			RuntimeRoot:         strings.TrimSpace(*runtimeRoot),
+			Port:                *port,
+			LogLevel:            strings.ToLower(strings.TrimSpace(*logLevel)),
+			OAuthAccessTokenTTL: strings.TrimSpace(*oauthAccessTokenTTL),
+			MCPAppsEnabled:      *mcpAppsEnabled,
+			ACPEnabled:          *acpEnabled,
+			ACPProfiles:         acpProfiles,
+			ACPDefaultProfile:   strings.TrimSpace(*acpDefaultProfile),
 		}
 		if err := validateConfigUpdate(request); err != nil {
 			return err
@@ -120,20 +110,6 @@ func validateConfigUpdate(request ConfigUpdateRequest) error {
 	if request.OAuthAccessTokenTTL != "" {
 		if err := agentconfig.ValidateOAuthAccessTokenTTL(request.OAuthAccessTokenTTL); err != nil {
 			return fmt.Errorf("OAuth Access Token 有效期无效: %w", err)
-		}
-	}
-	if request.BrowserCDPURL != "" {
-		parsed, err := url.Parse(request.BrowserCDPURL)
-		if err != nil || parsed.Host == "" {
-			return errors.New("浏览器 CDP 地址必须是有效的绝对 URL")
-		}
-		if parsed.User != nil || parsed.Fragment != "" {
-			return errors.New("浏览器 CDP 地址不能包含账号信息或片段")
-		}
-		switch strings.ToLower(parsed.Scheme) {
-		case "http", "https", "ws", "wss":
-		default:
-			return errors.New("浏览器 CDP 地址必须使用 http、https、ws 或 wss")
 		}
 	}
 	if len(request.ACPProfiles) == 0 {

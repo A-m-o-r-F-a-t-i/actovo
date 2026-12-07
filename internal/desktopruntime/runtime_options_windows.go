@@ -65,8 +65,7 @@ func platformSaveRuntimeOptions(ctx context.Context, root string, options Runtim
 	request := ConfigUpdateRequest{
 		RuntimeRoot: runtime.root, Port: settings.Port, LogLevel: settings.LogLevel,
 		OAuthAccessTokenTTL: settings.OAuthAccessTokenTTL, MCPAppsEnabled: settings.MCPAppsEnabled,
-		BrowserEnabled: settings.BrowserEnabled, BrowserCDPURL: settings.BrowserCDPURL,
-		BrowserReuseExistingCDP: settings.BrowserReuseExistingCDP, ACPEnabled: settings.ACPEnabled,
+		ACPEnabled:  settings.ACPEnabled,
 		ACPProfiles: settings.ACPProfiles, ACPDefaultProfile: settings.ACPDefaultProfile, RuntimeOptions: &options,
 	}
 	if err := validateConfigUpdate(request); err != nil {

@@ -477,6 +477,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.resolve-source.outputs.version }}
+          PRERELEASE: ${{ inputs.prerelease }}
         run: |
           set -euo pipefail
           sudo apt-get update
@@ -487,6 +488,9 @@ jobs:
           skopeo inspect --raw "docker://$image" | jq -e '
             [.manifests[].platform | select(.os == "linux") | .architecture] | sort == ["amd64","arm64"]
           '
+          if [[ "$PRERELEASE" == true ]]; then
+            skopeo copy --all --preserve-digests "docker://$image" "docker://${image%:*}:prerelease"
+          fi
       - name: Publish only verified complete release
         if: github.event_name == 'push' || inputs.publish == true
         env:

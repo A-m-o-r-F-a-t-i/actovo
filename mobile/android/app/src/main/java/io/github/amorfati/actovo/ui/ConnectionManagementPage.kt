@@ -127,7 +127,7 @@ fun ConnectionManagementPage(state: WorkbenchUiState, model: WorkbenchViewModel,
             status?.data?.let { value ->
                 ResourceObject(value, listOf(
                     "ok", "source", "service", "version", "runtime_api", "runtime_contract_revision",
-                    "minimum_client_revision", "auth_enabled", "nexus_enabled", "browser_enabled",
+                    "minimum_client_revision", "auth_enabled",
                     "memory_enabled", "tool_count", "agentdock_home", "agentdock_default_dir", "path_model"
                 ))
                 value.optJSONObject("external_agent_access")?.let {

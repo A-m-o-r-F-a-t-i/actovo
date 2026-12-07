@@ -37,9 +37,6 @@ struct ServiceConfiguration: Equatable {
         "ACTOVO_PORT",
         "ACTOVO_LOG_LEVEL",
         "ACTOVO_MCP_APPS_ENABLED",
-        "ACTOVO_BROWSER_ENABLED",
-        "ACTOVO_BROWSER_CDP_URL",
-        "ACTOVO_BROWSER_REUSE_EXISTING_CDP",
         "ACTOVO_ACP_ENABLED",
         "ACTOVO_ACP_PROFILES_JSON",
         "ACTOVO_ACP_DEFAULT_PROFILE",
@@ -53,6 +50,10 @@ struct ServiceConfiguration: Equatable {
         "ACTOVO_ACP_ENV_FROM_ENV_JSON",
         "ACTOVO_NEXUS_ENDPOINT",
         "ACTOVO_NEXUS_TOKEN",
+        "ACTOVO_BROWSER_ENABLED",
+        "ACTOVO_BROWSER_CDP_URL",
+        "ACTOVO_BROWSER_REUSE_EXISTING_CDP",
+        "ACTOVO_BROWSER_EXECUTABLE_PATH",
     ]
 
     let host: String

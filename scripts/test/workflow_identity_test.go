@@ -42,7 +42,8 @@ func TestWorkflowConsumersUseSingleResolvedCommit(t *testing.T) {
 		consumers      []string
 	}{
 		{"ci.yml", "source", []string{"go", "container"}},
-		{"windows-package.yml", "resolve-source", []string{"linux-contracts", "build", "publish"}},
+		{"windows-package.yml", "resolve-source", []string{"linux-contracts", "build"}},
+		{"workbench-release.yml", "resolve-source", []string{"windows-arm-package", "unix", "macos-app", "container", "publish"}},
 	} {
 		var workflow identityWorkflow
 		if err := yaml.Unmarshal([]byte(readWorkflow(t, test.file)), &workflow); err != nil {
@@ -80,9 +81,6 @@ func TestWorkflowConsumersUseSingleResolvedCommit(t *testing.T) {
 				}
 				checkedOut = true
 				expected := "${{ needs." + test.resolver + ".outputs.commit }}"
-				if name == "publish" {
-					expected = "${{ needs.build.outputs.commit }}"
-				}
 				if step.With["ref"] != expected {
 					t.Fatalf("%s/%s re-resolves mutable source: %v", test.file, name, step.With["ref"])
 				}
@@ -101,9 +99,6 @@ func TestWorkflowPublicationCrossChecksActualEvidence(t *testing.T) {
 		"$commit -ne $env:EXPECTED_COMMIT -or $commit -ne $env:TESTED_COMMIT",
 		"test \"$commit\" = \"$EXPECTED_COMMIT\"",
 		"linux_tested_commit = '${{ needs.linux-contracts.outputs.commit }}'",
-		"$scope.commit -ne $commit", "$scope.resolved_commit -ne $commit", "$scope.linux_tested_commit -ne $commit",
-		"'${{ needs.build.outputs.commit }}' -ne $commit", "'${{ needs.linux-contracts.outputs.commit }}' -ne $commit",
-		"git ls-remote --tags origin", "Remote release tag moved after source resolution.",
 		"manual_desktop_tests = 'not_run'", "'not_run_user_requested'",
 	} {
 		if !strings.Contains(workflow, required) {
@@ -116,9 +111,33 @@ func TestWorkflowPublicationCrossChecksActualEvidence(t *testing.T) {
 	}
 	on := document["on"].(map[string]any)
 	inputs := on["workflow_dispatch"].(map[string]any)["inputs"].(map[string]any)
-	for _, name := range []string{"publish", "installation_tests", "prerelease"} {
-		if inputs[name].(map[string]any)["default"] != false {
-			t.Fatalf("unsafe default: %s", name)
+	if inputs["installation_tests"].(map[string]any)["default"] != false {
+		t.Fatal("standalone package installation tests must be opt-in")
+	}
+	unified := readWorkflow(t, "workbench-release.yml")
+	for _, required := range []string{
+		"git ls-remote --exit-code origin refs/heads/main",
+		"test \"$commit\" = \"$main_commit\"",
+		"WINDOWS_COMMIT: ${{ needs.windows.outputs.commit }}",
+		"test \"$EXPECTED_COMMIT\" = \"$WINDOWS_COMMIT\"",
+		"publish-workbench.py --input input --dist dist/release --version \"$EXPECTED_VERSION\" --commit \"$EXPECTED_COMMIT\"",
+	} {
+		if !strings.Contains(unified, required) {
+			t.Fatalf("missing release source check: %s", required)
+		}
+	}
+	publisher, err := os.ReadFile(filepath.Join("..", "..", "scripts", "release", "publish-workbench.py"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, required := range []string{
+		"identity(scope,version,commit)",
+		"scope.get('resolved_commit')!=commit",
+		"scope.get('linux_tested_commit')!=commit",
+		"Remote release tag does not match the verified source",
+	} {
+		if !strings.Contains(string(publisher), required) {
+			t.Fatalf("missing immutable publication evidence: %s", required)
 		}
 	}
 }

@@ -33,6 +33,8 @@ struct InstallerConfigurationTests {
         ACTOVO_AUTH_TOKEN='secret-token'
         ACTOVO_NEXUS_ENDPOINT=https://nexus.example.com
         ACTOVO_NEXUS_TOKEN=obsolete-secret
+        ACTOVO_BROWSER_CDP_URL=http://127.0.0.1:9222
+        ACTOVO_BROWSER_REUSE_EXISTING_CDP=true
         ACTOVO_PORT=9999
         """
         let environment = ManagedEnvironment(
@@ -43,8 +45,6 @@ struct InstallerConfigurationTests {
         let updatedData = try environment.dataByUpdating([
             "ACTOVO_PORT": "8877",
             "ACTOVO_LOG_LEVEL": "debug",
-            "ACTOVO_BROWSER_CDP_URL": "http://127.0.0.1:9222",
-            "ACTOVO_BROWSER_REUSE_EXISTING_CDP": "true",
         ], removing: ServiceConfiguration.removableLegacyKeys)
         let updatedText = String(decoding: updatedData, as: UTF8.self)
         let updatedValues = ManagedEnvironment.parseValues(updatedText)
@@ -53,8 +53,8 @@ struct InstallerConfigurationTests {
         precondition(updatedValues["ACTOVO_LOG_LEVEL"] == "debug")
         precondition(updatedValues["ACTOVO_NEXUS_ENDPOINT"] == nil)
         precondition(updatedValues["ACTOVO_NEXUS_TOKEN"] == nil)
-        precondition(updatedValues["ACTOVO_BROWSER_CDP_URL"] == "http://127.0.0.1:9222")
-        precondition(updatedValues["ACTOVO_BROWSER_REUSE_EXISTING_CDP"] == "true")
+        precondition(updatedValues["ACTOVO_BROWSER_CDP_URL"] == nil)
+        precondition(updatedValues["ACTOVO_BROWSER_REUSE_EXISTING_CDP"] == nil)
         precondition(updatedText.components(separatedBy: "ACTOVO_PORT=").count == 2)
 
         let serviceEnvironmentURL = FileManager.default.temporaryDirectory

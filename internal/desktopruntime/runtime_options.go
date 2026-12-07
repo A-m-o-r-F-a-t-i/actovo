@@ -20,15 +20,14 @@ import (
 // RuntimeOptions contains non-secret settings previously accessible only through
 // environment variables. The desktop host persists and supplies them explicitly.
 type RuntimeOptions struct {
-	DefaultDir            string            `json:"default_dir"`
-	AgentsAutoLoad        bool              `json:"agents_autoload"`
-	InstructionsFile      string            `json:"instructions_file"`
-	BrowserExecutablePath string            `json:"browser_executable_path"`
-	TrustedProxyCIDRs     []string          `json:"trusted_proxy_cidrs"`
-	CommandEnvFromEnv     map[string]string `json:"command_env_from_env"`
-	WindowsCommandShell   string            `json:"windows_command_shell"`
-	ACPMaxPrompts         int               `json:"acp_max_concurrent_prompts"`
-	ACPInteractionMS      int               `json:"acp_interaction_timeout_ms"`
+	DefaultDir          string            `json:"default_dir"`
+	AgentsAutoLoad      bool              `json:"agents_autoload"`
+	InstructionsFile    string            `json:"instructions_file"`
+	TrustedProxyCIDRs   []string          `json:"trusted_proxy_cidrs"`
+	CommandEnvFromEnv   map[string]string `json:"command_env_from_env"`
+	WindowsCommandShell string            `json:"windows_command_shell"`
+	ACPMaxPrompts       int               `json:"acp_max_concurrent_prompts"`
+	ACPInteractionMS    int               `json:"acp_interaction_timeout_ms"`
 }
 
 type RuntimeOptionsView struct {
@@ -51,7 +50,13 @@ func (options *RuntimeOptions) UnmarshalJSON(data []byte) error {
 	}
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&value); err != nil {
+	// Earlier ACTOVO candidates wrote this field into control-panel settings.
+	// Read the remaining settings and omit the retired field on the next save.
+	saved := struct {
+		*plain
+		LegacyBrowserPath json.RawMessage `json:"browser_executable_path"`
+	}{plain: &value}
+	if err := decoder.Decode(&saved); err != nil {
 		return err
 	}
 	*options = RuntimeOptions(value)
@@ -60,16 +65,6 @@ func (options *RuntimeOptions) UnmarshalJSON(data []byte) error {
 
 // normalizeRuntimeOptions performs no writes and is run before a service stop.
 func normalizeRuntimeOptions(options RuntimeOptions) (RuntimeOptions, error) {
-	return normalizeRuntimeOptionsWithBrowserValidation(options, true)
-}
-
-// normalizeRuntimeOptionsForStartup keeps saved optional browser settings usable
-// even if the executable has moved. Browser invocation reports availability errors.
-func normalizeRuntimeOptionsForStartup(options RuntimeOptions) (RuntimeOptions, error) {
-	return normalizeRuntimeOptionsWithBrowserValidation(options, false)
-}
-
-func normalizeRuntimeOptionsWithBrowserValidation(options RuntimeOptions, checkBrowserFile bool) (RuntimeOptions, error) {
 	options.DefaultDir = strings.TrimSpace(options.DefaultDir)
 	if options.DefaultDir == "" || !filepath.IsAbs(options.DefaultDir) {
 		return options, errors.New("默认全局工作区必须是绝对目录路径")
@@ -85,25 +80,6 @@ func normalizeRuntimeOptionsWithBrowserValidation(options RuntimeOptions, checkB
 		options.InstructionsFile = filepath.Clean(options.InstructionsFile)
 		if _, err := agentconfig.ReadInstructionsFile(options.InstructionsFile); err != nil {
 			return options, err
-		}
-	}
-	options.BrowserExecutablePath = strings.TrimSpace(options.BrowserExecutablePath)
-	if options.BrowserExecutablePath != "" {
-		options.BrowserExecutablePath = filepath.Clean(options.BrowserExecutablePath)
-		if !filepath.IsAbs(options.BrowserExecutablePath) {
-			return options, errors.New("浏览器程序必须使用绝对路径")
-		}
-		if strings.IndexByte(options.BrowserExecutablePath, 0) >= 0 {
-			return options, errors.New("浏览器程序路径不能包含 NUL 字符")
-		}
-		if checkBrowserFile {
-			info, err := os.Stat(options.BrowserExecutablePath)
-			if err != nil {
-				return options, fmt.Errorf("读取浏览器程序失败: %w", err)
-			}
-			if !info.Mode().IsRegular() {
-				return options, errors.New("浏览器程序必须是普通文件")
-			}
 		}
 	}
 	if options.ACPMaxPrompts < 1 || options.ACPMaxPrompts > 8 {
@@ -149,7 +125,6 @@ func (options RuntimeOptions) environment() (map[string]string, error) {
 		"ACTOVO_DEFAULT_DIR":                options.DefaultDir,
 		"ACTOVO_AGENTS_AUTOLOAD":            strconv.FormatBool(options.AgentsAutoLoad),
 		"ACTOVO_INSTRUCTIONS_FILE":          options.InstructionsFile,
-		"ACTOVO_BROWSER_EXECUTABLE_PATH":    options.BrowserExecutablePath,
 		"ACTOVO_TRUSTED_PROXY_CIDRS":        strings.Join(options.TrustedProxyCIDRs, ","),
 		"ACTOVO_COMMAND_ENV_FROM_ENV_JSON":  string(mapping),
 		"ACTOVO_WINDOWS_COMMAND_SHELL":      options.WindowsCommandShell,

@@ -47,10 +47,6 @@ type Config struct {
 	OAuthAccessTokenNeverExpires bool
 	LogLevel                     string
 	MCPAppsEnabled               bool
-	BrowserEnabled               bool
-	BrowserExecutablePath        string
-	BrowserCDPURL                string
-	BrowserReuseExistingCDP      bool
 	ACPEnabled                   bool
 	ACPProfiles                  []ACPProfile
 	ACPDefaultProfile            string
@@ -228,25 +224,6 @@ func (c *Config) normalize(prepare bool) error {
 			}
 		}
 		*path.value = cleaned
-	}
-	c.BrowserExecutablePath = strings.TrimSpace(c.BrowserExecutablePath)
-	if c.BrowserExecutablePath != "" {
-		c.BrowserExecutablePath = filepath.Clean(c.BrowserExecutablePath)
-		if !filepath.IsAbs(c.BrowserExecutablePath) {
-			return fmt.Errorf("BrowserExecutablePath must resolve to an absolute path: %s", c.BrowserExecutablePath)
-		}
-	}
-	c.BrowserCDPURL = strings.TrimSpace(c.BrowserCDPURL)
-	if c.BrowserCDPURL != "" {
-		parsed, err := url.Parse(c.BrowserCDPURL)
-		if err != nil || parsed.Host == "" {
-			return fmt.Errorf("BrowserCDPURL must be an absolute CDP endpoint URL: %s", c.BrowserCDPURL)
-		}
-		switch strings.ToLower(parsed.Scheme) {
-		case "http", "https", "ws", "wss":
-		default:
-			return fmt.Errorf("BrowserCDPURL must use http, https, ws, or wss: %s", c.BrowserCDPURL)
-		}
 	}
 	c.InstructionsFile = strings.TrimSpace(c.InstructionsFile)
 	if c.InstructionsFile != "" {

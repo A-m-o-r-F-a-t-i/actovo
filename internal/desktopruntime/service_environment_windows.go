@@ -22,7 +22,6 @@ var managedCoreEnvironment = []string{
 	"ACTOVO_DEFAULT_DIR",
 	"ACTOVO_AGENTS_AUTOLOAD",
 	"ACTOVO_INSTRUCTIONS_FILE",
-	"ACTOVO_BROWSER_EXECUTABLE_PATH",
 	"ACTOVO_TRUSTED_PROXY_CIDRS",
 	"ACTOVO_COMMAND_ENV_FROM_ENV_JSON",
 	"ACTOVO_WINDOWS_COMMAND_SHELL",
@@ -31,9 +30,10 @@ var managedCoreEnvironment = []string{
 	"ACTOVO_PORT",
 	"ACTOVO_LOG_LEVEL",
 	"ACTOVO_MCP_APPS_ENABLED",
-	// 仅用于清除旧服务环境，核心不再读取这两个配置。
+	// Remove retired keys from the inherited environment before launching Core.
 	"ACTOVO_NEXUS_ENDPOINT",
 	"ACTOVO_NEXUS_TOKEN",
+	"ACTOVO_BROWSER_EXECUTABLE_PATH",
 	"ACTOVO_BROWSER_ENABLED",
 	"ACTOVO_BROWSER_CDP_URL",
 	"ACTOVO_BROWSER_REUSE_EXISTING_CDP",
@@ -55,17 +55,14 @@ var managedCoreEnvironment = []string{
 }
 
 type controlPanelSettings struct {
-	RuntimeOptions          *RuntimeOptions          `json:"runtime_options,omitempty"`
-	Port                    int                      `json:"port"`
-	LogLevel                string                   `json:"log_level"`
-	OAuthAccessTokenTTL     string                   `json:"oauth_access_token_ttl,omitempty"`
-	MCPAppsEnabled          bool                     `json:"mcp_apps_enabled"`
-	BrowserEnabled          bool                     `json:"browser_enabled"`
-	BrowserCDPURL           string                   `json:"browser_cdp_url"`
-	BrowserReuseExistingCDP bool                     `json:"browser_reuse_existing_cdp"`
-	ACPEnabled              bool                     `json:"acp_enabled"`
-	ACPProfiles             []agentconfig.ACPProfile `json:"acp_profiles,omitempty"`
-	ACPDefaultProfile       string                   `json:"acp_default_profile,omitempty"`
+	RuntimeOptions      *RuntimeOptions          `json:"runtime_options,omitempty"`
+	Port                int                      `json:"port"`
+	LogLevel            string                   `json:"log_level"`
+	OAuthAccessTokenTTL string                   `json:"oauth_access_token_ttl,omitempty"`
+	MCPAppsEnabled      bool                     `json:"mcp_apps_enabled"`
+	ACPEnabled          bool                     `json:"acp_enabled"`
+	ACPProfiles         []agentconfig.ACPProfile `json:"acp_profiles,omitempty"`
+	ACPDefaultProfile   string                   `json:"acp_default_profile,omitempty"`
 }
 
 func platformPrepareCoreEnvironment(runtimeRoot string) error {
@@ -78,7 +75,7 @@ func platformPrepareCoreEnvironment(runtimeRoot string) error {
 		return err
 	}
 	inheritedOAuthAccessTokenTTL := strings.TrimSpace(os.Getenv("ACTOVO_OAUTH_ACCESS_TOKEN_TTL"))
-	options, err := normalizeRuntimeOptionsForStartup(effectiveRuntimeOptions(manifest, settings))
+	options, err := normalizeRuntimeOptions(effectiveRuntimeOptions(manifest, settings))
 	if err != nil {
 		return err
 	}
@@ -103,24 +100,19 @@ func platformPrepareCoreEnvironment(runtimeRoot string) error {
 	}
 
 	managed := map[string]string{
-		"ACTOVO_RUNTIME_ROOT":               root,
-		"ACTOVO_AUTH_TOKEN":                 authToken,
-		"ACTOVO_HOST":                       "127.0.0.1",
-		"ACTOVO_PORT":                       strconv.Itoa(settings.Port),
-		"ACTOVO_LOG_LEVEL":                  settings.LogLevel,
-		"ACTOVO_MCP_APPS_ENABLED":           strconv.FormatBool(settings.MCPAppsEnabled),
-		"ACTOVO_BROWSER_ENABLED":            strconv.FormatBool(settings.BrowserEnabled),
-		"ACTOVO_BROWSER_REUSE_EXISTING_CDP": strconv.FormatBool(settings.BrowserReuseExistingCDP),
-		"ACTOVO_ACP_ENABLED":                strconv.FormatBool(settings.ACPEnabled),
+		"ACTOVO_RUNTIME_ROOT":     root,
+		"ACTOVO_AUTH_TOKEN":       authToken,
+		"ACTOVO_HOST":             "127.0.0.1",
+		"ACTOVO_PORT":             strconv.Itoa(settings.Port),
+		"ACTOVO_LOG_LEVEL":        settings.LogLevel,
+		"ACTOVO_MCP_APPS_ENABLED": strconv.FormatBool(settings.MCPAppsEnabled),
+		"ACTOVO_ACP_ENABLED":      strconv.FormatBool(settings.ACPEnabled),
 	}
 	if path := strings.TrimSpace(manifest.AgentDockHome); path != "" {
 		managed["ACTOVO_HOME"] = filepath.Clean(path)
 	}
 	for name, value := range optionEnvironment {
 		managed[name] = value
-	}
-	if settings.BrowserCDPURL != "" {
-		managed["ACTOVO_BROWSER_CDP_URL"] = settings.BrowserCDPURL
 	}
 	if settings.ACPEnabled {
 		if len(settings.ACPProfiles) == 0 {

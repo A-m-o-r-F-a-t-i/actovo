@@ -30,7 +30,6 @@ func TestToolRegistryHasNoDuplicates(t *testing.T) {
 func TestRuntimeToolsHaveRegistryDefinitionsAndSchemas(t *testing.T) {
 	cfg := config.Config{
 		AgentDockDefaultDir: t.TempDir(), AgentDockHome: filepath.Join(t.TempDir(), ".actovo"),
-		BrowserEnabled: true,
 	}
 	if err := cfg.Normalize(); err != nil {
 		t.Fatalf("Normalize() error = %v", err)
@@ -71,7 +70,6 @@ func TestToolOutputSchemasDoNotExposeGenericOK(t *testing.T) {
 func TestRuntimeExposesSingleToolSet(t *testing.T) {
 	cfg := config.Config{
 		AgentDockDefaultDir: t.TempDir(), AgentDockHome: filepath.Join(t.TempDir(), ".actovo"),
-		BrowserEnabled: true,
 	}
 	if err := cfg.Normalize(); err != nil {
 		t.Fatalf("Normalize() error = %v", err)
