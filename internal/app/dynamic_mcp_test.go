@@ -1,0 +1,310 @@
+package app
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/A-m-o-r-F-a-t-i/actovo/internal/activity"
+	"github.com/A-m-o-r-F-a-t-i/actovo/internal/config"
+)
+
+func TestDynamicMCPToolsStaySeparateAndAppearLightweightInContext(t *testing.T) {
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, request *http.Request) {
+		if request.Method == http.MethodDelete {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		var rpc struct {
+			ID     any            `json:"id"`
+			Method string         `json:"method"`
+			Params map[string]any `json:"params"`
+		}
+		if err := json.NewDecoder(request.Body).Decode(&rpc); err != nil {
+			t.Errorf("decode upstream request: %v", err)
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		switch rpc.Method {
+		case "server/discover":
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"jsonrpc": "2.0",
+				"id":      rpc.ID,
+				"error":   map[string]any{"code": -32601, "message": "Method not found"},
+			})
+		case "initialize":
+			writeDynamicMCPRPCResult(t, w, rpc.ID, map[string]any{
+				"protocolVersion": "2025-11-25",
+				"capabilities":    map[string]any{"tools": map[string]any{}},
+				"serverInfo":      map[string]any{"name": "demo-upstream", "version": "1.0.0"},
+			})
+		case "notifications/initialized":
+			w.WriteHeader(http.StatusAccepted)
+		case "tools/list":
+			writeDynamicMCPRPCResult(t, w, rpc.ID, map[string]any{
+				"tools": []map[string]any{
+					{
+						"name":        "echo",
+						"description": "Echo supplied text",
+						"inputSchema": map[string]any{
+							"type":       "object",
+							"required":   []string{"text"},
+							"properties": map[string]any{"text": map[string]any{"type": "string"}},
+						},
+					},
+					{
+						"name":        "whoami",
+						"description": "Return the current fixture identity",
+						"inputSchema": map[string]any{"type": "object", "additionalProperties": false},
+					},
+				},
+			})
+		case "tools/call":
+			name, _ := rpc.Params["name"].(string)
+			arguments, _ := rpc.Params["arguments"].(map[string]any)
+			if name == "whoami" {
+				writeDynamicMCPRPCResult(t, w, rpc.ID, map[string]any{
+					"content":           []map[string]any{{"type": "text", "text": "fixture-user"}},
+					"structuredContent": map[string]any{"user": "fixture-user"},
+				})
+				break
+			}
+			writeDynamicMCPRPCResult(t, w, rpc.ID, map[string]any{
+				"content":           []map[string]any{{"type": "text", "text": arguments["text"]}},
+				"structuredContent": map[string]any{"echo": arguments["text"]},
+			})
+		default:
+			t.Errorf("unexpected upstream method %q", rpc.Method)
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer upstream.Close()
+
+	cfg := config.Config{
+		AgentDockDefaultDir: t.TempDir(),
+		AgentDockHome:       filepath.Join(t.TempDir(), ".actovo"),
+	}
+	if err := cfg.Normalize(); err != nil {
+		t.Fatal(err)
+	}
+	runtime, err := newUnrestrictedTestRuntime(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer runtime.Close()
+
+	added, err := runtime.Call(context.Background(), "mcp_manage", map[string]any{
+		"action":      "add",
+		"name":        "demo",
+		"description": "Demo external capabilities",
+		"transport":   "streamable_http",
+		"url":         upstream.URL,
+	})
+	if err != nil {
+		t.Fatalf("mcp_manage add: %v", err)
+	}
+	if added["action"] != "add" {
+		t.Fatalf("unexpected add result: %#v", added)
+	}
+	assertToolResultMatchestestOutputSchema(t, "mcp_manage", added)
+
+	contextResult, err := runtime.Call(context.Background(), "agentdock_context", map[string]any{})
+	if err != nil {
+		t.Fatalf("agentdock_context: %v", err)
+	}
+	var contextData capabilityContext
+	if err := remarshal(contextResult, &contextData); err != nil {
+		t.Fatal(err)
+	}
+	if len(contextData.DynamicMCP) != 1 || contextData.DynamicMCP[0].Name != "demo" || contextData.DynamicMCP[0].Description != "Demo external capabilities" || contextData.DynamicMCP[0].Status != "idle" || contextData.DynamicMCP[0].ToolCount != 0 {
+		t.Fatalf("dynamic MCP context = %#v", contextData.DynamicMCP)
+	}
+	encodedContext, err := json.Marshal(contextResult)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, forbidden := range []string{upstream.URL, "streamable_http", "demo:echo", "inputSchema"} {
+		if strings.Contains(string(encodedContext), forbidden) {
+			t.Fatalf("agentdock_context leaked %q: %s", forbidden, encodedContext)
+		}
+	}
+	rules := strings.Join(contextData.Rules, "\n")
+	for _, required := range []string{deviceMCPSearch, deviceMCPDescribe, deviceMCPCall} {
+		if !strings.Contains(rules, required) {
+			t.Fatalf("agentdock_context rules missing %q: %s", required, rules)
+		}
+	}
+
+	search, err := runtime.Call(context.Background(), "mcp_tool_search", map[string]any{
+		"server": "demo",
+		"query":  "echo text",
+	})
+	if err != nil {
+		t.Fatalf("mcp_tool_search: %v", err)
+	}
+	if search["count"] != 1 || search["resolution_status"] != "resolved" || search["resolved"] != true || search["terminal"] != true {
+		t.Fatalf("unexpected search result: %#v", search)
+	}
+	nextCall, _ := search["next_call"].(map[string]any)
+	nextArguments, _ := nextCall["arguments"].(map[string]any)
+	requiredAction, _ := search["required_action"].(map[string]any)
+	if nextCall["tool"] != "mcp_tool_call" || nextArguments["name"] != "demo:echo" || nextCall["arguments_complete"] != false || requiredAction["action"] != "complete_dynamic_mcp_arguments" || requiredAction["tool"] != "mcp_tool_call" || requiredAction["reason_code"] != "dynamic_mcp_arguments_required" || requiredAction["required_arguments"] == nil {
+		t.Fatalf("resolved search did not return an executable handoff: search=%#v action=%#v", search, requiredAction)
+	}
+	guidance := runtime.executionGuidance("mcp_tool_search", map[string]any{"server": "demo", "query": "echo text"}, executionObservation{}, search, false)
+	steps, ok := guidance["next_required"].([]map[string]any)
+	if guidance["source"] != "agentdock" || !ok || len(steps) != 1 || steps[0]["action"] != "complete_dynamic_mcp_arguments" || steps[0]["tool"] != "mcp_tool_call" {
+		t.Fatalf("resolved search did not surface one trusted next action: %#v", guidance)
+	}
+	readyContextResult, err := runtime.Call(context.Background(), "agentdock_context", map[string]any{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var readyContext capabilityContext
+	if err := remarshal(readyContextResult, &readyContext); err != nil {
+		t.Fatal(err)
+	}
+	if readyContext.DynamicMCP[0].Status != "ready" || readyContext.DynamicMCP[0].ToolCount != 2 || readyContext.DynamicMCP[0].LastErrorCode != "" {
+		t.Fatalf("ready dynamic MCP context = %#v", readyContext.DynamicMCP[0])
+	}
+	assertToolResultMatchestestOutputSchema(t, "mcp_tool_search", search)
+
+	whoami, err := runtime.Call(context.Background(), "mcp_tool_search", map[string]any{"server": "demo", "query": "whoami"})
+	if err != nil {
+		t.Fatalf("mcp_tool_search whoami: %v", err)
+	}
+	whoamiAction := modelObject(whoami["required_action"])
+	whoamiCall := modelObject(whoami["next_call"])
+	if whoami["resolution_status"] != "resolved" || whoamiAction["action"] != "call_dynamic_mcp_tool" || whoamiAction["arguments_complete"] != true || whoamiCall["arguments_complete"] != true {
+		t.Fatalf("zero-argument dynamic tool did not return an immediately callable handoff: %#v", whoami)
+	}
+	whoamiResult, err := runtime.Call(context.Background(), stringArg(whoamiCall, "tool"), modelObject(whoamiCall["arguments"]))
+	if err != nil {
+		t.Fatalf("resolved whoami call: %v", err)
+	}
+	whoamiRemote := modelObject(whoamiResult["result"])
+	whoamiStructured := modelObject(whoamiRemote["structuredContent"])
+	if whoamiStructured["user"] != "fixture-user" {
+		t.Fatalf("resolved whoami call returned the wrong business result: %#v", whoamiResult)
+	}
+
+	inspect, err := runtime.Call(context.Background(), "mcp_tool_inspect", map[string]any{"name": "demo:echo"})
+	if err != nil {
+		t.Fatalf("mcp_tool_inspect: %v", err)
+	}
+	if inspect["tool_name"] != "echo" {
+		t.Fatalf("unexpected inspect result: %#v", inspect)
+	}
+	normalizedInspect := assertToolResultMatchestestOutputSchema(t, "mcp_tool_inspect", inspect)
+	for _, optional := range []string{"output_schema", "annotations"} {
+		if _, exists := normalizedInspect[optional]; exists {
+			t.Fatalf("mcp_tool_inspect returned absent upstream %s: %#v", optional, normalizedInspect[optional])
+		}
+	}
+
+	callArguments := make(map[string]any, len(nextArguments))
+	for key, value := range nextArguments {
+		callArguments[key] = value
+	}
+	callArguments["arguments"] = map[string]any{"text": "hello"}
+	called, err := runtime.Call(context.Background(), nextCall["tool"].(string), callArguments)
+	if err != nil {
+		t.Fatalf("mcp_tool_call: %v", err)
+	}
+	remote, _ := called["result"].(map[string]any)
+	structured, _ := remote["structuredContent"].(map[string]any)
+	if structured["echo"] != "hello" {
+		t.Fatalf("unexpected call result: %#v", called)
+	}
+	assertToolResultMatchestestOutputSchema(t, "mcp_tool_call", called)
+	parent, err := runtime.activity.Call(context.Background(), stringArg(called, "call_id"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	children, err := runtime.activity.Calls(context.Background(), activity.CallQuery{ParentCallID: parent.CallID, IncludeOutput: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(children.Calls) != 1 || children.Calls[0].ToolName != "demo:echo" || children.Calls[0].ConversationID != parent.ConversationID || children.Calls[0].TaskID != "" || children.Calls[0].CallID == parent.CallID {
+		t.Fatalf("dynamic MCP was not recorded as an inherited child: %+v", children)
+	}
+	top, err := runtime.activity.Calls(context.Background(), activity.CallQuery{TopLevel: true, Search: "demo:echo"})
+	actual := 0
+	for _, call := range top.Calls {
+		if call.ToolName == "mcp_tool_call" && call.CallID == parent.CallID {
+			actual++
+		}
+		if call.ToolName == "demo:echo" {
+			t.Fatal("dynamic child was projected as an unrelated top-level call")
+		}
+	}
+	if err != nil || actual != 1 {
+		t.Fatalf("forwarder and actual action became unrelated top-level cards: %+v %v", top, err)
+	}
+
+	for _, name := range runtime.ToolNames() {
+		if name == "demo:echo" {
+			t.Fatal("dynamic upstream tool leaked into AgentDock built-in tools/list")
+		}
+	}
+}
+
+func TestAgentDockContextReportsDynamicMCPRefreshErrorCode(t *testing.T) {
+	cfg := config.Config{AgentDockDefaultDir: t.TempDir(), AgentDockHome: filepath.Join(t.TempDir(), ".actovo")}
+	if err := cfg.Normalize(); err != nil {
+		t.Fatal(err)
+	}
+	runtime, err := newUnrestrictedTestRuntime(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer runtime.Close()
+
+	if _, err := runtime.Call(context.Background(), "mcp_manage", map[string]any{
+		"action": "add", "name": "broken", "description": "Missing required host environment",
+		"transport": "stdio", "command": os.Args[0],
+		"env_from_env": map[string]any{"REQUIRED": "ACTOVO_TEST_MISSING_MCP_ENV"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	search, err := runtime.Call(context.Background(), "mcp_tool_search", map[string]any{"server": "broken", "query": "anything"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if search["resolution_status"] != "incomplete" || search["absence_authoritative"] != false || search["required_action"] == nil {
+		t.Fatalf("refresh failure was not returned as non-authoritative discovery: %#v", search)
+	}
+
+	result, err := runtime.Call(context.Background(), "agentdock_context", map[string]any{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var contextData capabilityContext
+	if err := remarshal(result, &contextData); err != nil {
+		t.Fatal(err)
+	}
+	if len(contextData.DynamicMCP) != 1 {
+		t.Fatalf("dynamic MCP context = %#v", contextData.DynamicMCP)
+	}
+	item := contextData.DynamicMCP[0]
+	if item.Name != "broken" || item.Status != "error" || item.ToolCount != 0 || item.LastErrorCode != "MCP_AUTH_REQUIRED" {
+		t.Fatalf("broken dynamic MCP context = %#v", item)
+	}
+}
+
+func writeDynamicMCPRPCResult(t *testing.T, writer http.ResponseWriter, id any, result any) {
+	t.Helper()
+	if err := json.NewEncoder(writer).Encode(map[string]any{
+		"jsonrpc": "2.0",
+		"id":      id,
+		"result":  result,
+	}); err != nil {
+		t.Errorf("write upstream response: %v", err)
+	}
+}

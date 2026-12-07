@@ -1,0 +1,694 @@
+import AppKit
+import Foundation
+
+@MainActor
+final class AdvancedSettingsWindowController: NSWindowController, NSTextFieldDelegate {
+    private let service: ServiceController
+    private let configurationController: ServiceConfigurationController
+    private let menuLoginAgent: MenuLoginAgentController
+    private let onChanged: () -> Void
+
+    private let languagePreference = NSPopUpButton(frame: .zero, pullsDown: false)
+    private let serviceAutostart = NSButton(checkboxWithTitle: L10n.text("Allow AgentDock to run in the background"), target: nil, action: nil)
+    private let menuAutostart = NSButton(checkboxWithTitle: L10n.text("Show AgentDock in the menu bar after sign-in"), target: nil, action: nil)
+    private let portField = NSTextField(string: "8765")
+    private let logLevel = NSPopUpButton(frame: .zero, pullsDown: false)
+    private let mcpAppsEnabled = NSButton(checkboxWithTitle: L10n.text("Enable MCP Apps UI"), target: nil, action: nil)
+    private let acpEnabled = NSButton(checkboxWithTitle: L10n.text("Enable Coding Agent"), target: nil, action: nil)
+    private let acpProfileList = NSStackView()
+    private let acpOverviewContainer = NSStackView()
+    private let acpDefaultProfileMenu = NSPopUpButton(frame: .zero, pullsDown: false)
+    private let acpAddCustomProfile = NSButton(title: "+ " + L10n.text("Add custom ACP"), target: nil, action: nil)
+    private let progress = NSProgressIndicator()
+    private let statusLabel = NSTextField(wrappingLabelWithString: "")
+    private let applyButton = NSButton(title: L10n.text("Apply and restart"), target: nil, action: nil)
+    private let cancelButton = NSButton(title: L10n.text("Cancel"), target: nil, action: nil)
+    private let customACPProfileDialog = CustomACPProfileDialog()
+
+    private var currentConfiguration: ServiceConfiguration?
+    private var initialServiceAutostart = true
+    private var initialMenuAutostart = true
+    private var initialPort = 8765
+    private var initialLogLevel = "info"
+    private var initialMCPAppsEnabled = true
+    private var initialACPEnabled = false
+    private var initialACPProfiles: [ACPProfileConfiguration] = []
+    private var initialACPDefaultProfile = ""
+    private var acpProfiles: [ACPProfileConfiguration] = []
+    private var acpDefaultProfile = ""
+    private var isBusy = false
+    private var isUpdateInProgress = false
+    private let runtimeSection = NSStackView()
+    private let agentSection = NSStackView()
+
+    private var controlsLocked: Bool {
+        isBusy || isUpdateInProgress
+    }
+
+    var hasActiveServiceOperation: Bool {
+        isBusy
+    }
+
+    init(
+        service: ServiceController,
+        menuLoginAgent: MenuLoginAgentController,
+        onChanged: @escaping () -> Void
+    ) {
+        self.service = service
+        self.configurationController = ServiceConfigurationController(service: service)
+        self.menuLoginAgent = menuLoginAgent
+        self.onChanged = onChanged
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 700, height: 760),
+            styleMask: [.titled, .closable, .resizable],
+            backing: .buffered,
+            defer: false
+        )
+        window.title = L10n.text("AgentDock Advanced Settings")
+        window.isReleasedWhenClosed = false
+        window.minSize = NSSize(width: 700, height: 560)
+        window.center()
+        super.init(window: window)
+        configureUI()
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    func present(status: ServiceStatus, agentProfiles: Bool = false) {
+        guard !controlsLocked, let configuration = status.configuration else { return }
+        window?.title = agentProfiles ? L10n.text("Agent Profiles") : L10n.text("AgentDock Advanced Settings")
+        runtimeSection.isHidden = agentProfiles
+        agentSection.isHidden = !agentProfiles
+        currentConfiguration = configuration
+        initialServiceAutostart = status.autostartEnabled
+        initialMenuAutostart = menuLoginAgent.isEnabled
+        initialPort = configuration.port
+        initialLogLevel = configuration.logLevel
+        initialMCPAppsEnabled = configuration.mcpAppsEnabled
+        initialACPEnabled = configuration.acpEnabled
+        initialACPProfiles = configuration.acpProfiles
+        initialACPDefaultProfile = configuration.acpDefaultProfile
+        acpProfiles = configuration.acpProfiles
+        acpDefaultProfile = configuration.acpDefaultProfile
+
+        serviceAutostart.state = status.autostartEnabled ? .on : .off
+        menuAutostart.state = initialMenuAutostart ? .on : .off
+        portField.integerValue = initialPort
+        logLevel.selectItem(withTitle: initialLogLevel)
+        mcpAppsEnabled.state = initialMCPAppsEnabled ? .on : .off
+        acpEnabled.state = initialACPEnabled ? .on : .off
+        refreshACPProfileOverview()
+        showStatus("", isError: false)
+        setBusy(false)
+        refreshApplyState()
+        fitWindowToVisibleScreen()
+        showWindow(nil)
+        window?.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
+    func setUpdateInProgress(_ inProgress: Bool) {
+        isUpdateInProgress = inProgress
+        setBusy(isBusy)
+        if inProgress {
+            showStatus(L10n.text("Updating AgentDock…"), isError: false)
+        } else if statusLabel.stringValue == L10n.text("Updating AgentDock…") {
+            statusLabel.isHidden = true
+        }
+    }
+
+    private func configureUI() {
+        guard let contentView = window?.contentView else { return }
+
+        let compactPopUpWidth: CGFloat = 110
+        let acpChildIndent: CGFloat = 18
+        let acpListWidth: CGFloat = 250
+
+        let scrollView = NSScrollView()
+        scrollView.hasVerticalScroller = true
+        scrollView.autohidesScrollers = true
+        scrollView.drawsBackground = false
+        scrollView.translatesAutoresizingMaskIntoConstraints = false
+        contentView.addSubview(scrollView)
+
+        let scrollDocumentView = NSView()
+        scrollDocumentView.translatesAutoresizingMaskIntoConstraints = false
+        scrollView.documentView = scrollDocumentView
+
+        for preference in UILanguagePreference.allCases {
+            languagePreference.addItem(withTitle: preference.title)
+            languagePreference.lastItem?.representedObject = preference.rawValue
+        }
+        selectLanguagePreference(L10n.languagePreference())
+        languagePreference.widthAnchor.constraint(equalToConstant: compactPopUpWidth).isActive = true
+        languagePreference.target = self
+        languagePreference.action = #selector(languageChanged)
+
+        serviceAutostart.target = self
+        serviceAutostart.action = #selector(markChanged)
+        menuAutostart.target = self
+        menuAutostart.action = #selector(markChanged)
+
+        let portFormatter = NumberFormatter()
+        portFormatter.numberStyle = .none
+        portFormatter.allowsFloats = false
+        portFormatter.minimum = NSNumber(value: 1024)
+        portFormatter.maximum = NSNumber(value: 65535)
+        portField.formatter = portFormatter
+        portField.alignment = .right
+        portField.placeholderString = "1024–65535"
+        portField.toolTip = L10n.text("The service port for a standard user must be between 1024 and 65535")
+        portField.widthAnchor.constraint(equalToConstant: 96).isActive = true
+        portField.target = self
+        portField.action = #selector(markChanged)
+        portField.delegate = self
+
+        logLevel.addItems(withTitles: ["debug", "info", "warn", "error"])
+        logLevel.widthAnchor.constraint(equalToConstant: compactPopUpWidth).isActive = true
+        logLevel.target = self
+        logLevel.action = #selector(markChanged)
+
+        mcpAppsEnabled.target = self
+        mcpAppsEnabled.action = #selector(markChanged)
+
+        acpEnabled.target = self
+        acpEnabled.action = #selector(acpChanged)
+
+        acpProfileList.orientation = .vertical
+        acpProfileList.alignment = .leading
+        acpProfileList.spacing = 0
+        acpAddCustomProfile.bezelStyle = .inline
+        acpAddCustomProfile.target = self
+        acpAddCustomProfile.action = #selector(addCustomACPProfile)
+        acpDefaultProfileMenu.target = self
+        acpDefaultProfileMenu.action = #selector(defaultACPProfileChanged)
+        acpDefaultProfileMenu.widthAnchor.constraint(equalToConstant: compactPopUpWidth).isActive = true
+
+        let openLogs = NSButton(title: L10n.text("Open logs"), target: self, action: #selector(openLogsPressed))
+        openLogs.bezelStyle = .inline
+        let openConfig = NSButton(title: L10n.text("Open configuration folder"), target: self, action: #selector(openConfigurationPressed))
+        openConfig.bezelStyle = .inline
+
+        let startupStack = NSStackView(views: [
+            serviceAutostart,
+            menuAutostart,
+        ])
+        startupStack.orientation = .vertical
+        startupStack.alignment = .leading
+        startupStack.spacing = 8
+
+        let serviceForm = NSStackView(views: [
+            mcpAppsEnabled,
+            formRow(title: L10n.text("Service port"), control: portField),
+            formRow(title: L10n.text("Log level"), control: logLevel),
+            formRow(title: L10n.text("Interface language"), control: languagePreference),
+        ])
+        serviceForm.orientation = .vertical
+        serviceForm.alignment = .leading
+        serviceForm.spacing = 10
+
+        let defaultProfileRow = formRow(title: L10n.text("Default ACP"), control: acpDefaultProfileMenu)
+        acpOverviewContainer.setViews([defaultProfileRow, acpProfileList, acpAddCustomProfile], in: .top)
+        acpOverviewContainer.orientation = .vertical
+        acpOverviewContainer.alignment = .leading
+        acpOverviewContainer.spacing = 8
+        // 总开关保持一级；默认项、Agent 列表和新增入口整体缩进，形成清晰的父子层级。
+        acpOverviewContainer.edgeInsets = NSEdgeInsets(top: 0, left: acpChildIndent, bottom: 0, right: 0)
+        // 列表与默认 ACP 表单保持接近的内容宽度，让复选框落在下拉框右缘附近。
+        acpProfileList.widthAnchor.constraint(equalToConstant: acpListWidth).isActive = true
+
+        let acpStack = NSStackView(views: [acpEnabled, acpOverviewContainer])
+        acpStack.orientation = .vertical
+        acpStack.alignment = .leading
+        acpStack.spacing = 10
+        acpOverviewContainer.widthAnchor.constraint(equalTo: acpStack.widthAnchor).isActive = true
+
+        let utilityRow = NSStackView(views: [openLogs, openConfig, NSView()])
+        utilityRow.orientation = .horizontal
+        utilityRow.spacing = 14
+
+        let actionRow = NSStackView(views: [progress, statusLabel, NSView(), cancelButton, applyButton])
+        actionRow.orientation = .horizontal
+        actionRow.alignment = .centerY
+        actionRow.spacing = 10
+        statusLabel.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        statusLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+
+        let runtimeViews: [NSView] = [
+            sectionTitle(L10n.text("Startup")),
+            startupStack,
+            separator(),
+            sectionTitle(L10n.text("Service")),
+            serviceForm,
+            separator(),
+            utilityRow,
+        ]
+        runtimeViews.forEach { runtimeSection.addArrangedSubview($0) }
+        agentSection.addArrangedSubview(acpStack)
+        for section in [runtimeSection, agentSection] {
+            section.orientation = .vertical
+            section.alignment = .leading
+            section.spacing = 12
+            for child in section.arrangedSubviews where child is NSBox || child is NSStackView {
+                child.widthAnchor.constraint(equalTo: section.widthAnchor).isActive = true
+            }
+        }
+        let root = NSStackView(views: [runtimeSection, agentSection, actionRow])
+        root.orientation = .vertical
+        root.alignment = .leading
+        root.spacing = 12
+        root.translatesAutoresizingMaskIntoConstraints = false
+        scrollDocumentView.addSubview(root)
+
+        for section in [runtimeSection, agentSection, actionRow] {
+            section.widthAnchor.constraint(equalTo: root.widthAnchor).isActive = true
+        }
+
+        NSLayoutConstraint.activate([
+            scrollView.leadingAnchor.constraint(equalTo: contentView.leadingAnchor),
+            scrollView.trailingAnchor.constraint(equalTo: contentView.trailingAnchor),
+            scrollView.topAnchor.constraint(equalTo: contentView.topAnchor),
+            scrollView.bottomAnchor.constraint(equalTo: contentView.bottomAnchor),
+            scrollDocumentView.widthAnchor.constraint(equalTo: scrollView.contentView.widthAnchor),
+            root.leadingAnchor.constraint(equalTo: scrollDocumentView.leadingAnchor, constant: 28),
+            root.trailingAnchor.constraint(equalTo: scrollDocumentView.trailingAnchor, constant: -28),
+            root.topAnchor.constraint(equalTo: scrollDocumentView.topAnchor, constant: 24),
+            root.bottomAnchor.constraint(equalTo: scrollDocumentView.bottomAnchor, constant: -22),
+        ])
+    }
+
+    private func sectionTitle(_ title: String) -> NSTextField {
+        let label = NSTextField(labelWithString: title)
+        label.font = .systemFont(ofSize: 14, weight: .semibold)
+        return label
+    }
+
+    private func separator() -> NSBox {
+        let box = NSBox()
+        box.boxType = .separator
+        return box
+    }
+
+    private func formRow(title: String, control: NSView, fillsAvailableWidth: Bool = false) -> NSView {
+        let row = NSView()
+        let label = NSTextField(labelWithString: title)
+        label.textColor = .secondaryLabelColor
+        label.lineBreakMode = .byClipping
+        label.translatesAutoresizingMaskIntoConstraints = false
+        control.translatesAutoresizingMaskIntoConstraints = false
+        label.widthAnchor.constraint(equalToConstant: 128).isActive = true
+        label.setContentCompressionResistancePriority(.required, for: .horizontal)
+        if fillsAvailableWidth {
+            control.setContentHuggingPriority(.defaultLow, for: .horizontal)
+            control.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        }
+
+        row.addSubview(label)
+        row.addSubview(control)
+        NSLayoutConstraint.activate([
+            label.leadingAnchor.constraint(equalTo: row.leadingAnchor),
+            label.centerYAnchor.constraint(equalTo: row.centerYAnchor),
+            control.leadingAnchor.constraint(equalTo: label.trailingAnchor, constant: 12),
+            control.topAnchor.constraint(equalTo: row.topAnchor),
+            control.bottomAnchor.constraint(equalTo: row.bottomAnchor),
+            fillsAvailableWidth
+                ? control.trailingAnchor.constraint(equalTo: row.trailingAnchor)
+                : row.trailingAnchor.constraint(equalTo: control.trailingAnchor),
+        ])
+        return row
+    }
+
+    private func fitWindowToVisibleScreen() {
+        guard let window else { return }
+        let visibleFrame = (window.screen ?? NSScreen.main)?.visibleFrame
+        let margin: CGFloat = 12
+        guard let visibleFrame else { return }
+
+        var frame = window.frame
+        frame.size.width = min(frame.width, visibleFrame.width - margin * 2)
+        frame.size.height = min(frame.height, visibleFrame.height - margin * 2)
+        frame.origin.x = min(max(frame.origin.x, visibleFrame.minX + margin), visibleFrame.maxX - margin - frame.width)
+        frame.origin.y = min(max(frame.origin.y, visibleFrame.minY + margin), visibleFrame.maxY - margin - frame.height)
+        window.setFrame(frame, display: false)
+    }
+
+    @objc private func markChanged() {
+        refreshApplyState()
+    }
+
+    @objc private func languageChanged() {
+        guard !isUpdateInProgress else { return }
+        let previous = L10n.languagePreference()
+        let selected = selectedLanguagePreference()
+        guard selected != previous else { return }
+
+        let warning = NSAlert()
+        warning.messageText = L10n.text("Change interface language?")
+        warning.informativeText = L10n.text("Changing the interface language restarts the AgentDock interface. Any unsaved changes in this window will be lost.")
+        warning.alertStyle = .warning
+        warning.addButton(withTitle: L10n.text("Continue"))
+        warning.addButton(withTitle: L10n.text("Cancel"))
+        guard warning.runModal() == .alertFirstButtonReturn else {
+            selectLanguagePreference(previous)
+            return
+        }
+
+        L10n.setLanguagePreference(selected)
+        let relaunch = Process()
+        relaunch.executableURL = URL(fileURLWithPath: "/usr/bin/open")
+        relaunch.arguments = ["-n", Bundle.main.bundlePath]
+        do {
+            // AppKit 的静态控件在创建时取本地化文本；只重启菜单栏 UI，Core/Tunnel 不受影响。
+            try relaunch.run()
+            NSApp.terminate(nil)
+        } catch {
+            L10n.setLanguagePreference(previous)
+            selectLanguagePreference(previous)
+            showStatus(L10n.format("Failed to restart AgentDock interface: %@", error.localizedDescription), isError: true)
+        }
+    }
+
+    func controlTextDidChange(_ obj: Notification) {
+        refreshApplyState()
+    }
+
+    @objc private func acpChanged() {
+        refreshApplyState()
+    }
+
+    @objc private func acpOverviewToggleChanged(_ sender: NSButton) {
+        guard !controlsLocked, let key = sender.identifier?.rawValue else { return }
+        if key.hasPrefix("builtin:") {
+            let rawKind = String(key.dropFirst("builtin:".count))
+            guard let preset = ACPAgentPreset(rawValue: rawKind), preset != .custom else { return }
+            if let index = acpProfiles.firstIndex(where: { $0.kind == preset }) {
+                updateACPProfileEnabled(at: index, enabled: sender.state == .on)
+            } else if sender.state == .on {
+                let resolution = preset.resolveAdapter()
+                acpProfiles.append(ACPProfileConfiguration(
+                    id: preset.rawValue,
+                    displayName: nil,
+                    kind: preset,
+                    command: resolution.command,
+                    args: resolution.arguments,
+                    envFromEnv: nil,
+                    enabled: true
+                ))
+                if acpDefaultProfile.isEmpty {
+                    acpDefaultProfile = preset.rawValue
+                }
+            }
+        } else if key.hasPrefix("profile:") {
+            let profileID = String(key.dropFirst("profile:".count))
+            guard let index = acpProfiles.firstIndex(where: { $0.id == profileID }) else { return }
+            updateACPProfileEnabled(at: index, enabled: sender.state == .on)
+        }
+        refreshACPProfileOverview()
+        refreshApplyState()
+    }
+
+    private func updateACPProfileEnabled(at index: Int, enabled: Bool) {
+        let profileID = acpProfiles[index].id
+        acpProfiles[index].enabled = enabled
+        if !enabled, acpDefaultProfile == profileID {
+            acpDefaultProfile = acpProfiles.first(where: { $0.id != profileID && $0.enabled })?.id ?? ""
+        }
+        if enabled, acpDefaultProfile.isEmpty {
+            acpDefaultProfile = profileID
+        }
+    }
+
+    @objc private func defaultACPProfileChanged() {
+        guard !controlsLocked,
+              let profileID = acpDefaultProfileMenu.selectedItem?.representedObject as? String,
+              acpProfiles.contains(where: { $0.id == profileID && $0.enabled }) else { return }
+        acpDefaultProfile = profileID
+        refreshApplyState()
+    }
+
+    @objc private func editCustomACPProfile(_ sender: NSClickGestureRecognizer) {
+        guard !controlsLocked,
+              let key = sender.view?.identifier?.rawValue,
+              key.hasPrefix("profile:") else { return }
+        let profileID = String(key.dropFirst("profile:".count))
+        guard let index = acpProfiles.firstIndex(where: { $0.id == profileID && $0.kind == .custom }),
+              let result = showCustomACPProfileDialog(existing: acpProfiles[index]) else { return }
+        if result.deleteRequested {
+            let removedID = acpProfiles[index].id
+            acpProfiles.remove(at: index)
+            if acpDefaultProfile == removedID {
+                acpDefaultProfile = acpProfiles.first(where: \.enabled)?.id ?? ""
+            }
+        } else {
+            // profile.id 是已有 Session 的稳定身份；重命名或修改命令时只更新可见配置。
+            acpProfiles[index].displayName = result.name
+            acpProfiles[index].command = result.command
+            acpProfiles[index].args = result.arguments
+        }
+        refreshACPProfileOverview()
+        refreshApplyState()
+    }
+
+    @objc private func addCustomACPProfile() {
+        guard !controlsLocked, let result = showCustomACPProfileDialog(existing: nil) else { return }
+        let id = uniqueCustomACPProfileID(for: result.name)
+        acpProfiles.append(ACPProfileConfiguration(
+            id: id,
+            displayName: result.name,
+            kind: .custom,
+            command: result.command,
+            args: result.arguments,
+            envFromEnv: nil,
+            enabled: false
+        ))
+        refreshACPProfileOverview()
+        refreshApplyState()
+    }
+
+    private func showCustomACPProfileDialog(existing: ACPProfileConfiguration?) -> CustomACPProfileDialog.Result? {
+        customACPProfileDialog.show(existing: existing, name: existing.map(acpDisplayName) ?? "", parent: window) {
+            showStatus($0, isError: true)
+        }
+    }
+
+    @objc private func applyPressed() {
+        guard !isUpdateInProgress else { return }
+        guard currentConfiguration != nil else { return }
+        if acpEnabled.state == .on, !acpProfiles.contains(where: { $0.id == acpDefaultProfile && $0.enabled }) {
+            showStatus(L10n.text("Choose a default Coding Agent profile."), isError: true)
+            return
+        }
+        let settings = EditableServiceSettings(
+            port: portField.integerValue,
+            logLevel: logLevel.titleOfSelectedItem ?? "info",
+            mcpAppsEnabled: mcpAppsEnabled.state == .on,
+            acpEnabled: acpEnabled.state == .on,
+            acpProfiles: acpProfiles,
+            acpDefaultProfile: acpDefaultProfile
+        )
+        setBusy(true)
+        showStatus(L10n.text("Saving configuration and validating AgentDock…"), isError: false)
+        Task {
+            do {
+                let validatedSettings = try settings.validated()
+                try await configurationController.apply(validatedSettings)
+                let serviceAutostartValue = serviceAutostart.state == .on
+                if serviceAutostartValue != initialServiceAutostart {
+                    try await service.setAutostart(enabled: serviceAutostartValue)
+                }
+                let menuAutostartValue = menuAutostart.state == .on
+                if menuAutostartValue != initialMenuAutostart {
+                    try menuLoginAgent.setEnabled(menuAutostartValue)
+                }
+                initialServiceAutostart = serviceAutostartValue
+                initialMenuAutostart = menuAutostartValue
+                initialPort = validatedSettings.port
+                initialLogLevel = validatedSettings.logLevel
+                initialMCPAppsEnabled = validatedSettings.mcpAppsEnabled
+                initialACPEnabled = validatedSettings.acpEnabled
+                initialACPProfiles = validatedSettings.acpProfiles
+                initialACPDefaultProfile = validatedSettings.acpDefaultProfile
+                acpProfiles = validatedSettings.acpProfiles
+                acpDefaultProfile = validatedSettings.acpDefaultProfile
+                refreshACPProfileOverview()
+                portField.integerValue = initialPort
+                logLevel.selectItem(withTitle: initialLogLevel)
+                mcpAppsEnabled.state = initialMCPAppsEnabled ? .on : .off
+                if let updatedConfiguration = ServiceConfiguration.load(from: service.paths.environment) {
+                    currentConfiguration = updatedConfiguration
+                }
+                showStatus(L10n.text("Settings saved."), isError: false)
+                setBusy(false)
+                refreshApplyState()
+                onChanged()
+            } catch {
+                setBusy(false)
+                showStatus(error.localizedDescription, isError: true)
+            }
+        }
+    }
+
+    @objc private func cancelPressed() { close() }
+
+    @objc private func openLogsPressed() { service.openLogs() }
+    @objc private func openConfigurationPressed() { service.openConfiguration() }
+
+    private func selectedLanguagePreference() -> UILanguagePreference {
+        guard let rawValue = languagePreference.selectedItem?.representedObject as? String,
+              let preference = UILanguagePreference(rawValue: rawValue) else {
+            return .system
+        }
+        return preference
+    }
+
+    private func selectLanguagePreference(_ preference: UILanguagePreference) {
+        for item in languagePreference.itemArray where (item.representedObject as? String) == preference.rawValue {
+            languagePreference.select(item)
+            return
+        }
+        languagePreference.selectItem(at: 0)
+    }
+
+    private func refreshACPProfileOverview() {
+        for view in acpProfileList.arrangedSubviews {
+            acpProfileList.removeArrangedSubview(view)
+            view.removeFromSuperview()
+        }
+
+        for preset in [ACPAgentPreset.codex, .claude, .grok] {
+            let profile = acpProfiles.first(where: { $0.kind == preset })
+            addACPOverviewRow(acpOverviewRow(preset: preset, profile: profile))
+        }
+        for profile in acpProfiles where profile.kind == .custom {
+            addACPOverviewRow(acpOverviewRow(preset: .custom, profile: profile))
+        }
+        refreshACPDefaultProfileMenu()
+        acpAddCustomProfile.isEnabled = !controlsLocked
+    }
+
+    private func refreshACPDefaultProfileMenu() {
+        let enabledProfiles = acpProfiles.filter(\.enabled)
+        if !enabledProfiles.contains(where: { $0.id == acpDefaultProfile }) {
+            acpDefaultProfile = enabledProfiles.first?.id ?? ""
+        }
+        acpDefaultProfileMenu.removeAllItems()
+        for profile in enabledProfiles {
+            acpDefaultProfileMenu.addItem(withTitle: acpDisplayName(profile))
+            acpDefaultProfileMenu.lastItem?.representedObject = profile.id
+        }
+        if let index = enabledProfiles.firstIndex(where: { $0.id == acpDefaultProfile }) {
+            acpDefaultProfileMenu.selectItem(at: index)
+        }
+        acpDefaultProfileMenu.isEnabled = !controlsLocked && !enabledProfiles.isEmpty
+    }
+
+    private func addACPOverviewRow(_ row: NSView) {
+        // 必须先把行加入 StackView 层级，再激活跨视图宽度约束；
+        // 否则 AppKit 会因为两边尚无共同祖先直接抛出 NSGenericException。
+        acpProfileList.addArrangedSubview(row)
+        row.widthAnchor.constraint(equalTo: acpProfileList.widthAnchor).isActive = true
+    }
+
+    private func acpOverviewRow(preset: ACPAgentPreset, profile: ACPProfileConfiguration?) -> NSView {
+        let title = profile.map(acpDisplayName) ?? preset.title
+        let key = profile.map { "profile:\($0.id)" } ?? "builtin:\(preset.rawValue)"
+        let nameView = NSTextField(labelWithString: title)
+        nameView.font = .systemFont(ofSize: 13, weight: .medium)
+        if profile?.kind == .custom {
+            nameView.identifier = NSUserInterfaceItemIdentifier(key)
+            let editGesture = NSClickGestureRecognizer(target: self, action: #selector(editCustomACPProfile(_:)))
+            nameView.addGestureRecognizer(editGesture)
+        }
+
+        let toggle = NSButton(checkboxWithTitle: "", target: self, action: #selector(acpOverviewToggleChanged(_:)))
+        toggle.identifier = NSUserInterfaceItemIdentifier(key)
+        toggle.state = profile?.enabled == true ? .on : .off
+        toggle.isEnabled = !controlsLocked
+
+        let row = NSView()
+        for view in [nameView, toggle] {
+            view.translatesAutoresizingMaskIntoConstraints = false
+            row.addSubview(view)
+        }
+        NSLayoutConstraint.activate([
+            row.heightAnchor.constraint(equalToConstant: 28),
+            nameView.leadingAnchor.constraint(equalTo: row.leadingAnchor, constant: 4),
+            nameView.centerYAnchor.constraint(equalTo: row.centerYAnchor),
+            nameView.trailingAnchor.constraint(lessThanOrEqualTo: toggle.leadingAnchor, constant: -12),
+            toggle.trailingAnchor.constraint(equalTo: row.trailingAnchor, constant: -6),
+            toggle.centerYAnchor.constraint(equalTo: row.centerYAnchor),
+        ])
+        return row
+    }
+
+    private func acpDisplayName(_ profile: ACPProfileConfiguration) -> String {
+        guard profile.kind == .custom else { return profile.kind.title }
+        let name = profile.displayName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return name.isEmpty ? profile.id : name
+    }
+
+    private func uniqueCustomACPProfileID(for name: String) -> String {
+        let latin = name.applyingTransform(.toLatin, reverse: false) ?? name
+        var base = latin.lowercased().unicodeScalars.map { scalar -> Character in
+            let value = scalar.value
+            if (48...57).contains(value) || (97...122).contains(value) {
+                return Character(String(scalar))
+            }
+            return "-"
+        }.reduce(into: "") { $0.append($1) }
+        while base.contains("--") { base = base.replacingOccurrences(of: "--", with: "-") }
+        base = base.trimmingCharacters(in: CharacterSet(charactersIn: "-"))
+        if base.isEmpty { base = "custom" }
+        if ["codex", "claude", "grok"].contains(base) { base += "-custom" }
+        if base.count > 48 { base = String(base.prefix(48)).trimmingCharacters(in: CharacterSet(charactersIn: "-")) }
+
+        let existing = Set(acpProfiles.map(\.id))
+        if !existing.contains(base) { return base }
+        var suffix = 2
+        while existing.contains("\(base)-\(suffix)") { suffix += 1 }
+        return "\(base)-\(suffix)"
+    }
+
+    private func refreshApplyState() {
+        guard !controlsLocked, currentConfiguration != nil else {
+            applyButton.isEnabled = false
+            return
+        }
+        let acpIsEnabled = acpEnabled.state == .on
+        let acpSettingsChanged = acpIsEnabled != initialACPEnabled
+            || acpProfiles != initialACPProfiles
+            || acpDefaultProfile != initialACPDefaultProfile
+        let changed = (serviceAutostart.state == .on) != initialServiceAutostart
+            || (menuAutostart.state == .on) != initialMenuAutostart
+            || portField.integerValue != initialPort
+            || (logLevel.titleOfSelectedItem ?? "info") != initialLogLevel
+            || (mcpAppsEnabled.state == .on) != initialMCPAppsEnabled
+            || acpSettingsChanged
+        applyButton.isEnabled = changed
+    }
+
+    private func setBusy(_ busy: Bool) {
+        isBusy = busy
+        let locked = controlsLocked
+        for control in [languagePreference, serviceAutostart, menuAutostart, portField, logLevel, mcpAppsEnabled, acpEnabled, acpDefaultProfileMenu, acpAddCustomProfile] {
+            control.isEnabled = !locked
+        }
+        refreshACPProfileOverview()
+        cancelButton.isEnabled = !busy
+        if busy {
+            applyButton.isEnabled = false
+            progress.startAnimation(nil)
+        } else {
+            progress.stopAnimation(nil)
+            refreshApplyState()
+        }
+    }
+
+    private func showStatus(_ message: String, isError: Bool) {
+        statusLabel.stringValue = message
+        statusLabel.textColor = isError ? .systemRed : .secondaryLabelColor
+        statusLabel.isHidden = message.isEmpty
+    }
+}

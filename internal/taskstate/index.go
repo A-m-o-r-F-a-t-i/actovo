@@ -1,0 +1,228 @@
+package taskstate
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+	"time"
+
+	"github.com/A-m-o-r-F-a-t-i/actovo/internal/activity"
+	"github.com/A-m-o-r-F-a-t-i/actovo/internal/textutil"
+)
+
+const MaxTaskIndexBytes = 16 << 10
+const MaxTaskIndexItems = 8
+const MaxWorkspaceTaskIndexItems = 4
+
+type ThreadSummary struct {
+	ID            string `json:"thread_id"`
+	Title         string `json:"title"`
+	Status        string `json:"status"`
+	CurrentStepID string `json:"current_step_id,omitempty"`
+	Summary       string `json:"summary,omitempty"`
+	NextAction    string `json:"next_action,omitempty"`
+	WorkspaceID   string `json:"workspace_id,omitempty"`
+}
+
+func SummarizeThread(thread *TaskThread) *ThreadSummary {
+	if thread == nil {
+		return nil
+	}
+	return &ThreadSummary{ID: thread.ID, Title: shortIndexText(thread.Title, 160), Status: thread.Status, CurrentStepID: thread.CurrentStepID, Summary: shortIndexText(thread.Summary, 768), NextAction: shortIndexText(thread.NextAction, 512), WorkspaceID: thread.WorkspaceID}
+}
+
+type TaskIndexItem struct {
+	TaskID       string         `json:"task_id"`
+	Title        string         `json:"title"`
+	Status       Status         `json:"status"`
+	Project      string         `json:"project,omitempty"`
+	WorkspaceID  string         `json:"workspace_id,omitempty"`
+	ActiveThread *ThreadSummary `json:"active_thread"`
+	UpdatedAt    time.Time      `json:"updated_at"`
+}
+
+type TaskIndex struct {
+	ActiveCount   int             `json:"active_count"`
+	BlockedCount  int             `json:"blocked_count"`
+	ReturnedCount int             `json:"returned_count"`
+	Truncated     bool            `json:"truncated"`
+	Items         []TaskIndexItem `json:"items"`
+	Warnings      []string        `json:"warnings,omitempty"`
+}
+
+func EmptyTaskIndex() TaskIndex { return TaskIndex{Items: []TaskIndexItem{}} }
+func shortIndexText(text string, limit int) string {
+	return textutil.SafeTruncateString(text, limit).Text
+}
+
+// Discover counts all readable open tasks but retains at most eight candidates in memory.
+// A corrupt file degrades only its own entry, never the overall context response.
+func (s *Store) Discover(ctx context.Context) (TaskIndex, error) {
+	return s.discover(ctx, "", MaxTaskIndexItems)
+}
+
+// DiscoverForWorkspace keeps the bound task plus a small set of recovery
+// candidates from the selected workspace while retaining global task counts.
+func (s *Store) DiscoverForWorkspace(ctx context.Context, workspaceID string) (TaskIndex, error) {
+	workspaceID = strings.TrimSpace(workspaceID)
+	if workspaceID == "" {
+		return s.Discover(ctx)
+	}
+	return s.discover(ctx, workspaceID, MaxWorkspaceTaskIndexItems)
+}
+
+func (s *Store) discover(ctx context.Context, workspaceID string, maxItems int) (TaskIndex, error) {
+	index := EmptyTaskIndex()
+	binding := activity.FromContext(ctx)
+	release, err := s.acquireStoreLockContext(ctx)
+	if err != nil {
+		return index, err
+	}
+	defer release()
+	entries, err := os.ReadDir(s.root)
+	if err != nil {
+		return index, err
+	}
+	candidates := []Task{}
+	warn := func(message string) {
+		if len(index.Warnings) < 8 {
+			index.Warnings = append(index.Warnings, shortIndexText(message, 256))
+		}
+	}
+	for _, entry := range entries {
+		if err = ctx.Err(); err != nil {
+			index.Truncated = true
+			warn("Task index scan stopped: " + err.Error())
+			break
+		}
+		if entry.IsDir() || !strings.HasPrefix(entry.Name(), "tsk_") || filepath.Ext(entry.Name()) != ".json" {
+			continue
+		}
+		data, readErr := s.readTaskStateFile(filepath.Join(s.root, entry.Name()))
+		if readErr != nil {
+			warn("Could not read " + entry.Name())
+			continue
+		}
+		task, decodeErr := decodeTask(data, entry.Name())
+		if decodeErr != nil {
+			warn("Invalid task " + entry.Name())
+			continue
+		}
+		task = s.applyManagementLocked(task)
+		if task.TrashedAt != nil || task.ArchivedAt != nil {
+			continue
+		}
+		switch task.Status {
+		case StatusActive:
+			index.ActiveCount++
+		case StatusBlocked:
+			index.BlockedCount++
+		default:
+			continue
+		}
+		if workspaceID != "" && task.ID != binding.TaskID && task.WorkspaceID != workspaceID {
+			continue
+		}
+		candidates = append(candidates, task)
+		sort.Slice(candidates, func(i, j int) bool { return taskIndexCandidateLess(candidates[i], candidates[j], binding) })
+		if len(candidates) > maxItems {
+			candidates = candidates[:maxItems]
+		}
+	}
+	for _, candidate := range candidates {
+		task, loadErr := s.attachIndexThreadLocked(candidate, binding)
+		if loadErr != nil {
+			if candidate.ID == binding.TaskID {
+				warn("Could not restore bound thread of " + candidate.ID)
+				index.Items = append(index.Items, taskIndexItem(candidate))
+			} else {
+				warn("Could not restore active thread of " + candidate.ID)
+			}
+			continue
+		}
+		index.Items = append(index.Items, taskIndexItem(task))
+	}
+	for {
+		index.ReturnedCount = len(index.Items)
+		index.Truncated = index.Truncated || index.ReturnedCount < index.ActiveCount+index.BlockedCount
+		data, marshalErr := json.Marshal(index)
+		if marshalErr != nil {
+			return EmptyTaskIndex(), marshalErr
+		}
+		if len(data) <= MaxTaskIndexBytes {
+			return index, nil
+		}
+		if len(index.Items) == 0 {
+			return EmptyTaskIndex(), errors.New("task index metadata exceeds output bound")
+		}
+		index.Items = index.Items[:len(index.Items)-1]
+	}
+}
+
+func (s *Store) attachIndexThreadLocked(task Task, binding activity.Binding) (Task, error) {
+	threadID := task.ActiveThreadID
+	if task.ID == binding.TaskID && binding.ThreadID != "" {
+		threadID = binding.ThreadID
+	}
+	if threadID == "" {
+		threadID = MainThreadID
+	}
+	thread, err := s.loadThreadLocked(task, threadID)
+	if err != nil {
+		return Task{}, err
+	}
+	projectThread(&task, thread)
+	return task, nil
+}
+
+func taskIndexItem(task Task) TaskIndexItem {
+	workspaceID := task.WorkspaceID
+	if task.ActiveThread != nil && task.ActiveThread.WorkspaceID != "" {
+		workspaceID = task.ActiveThread.WorkspaceID
+	}
+	return TaskIndexItem{TaskID: task.ID, Title: shortIndexText(task.Title, 256), Status: task.Status, Project: shortIndexText(task.Project, 128), WorkspaceID: workspaceID, ActiveThread: SummarizeThread(task.ActiveThread), UpdatedAt: task.UpdatedAt}
+}
+
+func taskIndexCandidateLess(left, right Task, binding activity.Binding) bool {
+	leftRank := taskIndexCandidateRank(left, binding)
+	rightRank := taskIndexCandidateRank(right, binding)
+	if leftRank != rightRank {
+		return leftRank < rightRank
+	}
+	if left.UpdatedAt.Equal(right.UpdatedAt) {
+		return left.ID < right.ID
+	}
+	return left.UpdatedAt.After(right.UpdatedAt)
+}
+
+func taskIndexCandidateRank(task Task, binding activity.Binding) int {
+	if binding.TaskID != "" && task.ID == binding.TaskID {
+		return 0
+	}
+	if binding.WorkspaceID != "" && task.WorkspaceID == binding.WorkspaceID {
+		return 1
+	}
+	return 2
+}
+
+func (s *Store) SetWorkspace(id, workspaceID string) (Task, error) {
+	if workspaceID == "" || !validStepID(workspaceID) || len(workspaceID) > 80 {
+		return Task{}, errors.New("invalid workspace_id")
+	}
+	return s.mutate(id, func(task *Task, now time.Time) error {
+		if err := requireMutable(task); err != nil {
+			return err
+		}
+		task.WorkspaceID = workspaceID
+		if task.ActiveThread != nil {
+			copy := *task.ActiveThread
+			copy.WorkspaceID = workspaceID
+			task.ActiveThread = &copy
+		}
+		return nil
+	})
+}

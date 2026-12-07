@@ -1,0 +1,175 @@
+package config
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/A-m-o-r-F-a-t-i/actovo/internal/fs/securepath"
+)
+
+// SkillStateDir returns AgentDock's Codex-style document Skill root.
+// Active user Skills live directly under skills/<name>; AgentDock-only state
+// and version archives use hidden children of this directory.
+func SkillStateDir(cfg Config) (string, error) {
+	return filepath.Join(cfg.AgentDockHome, "skills"), nil
+}
+
+// StorageConfig resolves only the storage root. Install/bootstrap commands do
+// not start the server and must not validate inherited browser, ACP, listener,
+// or instruction-file settings from a previous installation.
+func StorageConfig(home string) (Config, error) {
+	home = strings.TrimSpace(home)
+	if home == "" {
+		userHome, err := os.UserHomeDir()
+		if err != nil {
+			return Config{}, fmt.Errorf("resolve AgentDock home: %w", err)
+		}
+		if userHome == "" {
+			return Config{}, fmt.Errorf("user home is empty")
+		}
+		home = filepath.Join(userHome, ".actovo")
+	}
+	home = filepath.Clean(home)
+	if !filepath.IsAbs(home) {
+		return Config{}, fmt.Errorf("AgentDockHome must be absolute: %s", home)
+	}
+	if err := os.MkdirAll(home, 0o700); err != nil {
+		return Config{}, fmt.Errorf("create AgentDockHome: %w", err)
+	}
+	if err := securepath.EnsurePrivate(home); err != nil {
+		return Config{}, fmt.Errorf("secure AgentDockHome: %w", err)
+	}
+	return Config{AgentDockHome: home}, nil
+}
+
+const (
+	SkillDataDirEnvKey  = "SKILL_DATA_DIR"
+	PluginDataDirEnvKey = "PLUGIN_DATA_DIR"
+)
+
+// SkillDataRoot returns the documented private runtime-data root for managed
+// Skills. It deliberately stays outside the installed Skill registry.
+func SkillDataRoot(cfg Config) (string, error) {
+	home := filepath.Clean(strings.TrimSpace(cfg.AgentDockHome))
+	if home == "." || !filepath.IsAbs(home) {
+		return "", fmt.Errorf("AgentDockHome must be an absolute path")
+	}
+	return filepath.Join(home, "skill-data"), nil
+}
+
+// LegacySkillDataRoot returns the pre-migration private data root. It is only
+// used at the storage migration boundary and must never receive new writes.
+func LegacySkillDataRoot(cfg Config) (string, error) {
+	home := filepath.Clean(strings.TrimSpace(cfg.AgentDockHome))
+	if home == "." || !filepath.IsAbs(home) {
+		return "", fmt.Errorf("AgentDockHome must be an absolute path")
+	}
+	return filepath.Join(home, "data", "skills"), nil
+}
+
+// SkillDataDir returns the private persistent-data directory assigned to one
+// managed Skill. It validates the Skill identity itself so callers cannot turn
+// a data-directory lookup into an arbitrary path join.
+func SkillDataDir(cfg Config, skill string) (string, error) {
+	root, err := SkillDataRoot(cfg)
+	if err != nil {
+		return "", err
+	}
+	return skillDataPath(root, skill)
+}
+
+// LegacySkillDataDir returns the old private-data location for one Skill. New
+// callers should use SkillDataDir; the legacy path exists only for migration
+// and uninstall cleanup.
+func LegacySkillDataDir(cfg Config, skill string) (string, error) {
+	root, err := LegacySkillDataRoot(cfg)
+	if err != nil {
+		return "", err
+	}
+	return skillDataPath(root, skill)
+}
+
+func skillDataPath(root, skill string) (string, error) {
+	if !validSkillDataName(skill) {
+		return "", fmt.Errorf("invalid Skill name %q", skill)
+	}
+	target := filepath.Join(root, skill)
+	relative, err := filepath.Rel(root, target)
+	if err != nil || relative != skill || filepath.IsAbs(relative) {
+		return "", fmt.Errorf("Skill data path escapes managed data root")
+	}
+	return target, nil
+}
+
+// PluginDataDir returns the private persistent-data directory assigned to one
+// installed Plugin. The path is version-independent so updates preserve data.
+func PluginDataDir(cfg Config, pluginName string) (string, error) {
+	home := filepath.Clean(strings.TrimSpace(cfg.AgentDockHome))
+	if home == "." || !filepath.IsAbs(home) {
+		return "", fmt.Errorf("AgentDockHome must be an absolute path")
+	}
+	if !validPluginDataName(pluginName) {
+		return "", fmt.Errorf("invalid Plugin name %q", pluginName)
+	}
+	root := filepath.Join(home, "plugins", ".data")
+	target := filepath.Join(root, pluginName)
+	relative, err := filepath.Rel(root, target)
+	if err != nil || relative != pluginName || filepath.IsAbs(relative) {
+		return "", fmt.Errorf("Plugin data path escapes managed data root")
+	}
+	return target, nil
+}
+
+// IsReservedSkillEnvironmentKey reports whether a variable is owned by the
+// AgentDock Skill runtime and cannot be supplied through user environment config.
+func IsReservedSkillEnvironmentKey(key string) bool {
+	return strings.EqualFold(strings.TrimSpace(key), SkillDataDirEnvKey)
+}
+
+// IsReservedPluginEnvironmentKey reports whether a variable is owned by the
+// Plugin runtime and cannot be supplied through user environment config.
+func IsReservedPluginEnvironmentKey(key string) bool {
+	return strings.EqualFold(strings.TrimSpace(key), PluginDataDirEnvKey)
+}
+
+// IsReservedCommandEnvironmentKey covers every runtime-owned command variable.
+func IsReservedCommandEnvironmentKey(key string) bool {
+	return IsReservedSkillEnvironmentKey(key) || IsReservedPluginEnvironmentKey(key)
+}
+
+func validSkillDataName(value string) bool {
+	if len(value) < 2 || len(value) > 63 || value[0] < 'a' || value[0] > 'z' {
+		return false
+	}
+	for index := 1; index < len(value); index++ {
+		char := value[index]
+		if (char >= 'a' && char <= 'z') || (char >= '0' && char <= '9') || char == '-' {
+			continue
+		}
+		return false
+	}
+	return true
+}
+
+func validPluginDataName(value string) bool {
+	value = strings.TrimSpace(value)
+	if len(value) < 1 || len(value) > 64 || strings.Contains(value, "--") || strings.Contains(value, "..") {
+		return false
+	}
+	isAlphaNumeric := func(char byte) bool {
+		return (char >= 'a' && char <= 'z') || (char >= '0' && char <= '9')
+	}
+	if !isAlphaNumeric(value[0]) || !isAlphaNumeric(value[len(value)-1]) {
+		return false
+	}
+	for index := 0; index < len(value); index++ {
+		char := value[index]
+		if isAlphaNumeric(char) || char == '-' || char == '.' {
+			continue
+		}
+		return false
+	}
+	return true
+}

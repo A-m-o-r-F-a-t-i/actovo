@@ -1,0 +1,974 @@
+<?xml version='1.0' encoding='utf-8'?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="MainWindowTitle" xml:space="preserve">
+    <value>ACTOVO Workbench 控制面板</value>
+  </data>
+  <data name="WindowsControlPanel" xml:space="preserve">
+    <value>Windows 控制面板</value>
+  </data>
+  <data name="LoadingStatus" xml:space="preserve">
+    <value>正在读取状态…</value>
+  </data>
+  <data name="Overview" xml:space="preserve">
+    <value>概览</value>
+  </data>
+  <data name="RuntimeStatus" xml:space="preserve">
+    <value>运行状态</value>
+  </data>
+  <data name="Service" xml:space="preserve">
+    <value>服务</value>
+  </data>
+  <data name="Unknown" xml:space="preserve">
+    <value>未知</value>
+  </data>
+  <data name="HealthCheck" xml:space="preserve">
+    <value>健康检查</value>
+  </data>
+  <data name="NotConfigured" xml:space="preserve">
+    <value>未配置</value>
+  </data>
+  <data name="Version" xml:space="preserve">
+    <value>版本</value>
+  </data>
+  <data name="Start" xml:space="preserve">
+    <value>启动</value>
+  </data>
+  <data name="Stop" xml:space="preserve">
+    <value>停止</value>
+  </data>
+  <data name="Restart" xml:space="preserve">
+    <value>重启</value>
+  </data>
+  <data name="Update" xml:space="preserve">
+    <value>更新</value>
+  </data>
+  <data name="ConnectionAddresses" xml:space="preserve">
+    <value>连接地址</value>
+  </data>
+  <data name="LocalMCP" xml:space="preserve">
+    <value>本地 MCP</value>
+  </data>
+  <data name="PublicMCP" xml:space="preserve">
+    <value>公网 MCP</value>
+  </data>
+  <data name="Test" xml:space="preserve">
+    <value>测试</value>
+  </data>
+  <data name="PublicCheck" xml:space="preserve">
+    <value>公网检测</value>
+  </data>
+  <data name="NotChecked" xml:space="preserve">
+    <value>尚未检测</value>
+  </data>
+  <data name="AccessCredentials" xml:space="preserve">
+    <value>访问凭据</value>
+  </data>
+  <data name="Show" xml:space="preserve">
+    <value>显示</value>
+  </data>
+  <data name="Hide" xml:space="preserve">
+    <value>隐藏</value>
+  </data>
+  <data name="OAuthPassword" xml:space="preserve">
+    <value>OAuth 密码</value>
+  </data>
+  <data name="PublicAccess" xml:space="preserve">
+    <value>公网访问</value>
+  </data>
+  <data name="AccessMode" xml:space="preserve">
+    <value>访问模式</value>
+  </data>
+  <data name="LocalOnly" xml:space="preserve">
+    <value>仅本机</value>
+  </data>
+  <data name="LocalOnlyDescription" xml:space="preserve">
+    <value>仅允许这台电脑访问，不启用 Cloudflare 公网访问；或者自行配置内网穿透或反向代理。</value>
+  </data>
+  <data name="TemporaryAddress" xml:space="preserve">
+    <value>Cloudflare 临时地址</value>
+  </data>
+  <data name="TemporaryAddressDescription" xml:space="preserve">
+    <value>通过 Cloudflare 自动生成临时公网地址，无需配置域名。适合临时访问或测试，地址可能会变化。</value>
+  </data>
+  <data name="CustomDomain" xml:space="preserve">
+    <value>Cloudflare 固定域名</value>
+  </data>
+  <data name="CustomDomainDescription" xml:space="preserve">
+    <value>通过 Cloudflare Tunnel 使用自己的 HTTPS 域名，完成配置后即可获得稳定的公网地址。</value>
+  </data>
+  <data name="CustomDomainConfiguration" xml:space="preserve">
+    <value>固定域名配置</value>
+  </data>
+  <data name="PublicHTTPSAddress" xml:space="preserve">
+    <value>HTTPS 公网地址</value>
+  </data>
+  <data name="SavedState" xml:space="preserve">
+    <value>保存状态</value>
+  </data>
+  <data name="NotSaved" xml:space="preserve">
+    <value>未保存</value>
+  </data>
+  <data name="ApplyAccessMode" xml:space="preserve">
+    <value>应用访问模式</value>
+  </data>
+  <data name="RegenerateTemporaryAddress" xml:space="preserve">
+    <value>重新生成临时地址</value>
+  </data>
+  <data name="AdvancedSettings" xml:space="preserve">
+    <value>高级设置</value>
+  </data>
+  <data name="BasicSettings" xml:space="preserve">
+    <value>基础设置</value>
+  </data>
+  <data name="Port" xml:space="preserve">
+    <value>端口</value>
+  </data>
+  <data name="LogLevel" xml:space="preserve">
+    <value>日志级别</value>
+  </data>
+  <data name="EnableMcpAppsUi" xml:space="preserve">
+    <value>启用 MCP Apps UI</value>
+  </data>
+  <data name="Address" xml:space="preserve">
+    <value>地址</value>
+  </data>
+  <data name="NexusPublicHttpsTooltip" xml:space="preserve">
+    <value>NexusDock 公网 HTTPS 地址</value>
+  </data>
+  <data name="OneTimePairingCode" xml:space="preserve">
+    <value>一次性配对码</value>
+  </data>
+  <data name="PairAndRestart" xml:space="preserve">
+    <value>配对并重启</value>
+  </data>
+  <data name="NotPaired" xml:space="preserve">
+    <value>尚未配对</value>
+  </data>
+  <data name="Browser" xml:space="preserve">
+    <value>浏览器</value>
+  </data>
+  <data name="EnableBrowserCdp" xml:space="preserve">
+    <value>启用浏览器 CDP 控制</value>
+  </data>
+  <data name="ConnectionMode" xml:space="preserve">
+    <value>连接方式</value>
+  </data>
+  <data name="ManagedBrowser" xml:space="preserve">
+    <value>隔离浏览器</value>
+  </data>
+  <data name="ReuseExistingCdpBrowser" xml:space="preserve">
+    <value>优先使用本机已有 CDP 浏览器</value>
+  </data>
+  <data name="SpecifiedCdpBrowser" xml:space="preserve">
+    <value>连接指定 CDP 浏览器</value>
+  </data>
+  <data name="CdpUrlExample" xml:space="preserve">
+    <value>例如 http://127.0.0.1:9222 或 ws://.../devtools/browser/...</value>
+  </data>
+  <data name="CodingAgentAcp" xml:space="preserve">
+    <value>Coding Agent（ACP）</value>
+  </data>
+  <data name="EnableCodingAgent" xml:space="preserve">
+    <value>启用 Coding Agent</value>
+  </data>
+  <data name="DefaultAcp" xml:space="preserve">
+    <value>默认 ACP</value>
+  </data>
+  <data name="AddCustomAcp" xml:space="preserve">
+    <value>+ 添加自定义ACP</value>
+  </data>
+  <data name="AddCustomAcpTitle" xml:space="preserve">
+    <value>添加自定义ACP</value>
+  </data>
+  <data name="EditCustomAcpTitle" xml:space="preserve">
+    <value>编辑自定义ACP</value>
+  </data>
+  <data name="Name" xml:space="preserve">
+    <value>名称</value>
+  </data>
+  <data name="Command" xml:space="preserve">
+    <value>命令</value>
+  </data>
+  <data name="ArgsJson" xml:space="preserve">
+    <value>参数 JSON</value>
+  </data>
+  <data name="Add" xml:space="preserve">
+    <value>添加</value>
+  </data>
+  <data name="Save" xml:space="preserve">
+    <value>保存</value>
+  </data>
+  <data name="Cancel" xml:space="preserve">
+    <value>取消</value>
+  </data>
+  <data name="Delete" xml:space="preserve">
+    <value>删除</value>
+  </data>
+  <data name="Custom" xml:space="preserve">
+    <value>自定义</value>
+  </data>
+  <data name="AcpCommandTooltip" xml:space="preserve">
+    <value>ACP Adapter 可执行文件的绝对路径</value>
+  </data>
+  <data name="AcpArgsTooltip" xml:space="preserve">
+    <value>JSON 字符串数组，例如 ["--flag","value"]</value>
+  </data>
+  <data name="Status" xml:space="preserve">
+    <value>状态</value>
+  </data>
+  <data name="Disabled" xml:space="preserve">
+    <value>未启用</value>
+  </data>
+  <data name="RuntimePermissions" xml:space="preserve">
+    <value>运行权限</value>
+  </data>
+  <data name="RunCoreElevated" xml:space="preserve">
+    <value>以管理员权限运行 ACTOVO Workbench 核心</value>
+  </data>
+  <data name="Startup" xml:space="preserve">
+    <value>开机启动</value>
+  </data>
+  <data name="CoreStartup" xml:space="preserve">
+    <value>ACTOVO Workbench 核心开机启动</value>
+  </data>
+  <data name="TrayStartup" xml:space="preserve">
+    <value>ACTOVO Workbench 控制面板托盘开机启动</value>
+  </data>
+  <data name="SaveAndRestart" xml:space="preserve">
+    <value>保存并重启</value>
+  </data>
+  <data name="OpenLogsFolder" xml:space="preserve">
+    <value>打开日志目录</value>
+  </data>
+  <data name="OpenConfigFolder" xml:space="preserve">
+    <value>打开配置目录</value>
+  </data>
+  <data name="Ready" xml:space="preserve">
+    <value>准备就绪</value>
+  </data>
+  <data name="Refresh" xml:space="preserve">
+    <value>刷新</value>
+  </data>
+  <data name="UpdateWindowTitle" xml:space="preserve">
+    <value>ACTOVO Workbench 更新</value>
+  </data>
+  <data name="UpdatingAgentDock" xml:space="preserve">
+    <value>正在更新 ACTOVO Workbench</value>
+  </data>
+  <data name="PreparingUpdate" xml:space="preserve">
+    <value>正在准备更新…</value>
+  </data>
+  <data name="Close" xml:space="preserve">
+    <value>关闭</value>
+  </data>
+  <data name="StatusUnavailable" xml:space="preserve">
+    <value>状态不可用</value>
+  </data>
+  <data name="OpenAgentDock" xml:space="preserve">
+    <value>打开 ACTOVO Workbench</value>
+  </data>
+  <data name="StopAgentDock" xml:space="preserve">
+    <value>停止 ACTOVO Workbench</value>
+  </data>
+  <data name="RestartAgentDock" xml:space="preserve">
+    <value>重启 ACTOVO Workbench</value>
+  </data>
+  <data name="StartAgentDock" xml:space="preserve">
+    <value>启动 ACTOVO Workbench</value>
+  </data>
+  <data name="CheckingForUpdates" xml:space="preserve">
+    <value>正在检查更新…</value>
+  </data>
+  <data name="CheckForUpdates" xml:space="preserve">
+    <value>检查更新…</value>
+  </data>
+  <data name="OpenDocumentation" xml:space="preserve">
+    <value>打开使用文档</value>
+  </data>
+  <data name="ExitTray" xml:space="preserve">
+    <value>退出菜单栏</value>
+  </data>
+  <data name="RunningNormally" xml:space="preserve">
+    <value>运行正常</value>
+  </data>
+  <data name="ServiceError" xml:space="preserve">
+    <value>服务异常</value>
+  </data>
+  <data name="Stopped" xml:space="preserve">
+    <value>已停止</value>
+  </data>
+  <data name="PleaseWaitCheckingUpdates" xml:space="preserve">
+    <value>正在检查更新，请稍候…</value>
+  </data>
+  <data name="NewVersionPrompt" xml:space="preserve">
+    <value>发现 ACTOVO Workbench 新版本。
+
+当前版本：{0}
+最新版本：{1}
+
+是否立即更新？</value>
+  </data>
+  <data name="UpdateCancelled" xml:space="preserve">
+    <value>已取消更新。</value>
+  </data>
+  <data name="UpdateCompleted" xml:space="preserve">
+    <value>更新完成。</value>
+  </data>
+  <data name="UpdateFailed" xml:space="preserve">
+    <value>更新失败。</value>
+  </data>
+  <data name="UpdateRolledBack" xml:space="preserve">
+    <value>更新未能提交，ACTOVO Workbench 已恢复到上一版本。</value>
+  </data>
+  <data name="UpdateTransactionResultTimeout" xml:space="preserve">
+    <value>更新事务未返回最终结果。如果问题持续，请重新打开 ACTOVO Workbench 或执行修复安装。</value>
+  </data>
+  <data name="UpdateStageRollingBack" xml:space="preserve">
+    <value>正在恢复上一版本…</value>
+  </data>
+  <data name="PleaseWaitUpdating" xml:space="preserve">
+    <value>正在更新 ACTOVO Workbench…</value>
+  </data>
+  <data name="UpdateStageChecking" xml:space="preserve">
+    <value>正在检查更新…</value>
+  </data>
+  <data name="UpdateStageDownloading" xml:space="preserve">
+    <value>正在下载更新…</value>
+  </data>
+  <data name="UpdateStageVerifying" xml:space="preserve">
+    <value>正在校验更新包…</value>
+  </data>
+  <data name="UpdateStageExtracting" xml:space="preserve">
+    <value>正在准备更新包…</value>
+  </data>
+  <data name="UpdateStageInstalling" xml:space="preserve">
+    <value>正在安装新版本…</value>
+  </data>
+  <data name="UpdateStageUpdatingSkills" xml:space="preserve">
+    <value>正在更新内置 Skill…</value>
+  </data>
+  <data name="UpdateStageRestarting" xml:space="preserve">
+    <value>正在启动并验证新版本…</value>
+  </data>
+  <data name="UpdateDownloadingProgress" xml:space="preserve">
+    <value>正在下载更新… {0} / {1}</value>
+  </data>
+  <data name="UpdateDownloadingUnknownSize" xml:space="preserve">
+    <value>正在下载更新… {0}</value>
+  </data>
+  <data name="UpdateCheckFailed" xml:space="preserve">
+    <value>检查更新失败。</value>
+  </data>
+  <data name="OperationFailed" xml:space="preserve">
+    <value>操作失败。</value>
+  </data>
+  <data name="LastRefresh" xml:space="preserve">
+    <value>上次刷新：{0:HH:mm:ss}</value>
+  </data>
+  <data name="StatusReadFailed" xml:space="preserve">
+    <value>状态读取失败</value>
+  </data>
+  <data name="RunningHealthFailed" xml:space="preserve">
+    <value>运行但健康检查失败</value>
+  </data>
+  <data name="ConfigurationError" xml:space="preserve">
+    <value>配置异常</value>
+  </data>
+  <data name="Connected" xml:space="preserve">
+    <value>已连接</value>
+  </data>
+  <data name="NotConnected" xml:space="preserve">
+    <value>未连接</value>
+  </data>
+  <data name="Running" xml:space="preserve">
+    <value>正在运行</value>
+  </data>
+  <data name="Healthy" xml:space="preserve">
+    <value>正常</value>
+  </data>
+  <data name="Unavailable" xml:space="preserve">
+    <value>不可用</value>
+  </data>
+  <data name="TunnelTokenSaved" xml:space="preserve">
+    <value>Tunnel Token 已加密保存</value>
+  </data>
+  <data name="DeviceTokenSaved" xml:space="preserve">
+    <value>已安全保存 · node_id={0}</value>
+  </data>
+  <data name="DeviceNotPairedHelp" xml:space="preserve">
+    <value>尚未配对；Device Token 将由一次性配对自动生成。</value>
+  </data>
+  <data name="WaitingTemporaryAddress" xml:space="preserve">
+    <value>正在等待新的临时地址…</value>
+  </data>
+  <data name="PublicAddressNotConfigured" xml:space="preserve">
+    <value>未配置公网地址</value>
+  </data>
+  <data name="AutoDetectingPublicAddress" xml:space="preserve">
+    <value>正在自动检测公网地址…</value>
+  </data>
+  <data name="OperationCompleted" xml:space="preserve">
+    <value>操作完成</value>
+  </data>
+  <data name="Starting" xml:space="preserve">
+    <value>正在启动…</value>
+  </data>
+  <data name="Stopping" xml:space="preserve">
+    <value>正在停止…</value>
+  </data>
+  <data name="Restarting" xml:space="preserve">
+    <value>正在重启…</value>
+  </data>
+  <data name="CurrentNoPublicAddress" xml:space="preserve">
+    <value>当前没有公网地址</value>
+  </data>
+  <data name="Testing" xml:space="preserve">
+    <value>正在测试…</value>
+  </data>
+  <data name="GeneratingTemporaryAddress" xml:space="preserve">
+    <value>正在生成新的临时地址…</value>
+  </data>
+  <data name="SwitchingPublicAccess" xml:space="preserve">
+    <value>正在切换公网访问模式…</value>
+  </data>
+  <data name="OldAddressHidden" xml:space="preserve">
+    <value>旧地址已隐藏，正在启动新的 Quick Tunnel…</value>
+  </data>
+  <data name="BrowserReuseHelp" xml:space="preserve">
+    <value>优先使用本机已有 CDP 浏览器；未找到时自动使用隔离浏览器。可能沿用已有登录状态。</value>
+  </data>
+  <data name="BrowserSpecifiedHelp" xml:space="preserve">
+    <value>使用指定 CDP 浏览器，并可能沿用其中的登录状态。</value>
+  </data>
+  <data name="BrowserManagedHelp" xml:space="preserve">
+    <value>使用隔离浏览器，不沿用日常浏览器登录状态。</value>
+  </data>
+  <data name="ArgsJsonInvalid" xml:space="preserve">
+    <value>Args JSON 必须是 JSON 字符串数组。</value>
+  </data>
+  <data name="CustomConfigured" xml:space="preserve">
+    <value>已配置 自定义 · 启用后生效</value>
+  </data>
+  <data name="AgentDetected" xml:space="preserve">
+    <value>已检测到 {0} · 启用后生效</value>
+  </data>
+  <data name="PortInvalid" xml:space="preserve">
+    <value>端口必须是 1 到 65535 之间的整数。</value>
+  </data>
+  <data name="CustomAcpUnavailable" xml:space="preserve">
+    <value>自定义 ACP Adapter 当前不可用，请检查 Command 与 Args JSON。</value>
+  </data>
+  <data name="AgentUnavailable" xml:space="preserve">
+    <value>{0} 当前不可用，请先安装对应命令。</value>
+  </data>
+  <data name="SpecifiedCdpRequired" xml:space="preserve">
+    <value>选择“连接指定 CDP 浏览器”时必须填写 CDP 地址。</value>
+  </data>
+  <data name="SavingAndRestarting" xml:space="preserve">
+    <value>正在保存设置并重启…</value>
+  </data>
+  <data name="PairingFieldsRequired" xml:space="preserve">
+    <value>请填写 NexusDock 地址和一次性配对码。</value>
+  </data>
+  <data name="PairingAndRestarting" xml:space="preserve">
+    <value>正在配对并重启 ACTOVO Workbench…</value>
+  </data>
+  <data name="SwitchingAdmin" xml:space="preserve">
+    <value>正在切换到管理员模式…</value>
+  </data>
+  <data name="SwitchingStandard" xml:space="preserve">
+    <value>正在切换到普通用户模式…</value>
+  </data>
+  <data name="SwitchedAdmin" xml:space="preserve">
+    <value>已切换到管理员模式</value>
+  </data>
+  <data name="SwitchedStandard" xml:space="preserve">
+    <value>已切换到普通用户模式</value>
+  </data>
+  <data name="UpdatingCoreStartup" xml:space="preserve">
+    <value>正在更新核心开机启动…</value>
+  </data>
+  <data name="UpdatingTrayStartup" xml:space="preserve">
+    <value>正在更新托盘开机启动…</value>
+  </data>
+  <data name="UnsupportedCodingAgent" xml:space="preserve">
+    <value>不支持的 Coding Agent</value>
+  </data>
+  <data name="MinimizedToTray" xml:space="preserve">
+    <value>控制面板已最小化到系统托盘</value>
+  </data>
+  <data name="AcpNotConfigured" xml:space="preserve">
+    <value>未配置 · 请填写可执行的 ACP Adapter 绝对路径</value>
+  </data>
+  <data name="AcpDetectedPath" xml:space="preserve">
+    <value>已检测到 · {0}</value>
+  </data>
+  <data name="AcpNotInstalled" xml:space="preserve">
+    <value>未安装 · 未找到 {0}{1}</value>
+  </data>
+  <data name="InvalidPublicAddress" xml:space="preserve">
+    <value>地址无效</value>
+  </data>
+  <data name="AccessSuccess" xml:space="preserve">
+    <value>访问正常 · {0} · {1} ms</value>
+  </data>
+  <data name="AccessFailed" xml:space="preserve">
+    <value>访问失败 · {0}</value>
+  </data>
+  <data name="AccessTimeout" xml:space="preserve">
+    <value>访问超时</value>
+  </data>
+  <data name="NexusPairingRequired" xml:space="preserve">
+    <value>NexusDock 地址和一次性配对码不能为空。</value>
+  </data>
+  <data name="RuntimeJsonMissing" xml:space="preserve">
+    <value>找不到 ACTOVO Workbench runtime.json。</value>
+  </data>
+  <data name="RuntimeJsonInvalid" xml:space="preserve">
+    <value>ACTOVO Workbench runtime.json 格式无效。</value>
+  </data>
+  <data name="CoreBinaryMissing" xml:space="preserve">
+    <value>找不到 ACTOVO Workbench 核心程序（{0}），请运行 Setup.exe 修复安装。</value>
+  </data>
+  <data name="TrayBinaryMissing" xml:space="preserve">
+    <value>找不到 ACTOVO Workbench 托盘程序（{0}）。</value>
+  </data>
+  <data name="CurrentWindowsIdentityUnavailable" xml:space="preserve">
+    <value>无法读取当前 Windows 用户身份。</value>
+  </data>
+  <data name="AdminSwitchCancelled" xml:space="preserve">
+    <value>已取消 ACTOVO Workbench 管理员权限切换。</value>
+  </data>
+  <data name="StartupRegistryUnavailable" xml:space="preserve">
+    <value>无法打开 Windows 开机启动注册表。</value>
+  </data>
+  <data name="CoreStartFailed" xml:space="preserve">
+    <value>无法启动 ACTOVO Workbench 核心程序。</value>
+  </data>
+  <data name="ManagerStartFailed" xml:space="preserve">
+    <value>无法启动 ACTOVO Workbench 管理程序。</value>
+  </data>
+  <data name="ManagerFailedWithExitCode" xml:space="preserve">
+    <value>ACTOVO Workbench 管理程序执行失败，退出码：{0}。</value>
+  </data>
+  <data name="DeviceIdentityInvalid" xml:space="preserve">
+    <value>设备身份文件无效，请重新配对。</value>
+  </data>
+  <data name="DeviceIdentityReadFailed" xml:space="preserve">
+    <value>无法读取设备身份：{0}</value>
+  </data>
+  <data name="ProcessStartFailed" xml:space="preserve">
+    <value>无法启动 {0}。</value>
+  </data>
+  <data name="Refreshing" xml:space="preserve">
+    <value>正在刷新…</value>
+  </data>
+  <data name="UnsupportedRuntimeAction" xml:space="preserve">
+    <value>不支持的运行时操作。</value>
+  </data>
+  <data name="EmptyUpdateCheckResult" xml:space="preserve">
+    <value>更新检查结果为空。</value>
+  </data>
+  <data name="ParseUpdateCheckFailed" xml:space="preserve">
+    <value>无法解析 ACTOVO Workbench 更新检查结果。</value>
+  </data>
+  <data name="UnsupportedStartupComponent" xml:space="preserve">
+    <value>不支持的开机启动组件。</value>
+  </data>
+  <data name="PrivilegeSwitchRollbackFailed" xml:space="preserve">
+    <value>切换 ACTOVO Workbench 管理员模式失败，且回滚未完成。</value>
+  </data>
+  <data name="ManagementBinaryMissing" xml:space="preserve">
+    <value>找不到 ACTOVO Workbench 管理程序（{0}）。</value>
+  </data>
+  <data name="UnsupportedCoreServiceAction" xml:space="preserve">
+    <value>不支持的核心服务操作。</value>
+  </data>
+  <data name="UnsupportedTunnelAction" xml:space="preserve">
+    <value>不支持的 Tunnel 操作。</value>
+  </data>
+  <data name="UnsupportedCodingAgentValue" xml:space="preserve">
+    <value>不支持的 Coding Agent：{0}</value>
+  </data>
+  <data name="UnsupportedTaskAdminAction" xml:space="preserve">
+    <value>不支持的 ACTOVO Workbench 计划任务操作：{0}</value>
+  </data>
+  <data name="InvalidTaskAdminAction" xml:space="preserve">
+    <value>ACTOVO Workbench 计划任务管理动作无效。</value>
+  </data>
+  <data name="MissingAdminArgument" xml:space="preserve">
+    <value>缺少 ACTOVO Workbench 管理参数：{0}</value>
+  </data>
+  <data name="TaskAdminRequiresElevation" xml:space="preserve">
+    <value>ACTOVO Workbench 计划任务配置需要管理员权限。</value>
+  </data>
+  <data name="ElevatedModeMissingSid" xml:space="preserve">
+    <value>管理员增强模式缺少当前 Windows 用户 SID。</value>
+  </data>
+  <data name="ElevatedModeRequiresCurrentUserUac" xml:space="preserve">
+    <value>管理员增强模式必须由当前登录的 Windows 账号确认 UAC。</value>
+  </data>
+  <data name="AdminArgumentBoolean" xml:space="preserve">
+    <value>ACTOVO Workbench 管理参数 {0} 必须是 true 或 false。</value>
+  </data>
+  <data name="TaskEnabledStateRequired" xml:space="preserve">
+    <value>ACTOVO Workbench 计划任务启用状态不能为空。</value>
+  </data>
+  <data name="ScheduledTaskMissing" xml:space="preserve">
+    <value>找不到 ACTOVO Workbench 计划任务。</value>
+  </data>
+  <data name="TaskBackupDirectoryRequired" xml:space="preserve">
+    <value>ACTOVO Workbench 计划任务备份目录不能为空。</value>
+  </data>
+  <data name="RuntimeDirectoryRequired" xml:space="preserve">
+    <value>ACTOVO Workbench 运行目录不能为空。</value>
+  </data>
+  <data name="StopCoreFailed" xml:space="preserve">
+    <value>无法停止正在运行的 ACTOVO Workbench Core：{0}</value>
+  </data>
+  <data name="TaskBackupStateMissing" xml:space="preserve">
+    <value>找不到 ACTOVO Workbench 计划任务备份状态：{0}</value>
+  </data>
+  <data name="TaskBackupStateReadFailed" xml:space="preserve">
+    <value>无法读取 ACTOVO Workbench 计划任务备份状态。</value>
+  </data>
+  <data name="TaskBackupXmlMissing" xml:space="preserve">
+    <value>找不到 ACTOVO Workbench 计划任务备份 XML：{0}</value>
+  </data>
+  <data name="TaskBackupUserMissing" xml:space="preserve">
+    <value>ACTOVO Workbench 计划任务备份缺少用户标识。</value>
+  </data>
+  <data name="ElevatedTaskArgumentsIncomplete" xml:space="preserve">
+    <value>ACTOVO Workbench 管理员增强计划任务参数不完整。</value>
+  </data>
+  <data name="TaskSchedulerComUnavailable" xml:space="preserve">
+    <value>Windows Task Scheduler COM 服务不可用。</value>
+  </data>
+  <data name="TaskSchedulerConnectFailed" xml:space="preserve">
+    <value>无法连接 Windows Task Scheduler。</value>
+  </data>
+  <data name="CoreJobCreateFailed" xml:space="preserve">
+    <value>无法创建 ACTOVO Workbench Core Job Object。</value>
+  </data>
+  <data name="CoreJobConfigureFailed" xml:space="preserve">
+    <value>无法配置 ACTOVO Workbench Core Job Object。</value>
+  </data>
+  <data name="CoreJobAssignFailed" xml:space="preserve">
+    <value>无法把 ACTOVO Workbench Core 加入后台 Job Object。</value>
+  </data>
+  <data name="AcpPackageHint" xml:space="preserve">
+    <value> 或 {0}</value>
+  </data>
+  <data name="AcpDetectedPathDetails" xml:space="preserve">
+    <value>已检测到 · {0} · {1}</value>
+  </data>
+  <data name="InterfaceLanguage" xml:space="preserve">
+    <value>界面语言</value>
+  </data>
+  <data name="FollowSystem" xml:space="preserve">
+    <value>跟随系统</value>
+  </data>
+  <data name="SimplifiedChinese" xml:space="preserve">
+    <value>简体中文</value>
+  </data>
+  <data name="EnglishLanguage" xml:space="preserve">
+    <value>English</value>
+  </data>
+  <data name="LanguageChangeFailed" xml:space="preserve">
+    <value>切换界面语言失败：{0}</value>
+  </data>
+  <data name="LanguageChangeDiscardWarning" xml:space="preserve">
+    <value>切换界面语言会重新加载此窗口，未保存的更改将会丢失。是否继续？</value>
+  </data>
+  <data name="Capabilities" xml:space="preserve">
+    <value>扩展</value>
+  </data>
+  <data name="PluginPackageMetadata" xml:space="preserve">
+    <value>版本 {0} · {1}</value>
+  </data>
+  <data name="RefreshCapabilities" xml:space="preserve">
+    <value>刷新功能列表</value>
+  </data>
+  <data name="Plugins" xml:space="preserve">
+    <value>插件</value>
+  </data>
+  <data name="StandaloneSkills" xml:space="preserve">
+    <value>独立 Skill</value>
+  </data>
+  <data name="StandaloneMcpServers" xml:space="preserve">
+    <value>独立 MCP 服务</value>
+  </data>
+  <data name="CapabilitiesRequireRunningCore" xml:space="preserve">
+    <value>启动 ACTOVO Workbench Core 后才能管理功能。</value>
+  </data>
+  <data name="LoadingCapabilities" xml:space="preserve">
+    <value>正在读取功能配置…</value>
+  </data>
+  <data name="CapabilitiesLoaded" xml:space="preserve">
+    <value>已载入 {0} 个插件、{1} 个 Skill 和 {2} 个 MCP 服务。</value>
+  </data>
+  <data name="NoPlugins" xml:space="preserve">
+    <value>尚未安装自包含插件。</value>
+  </data>
+  <data name="NoStandaloneSkills" xml:space="preserve">
+    <value>没有独立 Skill。</value>
+  </data>
+  <data name="NoStandaloneMcpServers" xml:space="preserve">
+    <value>没有独立 MCP 服务。</value>
+  </data>
+  <data name="Enabled" xml:space="preserve">
+    <value>启用</value>
+  </data>
+  <data name="Edit" xml:space="preserve">
+    <value>编辑</value>
+  </data>
+  <data name="Bundled" xml:space="preserve">
+    <value>内置</value>
+  </data>
+  <data name="PluginSkills" xml:space="preserve">
+    <value>Skill</value>
+  </data>
+  <data name="PluginMcpServers" xml:space="preserve">
+    <value>MCP 服务</value>
+  </data>
+  <data name="McpStatusSummary" xml:space="preserve">
+    <value>{0} · {1} 个工具</value>
+  </data>
+  <data name="DisableCapability" xml:space="preserve">
+    <value>停用此功能</value>
+  </data>
+  <data name="EnableCapability" xml:space="preserve">
+    <value>启用此功能</value>
+  </data>
+  <data name="UnavailablePluginMember" xml:space="preserve">
+    <value>{0} 成员“{1}”已缺失。</value>
+  </data>
+  <data name="EnablingPlugin" xml:space="preserve">
+    <value>正在启用插件 {0}…</value>
+  </data>
+  <data name="DisablingPlugin" xml:space="preserve">
+    <value>正在停用插件 {0}…</value>
+  </data>
+  <data name="EnablingCapability" xml:space="preserve">
+    <value>正在启用 {0}…</value>
+  </data>
+  <data name="DisablingCapability" xml:space="preserve">
+    <value>正在停用 {0}…</value>
+  </data>
+  <data name="SavingPlugin" xml:space="preserve">
+    <value>正在保存插件 {0}…</value>
+  </data>
+  <data name="ConfirmRemovePlugin" xml:space="preserve">
+    <value>要删除插件 {0} 吗？这会删除它完整的自包含目录，包括插件内 Skill 和随包 MCP 实现文件；env/mcp 下的外部凭据不会删除。</value>
+  </data>
+  <data name="RemovingPlugin" xml:space="preserve">
+    <value>正在删除插件 {0}…</value>
+  </data>
+  <data name="EditPlugin" xml:space="preserve">
+    <value>编辑插件</value>
+  </data>
+  <data name="EnablePluginAfterSaving" xml:space="preserve">
+    <value>保存后启用此插件</value>
+  </data>
+  <data name="PluginMemberSelectionHelp" xml:space="preserve">
+    <value>选择归属于此插件的 Skill 与 MCP 服务。每个成员只能归属于一个插件。</value>
+  </data>
+  <data name="PluginName" xml:space="preserve">
+    <value>插件标识符</value>
+  </data>
+  <data name="PluginDescription" xml:space="preserve">
+    <value>插件描述</value>
+  </data>
+  <data name="PluginNameInvalid" xml:space="preserve">
+    <value>标识符使用 1—64 位小写字母、数字、点或连字符，首尾为字母或数字，不允许连续的点或连字符。</value>
+  </data>
+  <data name="PluginNameExists" xml:space="preserve">
+    <value>该插件标识符已经存在。</value>
+  </data>
+  <data name="PluginDescriptionRequired" xml:space="preserve">
+    <value>必须填写插件描述。</value>
+  </data>
+  <data name="PluginMemberRequired" xml:space="preserve">
+    <value>至少选择一个 Skill 或 MCP 服务。</value>
+  </data>
+  <data name="RuntimeApiEmptyResponse" xml:space="preserve">
+    <value>ACTOVO Workbench Runtime API 返回了空响应。</value>
+  </data>
+  <data name="RuntimeApiInvalidResponse" xml:space="preserve">
+    <value>ACTOVO Workbench Runtime API 返回的数据格式无效。</value>
+  </data>
+  <data name="RuntimeApiRequestFailed" xml:space="preserve">
+    <value>ACTOVO Workbench Runtime API 请求失败，HTTP 状态码为 {0}。</value>
+  </data>
+  <data name="HeavyPluginHelp" xml:space="preserve">
+    <value>Heavy：先展示插件摘要，调用 plugin_load 后展开成员。关闭时直接展示已启用的 Skill/MCP。开关保存在宿主状态中，不改写插件包。</value>
+  </data>
+  <data name="PluginMemberSummary" xml:space="preserve">
+    <value>成员 · {0} 个 Skill · {1} 个 MCP 服务</value>
+  </data>
+  <data name="PluginDiagnosticCount" xml:space="preserve">
+    <value>有 {0} 项校验提示，展开可查看详情。</value>
+  </data>
+  <data name="RuntimeConfiguration" xml:space="preserve">
+    <value>运行配置</value>
+  </data>
+  <data name="RuntimeConfigurationHelp" xml:space="preserve">
+    <value>配置非敏感运行参数。保存前会校验，随后重启 Core；生效失败会恢复原设置。其他页面的设置及插件开关保持不变。</value>
+  </data>
+  <data name="WorkspaceAndInstructions" xml:space="preserve">
+    <value>工作区与规则</value>
+  </data>
+  <data name="DefaultGlobalWorkspace" xml:space="preserve">
+    <value>默认全局工作区（绝对路径）</value>
+  </data>
+  <data name="Browse" xml:space="preserve">
+    <value>浏览…</value>
+  </data>
+  <data name="AutoLoadAgentsRules" xml:space="preserve">
+    <value>自动加载全局与工作区的 AGENTS.md</value>
+  </data>
+  <data name="ExtraInstructionsFile" xml:space="preserve">
+    <value>额外指令文件（可留空）</value>
+  </data>
+  <data name="ExtraInstructionsHelp" xml:space="preserve">
+    <value>启用 AGENTS.md 自动加载时，通常保持此项为空。显式指定的文件必须存在，包含非空 UTF-8 文本，且不超过 64 KiB。</value>
+  </data>
+  <data name="ProcessAndNetwork" xml:space="preserve">
+    <value>进程与网络</value>
+  </data>
+  <data name="WindowsCommandShell" xml:space="preserve">
+    <value>Windows 命令运行环境</value>
+  </data>
+  <data name="WindowsCommandShellPowerShell" xml:space="preserve">
+    <value>PowerShell（pwsh）</value>
+  </data>
+  <data name="WindowsCommandShellCommandPrompt" xml:space="preserve">
+    <value>命令提示符（cmd）</value>
+  </data>
+  <data name="WindowsCommandShellGitBash" xml:space="preserve">
+    <value>Git Bash</value>
+  </data>
+  <data name="WindowsCommandShellHelp" xml:space="preserve">
+    <value>选择 Windows 命令会话使用的 Shell。PowerShell（pwsh）保持现有行为并作为默认值。Git Bash 需要通过 PATH 或标准安装位置找到 Git for Windows。</value>
+  </data>
+  <data name="BrowserExecutable" xml:space="preserve">
+    <value>浏览器程序（留空自动查找）</value>
+  </data>
+  <data name="TrustedProxyNetworks" xml:space="preserve">
+    <value>可信代理 CIDR（每行一个，可留空）</value>
+  </data>
+  <data name="TrustedProxyNetworksHelp" xml:space="preserve">
+    <value>仅填写由你控制的反向代理网段。此项影响转发来源地址的识别，不会开放无认证访问。</value>
+  </data>
+  <data name="CommandEnvironmentReferences" xml:space="preserve">
+    <value>命令环境变量引用（JSON）</value>
+  </data>
+  <data name="CommandEnvironmentHelp" xml:space="preserve">
+    <value>填写子进程变量名与宿主变量名的映射，例如 {"API_TOKEN":"MY_API_TOKEN"}。只填写变量名称，不填写凭据值。无需额外映射时使用 {}。</value>
+  </data>
+  <data name="AcpConcurrency" xml:space="preserve">
+    <value>ACP 并发提示数（1—8）</value>
+  </data>
+  <data name="AcpInteractionTimeout" xml:space="preserve">
+    <value>ACP 交互超时（1000—3600000 毫秒）</value>
+  </data>
+  <data name="ConfigurationLocations" xml:space="preserve">
+    <value>配置位置（只读）</value>
+  </data>
+  <data name="AgentDockDataDirectory" xml:space="preserve">
+    <value>ACTOVO Workbench 数据目录</value>
+  </data>
+  <data name="ConfigurationFiles" xml:space="preserve">
+    <value>设置文件与运行清单</value>
+  </data>
+  <data name="ReloadConfiguration" xml:space="preserve">
+    <value>重新读取已保存值</value>
+  </data>
+  <data name="RuntimeOptionsInvalid" xml:space="preserve">
+    <value>请填写绝对工作区路径、有效的 JSON 字符串映射，并确保 ACP 数值在标注范围内。</value>
+  </data>
+  <data name="TailscaleDescription" xml:space="preserve"><value>使用当前设备的 .ts.net HTTPS 域名。请先安装并登录 Tailscale，无需 Tunnel Token。ACTOVO Workbench 仅管理自身映射，并保留 Bearer Token／OAuth 认证。</value></data>
+  <data name="TailscaleClient" xml:space="preserve"><value>客户端</value></data>
+  <data name="TailscaleDevice" xml:space="preserve"><value>设备名</value></data>
+  <data name="TailscaleDomain" xml:space="preserve"><value>设备域名（只读）</value></data>
+  <data name="TailscaleKeyExpiry" xml:space="preserve"><value>设备密钥到期</value></data>
+  <data name="TailscaleLocalTarget" xml:space="preserve"><value>本机目标</value></data>
+  <data name="TailscaleDetect" xml:space="preserve"><value>检测 Tailscale</value></data>
+  <data name="TailscaleEnable" xml:space="preserve"><value>启用 Funnel</value></data>
+  <data name="TailscaleStop" xml:space="preserve"><value>停用 ACTOVO Workbench Funnel</value></data>
+  <data name="TailscaleAuthorize" xml:space="preserve"><value>打开 Tailscale 授权页</value></data>
+  <data name="TailscaleNotInstalled" xml:space="preserve"><value>未检测到 Tailscale</value></data>
+  <data name="TailscalePending" xml:space="preserve"><value>映射已运行，等待验证</value></data>
+  <data name="TailscaleNoKeyExpiry" xml:space="preserve"><value>客户端未报告到期日期</value></data>
+  <data name="TailscaleOutputTooLarge" xml:space="preserve"><value>Tailscale 状态输出超过大小上限。</value></data>
+  <data name="PublicAccessSwitchWarning" xml:space="preserve"><value>从“{0}”切换到“{1}”？ACTOVO Workbench 将停止当前由它管理的公网入口并重启 Core，现有公网连接可能中断。其他 Tailscale 服务和账户设置保持不变。</value></data>
+  <data name="CopyPublicMcp" xml:space="preserve"><value>复制公网 MCP 地址</value></data>
+  <data name="TaskActivityCenter" xml:space="preserve"><value>任务活动中心</value></data>
+  <data name="ActivityCounts" xml:space="preserve"><value>进行中：{0} · 待处理：{1} · 最近最多 200 项任务{2} · {3:HH:mm:ss}</value></data>
+  <data name="TunnelTokenMissing" xml:space="preserve"><value>尚未配置 Tunnel Token</value></data>
+  <data name="EffectiveAccess" xml:space="preserve"><value>当前生效：{0}</value></data>
+  <data name="AccessDraftPending" xml:space="preserve"><value>{0}配置待应用，当前连接仍使用已生效的模式。</value></data>
+  <data name="AccessDraftCurrent" xml:space="preserve"><value>所选模式与已保存配置一致。</value></data>
+  <data name="AccessNotApplied" xml:space="preserve"><value>应用此模式后生成地址。</value></data>
+  <data name="AccessApplyFailedDraftKept" xml:space="preserve"><value>应用失败，已保留输入草稿；当前生效模式以运行状态为准。</value></data>
+  <data name="EnableAndCheck" xml:space="preserve"><value>启用并检查</value></data>
+  <data name="SaveAndApply" xml:space="preserve"><value>保存并应用</value></data>
+  <data name="ServerChecksAuthorizationRequired" xml:space="preserve"><value>服务端检查通过</value></data>
+  <data name="PublicCheckStage" xml:space="preserve"><value>{0} · {1} · HTTP {2} · {3:HH:mm:ss}</value></data>
+  <data name="PublicNetwork" xml:space="preserve"><value>公网网络</value></data>
+  <data name="PublicDiscovery" xml:space="preserve"><value>认证发现</value></data>
+  <data name="PublicCheckError" xml:space="preserve"><value>{0} · {1} · {2} · {3:HH:mm:ss}</value></data>
+  <data name="PublicMetadataMismatch" xml:space="preserve"><value>元数据与当前 Origin 不一致</value></data>
+  <data name="PublicDiscoveryAuthorizationRequired" xml:space="preserve"><value>公网可达，认证发现通过</value></data>
+  <data name="PublicOAuthCapabilitiesMissing" xml:space="preserve"><value>OAuth 元数据缺少授权码、S256 或刷新能力声明。</value></data>
+  <data name="ExternalAgents" xml:space="preserve"><value>外部 Agent</value></data>
+  <data name="ExternalAgentsDescription" xml:space="preserve"><value>让 Codex、Claude Code 或其他 Streamable HTTP MCP 客户端接入 AgentDock，使用其工具、任务、审批和活动审计能力。</value></data>
+  <data name="ExternalAgentConnection" xml:space="preserve"><value>AgentDock MCP 连接</value></data>
+  <data name="ExternalAgentEndpointSource" xml:space="preserve"><value>连接目标</value></data>
+  <data name="ExternalAgentLocalEndpoint" xml:space="preserve"><value>本地 MCP · 当前电脑</value></data>
+  <data name="ExternalAgentPublicEndpoint" xml:space="preserve"><value>公网 MCP · 远程 Agent</value></data>
+  <data name="ExternalAgentEndpoint" xml:space="preserve"><value>MCP 地址</value></data>
+  <data name="ExternalAgentClientSetup" xml:space="preserve"><value>客户端配置</value></data>
+  <data name="ExternalAgentClient" xml:space="preserve"><value>Agent 客户端</value></data>
+  <data name="ExternalAgentCodex" xml:space="preserve"><value>Codex</value></data>
+  <data name="ExternalAgentClaudeCode" xml:space="preserve"><value>Claude Code</value></data>
+  <data name="ExternalAgentGenericMcp" xml:space="preserve"><value>通用 MCP JSON</value></data>
+  <data name="ExternalAgentSetupPrompt" xml:space="preserve"><value>Agent 接入提示词</value></data>
+  <data name="CopyEndpoint" xml:space="preserve"><value>复制地址</value></data>
+  <data name="CopyConfiguration" xml:space="preserve"><value>复制配置</value></data>
+  <data name="ExternalAgentSecurityNote" xml:space="preserve"><value>生成的配置不包含实际凭据。OAuth 使用客户端发现流程；Bearer 配置引用 ACTOVO_MCP_BEARER 环境变量。AgentDock 的权限、审批、工作区边界和活动记录继续生效。</value></data>
+  <data name="ExternalAgentInvalidEndpoint" xml:space="preserve"><value>需要有效的 AgentDock HTTP(S) MCP 地址，并以 /mcp 结尾。</value></data>
+  <data name="ExternalAgentEndpointUnavailable" xml:space="preserve"><value>AgentDock MCP 地址不可用，请启动 Core 或刷新运行状态。</value></data>
+  <data name="ExternalAgentEndpointReady" xml:space="preserve"><value>已就绪 · 生成的配置与当前 AgentDock 认证及权限控制一致。</value></data>
+  <data name="ExternalAgentEndpointCopied" xml:space="preserve"><value>MCP 地址已复制。</value></data>
+  <data name="ExternalAgentConfigurationCopied" xml:space="preserve"><value>Agent 配置已复制。</value></data>
+  <data name="ExternalAgentCopyFailed" xml:space="preserve"><value>复制失败：{0}</value></data>
+  <data name="ExternalAgentSetupPromptTemplate" xml:space="preserve"><value>通过 {0} 的 Streamable HTTP MCP 服务连接 ACTOVO Workbench，并将服务注册为 &quot;actovo&quot;。{1} 连接后先调用一次 workspace_context；context_diagnostics.complete=true 时复用已返回的上下文。遵守 ACTOVO 的工作区、审批和权限边界，不要把访问凭据写入提示词、日志、聊天记录或项目文件。</value></data>
+  <data name="ExternalAgentAuthPromptOAuth" xml:space="preserve"><value>使用服务端 OAuth 发现流程，并在客户端要求时完成交互式授权。</value></data>
+  <data name="ExternalAgentAuthPromptBearer" xml:space="preserve"><value>从密钥存储或 ACTOVO_MCP_BEARER 环境变量读取现有 AgentDock Bearer 凭据，不要把凭据写入提示词或源码。</value></data>
+  <data name="ExternalAgentAuthPromptNone" xml:space="preserve"><value>此回环地址不要求认证。</value></data>
+  <data name="ExtensionSkills" xml:space="preserve"><value>技能</value></data>
+  <data name="ExtensionMcp" xml:space="preserve"><value>MCP 服务</value></data>
+  <data name="ExtensionAgents" xml:space="preserve"><value>Agent</value></data>
+  <data name="CuaPurpose" xml:space="preserve"><value>电脑与浏览器操作</value></data>
+  <data name="CuaNotInstalled" xml:space="preserve"><value>为此设备安装适用的 computer-use 插件包。</value></data>
+  <data name="CuaChoosePackage" xml:space="preserve"><value>选择安装包</value></data>
+  <data name="CuaInstallPackage" xml:space="preserve"><value>安装插件包</value></data>
+  <data name="CuaReviewingPackage" xml:space="preserve"><value>正在检查插件包</value></data>
+  <data name="CuaReviewedPackage" xml:space="preserve"><value>Computer Use {0}&#x0A;{1}&#x0A;安装后启用插件，即可在需要时使用。</value></data>
+  <data name="CuaInvalidPackage" xml:space="preserve"><value>请选择有效的 computer-use 插件包。</value></data>
+  <data name="CuaHelpTitle" xml:space="preserve"><value>如何使用</value></data>
+  <data name="CuaHelp" xml:space="preserve"><value>启用 Computer Use，并在任务中明确要完成的桌面或浏览器操作。Agent 通过 load_plugin 加载 computer-use，每次调用传入 desktop_gui 意图。扩展请求系统权限时，按操作系统提示授权。</value></data>
+</root>

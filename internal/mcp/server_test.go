@@ -1,0 +1,424 @@
+package mcp
+
+import (
+	"context"
+	"encoding/json"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/A-m-o-r-F-a-t-i/actovo/internal/activity"
+	"github.com/A-m-o-r-F-a-t-i/actovo/internal/app"
+	"github.com/A-m-o-r-F-a-t-i/actovo/internal/buildinfo"
+	"github.com/A-m-o-r-F-a-t-i/actovo/internal/config"
+	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
+)
+
+func TestToolDescriptorsExposeSafetyAnnotations(t *testing.T) {
+	descriptors := toolDescriptorsForConfig(t, []string{"read_file", "skill_package", "task_manage", "file_publish"}, config.Config{})
+	byName := map[string]map[string]any{}
+	for _, descriptor := range descriptors {
+		name, _ := descriptor["name"].(string)
+		byName[name] = descriptor
+	}
+
+	assertToolAnnotation(t, byName["read_file"], true, false, false)
+	assertToolAnnotation(t, byName["skill_package"], false, true, true)
+	assertToolAnnotation(t, byName["task_manage"], false, false, false)
+	assertToolAnnotation(t, byName["file_publish"], false, false, true)
+
+	for _, def := range app.ToolDefinitions() {
+		if def.Annotations == nil {
+			t.Fatalf("%s has no safety annotations", def.Name)
+		}
+	}
+}
+
+func TestHostToolContractRevisionChangesWithPublishedSchema(t *testing.T) {
+	base := ToolDefinition{
+		Name: "agentdock_context", Title: "AgentDock context", Description: "context",
+		InputSchema: map[string]any{
+			"type": "object", "properties": map[string]any{"cursor": map[string]any{"type": "string"}},
+		},
+	}
+	first := hostToolContractRevision([]ToolDefinition{base})
+	changed := base
+	changed.InputSchema = map[string]any{
+		"type": "object", "properties": map[string]any{"known_context_revision": map[string]any{"type": "string"}},
+	}
+	second := hostToolContractRevision([]ToolDefinition{changed})
+	if first == "" || second == "" || first == second {
+		t.Fatalf("tool contract revisions did not distinguish schema changes: first=%q second=%q", first, second)
+	}
+	version := mcpImplementationVersion("1.1.9", first)
+	if !strings.HasPrefix(version, "1.1.9+tools.") || len(version) != len("1.1.9+tools.")+12 {
+		t.Fatalf("implementation version did not carry the contract revision: %q", version)
+	}
+	if got := mcpImplementationVersion("1.1.9+dev", first); !strings.HasPrefix(got, "1.1.9+dev.tools.") {
+		t.Fatalf("implementation version corrupted an existing build suffix: %q", got)
+	}
+}
+
+func TestInitializePublishesCurrentHostToolContract(t *testing.T) {
+	root := t.TempDir()
+	h := newMCPAppTestHarnessWithApps(t, config.Config{
+		AgentDockHome: filepath.Join(root, "home"), AgentDockDefaultDir: root,
+	}, false)
+	expected := hostToolContractRevision(h.runtime.ToolDefinitions())
+	initialized := h.session.InitializeResult()
+	if initialized == nil || initialized.ServerInfo == nil || initialized.Capabilities == nil {
+		t.Fatalf("initialize result missing server identity or capabilities: %#v", initialized)
+	}
+	if want := mcpImplementationVersion(buildinfo.Version, expected); initialized.ServerInfo.Version != want {
+		t.Fatalf("server version = %q, want %q", initialized.ServerInfo.Version, want)
+	}
+	contract, _ := initialized.Capabilities.Experimental["agentdock/tool-contract-v1"].(map[string]any)
+	if contract["revision"] != expected {
+		t.Fatalf("initialize tool contract revision = %#v, want %q", contract, expected)
+	}
+	listed, err := h.session.ListTools(t.Context(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	byName := map[string]map[string]any{}
+	for _, tool := range listed.Tools {
+		schema, _ := tool.InputSchema.(map[string]any)
+		byName[tool.Name] = schema
+	}
+	contextProperties, _ := byName["agentdock_context"]["properties"].(map[string]any)
+	callProperties, _ := byName["mcp_tool_call"]["properties"].(map[string]any)
+	if contextProperties["max_response_bytes"] != nil || callProperties["reason"] != nil {
+		t.Fatalf("tools/list retained removed fields: context=%#v call=%#v", contextProperties, callProperties)
+	}
+}
+
+func assertToolAnnotation(t *testing.T, descriptor map[string]any, readOnly, destructive, openWorld bool) {
+	t.Helper()
+	annotations, ok := descriptor["annotations"].(map[string]any)
+	if !ok {
+		t.Fatalf("descriptor has no annotations: %#v", descriptor)
+	}
+	if got, _ := annotations["readOnlyHint"].(bool); got != readOnly {
+		t.Fatalf("readOnlyHint = %v, want %v", got, readOnly)
+	}
+	assertBoolPointer := func(key string, want bool) {
+		value, ok := annotations[key].(*bool)
+		if !ok || value == nil || *value != want {
+			t.Fatalf("%s = %#v, want %v", key, annotations[key], want)
+		}
+	}
+	assertBoolPointer("destructiveHint", destructive)
+	assertBoolPointer("openWorldHint", openWorld)
+}
+
+func TestFilePublishDescriptorExposesFileRewritePath(t *testing.T) {
+	descriptors := toolDescriptorsForConfig(t, []string{"file_publish"}, config.Config{})
+	byName := map[string]map[string]any{}
+	for _, descriptor := range descriptors {
+		name, _ := descriptor["name"].(string)
+		byName[name] = descriptor
+	}
+	args, ok := byName["file_publish"]["file_arg_rewrite_paths"].([]string)
+	if !ok || len(args) != 1 || args[0] != "file" {
+		t.Fatalf("file_publish file_arg_rewrite_paths = %#v", byName["file_publish"]["file_arg_rewrite_paths"])
+	}
+	meta, ok := byName["file_publish"]["_meta"].(map[string]any)
+	if !ok || meta["file_arg_rewrite_paths"] == nil || meta["openai/fileParams"] == nil {
+		t.Fatalf("file_publish _meta missing: %#v", meta)
+	}
+}
+
+func TestOpenAIFileMetadataMatchesDeclaredSchemas(t *testing.T) {
+	for _, def := range app.ToolDefinitions() {
+		meta := toolMetadata(def, true)
+		inputProps, _ := def.InputSchema["properties"].(map[string]any)
+		for _, path := range def.FileArgRewritePaths {
+			property, ok := inputProps[path].(map[string]any)
+			if !ok {
+				t.Fatalf("%s file input path %q missing from input schema", def.Name, path)
+			}
+			if !declaresBinaryFileInput(property) {
+				t.Fatalf("%s file input %q must include a string/binary branch: %#v", def.Name, path, property)
+			}
+		}
+		if len(def.FileArgRewritePaths) > 0 {
+			paths, ok := meta["openai/fileParams"].([]string)
+			if !ok || strings.Join(paths, ",") != strings.Join(def.FileArgRewritePaths, ",") {
+				t.Fatalf("%s openai/fileParams = %#v, want %#v", def.Name, meta["openai/fileParams"], def.FileArgRewritePaths)
+			}
+		}
+
+		outputProps, _ := def.ValidationOutputSchema["properties"].(map[string]any)
+		for _, path := range def.FileResultRewritePaths {
+			if _, ok := outputProps[path]; !ok {
+				t.Fatalf("%s file output path %q missing from output schema", def.Name, path)
+			}
+		}
+		if len(def.FileResultRewritePaths) > 0 {
+			paths, ok := meta["openai/fileResultPaths"].([]string)
+			if !ok || strings.Join(paths, ",") != strings.Join(def.FileResultRewritePaths, ",") {
+				t.Fatalf("%s openai/fileResultPaths = %#v, want %#v", def.Name, meta["openai/fileResultPaths"], def.FileResultRewritePaths)
+			}
+		}
+	}
+}
+
+func declaresBinaryFileInput(property map[string]any) bool {
+	if property["type"] == "string" && property["format"] == "binary" {
+		return true
+	}
+	for _, keyword := range []string{"anyOf", "oneOf"} {
+		switch branches := property[keyword].(type) {
+		case []map[string]any:
+			for _, branch := range branches {
+				if branch["type"] == "string" && branch["format"] == "binary" {
+					return true
+				}
+			}
+		case []any:
+			for _, raw := range branches {
+				branch, _ := raw.(map[string]any)
+				if branch["type"] == "string" && branch["format"] == "binary" {
+					return true
+				}
+			}
+		}
+	}
+	return false
+}
+
+func TestTaskCreateDescriptorOmitsRemovedNexusFields(t *testing.T) {
+	descriptor := toolDescriptorsForConfig(t, []string{"task__create"}, config.Config{})[0]
+	properties := descriptor["inputSchema"].(map[string]any)["properties"].(map[string]any)
+	for _, name := range []string{"template_id", "source_template_ids", "learning_checks"} {
+		if _, ok := properties[name]; ok {
+			t.Fatalf("task__create exposed removed field %q", name)
+		}
+	}
+	if _, ok := descriptor["outputSchema"]; ok {
+		t.Fatal("task__create descriptor exposed the server-owned execution result contract")
+	}
+}
+
+func TestToolEnvelopeMCPImageStripsInternalBase64FromStructuredContent(t *testing.T) {
+	response := toolEnvelope("view_image", map[string]any{
+		"ok":                   true,
+		"source":               map[string]any{"type": "artifact", "artifact_id": "artifact-1"},
+		"_mcp_image_base64":    "abc123",
+		"_mcp_image_mime_type": "image/png",
+	}, nil)
+	content := response["content"].([]map[string]any)
+	if content[0]["type"] != "image" || content[0]["data"] != "abc123" || content[0]["mimeType"] != "image/png" {
+		t.Fatalf("content = %#v", content)
+	}
+	structured := response["structuredContent"].(map[string]any)
+	if _, ok := structured["_mcp_image_base64"]; ok {
+		t.Fatalf("structuredContent leaked internal base64: %#v", structured)
+	}
+	if _, ok := structured["_mcp_image_mime_type"]; ok {
+		t.Fatalf("structuredContent leaked internal mime type: %#v", structured)
+	}
+}
+
+func TestToolEnvelopePassesThroughDynamicMCPContent(t *testing.T) {
+	response := toolEnvelope("mcp_tool_call", map[string]any{
+		"ok":   true,
+		"name": "figma:get_screenshot",
+		"result": map[string]any{
+			"content": []any{
+				map[string]any{"type": "text", "text": "done"},
+				map[string]any{"type": "image", "data": "abc123", "mimeType": "image/png"},
+			},
+			"structuredContent": map[string]any{"node_id": "1:2"},
+		},
+	}, nil)
+	content, ok := response["content"].([]any)
+	if !ok || len(content) != 2 {
+		t.Fatalf("dynamic MCP content = %#v", response["content"])
+	}
+	image, _ := content[1].(map[string]any)
+	if image["type"] != "image" || image["data"] != "abc123" || image["mimeType"] != "image/png" {
+		t.Fatalf("dynamic MCP image content = %#v", image)
+	}
+	structured, _ := response["structuredContent"].(map[string]any)
+	if structured["name"] != "figma:get_screenshot" {
+		t.Fatalf("structuredContent = %#v", structured)
+	}
+}
+
+func TestOfficialSDKServerListsAndCallsACTOVOTools(t *testing.T) {
+	root := t.TempDir()
+	cfg := config.Config{AgentDockDefaultDir: root, AgentDockHome: filepath.Join(root, ".actovo")}
+	if err := cfg.Normalize(); err != nil {
+		t.Fatalf("Normalize() error = %v", err)
+	}
+	runtime, err := app.NewRuntime(cfg)
+	if err != nil {
+		t.Fatalf("NewRuntime() error = %v", err)
+	}
+	defer runtime.Close()
+
+	serverTransport, clientTransport := mcpsdk.NewInMemoryTransports()
+	server := NewServer(runtime, cfg)
+	serverDone := make(chan error, 1)
+	go func() { serverDone <- server.sdk.Run(t.Context(), serverTransport) }()
+
+	client := mcpsdk.NewClient(
+		&mcpsdk.Implementation{Name: "agentdock-test", Version: "1.0.0"},
+		&mcpsdk.ClientOptions{Capabilities: &mcpsdk.ClientCapabilities{}},
+	)
+	session, err := client.Connect(t.Context(), clientTransport, nil)
+	if err != nil {
+		t.Fatalf("Connect() error = %v", err)
+	}
+
+	foundContext, foundLoader := false, false
+	for tool, err := range session.Tools(t.Context(), nil) {
+		if err != nil {
+			t.Fatalf("Tools() error = %v", err)
+		}
+		switch tool.Name {
+		case "workspace_context":
+			foundContext = true
+		case "load_tool_bundle":
+			foundLoader = true
+		case "file_publish":
+			t.Fatal("file_publish appeared before loading its bundle")
+		}
+	}
+	if !foundContext || !foundLoader {
+		t.Fatalf("tool discovery incomplete: workspace_context=%v load_tool_bundle=%v", foundContext, foundLoader)
+	}
+
+	result, err := session.CallTool(t.Context(), &mcpsdk.CallToolParams{Name: "workspace_context", Arguments: map[string]any{}})
+	if err != nil {
+		t.Fatalf("CallTool() error = %v", err)
+	}
+	structured := requiredSDKPayload(t, session, result, map[string]any{}, nil)
+	ok := structured != nil
+	runtimeInfo, runtimeOK := structured["runtime"].(map[string]any)
+	if !ok || !runtimeOK || runtimeInfo["os"] == "" || runtimeInfo["path_model"] != config.PathModel || result.IsError {
+		t.Fatalf("CallTool() result = %#v", result)
+	}
+
+	// Follow the actual SDK wire path into Runtime admission and retained Activity.
+	// The unknown field is deliberately rejected; its accepted request must still
+	// preserve the exact number rather than recording a different attempted call.
+	rejected, err := session.CallTool(t.Context(), &mcpsdk.CallToolParams{
+		Name: "workspace_context", Arguments: json.RawMessage(`{"unknown_exact_id":9007199254740993}`),
+	})
+	if err != nil || !rejected.IsError {
+		t.Fatalf("unknown arguments were not rejected: result=%#v err=%v", rejected, err)
+	}
+	journal, err := activity.New(filepath.Join(cfg.AgentDockHome, "tasks", "activity"), activity.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	calls, err := journal.Calls(t.Context(), activity.CallQuery{TopLevel: true, IncludeRequest: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	foundExactRequest := false
+	for _, call := range calls.Calls {
+		request, err := journal.ReadCallPayload(t.Context(), call.CallID, "request", 0, 32768)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(request.Text, "unknown_exact_id") {
+			foundExactRequest = strings.Contains(request.Text, "9007199254740993") && !strings.Contains(request.Text, "9007199254740992")
+		}
+	}
+	if !foundExactRequest {
+		t.Fatal("MCP wire arguments were rounded before Activity capture")
+	}
+
+	if err := session.Close(); err != nil {
+		t.Fatalf("Close() error = %v", err)
+	}
+	if err := <-serverDone; err != nil {
+		t.Fatalf("Server.Run() error = %v", err)
+	}
+}
+
+func TestStreamableHTTPHandlerAllowsAuthenticatedPublicHost(t *testing.T) {
+	for name, cfg := range map[string]config.Config{
+		"static token": {
+			AuthToken:      "configured-token",
+			OAuthServerURL: "https://dockmini.example",
+		},
+		"OAuth": {
+			OAuthEnabled:   true,
+			OAuthServerURL: "https://dockmini.example",
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			response := serveStreamableHTTPRequest(t, cfg)
+			if response.Code == http.StatusForbidden {
+				t.Fatalf("authenticated public Host was rejected: status=%d body=%s", response.Code, response.Body.String())
+			}
+		})
+	}
+}
+
+func TestStreamableHTTPHandlerKeepsLocalhostProtection(t *testing.T) {
+	for name, cfg := range map[string]config.Config{
+		"no public URL": {
+			AuthToken: "configured-token",
+		},
+		"public URL without authentication": {
+			OAuthServerURL: "https://dockmini.example",
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			response := serveStreamableHTTPRequest(t, cfg)
+			if response.Code != http.StatusForbidden {
+				t.Fatalf("untrusted public Host status=%d, want %d; body=%s", response.Code, http.StatusForbidden, response.Body.String())
+			}
+			if !strings.Contains(response.Body.String(), "invalid Host header") {
+				t.Fatalf("unexpected rejection body: %s", response.Body.String())
+			}
+		})
+	}
+}
+
+func serveStreamableHTTPRequest(t *testing.T, cfg config.Config) *httptest.ResponseRecorder {
+	t.Helper()
+	request := httptest.NewRequest(http.MethodGet, "http://dockmini.example/mcp", nil)
+	request.Host = "dockmini.example"
+	localAddress := &net.TCPAddr{IP: net.ParseIP("127.0.0.1"), Port: 18766}
+	request = request.WithContext(context.WithValue(request.Context(), http.LocalAddrContextKey, localAddress))
+	response := httptest.NewRecorder()
+	NewServer(nil, cfg).HTTPHandler().ServeHTTP(response, request)
+	return response
+}
+
+func toolDescriptorsForConfig(t *testing.T, names []string, cfg config.Config) []map[string]any {
+	t.Helper()
+	root := t.TempDir()
+	cfg.AgentDockDefaultDir = root
+	cfg.AgentDockHome = filepath.Join(root, ".actovo")
+	if err := cfg.Normalize(); err != nil {
+		t.Fatalf("normalize runtime config: %v", err)
+	}
+	runtime, err := app.NewRuntime(cfg)
+	if err != nil {
+		t.Fatalf("new runtime: %v", err)
+	}
+	t.Cleanup(func() {
+		if err := runtime.Close(); err != nil {
+			t.Errorf("close runtime: %v", err)
+		}
+	})
+	definitions := make([]ToolDefinition, 0, len(names))
+	for _, name := range names {
+		definition, ok := runtime.ToolDefinition(name)
+		if !ok {
+			t.Fatalf("tool %s is not available for test config", name)
+		}
+		definitions = append(definitions, definition)
+	}
+	return toolDescriptors(definitions, true)
+}

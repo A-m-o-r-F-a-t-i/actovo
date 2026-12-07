@@ -1,0 +1,41 @@
+package task
+
+type StepRequest struct {
+	ID    string `json:"id"`
+	Title string `json:"title"`
+}
+
+// ManageRequest 只表达 task_manage 对模型公开的输入字段。
+// 持久化状态中的 phase、bound_at 等内部字段在规范化阶段由 Task 域模型补齐，不能从边界注入。
+type ManageRequest struct {
+	Cursor               string        `json:"cursor,omitempty"`
+	MaxResponseBytes     *int          `json:"max_response_bytes,omitempty"`
+	ThreadID             string        `json:"thread_id,omitempty"`
+	WorkspaceID          string        `json:"workspace_id,omitempty"`
+	NextAction           string        `json:"next_action,omitempty"`
+	SourceRef            string        `json:"source_ref,omitempty"`
+	IncludeArchived      bool          `json:"include_archived,omitempty"`
+	Action               string        `json:"action"`
+	Title                string        `json:"title,omitempty"`
+	Goal                 string        `json:"goal,omitempty"`
+	Project              string        `json:"project,omitempty"`
+	Device               string        `json:"device,omitempty"`
+	CompletionConditions []string      `json:"completion_conditions,omitempty"`
+	Steps                []StepRequest `json:"steps,omitempty"`
+	Status               string        `json:"status,omitempty"`
+	Limit                *int          `json:"limit,omitempty"`
+	TaskID               string        `json:"task_id,omitempty"`
+	StepID               string        `json:"step_id,omitempty"`
+	CompletedStepIDs     *[]string     `json:"completed_step_ids,omitempty"`
+	CurrentStepID        string        `json:"current_step_id,omitempty"`
+	Summary              string        `json:"summary,omitempty"`
+	Verified             []string      `json:"verified,omitempty"`
+	Risks                []string      `json:"risks,omitempty"`
+}
+
+func intValue(value *int, fallback int) int {
+	if value == nil {
+		return fallback
+	}
+	return *value
+}

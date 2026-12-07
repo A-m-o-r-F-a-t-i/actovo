@@ -1,0 +1,64 @@
+services:
+  actovo:
+    image: ${ACTOVO_IMAGE:-ghcr.io/a-m-o-r-f-a-t-i/actovo:latest}
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+    ports:
+      - "${ACTOVO_PUBLISH_HOST:-127.0.0.1}:${ACTOVO_PUBLISH_PORT:-8765}:8765"
+    volumes:
+      - actovo_home:/home/actovo/.actovo
+      - actovo_workspace:/home/actovo/ACTOVO
+      - ${ACTOVO_CONFIG_FILE:-./packaging/docker/config.toml}:/etc/actovo/config.toml:ro
+    secrets:
+      - actovo_mcp_token
+    healthcheck:
+      test: ["CMD", "actovo-healthcheck"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+
+  # 临时公网：docker compose --profile cloudflare-quick up -d
+  cloudflared-quick:
+    profiles: ["cloudflare-quick"]
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+    command: ["tunnel", "--no-autoupdate", "--url", "http://actovo:8765"]
+    depends_on:
+      actovo:
+        condition: service_healthy
+
+  # 固定域名：设置 TUNNEL_TOKEN 后 docker compose --profile cloudflare-named up -d
+  # TUNNEL_TOKEN 不能用 ? 必填语法：Compose 解析全文件时就会校验，会阻断默认 up。
+  cloudflared-named:
+    profiles: ["cloudflare-named"]
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+    command: ["tunnel", "--no-autoupdate", "run"]
+    environment:
+      TUNNEL_TOKEN: "${TUNNEL_TOKEN:-}"
+    depends_on:
+      actovo:
+        condition: service_healthy
+
+secrets:
+  actovo_mcp_token:
+    file: ${ACTOVO_MCP_TOKEN_FILE:-./actovo-mcp.secret}
+
+volumes:
+  actovo_home:
+  actovo_workspace:

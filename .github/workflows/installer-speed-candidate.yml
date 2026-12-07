@@ -1,0 +1,19 @@
+name: Installer Speed Candidate
+
+on:
+  push:
+    branches:
+      - fix/20260927-installer-reliability-speed
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    uses: ./.github/workflows/windows-package.yml
+    with:
+      ref: ${{ github.sha }}
+      architectures: amd64,arm64
+      release_build: true
+      installation_tests: false

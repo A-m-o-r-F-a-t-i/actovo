@@ -1,0 +1,12 @@
+product = "actovo"
+schema_version = 1
+revision = 1
+
+[runtime]
+state_root = "/home/actovo/.actovo"
+workspace_root = "/home/actovo/ACTOVO"
+
+[server]
+host = "0.0.0.0"
+port = 8765
+auth_token_file = "/run/secrets/actovo_mcp_token"

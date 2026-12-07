@@ -1,0 +1,187 @@
+package mcp
+
+import (
+	"context"
+	"fmt"
+	"net/url"
+	"strings"
+
+	protocol "github.com/A-m-o-r-F-a-t-i/actovo/protocol"
+	mcpapps "github.com/A-m-o-r-F-a-t-i/actovo/protocol/mcpapps"
+	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
+)
+
+type appResourceDefinition struct {
+	URI         string
+	Name        string
+	Title       string
+	Description string
+	HTML        string
+}
+
+func (s *Server) appResourceDefinitions() []appResourceDefinition {
+	if s == nil || !s.uiEnabled() {
+		return nil
+	}
+	return s.configuredAppResourceDefinitions()
+}
+
+func (s *Server) configuredAppResourceDefinitions() []appResourceDefinition {
+	definitions := []appResourceDefinition{
+		{
+			URI:         protocol.ContextUIResourceURI,
+			Name:        "actovo-context",
+			Title:       "ACTOVO workspace context",
+			Description: "Workspace binding, rules, and device capabilities.",
+			HTML:        mcpapps.HTML("agentdock_context", "ACTOVO workspace context"),
+		},
+		{
+			URI:         protocol.TaskProgressUIResourceURI,
+			Name:        "agentdock-task-progress",
+			Title:       "ACTOVO task",
+			Description: "Compact read-only view of task lifecycle results and snapshots.",
+			HTML:        mcpapps.HTML("task_progress", "Task"),
+		},
+		{
+			URI:         protocol.FileChangeUIResourceURI,
+			Name:        "agentdock-file-change",
+			Title:       "ACTOVO file change",
+			Description: "Read-only view of the apply_patch result, including diff preview and file operation summary.",
+			HTML:        mcpapps.HTML("file_change", "File change"),
+		},
+		{
+			URI:         protocol.DynamicMCPUIResourceURI,
+			Name:        "agentdock-dynamic-mcp",
+			Title:       "ACTOVO dynamic MCP",
+			Description: "Compact external MCP tool invocation view.",
+			HTML:        mcpapps.HTML("dynamic_mcp", "Dynamic MCP"),
+		},
+		{
+			URI:         protocol.ArtifactUIResourceURI,
+			Name:        "agentdock-artifact",
+			Title:       "ACTOVO artifact",
+			Description: "Compact published Artifact summary with expandable file metadata and signed URL information.",
+			HTML:        mcpapps.HTML("artifact", "Artifact"),
+		},
+	}
+	definitions = append(definitions, appResourceDefinition{
+		URI: protocol.RecallUIResourceURI, Name: "actovo-recall", Title: "ACTOVO Recall",
+		Description: "Recall entries and write receipts.", HTML: mcpapps.HTML("recall", "Recall"),
+	})
+	if s.cfg.ACPEnabled {
+		definitions = append(definitions, appResourceDefinition{
+			URI:         protocol.ACPStatusUIResourceURI,
+			Name:        "agentdock-acp-status",
+			Title:       "ACTOVO ACP status",
+			Description: "Read-only ACP session and runtime status view.",
+			HTML:        mcpapps.HTML("acp_status", "ACP status"),
+		})
+	}
+	return definitions
+}
+
+// UIResources returns the exact MCP App resources the server can serve.
+// Capability discovery is derived from the resource registry, never from tool/result UI bindings.
+func (s *Server) UIResources() []protocol.UIResourceCapability {
+	definitions := s.appResourceDefinitions()
+	resources := make([]protocol.UIResourceCapability, 0, len(definitions))
+	for _, definition := range definitions {
+		contract, ok := protocol.UIResourceContract(definition.URI)
+		if !ok {
+			continue
+		}
+		resources = append(resources, protocol.UIResourceCapability{
+			URI: definition.URI, Contract: contract, MIMEType: protocol.MCPAppMIMEType,
+		})
+	}
+	return resources
+}
+
+func (s *Server) registerAppResources() {
+	s.registerAppResourceDefinitions(s.appResourceDefinitions())
+}
+
+func (s *Server) registerAppResourceDefinitions(definitions []appResourceDefinition) {
+	widgetDomain := appWidgetDomain(s.cfg.OAuthServerURL)
+
+	for _, definition := range definitions {
+		definition := definition
+		meta := appResourceMeta(widgetDomain)
+		s.sdk.AddResource(&mcpsdk.Resource{
+			URI:         definition.URI,
+			Name:        definition.Name,
+			Title:       definition.Title,
+			Description: definition.Description,
+			MIMEType:    protocol.MCPAppMIMEType,
+			Meta:        meta,
+		}, func(_ context.Context, request *mcpsdk.ReadResourceRequest) (*mcpsdk.ReadResourceResult, error) {
+			if !s.uiEnabled() {
+				if result, ok := s.legacyTemplate(definition.URI); ok {
+					return result, nil
+				}
+				return nil, mcpsdk.ResourceNotFoundError(definition.URI)
+			}
+			if request == nil || request.Params == nil || request.Params.URI != definition.URI {
+				return nil, mcpsdk.ResourceNotFoundError(definition.URI)
+			}
+			return appResourceReadResult(definition, widgetDomain), nil
+		})
+	}
+}
+
+// ReadAppResource reads an ACTOVO MCP App resource.
+func (s *Server) ReadAppResource(uri string) (map[string]any, error) {
+	if s == nil || s.runtime == nil {
+		return nil, fmt.Errorf("AgentDock runtime is not initialized")
+	}
+	uri = strings.TrimSpace(uri)
+	if resource, ok := s.legacyTemplate(uri); ok {
+		return map[string]any{"contents": []any{map[string]any{"uri": uri, "mimeType": protocol.MCPAppMIMEType, "text": resource.Contents[0].Text}}}, nil
+	}
+	for _, definition := range s.appResourceDefinitions() {
+		if definition.URI != uri {
+			continue
+		}
+		meta := appResourceMeta(appWidgetDomain(s.cfg.OAuthServerURL))
+		return map[string]any{
+			"contents": []any{map[string]any{
+				"uri": definition.URI, "mimeType": protocol.MCPAppMIMEType, "text": definition.HTML, "_meta": meta,
+			}},
+		}, nil
+	}
+	return nil, fmt.Errorf("MCP App resource not found: %s", uri)
+}
+
+func appResourceReadResult(definition appResourceDefinition, widgetDomain string) *mcpsdk.ReadResourceResult {
+	return &mcpsdk.ReadResourceResult{Contents: []*mcpsdk.ResourceContents{{
+		URI:      definition.URI,
+		MIMEType: protocol.MCPAppMIMEType,
+		Text:     definition.HTML,
+		Meta:     appResourceMeta(widgetDomain),
+	}}}
+}
+
+func appResourceMeta(widgetDomain string) mcpsdk.Meta {
+	ui := map[string]any{
+		"csp": map[string]any{
+			"connectDomains":  []string{},
+			"resourceDomains": []string{},
+		},
+		"prefersBorder": true,
+	}
+	if widgetDomain != "" {
+		ui["domain"] = widgetDomain
+	}
+	return mcpsdk.Meta{"ui": ui}
+}
+
+func appWidgetDomain(serverURL string) string {
+	parsed, err := url.Parse(strings.TrimSpace(serverURL))
+	if err != nil || parsed.Scheme != "https" || parsed.Host == "" || parsed.User != nil || parsed.RawQuery != "" || parsed.Fragment != "" {
+		return ""
+	}
+	if parsed.Path != "" && parsed.Path != "/" {
+		return ""
+	}
+	return "https://" + parsed.Host
+}

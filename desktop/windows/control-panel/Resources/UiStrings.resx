@@ -1,0 +1,974 @@
+<?xml version='1.0' encoding='utf-8'?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="MainWindowTitle" xml:space="preserve">
+    <value>ACTOVO Workbench Control Panel</value>
+  </data>
+  <data name="WindowsControlPanel" xml:space="preserve">
+    <value>Windows Control Panel</value>
+  </data>
+  <data name="LoadingStatus" xml:space="preserve">
+    <value>Loading status…</value>
+  </data>
+  <data name="Overview" xml:space="preserve">
+    <value>Overview</value>
+  </data>
+  <data name="RuntimeStatus" xml:space="preserve">
+    <value>Runtime status</value>
+  </data>
+  <data name="Service" xml:space="preserve">
+    <value>Service</value>
+  </data>
+  <data name="Unknown" xml:space="preserve">
+    <value>Unknown</value>
+  </data>
+  <data name="HealthCheck" xml:space="preserve">
+    <value>Health check</value>
+  </data>
+  <data name="NotConfigured" xml:space="preserve">
+    <value>Not configured</value>
+  </data>
+  <data name="Version" xml:space="preserve">
+    <value>Version</value>
+  </data>
+  <data name="Start" xml:space="preserve">
+    <value>Start</value>
+  </data>
+  <data name="Stop" xml:space="preserve">
+    <value>Stop</value>
+  </data>
+  <data name="Restart" xml:space="preserve">
+    <value>Restart</value>
+  </data>
+  <data name="Update" xml:space="preserve">
+    <value>Update</value>
+  </data>
+  <data name="ConnectionAddresses" xml:space="preserve">
+    <value>Connection addresses</value>
+  </data>
+  <data name="LocalMCP" xml:space="preserve">
+    <value>Local MCP</value>
+  </data>
+  <data name="PublicMCP" xml:space="preserve">
+    <value>Public MCP</value>
+  </data>
+  <data name="Test" xml:space="preserve">
+    <value>Test</value>
+  </data>
+  <data name="PublicCheck" xml:space="preserve">
+    <value>Public check</value>
+  </data>
+  <data name="NotChecked" xml:space="preserve">
+    <value>Not checked</value>
+  </data>
+  <data name="AccessCredentials" xml:space="preserve">
+    <value>Access credentials</value>
+  </data>
+  <data name="Show" xml:space="preserve">
+    <value>Show</value>
+  </data>
+  <data name="Hide" xml:space="preserve">
+    <value>Hide</value>
+  </data>
+  <data name="OAuthPassword" xml:space="preserve">
+    <value>OAuth password</value>
+  </data>
+  <data name="PublicAccess" xml:space="preserve">
+    <value>Public access</value>
+  </data>
+  <data name="AccessMode" xml:space="preserve">
+    <value>Access mode</value>
+  </data>
+  <data name="LocalOnly" xml:space="preserve">
+    <value>Local only</value>
+  </data>
+  <data name="LocalOnlyDescription" xml:space="preserve">
+    <value>Only allow this computer to access AgentDock. Cloudflare public access stays disabled; you can configure your own tunnel or reverse proxy.</value>
+  </data>
+  <data name="TemporaryAddress" xml:space="preserve">
+    <value>Cloudflare temporary address</value>
+  </data>
+  <data name="TemporaryAddressDescription" xml:space="preserve">
+    <value>Automatically generate a temporary public address through Cloudflare without configuring a domain. Suitable for temporary access or testing; the address may change.</value>
+  </data>
+  <data name="CustomDomain" xml:space="preserve">
+    <value>Cloudflare custom domain</value>
+  </data>
+  <data name="CustomDomainDescription" xml:space="preserve">
+    <value>Use your own HTTPS domain through Cloudflare Tunnel. Once configured, the public address remains stable.</value>
+  </data>
+  <data name="CustomDomainConfiguration" xml:space="preserve">
+    <value>Custom domain configuration</value>
+  </data>
+  <data name="PublicHTTPSAddress" xml:space="preserve">
+    <value>Public HTTPS address</value>
+  </data>
+  <data name="SavedState" xml:space="preserve">
+    <value>Saved state</value>
+  </data>
+  <data name="NotSaved" xml:space="preserve">
+    <value>Not saved</value>
+  </data>
+  <data name="ApplyAccessMode" xml:space="preserve">
+    <value>Apply access mode</value>
+  </data>
+  <data name="RegenerateTemporaryAddress" xml:space="preserve">
+    <value>Regenerate temporary address</value>
+  </data>
+  <data name="AdvancedSettings" xml:space="preserve">
+    <value>Advanced settings</value>
+  </data>
+  <data name="BasicSettings" xml:space="preserve">
+    <value>Basic settings</value>
+  </data>
+  <data name="Port" xml:space="preserve">
+    <value>Port</value>
+  </data>
+  <data name="LogLevel" xml:space="preserve">
+    <value>Log level</value>
+  </data>
+  <data name="EnableMcpAppsUi" xml:space="preserve">
+    <value>Enable MCP Apps UI</value>
+  </data>
+  <data name="Address" xml:space="preserve">
+    <value>Address</value>
+  </data>
+  <data name="NexusPublicHttpsTooltip" xml:space="preserve">
+    <value>NexusDock public HTTPS address</value>
+  </data>
+  <data name="OneTimePairingCode" xml:space="preserve">
+    <value>One-time pairing code</value>
+  </data>
+  <data name="PairAndRestart" xml:space="preserve">
+    <value>Pair and restart</value>
+  </data>
+  <data name="NotPaired" xml:space="preserve">
+    <value>Not paired</value>
+  </data>
+  <data name="Browser" xml:space="preserve">
+    <value>Browser</value>
+  </data>
+  <data name="EnableBrowserCdp" xml:space="preserve">
+    <value>Enable browser CDP control</value>
+  </data>
+  <data name="ConnectionMode" xml:space="preserve">
+    <value>Connection mode</value>
+  </data>
+  <data name="ManagedBrowser" xml:space="preserve">
+    <value>Isolated browser</value>
+  </data>
+  <data name="ReuseExistingCdpBrowser" xml:space="preserve">
+    <value>Prefer an existing local CDP browser</value>
+  </data>
+  <data name="SpecifiedCdpBrowser" xml:space="preserve">
+    <value>Connect to a specified CDP browser</value>
+  </data>
+  <data name="CdpUrlExample" xml:space="preserve">
+    <value>For example: http://127.0.0.1:9222 or ws://.../devtools/browser/...</value>
+  </data>
+  <data name="CodingAgentAcp" xml:space="preserve">
+    <value>Coding Agent (ACP)</value>
+  </data>
+  <data name="EnableCodingAgent" xml:space="preserve">
+    <value>Enable Coding Agent</value>
+  </data>
+  <data name="DefaultAcp" xml:space="preserve">
+    <value>Default ACP</value>
+  </data>
+  <data name="AddCustomAcp" xml:space="preserve">
+    <value>+ Add custom ACP</value>
+  </data>
+  <data name="AddCustomAcpTitle" xml:space="preserve">
+    <value>Add custom ACP</value>
+  </data>
+  <data name="EditCustomAcpTitle" xml:space="preserve">
+    <value>Edit custom ACP</value>
+  </data>
+  <data name="Name" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="Command" xml:space="preserve">
+    <value>Command</value>
+  </data>
+  <data name="ArgsJson" xml:space="preserve">
+    <value>Args JSON</value>
+  </data>
+  <data name="Add" xml:space="preserve">
+    <value>Add</value>
+  </data>
+  <data name="Save" xml:space="preserve">
+    <value>Save</value>
+  </data>
+  <data name="Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="Delete" xml:space="preserve">
+    <value>Delete</value>
+  </data>
+  <data name="Custom" xml:space="preserve">
+    <value>Custom</value>
+  </data>
+  <data name="AcpCommandTooltip" xml:space="preserve">
+    <value>Absolute path to the ACP Adapter executable</value>
+  </data>
+  <data name="AcpArgsTooltip" xml:space="preserve">
+    <value>JSON string array, for example ["--flag","value"]</value>
+  </data>
+  <data name="Status" xml:space="preserve">
+    <value>Status</value>
+  </data>
+  <data name="Disabled" xml:space="preserve">
+    <value>Disabled</value>
+  </data>
+  <data name="RuntimePermissions" xml:space="preserve">
+    <value>Runtime permissions</value>
+  </data>
+  <data name="RunCoreElevated" xml:space="preserve">
+    <value>Run ACTOVO Workbench core with administrator privileges</value>
+  </data>
+  <data name="Startup" xml:space="preserve">
+    <value>Startup</value>
+  </data>
+  <data name="CoreStartup" xml:space="preserve">
+    <value>Start ACTOVO Workbench core at sign-in</value>
+  </data>
+  <data name="TrayStartup" xml:space="preserve">
+    <value>Start ACTOVO Workbench control panel tray at sign-in</value>
+  </data>
+  <data name="SaveAndRestart" xml:space="preserve">
+    <value>Save and restart</value>
+  </data>
+  <data name="OpenLogsFolder" xml:space="preserve">
+    <value>Open logs folder</value>
+  </data>
+  <data name="OpenConfigFolder" xml:space="preserve">
+    <value>Open config folder</value>
+  </data>
+  <data name="Ready" xml:space="preserve">
+    <value>Ready</value>
+  </data>
+  <data name="Refresh" xml:space="preserve">
+    <value>Refresh</value>
+  </data>
+  <data name="UpdateWindowTitle" xml:space="preserve">
+    <value>ACTOVO Workbench Update</value>
+  </data>
+  <data name="UpdatingAgentDock" xml:space="preserve">
+    <value>Updating ACTOVO Workbench</value>
+  </data>
+  <data name="PreparingUpdate" xml:space="preserve">
+    <value>Preparing update…</value>
+  </data>
+  <data name="Close" xml:space="preserve">
+    <value>Close</value>
+  </data>
+  <data name="StatusUnavailable" xml:space="preserve">
+    <value>Status unavailable</value>
+  </data>
+  <data name="OpenAgentDock" xml:space="preserve">
+    <value>Open ACTOVO Workbench</value>
+  </data>
+  <data name="StopAgentDock" xml:space="preserve">
+    <value>Stop ACTOVO Workbench</value>
+  </data>
+  <data name="RestartAgentDock" xml:space="preserve">
+    <value>Restart ACTOVO Workbench</value>
+  </data>
+  <data name="StartAgentDock" xml:space="preserve">
+    <value>Start ACTOVO Workbench</value>
+  </data>
+  <data name="CheckingForUpdates" xml:space="preserve">
+    <value>Checking for updates…</value>
+  </data>
+  <data name="CheckForUpdates" xml:space="preserve">
+    <value>Check for updates…</value>
+  </data>
+  <data name="OpenDocumentation" xml:space="preserve">
+    <value>Open documentation</value>
+  </data>
+  <data name="ExitTray" xml:space="preserve">
+    <value>Exit tray</value>
+  </data>
+  <data name="RunningNormally" xml:space="preserve">
+    <value>Running normally</value>
+  </data>
+  <data name="ServiceError" xml:space="preserve">
+    <value>Service error</value>
+  </data>
+  <data name="Stopped" xml:space="preserve">
+    <value>Stopped</value>
+  </data>
+  <data name="PleaseWaitCheckingUpdates" xml:space="preserve">
+    <value>Checking for updates, please wait…</value>
+  </data>
+  <data name="NewVersionPrompt" xml:space="preserve">
+    <value>A new ACTOVO Workbench version is available.
+
+Current version: {0}
+Latest version: {1}
+
+Update now?</value>
+  </data>
+  <data name="UpdateCancelled" xml:space="preserve">
+    <value>Update cancelled.</value>
+  </data>
+  <data name="UpdateCompleted" xml:space="preserve">
+    <value>Update completed.</value>
+  </data>
+  <data name="UpdateFailed" xml:space="preserve">
+    <value>Update failed.</value>
+  </data>
+  <data name="UpdateRolledBack" xml:space="preserve">
+    <value>The update could not be committed and ACTOVO Workbench was restored to the previous version.</value>
+  </data>
+  <data name="UpdateTransactionResultTimeout" xml:space="preserve">
+    <value>The update did not report a final result. Reopen ACTOVO Workbench or run repair if the problem persists.</value>
+  </data>
+  <data name="UpdateStageRollingBack" xml:space="preserve">
+    <value>Restoring the previous version…</value>
+  </data>
+  <data name="PleaseWaitUpdating" xml:space="preserve">
+    <value>Updating ACTOVO Workbench…</value>
+  </data>
+  <data name="UpdateStageChecking" xml:space="preserve">
+    <value>Checking for updates…</value>
+  </data>
+  <data name="UpdateStageDownloading" xml:space="preserve">
+    <value>Downloading update…</value>
+  </data>
+  <data name="UpdateStageVerifying" xml:space="preserve">
+    <value>Verifying update package…</value>
+  </data>
+  <data name="UpdateStageExtracting" xml:space="preserve">
+    <value>Preparing update package…</value>
+  </data>
+  <data name="UpdateStageInstalling" xml:space="preserve">
+    <value>Installing the new version…</value>
+  </data>
+  <data name="UpdateStageUpdatingSkills" xml:space="preserve">
+    <value>Updating built-in Skills…</value>
+  </data>
+  <data name="UpdateStageRestarting" xml:space="preserve">
+    <value>Starting and verifying the new version…</value>
+  </data>
+  <data name="UpdateDownloadingProgress" xml:space="preserve">
+    <value>Downloading update… {0} / {1}</value>
+  </data>
+  <data name="UpdateDownloadingUnknownSize" xml:space="preserve">
+    <value>Downloading update… {0}</value>
+  </data>
+  <data name="UpdateCheckFailed" xml:space="preserve">
+    <value>Failed to check for updates.</value>
+  </data>
+  <data name="OperationFailed" xml:space="preserve">
+    <value>Operation failed.</value>
+  </data>
+  <data name="LastRefresh" xml:space="preserve">
+    <value>Last refresh: {0:HH:mm:ss}</value>
+  </data>
+  <data name="StatusReadFailed" xml:space="preserve">
+    <value>Failed to read status</value>
+  </data>
+  <data name="RunningHealthFailed" xml:space="preserve">
+    <value>Running, but health check failed</value>
+  </data>
+  <data name="ConfigurationError" xml:space="preserve">
+    <value>Configuration error</value>
+  </data>
+  <data name="Connected" xml:space="preserve">
+    <value>Connected</value>
+  </data>
+  <data name="NotConnected" xml:space="preserve">
+    <value>Not connected</value>
+  </data>
+  <data name="Running" xml:space="preserve">
+    <value>Running</value>
+  </data>
+  <data name="Healthy" xml:space="preserve">
+    <value>Healthy</value>
+  </data>
+  <data name="Unavailable" xml:space="preserve">
+    <value>Unavailable</value>
+  </data>
+  <data name="TunnelTokenSaved" xml:space="preserve">
+    <value>Tunnel Token saved securely</value>
+  </data>
+  <data name="DeviceTokenSaved" xml:space="preserve">
+    <value>Saved securely · node_id={0}</value>
+  </data>
+  <data name="DeviceNotPairedHelp" xml:space="preserve">
+    <value>Not paired yet; Device Token will be generated automatically during one-time pairing.</value>
+  </data>
+  <data name="WaitingTemporaryAddress" xml:space="preserve">
+    <value>Waiting for a new temporary address…</value>
+  </data>
+  <data name="PublicAddressNotConfigured" xml:space="preserve">
+    <value>Public address is not configured</value>
+  </data>
+  <data name="AutoDetectingPublicAddress" xml:space="preserve">
+    <value>Detecting public address automatically…</value>
+  </data>
+  <data name="OperationCompleted" xml:space="preserve">
+    <value>Operation completed</value>
+  </data>
+  <data name="Starting" xml:space="preserve">
+    <value>Starting…</value>
+  </data>
+  <data name="Stopping" xml:space="preserve">
+    <value>Stopping…</value>
+  </data>
+  <data name="Restarting" xml:space="preserve">
+    <value>Restarting…</value>
+  </data>
+  <data name="CurrentNoPublicAddress" xml:space="preserve">
+    <value>There is no public address currently</value>
+  </data>
+  <data name="Testing" xml:space="preserve">
+    <value>Testing…</value>
+  </data>
+  <data name="GeneratingTemporaryAddress" xml:space="preserve">
+    <value>Generating a new temporary address…</value>
+  </data>
+  <data name="SwitchingPublicAccess" xml:space="preserve">
+    <value>Switching public access mode…</value>
+  </data>
+  <data name="OldAddressHidden" xml:space="preserve">
+    <value>Old address hidden; starting a new Quick Tunnel…</value>
+  </data>
+  <data name="BrowserReuseHelp" xml:space="preserve">
+    <value>Prefer an existing local CDP browser; fall back to an isolated browser when none is found. Existing login state may be reused.</value>
+  </data>
+  <data name="BrowserSpecifiedHelp" xml:space="preserve">
+    <value>Use the specified CDP browser. Existing login state in that browser may be reused.</value>
+  </data>
+  <data name="BrowserManagedHelp" xml:space="preserve">
+    <value>Use an isolated browser without reusing the login state from your everyday browser.</value>
+  </data>
+  <data name="ArgsJsonInvalid" xml:space="preserve">
+    <value>Args JSON must be a JSON string array.</value>
+  </data>
+  <data name="CustomConfigured" xml:space="preserve">
+    <value>Custom configured · takes effect when enabled</value>
+  </data>
+  <data name="AgentDetected" xml:space="preserve">
+    <value>Detected {0} · takes effect when enabled</value>
+  </data>
+  <data name="PortInvalid" xml:space="preserve">
+    <value>Port must be an integer between 1 and 65535.</value>
+  </data>
+  <data name="CustomAcpUnavailable" xml:space="preserve">
+    <value>The custom ACP Adapter is unavailable. Check Command and Args JSON.</value>
+  </data>
+  <data name="AgentUnavailable" xml:space="preserve">
+    <value>{0} is unavailable. Install the corresponding command first.</value>
+  </data>
+  <data name="SpecifiedCdpRequired" xml:space="preserve">
+    <value>A CDP address is required when ‘Connect to a specified CDP browser’ is selected.</value>
+  </data>
+  <data name="SavingAndRestarting" xml:space="preserve">
+    <value>Saving settings and restarting…</value>
+  </data>
+  <data name="PairingFieldsRequired" xml:space="preserve">
+    <value>Enter the NexusDock address and one-time pairing code.</value>
+  </data>
+  <data name="PairingAndRestarting" xml:space="preserve">
+    <value>Pairing and restarting ACTOVO Workbench…</value>
+  </data>
+  <data name="SwitchingAdmin" xml:space="preserve">
+    <value>Switching to administrator mode…</value>
+  </data>
+  <data name="SwitchingStandard" xml:space="preserve">
+    <value>Switching to standard user mode…</value>
+  </data>
+  <data name="SwitchedAdmin" xml:space="preserve">
+    <value>Switched to administrator mode</value>
+  </data>
+  <data name="SwitchedStandard" xml:space="preserve">
+    <value>Switched to standard user mode</value>
+  </data>
+  <data name="UpdatingCoreStartup" xml:space="preserve">
+    <value>Updating core startup…</value>
+  </data>
+  <data name="UpdatingTrayStartup" xml:space="preserve">
+    <value>Updating tray startup…</value>
+  </data>
+  <data name="UnsupportedCodingAgent" xml:space="preserve">
+    <value>Unsupported Coding Agent</value>
+  </data>
+  <data name="MinimizedToTray" xml:space="preserve">
+    <value>Control panel minimized to the system tray</value>
+  </data>
+  <data name="AcpNotConfigured" xml:space="preserve">
+    <value>Not configured · enter an executable ACP Adapter absolute path</value>
+  </data>
+  <data name="AcpDetectedPath" xml:space="preserve">
+    <value>Detected · {0}</value>
+  </data>
+  <data name="AcpNotInstalled" xml:space="preserve">
+    <value>Not installed · could not find {0}{1}</value>
+  </data>
+  <data name="InvalidPublicAddress" xml:space="preserve">
+    <value>Invalid address</value>
+  </data>
+  <data name="AccessSuccess" xml:space="preserve">
+    <value>Access OK · {0} · {1} ms</value>
+  </data>
+  <data name="AccessFailed" xml:space="preserve">
+    <value>Access failed · {0}</value>
+  </data>
+  <data name="AccessTimeout" xml:space="preserve">
+    <value>Access timed out</value>
+  </data>
+  <data name="NexusPairingRequired" xml:space="preserve">
+    <value>NexusDock address and one-time pairing code cannot be empty.</value>
+  </data>
+  <data name="RuntimeJsonMissing" xml:space="preserve">
+    <value>ACTOVO Workbench runtime.json was not found.</value>
+  </data>
+  <data name="RuntimeJsonInvalid" xml:space="preserve">
+    <value>ACTOVO Workbench runtime.json is invalid.</value>
+  </data>
+  <data name="CoreBinaryMissing" xml:space="preserve">
+    <value>ACTOVO Workbench core executable was not found ({0}). Run Setup.exe to repair the installation.</value>
+  </data>
+  <data name="TrayBinaryMissing" xml:space="preserve">
+    <value>ACTOVO Workbench tray executable was not found ({0}).</value>
+  </data>
+  <data name="CurrentWindowsIdentityUnavailable" xml:space="preserve">
+    <value>Unable to read the current Windows user identity.</value>
+  </data>
+  <data name="AdminSwitchCancelled" xml:space="preserve">
+    <value>ACTOVO Workbench administrator privilege switch was cancelled.</value>
+  </data>
+  <data name="StartupRegistryUnavailable" xml:space="preserve">
+    <value>Unable to open the Windows startup registry.</value>
+  </data>
+  <data name="CoreStartFailed" xml:space="preserve">
+    <value>Unable to start the ACTOVO Workbench core executable.</value>
+  </data>
+  <data name="ManagerStartFailed" xml:space="preserve">
+    <value>Unable to start the ACTOVO Workbench management executable.</value>
+  </data>
+  <data name="ManagerFailedWithExitCode" xml:space="preserve">
+    <value>ACTOVO Workbench management executable failed with exit code {0}.</value>
+  </data>
+  <data name="DeviceIdentityInvalid" xml:space="preserve">
+    <value>Device identity file is invalid. Pair again.</value>
+  </data>
+  <data name="DeviceIdentityReadFailed" xml:space="preserve">
+    <value>Unable to read device identity: {0}</value>
+  </data>
+  <data name="ProcessStartFailed" xml:space="preserve">
+    <value>Unable to start {0}.</value>
+  </data>
+  <data name="Refreshing" xml:space="preserve">
+    <value>Refreshing…</value>
+  </data>
+  <data name="UnsupportedRuntimeAction" xml:space="preserve">
+    <value>Unsupported runtime action.</value>
+  </data>
+  <data name="EmptyUpdateCheckResult" xml:space="preserve">
+    <value>Update check returned an empty result.</value>
+  </data>
+  <data name="ParseUpdateCheckFailed" xml:space="preserve">
+    <value>Unable to parse the ACTOVO Workbench update check result.</value>
+  </data>
+  <data name="UnsupportedStartupComponent" xml:space="preserve">
+    <value>Unsupported startup component.</value>
+  </data>
+  <data name="PrivilegeSwitchRollbackFailed" xml:space="preserve">
+    <value>Failed to switch ACTOVO Workbench administrator mode and the rollback did not complete.</value>
+  </data>
+  <data name="ManagementBinaryMissing" xml:space="preserve">
+    <value>ACTOVO Workbench management executable was not found ({0}).</value>
+  </data>
+  <data name="UnsupportedCoreServiceAction" xml:space="preserve">
+    <value>Unsupported core service action.</value>
+  </data>
+  <data name="UnsupportedTunnelAction" xml:space="preserve">
+    <value>Unsupported Tunnel action.</value>
+  </data>
+  <data name="UnsupportedCodingAgentValue" xml:space="preserve">
+    <value>Unsupported Coding Agent: {0}</value>
+  </data>
+  <data name="UnsupportedTaskAdminAction" xml:space="preserve">
+    <value>Unsupported ACTOVO Workbench scheduled-task action: {0}</value>
+  </data>
+  <data name="InvalidTaskAdminAction" xml:space="preserve">
+    <value>Invalid ACTOVO Workbench scheduled-task management action.</value>
+  </data>
+  <data name="MissingAdminArgument" xml:space="preserve">
+    <value>Missing ACTOVO Workbench management argument: {0}</value>
+  </data>
+  <data name="TaskAdminRequiresElevation" xml:space="preserve">
+    <value>ACTOVO Workbench scheduled-task configuration requires administrator privileges.</value>
+  </data>
+  <data name="ElevatedModeMissingSid" xml:space="preserve">
+    <value>Administrator mode is missing the current Windows user SID.</value>
+  </data>
+  <data name="ElevatedModeRequiresCurrentUserUac" xml:space="preserve">
+    <value>Administrator mode must be confirmed through UAC by the currently signed-in Windows account.</value>
+  </data>
+  <data name="AdminArgumentBoolean" xml:space="preserve">
+    <value>ACTOVO Workbench management argument {0} must be true or false.</value>
+  </data>
+  <data name="TaskEnabledStateRequired" xml:space="preserve">
+    <value>The ACTOVO Workbench scheduled-task enabled state cannot be empty.</value>
+  </data>
+  <data name="ScheduledTaskMissing" xml:space="preserve">
+    <value>ACTOVO Workbench scheduled task was not found.</value>
+  </data>
+  <data name="TaskBackupDirectoryRequired" xml:space="preserve">
+    <value>ACTOVO Workbench scheduled-task backup directory cannot be empty.</value>
+  </data>
+  <data name="RuntimeDirectoryRequired" xml:space="preserve">
+    <value>ACTOVO Workbench runtime directory cannot be empty.</value>
+  </data>
+  <data name="StopCoreFailed" xml:space="preserve">
+    <value>Unable to stop the running ACTOVO Workbench Core: {0}</value>
+  </data>
+  <data name="TaskBackupStateMissing" xml:space="preserve">
+    <value>ACTOVO Workbench scheduled-task backup state was not found: {0}</value>
+  </data>
+  <data name="TaskBackupStateReadFailed" xml:space="preserve">
+    <value>Unable to read the ACTOVO Workbench scheduled-task backup state.</value>
+  </data>
+  <data name="TaskBackupXmlMissing" xml:space="preserve">
+    <value>ACTOVO Workbench scheduled-task backup XML was not found: {0}</value>
+  </data>
+  <data name="TaskBackupUserMissing" xml:space="preserve">
+    <value>ACTOVO Workbench scheduled-task backup is missing the user identity.</value>
+  </data>
+  <data name="ElevatedTaskArgumentsIncomplete" xml:space="preserve">
+    <value>ACTOVO Workbench administrator-mode scheduled-task arguments are incomplete.</value>
+  </data>
+  <data name="TaskSchedulerComUnavailable" xml:space="preserve">
+    <value>Windows Task Scheduler COM service is unavailable.</value>
+  </data>
+  <data name="TaskSchedulerConnectFailed" xml:space="preserve">
+    <value>Unable to connect to Windows Task Scheduler.</value>
+  </data>
+  <data name="CoreJobCreateFailed" xml:space="preserve">
+    <value>Unable to create the ACTOVO Workbench Core Job Object.</value>
+  </data>
+  <data name="CoreJobConfigureFailed" xml:space="preserve">
+    <value>Unable to configure the ACTOVO Workbench Core Job Object.</value>
+  </data>
+  <data name="CoreJobAssignFailed" xml:space="preserve">
+    <value>Unable to assign ACTOVO Workbench Core to the background Job Object.</value>
+  </data>
+  <data name="AcpPackageHint" xml:space="preserve">
+    <value> or {0}</value>
+  </data>
+  <data name="AcpDetectedPathDetails" xml:space="preserve">
+    <value>Detected · {0} · {1}</value>
+  </data>
+  <data name="InterfaceLanguage" xml:space="preserve">
+    <value>Interface language</value>
+  </data>
+  <data name="FollowSystem" xml:space="preserve">
+    <value>Follow system</value>
+  </data>
+  <data name="SimplifiedChinese" xml:space="preserve">
+    <value>Simplified Chinese</value>
+  </data>
+  <data name="EnglishLanguage" xml:space="preserve">
+    <value>English</value>
+  </data>
+  <data name="LanguageChangeFailed" xml:space="preserve">
+    <value>Failed to change interface language: {0}</value>
+  </data>
+  <data name="LanguageChangeDiscardWarning" xml:space="preserve">
+    <value>Changing the interface language reloads this window. Any unsaved changes will be lost. Continue?</value>
+  </data>
+  <data name="Capabilities" xml:space="preserve">
+    <value>Extensions</value>
+  </data>
+  <data name="PluginPackageMetadata" xml:space="preserve">
+    <value>Version {0} · {1}</value>
+  </data>
+  <data name="RefreshCapabilities" xml:space="preserve">
+    <value>Refresh capabilities</value>
+  </data>
+  <data name="Plugins" xml:space="preserve">
+    <value>Plugins</value>
+  </data>
+  <data name="StandaloneSkills" xml:space="preserve">
+    <value>Standalone Skills</value>
+  </data>
+  <data name="StandaloneMcpServers" xml:space="preserve">
+    <value>Standalone MCP servers</value>
+  </data>
+  <data name="CapabilitiesRequireRunningCore" xml:space="preserve">
+    <value>Start ACTOVO Workbench Core to manage capabilities.</value>
+  </data>
+  <data name="LoadingCapabilities" xml:space="preserve">
+    <value>Loading capability configuration…</value>
+  </data>
+  <data name="CapabilitiesLoaded" xml:space="preserve">
+    <value>Loaded {0} plugins, {1} Skills, and {2} MCP servers.</value>
+  </data>
+  <data name="NoPlugins" xml:space="preserve">
+    <value>No self-contained plugins are installed.</value>
+  </data>
+  <data name="NoStandaloneSkills" xml:space="preserve">
+    <value>No standalone Skills are available.</value>
+  </data>
+  <data name="NoStandaloneMcpServers" xml:space="preserve">
+    <value>No standalone MCP servers are available.</value>
+  </data>
+  <data name="Enabled" xml:space="preserve">
+    <value>Enabled</value>
+  </data>
+  <data name="Edit" xml:space="preserve">
+    <value>Edit</value>
+  </data>
+  <data name="Bundled" xml:space="preserve">
+    <value>bundled</value>
+  </data>
+  <data name="PluginSkills" xml:space="preserve">
+    <value>Skills</value>
+  </data>
+  <data name="PluginMcpServers" xml:space="preserve">
+    <value>MCP servers</value>
+  </data>
+  <data name="McpStatusSummary" xml:space="preserve">
+    <value>{0} · {1} tools</value>
+  </data>
+  <data name="DisableCapability" xml:space="preserve">
+    <value>Disable this capability</value>
+  </data>
+  <data name="EnableCapability" xml:space="preserve">
+    <value>Enable this capability</value>
+  </data>
+  <data name="UnavailablePluginMember" xml:space="preserve">
+    <value>{0} member “{1}” is missing.</value>
+  </data>
+  <data name="EnablingPlugin" xml:space="preserve">
+    <value>Enabling plugin {0}…</value>
+  </data>
+  <data name="DisablingPlugin" xml:space="preserve">
+    <value>Disabling plugin {0}…</value>
+  </data>
+  <data name="EnablingCapability" xml:space="preserve">
+    <value>Enabling {0}…</value>
+  </data>
+  <data name="DisablingCapability" xml:space="preserve">
+    <value>Disabling {0}…</value>
+  </data>
+  <data name="SavingPlugin" xml:space="preserve">
+    <value>Saving plugin {0}…</value>
+  </data>
+  <data name="ConfirmRemovePlugin" xml:space="preserve">
+    <value>Remove plugin {0}? This deletes its complete self-contained directory, including plugin Skills and bundled MCP implementation files. External credentials under env/mcp are not deleted.</value>
+  </data>
+  <data name="RemovingPlugin" xml:space="preserve">
+    <value>Removing plugin {0}…</value>
+  </data>
+  <data name="EditPlugin" xml:space="preserve">
+    <value>Edit plugin</value>
+  </data>
+  <data name="EnablePluginAfterSaving" xml:space="preserve">
+    <value>Enable this plugin after saving</value>
+  </data>
+  <data name="PluginMemberSelectionHelp" xml:space="preserve">
+    <value>Select the Skills and MCP servers owned by this plugin. A member can belong to only one plugin.</value>
+  </data>
+  <data name="PluginName" xml:space="preserve">
+    <value>Plugin identifier</value>
+  </data>
+  <data name="PluginDescription" xml:space="preserve">
+    <value>Plugin description</value>
+  </data>
+  <data name="PluginNameInvalid" xml:space="preserve">
+    <value>Use 1–64 lowercase letters, digits, dots or hyphens; start and end with a letter or digit and avoid consecutive dots or hyphens.</value>
+  </data>
+  <data name="PluginNameExists" xml:space="preserve">
+    <value>A plugin with this identifier already exists.</value>
+  </data>
+  <data name="PluginDescriptionRequired" xml:space="preserve">
+    <value>A plugin description is required.</value>
+  </data>
+  <data name="PluginMemberRequired" xml:space="preserve">
+    <value>Select at least one Skill or MCP server.</value>
+  </data>
+  <data name="RuntimeApiEmptyResponse" xml:space="preserve">
+    <value>The ACTOVO Workbench Runtime API returned an empty response.</value>
+  </data>
+  <data name="RuntimeApiInvalidResponse" xml:space="preserve">
+    <value>The ACTOVO Workbench Runtime API returned an invalid response.</value>
+  </data>
+  <data name="RuntimeApiRequestFailed" xml:space="preserve">
+    <value>The ACTOVO Workbench Runtime API request failed with HTTP status {0}.</value>
+  </data>
+  <data name="HeavyPluginHelp" xml:space="preserve">
+    <value>Heavy: expose only the plugin summary until plugin_load. Off: expose enabled Skills and MCP servers directly. This switch is saved in host state, not in the package.</value>
+  </data>
+  <data name="PluginMemberSummary" xml:space="preserve">
+    <value>Members · {0} Skills · {1} MCP servers</value>
+  </data>
+  <data name="PluginDiagnosticCount" xml:space="preserve">
+    <value>{0} validation diagnostics; expand for details.</value>
+  </data>
+  <data name="RuntimeConfiguration" xml:space="preserve">
+    <value>Runtime configuration</value>
+  </data>
+  <data name="RuntimeConfigurationHelp" xml:space="preserve">
+    <value>Configure non-secret runtime options. Save validates the values and restarts Core; failed activation restores the previous settings. Other pages and plugin switches are preserved.</value>
+  </data>
+  <data name="WorkspaceAndInstructions" xml:space="preserve">
+    <value>Workspace and instructions</value>
+  </data>
+  <data name="DefaultGlobalWorkspace" xml:space="preserve">
+    <value>Default global workspace (absolute path)</value>
+  </data>
+  <data name="Browse" xml:space="preserve">
+    <value>Browse…</value>
+  </data>
+  <data name="AutoLoadAgentsRules" xml:space="preserve">
+    <value>Automatically load global and workspace AGENTS.md</value>
+  </data>
+  <data name="ExtraInstructionsFile" xml:space="preserve">
+    <value>Additional instructions file (optional)</value>
+  </data>
+  <data name="ExtraInstructionsHelp" xml:space="preserve">
+    <value>Normally leave this blank when AGENTS.md auto-loading is enabled. An explicit file must exist, contain non-empty UTF-8 text, and be at most 64 KiB.</value>
+  </data>
+  <data name="ProcessAndNetwork" xml:space="preserve">
+    <value>Processes and network</value>
+  </data>
+  <data name="WindowsCommandShell" xml:space="preserve">
+    <value>Windows command environment</value>
+  </data>
+  <data name="WindowsCommandShellPowerShell" xml:space="preserve">
+    <value>PowerShell (pwsh)</value>
+  </data>
+  <data name="WindowsCommandShellCommandPrompt" xml:space="preserve">
+    <value>Command Prompt (cmd)</value>
+  </data>
+  <data name="WindowsCommandShellGitBash" xml:space="preserve">
+    <value>Git Bash</value>
+  </data>
+  <data name="WindowsCommandShellHelp" xml:space="preserve">
+    <value>Select the shell used by Windows command sessions. PowerShell (pwsh) keeps the current behavior and remains the default. Git Bash requires Git for Windows in PATH or a standard install location.</value>
+  </data>
+  <data name="BrowserExecutable" xml:space="preserve">
+    <value>Browser executable (blank for automatic discovery)</value>
+  </data>
+  <data name="TrustedProxyNetworks" xml:space="preserve">
+    <value>Trusted proxy CIDRs (one per line, optional)</value>
+  </data>
+  <data name="TrustedProxyNetworksHelp" xml:space="preserve">
+    <value>Trust only reverse proxies you control. CIDRs change how forwarded client addresses are interpreted; they do not enable unauthenticated access.</value>
+  </data>
+  <data name="CommandEnvironmentReferences" xml:space="preserve">
+    <value>Command environment references (JSON)</value>
+  </data>
+  <data name="CommandEnvironmentHelp" xml:space="preserve">
+    <value>Map child variable names to host variable names, for example {"API_TOKEN":"MY_API_TOKEN"}. Enter names only, never credential values. Use {} for no extra references.</value>
+  </data>
+  <data name="AcpConcurrency" xml:space="preserve">
+    <value>ACP concurrent prompts (1–8)</value>
+  </data>
+  <data name="AcpInteractionTimeout" xml:space="preserve">
+    <value>ACP interaction timeout (1000–3600000 ms)</value>
+  </data>
+  <data name="ConfigurationLocations" xml:space="preserve">
+    <value>Configuration locations (read-only)</value>
+  </data>
+  <data name="AgentDockDataDirectory" xml:space="preserve">
+    <value>ACTOVO Workbench data directory</value>
+  </data>
+  <data name="ConfigurationFiles" xml:space="preserve">
+    <value>Settings file and runtime manifest</value>
+  </data>
+  <data name="ReloadConfiguration" xml:space="preserve">
+    <value>Reload saved values</value>
+  </data>
+  <data name="RuntimeOptionsInvalid" xml:space="preserve">
+    <value>Enter an absolute workspace path, valid JSON string-to-string references, and ACP values within the stated ranges.</value>
+  </data>
+  <data name="TailscaleDescription" xml:space="preserve"><value>Use this device's .ts.net HTTPS address. Install and sign in to Tailscale first; no Tunnel Token is required. ACTOVO Workbench manages only its own mapping and keeps Bearer/OAuth authentication.</value></data>
+  <data name="TailscaleClient" xml:space="preserve"><value>Client</value></data>
+  <data name="TailscaleDevice" xml:space="preserve"><value>Device</value></data>
+  <data name="TailscaleDomain" xml:space="preserve"><value>Device domain (read-only)</value></data>
+  <data name="TailscaleKeyExpiry" xml:space="preserve"><value>Device key expires</value></data>
+  <data name="TailscaleLocalTarget" xml:space="preserve"><value>Local target</value></data>
+  <data name="TailscaleDetect" xml:space="preserve"><value>Detect Tailscale</value></data>
+  <data name="TailscaleEnable" xml:space="preserve"><value>Enable Funnel</value></data>
+  <data name="TailscaleStop" xml:space="preserve"><value>Stop ACTOVO Workbench Funnel</value></data>
+  <data name="TailscaleAuthorize" xml:space="preserve"><value>Open Tailscale authorization</value></data>
+  <data name="TailscaleNotInstalled" xml:space="preserve"><value>Tailscale was not detected</value></data>
+  <data name="TailscalePending" xml:space="preserve"><value>Mapping active; verification pending</value></data>
+  <data name="TailscaleNoKeyExpiry" xml:space="preserve"><value>No expiry date reported</value></data>
+  <data name="TailscaleOutputTooLarge" xml:space="preserve"><value>Tailscale status output exceeded the size limit.</value></data>
+  <data name="PublicAccessSwitchWarning" xml:space="preserve"><value>Switch from {0} to {1}? ACTOVO Workbench will stop its current public entry and restart Core. Other Tailscale services and account settings are preserved. Existing public connections may be interrupted.</value></data>
+  <data name="CopyPublicMcp" xml:space="preserve"><value>Copy public MCP address</value></data>
+  <data name="TaskActivityCenter" xml:space="preserve"><value>Task activity center</value></data>
+  <data name="ActivityCounts" xml:space="preserve"><value>In progress: {0} · Needs attention: {1} · Latest 200 tasks{2} · {3:HH:mm:ss}</value></data>
+  <data name="TunnelTokenMissing" xml:space="preserve"><value>No Tunnel Token configured</value></data>
+  <data name="EffectiveAccess" xml:space="preserve"><value>Currently effective: {0}</value></data>
+  <data name="AccessDraftPending" xml:space="preserve"><value>{0}: changes are not applied. The current connection remains in use.</value></data>
+  <data name="AccessDraftCurrent" xml:space="preserve"><value>The displayed selection matches the saved configuration.</value></data>
+  <data name="AccessNotApplied" xml:space="preserve"><value>Apply this mode to generate its address.</value></data>
+  <data name="AccessApplyFailedDraftKept" xml:space="preserve"><value>Apply failed. Your draft is retained; the effective mode reflects the latest runtime state.</value></data>
+  <data name="EnableAndCheck" xml:space="preserve"><value>Enable and check</value></data>
+  <data name="SaveAndApply" xml:space="preserve"><value>Save and apply</value></data>
+  <data name="ServerChecksAuthorizationRequired" xml:space="preserve"><value>Server checks passed</value></data>
+  <data name="PublicCheckStage" xml:space="preserve"><value>{0} · {1} · HTTP {2} · {3:HH:mm:ss}</value></data>
+  <data name="PublicNetwork" xml:space="preserve"><value>Public network</value></data>
+  <data name="PublicDiscovery" xml:space="preserve"><value>Authentication discovery</value></data>
+  <data name="PublicCheckError" xml:space="preserve"><value>{0} · {1} · {2} · {3:HH:mm:ss}</value></data>
+  <data name="PublicMetadataMismatch" xml:space="preserve"><value>Metadata does not match the current origin</value></data>
+  <data name="PublicDiscoveryAuthorizationRequired" xml:space="preserve"><value>Public endpoint reachable; authentication discovery passed</value></data>
+  <data name="PublicOAuthCapabilitiesMissing" xml:space="preserve"><value>OAuth metadata is missing authorization code, S256 or refresh support.</value></data>
+  <data name="ExternalAgents" xml:space="preserve"><value>External agents</value></data>
+  <data name="ExternalAgentsDescription" xml:space="preserve"><value>Connect Codex, Claude Code, or another Streamable HTTP MCP client so it can use AgentDock tools, tasks, approvals, and audit records.</value></data>
+  <data name="ExternalAgentConnection" xml:space="preserve"><value>AgentDock MCP connection</value></data>
+  <data name="ExternalAgentEndpointSource" xml:space="preserve"><value>Connection target</value></data>
+  <data name="ExternalAgentLocalEndpoint" xml:space="preserve"><value>Local MCP · this computer</value></data>
+  <data name="ExternalAgentPublicEndpoint" xml:space="preserve"><value>Public MCP · remote agents</value></data>
+  <data name="ExternalAgentEndpoint" xml:space="preserve"><value>MCP endpoint</value></data>
+  <data name="ExternalAgentClientSetup" xml:space="preserve"><value>Client configuration</value></data>
+  <data name="ExternalAgentClient" xml:space="preserve"><value>Agent client</value></data>
+  <data name="ExternalAgentCodex" xml:space="preserve"><value>Codex</value></data>
+  <data name="ExternalAgentClaudeCode" xml:space="preserve"><value>Claude Code</value></data>
+  <data name="ExternalAgentGenericMcp" xml:space="preserve"><value>Generic MCP JSON</value></data>
+  <data name="ExternalAgentSetupPrompt" xml:space="preserve"><value>Agent setup prompt</value></data>
+  <data name="CopyEndpoint" xml:space="preserve"><value>Copy endpoint</value></data>
+  <data name="CopyConfiguration" xml:space="preserve"><value>Copy configuration</value></data>
+  <data name="ExternalAgentSecurityNote" xml:space="preserve"><value>Generated configuration contains no actual credential. OAuth uses client discovery; Bearer configurations reference ACTOVO_MCP_BEARER. AgentDock permissions, approvals, workspace boundaries, and activity records continue to apply.</value></data>
+  <data name="ExternalAgentInvalidEndpoint" xml:space="preserve"><value>A valid AgentDock HTTP(S) MCP endpoint ending in /mcp is required.</value></data>
+  <data name="ExternalAgentEndpointUnavailable" xml:space="preserve"><value>The AgentDock MCP endpoint is unavailable. Start Core or refresh the runtime status.</value></data>
+  <data name="ExternalAgentEndpointReady" xml:space="preserve"><value>Ready · the generated configuration matches the current AgentDock authentication and permission controls.</value></data>
+  <data name="ExternalAgentEndpointCopied" xml:space="preserve"><value>MCP endpoint copied.</value></data>
+  <data name="ExternalAgentConfigurationCopied" xml:space="preserve"><value>Agent configuration copied.</value></data>
+  <data name="ExternalAgentCopyFailed" xml:space="preserve"><value>Copy failed: {0}</value></data>
+  <data name="ExternalAgentSetupPromptTemplate" xml:space="preserve"><value>Connect to ACTOVO Workbench through the Streamable HTTP MCP server at {0}. Register it as &quot;actovo&quot;. {1} After connecting, call workspace_context once, then reuse the returned context while context_diagnostics.complete=true. Respect ACTOVO workspace, approval, and permission boundaries. Never copy access credentials into prompts, logs, chat history, or project files.</value></data>
+  <data name="ExternalAgentAuthPromptOAuth" xml:space="preserve"><value>Use the server OAuth discovery flow and complete interactive authorization when requested.</value></data>
+  <data name="ExternalAgentAuthPromptBearer" xml:space="preserve"><value>Read the existing AgentDock bearer credential from a secret store or the ACTOVO_MCP_BEARER environment variable; never embed it in prompts or source files.</value></data>
+  <data name="ExternalAgentAuthPromptNone" xml:space="preserve"><value>No authentication is required for this loopback endpoint.</value></data>
+  <data name="ExtensionSkills" xml:space="preserve"><value>Skills</value></data>
+  <data name="ExtensionMcp" xml:space="preserve"><value>MCP Servers</value></data>
+  <data name="ExtensionAgents" xml:space="preserve"><value>Agents</value></data>
+  <data name="CuaPurpose" xml:space="preserve"><value>Computer and browser control</value></data>
+  <data name="CuaNotInstalled" xml:space="preserve"><value>Install a computer-use package for this device.</value></data>
+  <data name="CuaChoosePackage" xml:space="preserve"><value>Choose package</value></data>
+  <data name="CuaInstallPackage" xml:space="preserve"><value>Install package</value></data>
+  <data name="CuaReviewingPackage" xml:space="preserve"><value>Checking package</value></data>
+  <data name="CuaReviewedPackage" xml:space="preserve"><value>Computer Use {0}&#x0A;{1}&#x0A;Enable it after installation to use it for a task.</value></data>
+  <data name="CuaInvalidPackage" xml:space="preserve"><value>Choose a valid computer-use package.</value></data>
+  <data name="CuaHelpTitle" xml:space="preserve"><value>How to use</value></data>
+  <data name="CuaHelp" xml:space="preserve"><value>Enable Computer Use and explicitly describe the desktop or browser action in the task. The agent loads computer-use through load_plugin and sends desktop_gui intent with each tool call. Grant system permissions to the installed extension when it requests them.</value></data>
+</root>

@@ -1,0 +1,305 @@
+name: Windows Package
+
+on:
+  workflow_call:
+    inputs:
+      ref:
+        required: true
+        type: string
+      architectures:
+        type: string
+        default: amd64
+      release_build:
+        type: boolean
+        default: false
+      installation_tests:
+        type: boolean
+        default: false
+    outputs:
+      artifact_name:
+        value: ${{ jobs.build.outputs.artifact_name }}
+      commit:
+        value: ${{ jobs.build.outputs.commit }}
+      version:
+        value: ${{ jobs.build.outputs.version }}
+  workflow_dispatch:
+    inputs:
+      architectures:
+        description: 'Windows target architectures: amd64 or amd64,arm64'
+        type: string
+        default: amd64
+      release_build:
+        description: 'Prepare release-channel bytes without publishing'
+        type: boolean
+        default: false
+      ref:
+        description: 'Git ref to build and verify'
+        required: true
+        default: main
+        type: string
+      installation_tests:
+        description: 'Run isolated installer and runtime tests'
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-package-${{ github.event_name }}-${{ github.event_name == 'workflow_dispatch' && inputs.ref || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  resolve-source:
+    if: github.repository == 'A-m-o-r-F-a-t-i/actovo'
+    name: Resolve requested ref once
+    runs-on: ubuntu-latest
+    outputs:
+      commit: ${{ steps.identity.outputs.commit }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+      - id: identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          commit="$(git rev-parse --verify 'HEAD^{commit}')"
+          [[ "$commit" =~ ^[0-9a-f]{40}$ ]]
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+
+  linux-contracts:
+    needs: resolve-source
+    if: github.repository == 'A-m-o-r-F-a-t-i/actovo'
+    name: Linux transaction and concurrency regression
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      commit: ${{ steps.identity.outputs.commit }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.resolve-source.outputs.commit }}
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Linux backend and WSL helper contracts
+        run: go test -p 2 ./... -count=1 -timeout=8m
+      - name: Race detection on critical concurrency contracts
+        run: go test -race -p 2 ./internal/activity ./internal/permission ./internal/insertion ./internal/fs/... ./internal/snapshot ./internal/acp ./internal/selfupdate ./internal/plugin ./internal/wslfilehelper -count=1 -timeout=8m
+      - name: Record tested source identity
+        id: identity
+        env:
+          EXPECTED_COMMIT: ${{ needs.resolve-source.outputs.commit }}
+        run: |
+          set -euo pipefail
+          commit="$(git rev-parse HEAD)"
+          test "$commit" = "$EXPECTED_COMMIT"
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+          printf '{"commit":"%s","platform":"linux","backend":"passed","race":"passed","installation":"not_run"}\n' "$commit" > linux-verification.json
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linux-validation-${{ github.run_id }}
+          path: linux-verification.json
+          retention-days: 30
+          if-no-files-found: error
+
+  native-acceptance:
+    needs: resolve-source
+    uses: ./.github/workflows/workbench-acceptance.yml
+    with:
+      ref: ${{ needs.resolve-source.outputs.commit }}
+
+  build:
+    needs: [resolve-source, linux-contracts, native-acceptance]
+    if: github.repository == 'A-m-o-r-F-a-t-i/actovo'
+    name: Build verified unsigned Windows packages
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      CGO_ENABLED: '0'
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+      DOTNET_NOLOGO: '1'
+      BUILD_ARCHITECTURES: ${{ inputs.architectures || 'amd64' }}
+    outputs:
+      version: ${{ steps.metadata.outputs.version }}
+      commit: ${{ steps.metadata.outputs.commit }}
+      channel: ${{ steps.metadata.outputs.channel }}
+      artifact_name: ${{ steps.metadata.outputs.artifact_name }}
+    steps:
+      - name: Checkout requested source
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.resolve-source.outputs.commit }}
+          fetch-depth: 0
+
+      - name: Setup Go
+        uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Resolve immutable build metadata
+        id: metadata
+        env:
+          EXPECTED_COMMIT: ${{ needs.resolve-source.outputs.commit }}
+          TESTED_COMMIT: ${{ needs.linux-contracts.outputs.commit }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = (& go run ./tools/release version).Trim()
+          if ($LASTEXITCODE -ne 0 -or $version -notmatch '^\d+\.\d+\.\d+$') {
+            throw 'Could not resolve the ACTOVO version.'
+          }
+          $commit = (& git rev-parse HEAD).Trim().ToLowerInvariant()
+          if ($LASTEXITCODE -ne 0 -or $commit -notmatch '^[0-9a-f]{40}$') {
+            throw 'Could not resolve the source commit.'
+          }
+          if ($commit -ne $env:EXPECTED_COMMIT -or $commit -ne $env:TESTED_COMMIT) {
+            throw 'Source, Linux validation and Windows build commits differ.'
+          }
+          $changes = @(& git status --porcelain)
+          if ($LASTEXITCODE -ne 0 -or $changes.Count -ne 0) {
+            throw 'GitHub release builds require a clean checkout.'
+          }
+
+          $channel = if ('${{ inputs.release_build }}' -eq 'true') { 'release' } else { 'candidate-not-released' }
+          $artifactName = "actovo-windows-$version-$env:GITHUB_RUN_ID"
+          "version=$version" | Out-File $env:GITHUB_OUTPUT -Encoding ascii -Append
+          "commit=$commit" | Out-File $env:GITHUB_OUTPUT -Encoding ascii -Append
+          "channel=$channel" | Out-File $env:GITHUB_OUTPUT -Encoding ascii -Append
+          "artifact_name=$artifactName" | Out-File $env:GITHUB_OUTPUT -Encoding ascii -Append
+
+      - name: Offscreen desktop layout regression
+        run: |
+          $ErrorActionPreference = 'Stop'
+          dotnet run --project desktop/windows/control-panel-layout-tests/Actovo.Workbench.LayoutTests.csproj --configuration Release -- $PWD (Join-Path $PWD 'dist/layout-validation')
+          if ($LASTEXITCODE -ne 0) { throw 'Offscreen desktop layout validation failed.' }
+
+      - name: Preserve layout evidence
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: desktop-layout-${{ github.run_id }}
+          path: dist/layout-validation/*
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Backend regression
+        run: |
+          $ErrorActionPreference = 'Stop'
+          # Isolate packages that build real binaries from Windows process/journal
+          # fixtures. In-test concurrency, deadlines and assertions are unchanged.
+          go test -p 1 ./... -count=1 -timeout=8m
+          if ($LASTEXITCODE -ne 0) { throw 'Go tests failed.' }
+
+      - name: Static analysis
+        run: |
+          $ErrorActionPreference = 'Stop'
+          go vet ./...
+          if ($LASTEXITCODE -ne 0) { throw 'Go vet failed.' }
+
+      - name: Desktop pure-policy regression
+        run: |
+          $ErrorActionPreference = 'Stop'
+          dotnet run --project desktop/windows/control-panel-tests/Actovo.Workbench.Tests.csproj --configuration Release
+          if ($LASTEXITCODE -ne 0) { throw 'Desktop pure-policy tests failed.' }
+
+      - name: Windows installer contracts
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $staticOnly = '${{ inputs.installation_tests }}' -ne 'true'
+          & .\scripts\test\test-install-windows.ps1 -StaticOnly:$staticOnly
+
+      - name: Build Windows ZIP and offline Setup for each architecture
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $parameters = @{
+            Architectures = @($env:BUILD_ARCHITECTURES -split ',')
+            OutputDirectory = (Join-Path $PWD 'dist\windows-package')
+          }
+          if ('${{ steps.metadata.outputs.channel }}' -eq 'candidate-not-released') {
+            $parameters.Candidate = $true
+          }
+          & .\packaging\windows\build-windows-release.ps1 @parameters
+
+      - name: Verify package metadata and checksums
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $outputRoot = Join-Path $PWD 'dist\windows-package'
+          $architectures = @($env:BUILD_ARCHITECTURES -split ',')
+          $verification = foreach ($architecture in $architectures) {
+            $result = & .\scripts\test\verify-windows-release-assets.ps1 `
+              -ReleaseDirectory (Join-Path $outputRoot 'release') `
+              -BuildReport (Join-Path $outputRoot 'build-report.json') `
+              -ExpectedVersion '${{ steps.metadata.outputs.version }}' `
+              -ExpectedCommit '${{ steps.metadata.outputs.commit }}' `
+              -ExpectedChannel '${{ steps.metadata.outputs.channel }}' `
+              -ExpectedAuthenticode unsigned -Architecture $architecture -Architectures $architectures
+            ($result | Out-String) | ConvertFrom-Json
+          }
+          ConvertTo-Json -InputObject @($verification) -Depth 8 | Set-Content -Encoding utf8 (Join-Path $outputRoot 'verification.json')
+          git diff --exit-code
+          if ($LASTEXITCODE -ne 0) { throw 'Build modified tracked source.' }
+
+      - name: Verify offline Setup installation and uninstall
+        if: inputs.installation_tests == true
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & .\scripts\test\test-windows-setup-e2e.ps1 `
+            -SetupPath .\dist\windows-package\release\ACTOVO-Setup-windows-amd64-v${{ steps.metadata.outputs.version }}.exe `
+            -LegacyCorePath .\dist\windows-package\payload-amd64\actovo.exe `
+            -LegacyTrayPath .\dist\windows-package\payload-amd64\ACTOVO.Workbench.exe `
+            -AllowLegacyTaskMutation
+
+      - name: Record verification scope
+        run: |
+          $installed = '${{ inputs.installation_tests }}' -eq 'true'
+          $scope = @{
+            version = '${{ steps.metadata.outputs.version }}'
+            automated_regression = 'passed'
+            metadata_checksums = 'passed'
+            installation_tests = $(if ($installed) { 'passed' } else { 'not_run_user_requested' })
+            manual_desktop_tests = 'not_run'
+            commit = '${{ steps.metadata.outputs.commit }}'
+            resolved_commit = '${{ needs.resolve-source.outputs.commit }}'
+            linux_tested_commit = '${{ needs.linux-contracts.outputs.commit }}'
+            linux_backend = 'passed'
+            linux_race = 'passed'
+          }
+          $scope | ConvertTo-Json | Set-Content -Encoding utf8 .\dist\windows-package\verification-scope.json
+
+      - name: Upload verified Windows package
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ steps.metadata.outputs.artifact_name }}
+          path: |
+            dist/windows-package/release/*
+            dist/windows-package/headless/*
+            dist/windows-package/build-report.json
+            dist/windows-package/verification.json
+            dist/windows-package/verification-scope.json
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Write build summary
+        run: |
+          @"
+          ## Windows package
+
+          - Version: `${{ steps.metadata.outputs.version }}`
+          - Commit: `${{ steps.metadata.outputs.commit }}`
+          - Channel: `${{ steps.metadata.outputs.channel }}`
+          - Artifact: `${{ steps.metadata.outputs.artifact_name }}`
+          - Installation test input: `${{ inputs.installation_tests }}`
+          - Manual desktop tests: not run
+          "@ | Add-Content $env:GITHUB_STEP_SUMMARY

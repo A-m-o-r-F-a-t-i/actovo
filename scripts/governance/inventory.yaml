@@ -1,0 +1,579 @@
+# AgentDock 脚本治理清单。
+# 分类：bootstrap / runtime-adapter / packaging / test / dev / legacy / ci
+# 公开入口不得改名删除。legacy 脚本禁止新增产品能力。
+# 超过 review_threshold_lines 的新增脚本必须写 oversize_justification。
+
+review_threshold_lines: 300
+
+scripts:
+  - path: scripts/ci/parallel-activity/verify_contract.py
+    class: test
+    owner: WB04
+    public_contract: false
+    deletable: false
+    notes: Activity domain schema and boundary fixture validation.
+
+  - path: scripts/ci/parallel-installer/build-runtime-split-candidate.ps1
+    class: test
+    owner: WB05
+    public_contract: false
+    deletable: false
+    notes: Build and measure candidate archives without installation or publication.
+
+  - path: scripts/ci/parallel-installer/test-setup-archive.ps1
+    class: test
+    owner: WB05
+    public_contract: false
+    deletable: false
+    notes: Isolated Setup archive validation and adversarial payload tests.
+
+  - path: scripts/ci/parallel-macos/run-workbench-tests.sh
+    class: test
+    owner: WB06
+    public_contract: false
+    deletable: false
+    notes: Native model, transport, contract and UI regression entry point.
+
+  - path: scripts/ci/parallel-core-cli/index_candidates.py
+    class: ci
+    owner: WB01
+    public_contract: false
+    deletable: true
+    notes: 校验同一候选提交的 amd64/arm64 非发布产物清单、摘要和平台集合，并生成跨架构候选索引。
+
+  - path: scripts/ci/parallel-core-cli/mock_core.py
+    class: test
+    owner: WB01
+    public_contract: false
+    deletable: true
+    notes: 仅在 GitHub Actions 隔离 runner 内提供带认证的本机 mock Core，供真实 CLI 子进程验收。
+
+  - path: scripts/ci/parallel-core-cli/smoke_cli.sh
+    class: test
+    owner: WB01
+    public_contract: false
+    deletable: true
+    notes: 对候选 CLI 的认证、JSON/JSONL、分页、流式恢复、安全写入和不支持能力退出码执行真实进程冒烟测试。
+
+  - path: scripts/ci/parallel-core-cli/verify_candidate.py
+    class: ci
+    owner: WB01
+    public_contract: false
+    deletable: true
+    notes: 校验 Linux tar、DEB、RPM 的摘要、身份、安装卸载结果与既有用户目录保留证据，禁止发布。
+
+  - path: scripts/ci/parallel-core-cli/verify_contract.py
+    class: ci
+    owner: WB01
+    public_contract: false
+    deletable: true
+    notes: 校验 Workbench v1 契约、fixtures、CLI 命令矩阵、专属工作流只读权限与无发布步骤。
+
+  - path: scripts/ci/parallel-android/prepare-runner-sdk.sh
+    class: ci
+    owner: WB07
+    public_contract: false
+    deletable: true
+    notes: 在隔离 Actions runner 中解析预装 Android SDK，并为 API 37 feature-drop 镜像校验、替换受固定大小和摘要约束的命令行工具；不修改用户设备。
+
+  - path: scripts/ci/parallel-android/run-emulator-tests.sh
+    class: test
+    owner: WB07
+    public_contract: false
+    deletable: true
+    notes: 单次执行 Compose 仪器测试，核对真实 API、测试报告及 23 张有效截图并收集有界诊断证据，失败后不重放断言转绿。
+
+  - path: scripts/ci/parallel-android/run-gradle-candidate.sh
+    class: ci
+    owner: WB07
+    public_contract: false
+    deletable: true
+    notes: 在隔离 runner 中执行 Android Lint、JVM 单测和三类测试签名 APK 构建，并生成与候选提交绑定的测试摘要。
+
+  - path: scripts/ci/parallel-android/test-runner-sdk.sh
+    class: test
+    owner: WB07
+    public_contract: false
+    deletable: true
+    notes: 使用合成 SDK 和受控命令替身验证普通 API、API 37 工具升级、校验失败回退以及宿主 SDK 路径发现。
+
+  - path: scripts/ci/parallel-android/test-termux-bridge.sh
+    class: test
+    owner: WB07
+    public_contract: false
+    deletable: true
+    notes: 在临时目录验证 Termux 桥的只读探测、请求绑定、凭据隔离、进程归属、锁描述符关闭、安全归档及部署故障注入。
+
+  - path: scripts/ci/parallel-android/test_deployment.py
+    class: test
+    owner: WB07
+    public_contract: false
+    deletable: true
+    oversize_justification: 同一隔离故障注入夹具需要覆盖 APK 内置 Core、逐阶段事务续接、schema 数据快照、健康回退、显式回滚、清理预览、一次性配对及恢复熔断；共享真实文件系统可避免拆分后产生不一致的伪造边界。
+    notes: 仅在临时目录和注入式进程后端上执行部署事务回归，不安装、启动或修改生产 Core。
+
+  - path: scripts/test/test-linux-native-packages.py
+    class: test
+    owner: release
+    public_contract: false
+    notes: 显式启用的隔离Linux runner中运行DEB原生安装卸载和独立根RPM事务，校验同SHA原生Core及许可证，不启动服务。
+  - path: scripts/test/test-workbench-release.py
+    class: test
+    owner: release
+    public_contract: false
+    notes: 合成桌面与Android产物验证缺包、摘要、跨提交证据、预发布Latest隔离和发布白名单，测试不调用网络写入。
+    oversize_justification: 同一发布夹具覆盖旧版六平台门禁、1.1.8新增Android证据以及草稿复用、摘要校验和预发布通道的无网络写入回归。
+  - path: scripts/test/test-android-release-signing.py
+    class: test
+    owner: release
+    public_contract: false
+    notes: 使用隔离候选、密钥替身和签名工具替身验证Android公开APK的证据绑定、固定证书指纹及凭据缺失失败。
+  - path: packaging/build-unix-release.py
+    class: packaging
+    owner: release
+    public_contract: false
+    notes: 原生Linux/macOS载荷、Debian/RPM元数据与实际版本校验，不启动服务。
+  - path: scripts/release/publish-workbench.py
+    class: ci
+    owner: release
+    public_contract: false
+    oversize_justification: 同一事务入口必须将跨平台同SHA证据、公开安装器白名单、远端Release数字身份、摘要校验、可恢复草稿以及显式同版本预发布替换绑定为一个原子发布边界；拆分会使验证后的本地制品与远端删除、上传、重新发布步骤失去共享身份和失败恢复状态。
+    notes: 全平台同SHA报告和摘要校验，上传完整草稿后按显式通道发布；预发布保留正式Latest。
+  - path: scripts/release/sign-android-release.py
+    class: packaging
+    owner: release
+    public_contract: false
+    notes: 将已完成五API验证的测试签名Android候选对齐并用固定发布身份重签，校验证书指纹后生成公开APK与来源绑定报告。
+  - path: scripts/test/check-workbench-brand.py
+    class: test
+    owner: release
+    public_contract: false
+    notes: 跨平台产品显示名称、版本及保留的升级标识验证。
+  - path: scripts/test/verify-macos-workbench.py
+    class: test
+    owner: release
+    public_contract: false
+    notes: 通用Mac应用的原生架构、签名完整性、产品名、内嵌Core和归档校验。
+  - path: scripts/test/test-execution-upgrade.py
+    class: test
+    owner: runtime
+    public_contract: false
+    deletable: false
+    notes: 通过独立端口和用户目录运行真实新旧Core，验证任务标识、审批、终止恢复、删除标记和重启，不安装生产服务。
+
+  - path: scripts/test/test-execution-list-performance.py
+    class: test
+    owner: runtime
+    public_contract: false
+    deletable: false
+    notes: 使用合成磁盘对话数据实测Core列表、分页和搜索，以及旧占位名称的首次批量迁移。
+
+  - path: scripts/test/test-windows-execution-compatibility.ps1
+    class: test
+    owner: runtime
+    public_contract: false
+    deletable: false
+    notes: 使用独立目录、端口和真实 1.1.1 Core 验证保存权限后的旧核心启动拦截、新核心恢复及策略、任务和项目文件保留。
+
+  - path: scripts/test/test-windows-activity-center.ps1
+    class: test
+    owner: desktop
+    public_contract: false
+    deletable: false
+    notes: 隔离构建及运行活动中心 HTTP/SSE/虚拟化/中英文缩放回归，不启动生产托盘。
+
+  - path: scripts/test/test-windows-activity-runtime.ps1
+    class: test
+    owner: runtime
+    public_contract: false
+    deletable: false
+    notes: 在独立端口、工作区和用户数据目录运行真实 Core，验证任务、线程、SSE、脱敏及重启恢复。
+  - path: scripts/test/test-windows-tailscale-funnel-lifecycle.ps1
+    class: test
+    owner: installer
+    public_contract: false
+    deletable: false
+    notes: 使用独立运行目录、端口和 Fake Tailscale 验证安装修复、失败回滚及仅清理自身映射，不操作真实 tailscaled。
+
+  - path: packaging/windows/build-windows-release.ps1
+    class: packaging
+    owner: release
+    public_contract: false
+    deletable: false
+    notes: 仅构建 Windows x64/ARM64 载荷和离线安装包；WSL 辅助文件只随 Windows 载荷提供，发布操作由个人仓库工作流控制。
+
+  - path: scripts/test/verify-windows-release-assets.ps1
+    class: test
+    owner: release
+    public_contract: false
+    deletable: false
+    notes: 对 GitHub Windows x64 构建产物执行版本、提交、通道、平台、文件集合、SHA-256 与 Setup 元数据复核。
+
+  - path: scripts/migrate/migrate-agentdock-home.ps1
+    class: dev
+    owner: skill-runtime
+    public_contract: false
+    deletable: true
+    oversize_justification: 显式、离线、可回滚地迁移旧 Skill store 与独立 MCP 到 Codex 风格 Skill 树和自包含重插件；需要在一个事务入口内处理多版本归档、核心 Skill 替换、MCP 实现复制、源目录指纹、迁移报告和 Windows ACL。
+    notes: 只允许源目录与目标目录不同；不原地修改运行中的 AgentDock home，也不会生成 plugins/cache 或中央 plugins.json。
+
+  - path: scripts/install/install.sh
+    class: bootstrap
+    owner: installer
+    public_contract: true
+    deletable: false
+    legacy_oversize: true
+    oversize_justification: 公开 Unix bootstrap，包含 Linux 交互菜单、校验下载和卸载转发；不得改名。
+    notes: Unix 公开安装入口。只负责平台检测、交互、下载校验和 bootstrap，再调用 Go Installer Engine。
+
+  - path: scripts/install/install.ps1
+    class: runtime-adapter
+    owner: installer
+    public_contract: true
+    deletable: false
+    legacy_oversize: true
+    oversize_justification: Windows 公开 bootstrap / Setup 契约；generation、stable shim、manifest 与事务由 Go Installer Engine 拥有，脚本保留 UAC/DPAPI/Registry/session 外层适配。
+    notes: 公开 Windows 安装入口。UAC、DPAPI、Inno 结果文件和用户 session broker 仍留在脚本。
+
+  - path: scripts/install/uninstall-windows.ps1
+    class: runtime-adapter
+    owner: installer
+    public_contract: false
+    deletable: false
+    oversize_justification: Windows Setup 内部卸载适配器；stable binary 删除后仍需完成可重入 Installer transaction、Task/Registry 和进程占用文件清理。
+
+  - path: scripts/install/launch-windows-process.ps1
+    class: runtime-adapter
+    owner: installer
+    public_contract: false
+    deletable: false
+    notes: Setup RedirectionGuard 进程树到当前用户 interactive session 的内部薄 broker；通过原生 service task-start 选择 RunEx session。
+
+  - path: scripts/install/probe-protected-text.ps1
+    class: runtime-adapter
+    owner: installer
+    public_contract: false
+    deletable: false
+    notes: Windows Setup 的只读 DPAPI 可用性探针；只返回状态码，不输出凭据明文。
+
+  - path: scripts/test/check-scripts.sh
+    class: test
+    owner: ci
+    public_contract: false
+    deletable: false
+
+  - path: scripts/test/check-macos-i18n.py
+    class: test
+    owner: ci
+    public_contract: false
+    deletable: true
+
+  - path: scripts/test/test_shell_variable_boundaries.py
+    class: test
+    owner: ci
+    public_contract: false
+    deletable: true
+
+  - path: scripts/test/test-install-entry.sh
+    class: test
+    owner: installer
+    public_contract: false
+    deletable: false
+    legacy_oversize: true
+    oversize_justification: 覆盖公开 install.sh 下载、校验、卸载和参数透传。
+
+  - path: scripts/test/test-install-macos.sh
+    class: test
+    owner: installer
+    public_contract: false
+    deletable: false
+    legacy_oversize: true
+    oversize_justification: macOS 安装器平台 E2E，负责 VM/权限之外的环境编排。
+
+  - path: scripts/test/linux-installer-e2e-vps.sh
+    class: test
+    owner: installer
+    public_contract: false
+    deletable: false
+    oversize_justification: Linux Installer Engine VPS E2E（非 root + sudo + systemd + 身份/属主断言），URL 经 env 注入。
+
+  - path: scripts/test/test-macos-app.sh
+    class: test
+    owner: desktop
+    public_contract: false
+    deletable: false
+
+  - path: scripts/test/test-docker-images.sh
+    class: test
+    owner: ci
+    public_contract: false
+    deletable: true
+
+  - path: scripts/test/test-install-windows.ps1
+    class: test
+    owner: installer
+    public_contract: false
+    deletable: false
+    legacy_oversize: true
+    oversize_justification: Windows 安装器契约测试，含下载字节一致性和 PowerShell 5.1 约束。
+
+  - path: scripts/test/test-install-windows-download.ps1
+    class: test
+    owner: installer
+    public_contract: false
+    deletable: false
+
+  - path: scripts/test/test-install-windows-e2e.ps1
+    class: test
+    owner: installer
+    public_contract: false
+    deletable: false
+
+  - path: scripts/test/test-windows-setup-e2e.ps1
+    class: test
+    owner: installer
+    public_contract: false
+    deletable: false
+    legacy_oversize: true
+    oversize_justification: Windows Setup E2E，负责管理员权限、Task Scheduler 和用户 session。
+
+  - path: scripts/test/test-windows-setup-activation-deferred.ps1
+    class: test
+    owner: installer
+    public_contract: false
+    deletable: false
+
+  - path: scripts/test/test-windows-quick-tunnel-lifecycle.ps1
+    class: test
+    owner: installer
+    public_contract: false
+    deletable: false
+    legacy_oversize: true
+    oversize_justification: Windows Quick Tunnel 生命周期，依赖真实 Task Scheduler/进程。
+
+  - path: scripts/test/test-windows-named-tunnel-lifecycle.ps1
+    class: test
+    owner: installer
+    public_contract: false
+    deletable: false
+    oversize_justification: Windows Named Tunnel 三代生命周期 E2E，覆盖安装、同版 repair、升级、DPAPI/固定地址保持与认证失败回滚，需要真实 Windows 进程和 Installer Engine 编排。
+
+
+  - path: scripts/test/test-windows-runtime-launch-diagnostics.ps1
+    class: test
+    owner: installer
+    public_contract: false
+    deletable: false
+
+  - path: scripts/test/test-windows-current-binary-as-standard-user.ps1
+    class: test
+    owner: installer
+    public_contract: false
+    deletable: false
+
+  - path: scripts/test/test-windows-release-backcompat.ps1
+    class: test
+    owner: release
+    public_contract: false
+    deletable: false
+    notes: 用真实 v0.8.2/v0.8.3 selfupdate 源码验证当前 Windows Release ZIP 仍满足已发布 updater 契约。
+
+  - path: scripts/test/test-windows-legacy-online-migration.ps1
+    class: test
+    owner: installer
+    public_contract: false
+    deletable: false
+    oversize_justification: Isolated native migration and rollback fixture retains bounded scalar diagnostics for asynchronous terminal-state failures.
+    notes: 在隔离 runtime 中验证旧 flat Windows 安装可一次性迁移到 committed generation，且不触碰宿主生产实例。
+
+  - path: scripts/test/run-windows-installer-e2e-as-standard-user.ps1
+    class: test
+    owner: installer
+    public_contract: false
+    deletable: false
+
+  - path: packaging/macos/build-app.sh
+    class: packaging
+    owner: release
+    public_contract: false
+    deletable: false
+    legacy_oversize: true
+    oversize_justification: macOS App/DMG 构建。签名和 bundle 布局必须用平台工具；版本与 checksum 归 tools/release。
+
+  - path: packaging/windows/build-windows-offline-setup.ps1
+    class: packaging
+    owner: release
+    public_contract: false
+    deletable: false
+
+  - path: packaging/windows/build-wsl-helper-payload.ps1
+    class: packaging
+    owner: release
+    public_contract: false
+    deletable: false
+
+  - path: packaging/windows/sign-windows.ps1
+    class: packaging
+    owner: release
+    public_contract: false
+    deletable: false
+    notes: 调用 Authenticode 签名工具，保留为薄适配。
+
+  - path: packaging/windows/compat/manage-windows.ps1
+    class: legacy
+    owner: release
+    public_contract: false
+    deletable: false
+    legacy_oversize: true
+    oversize_justification: v0.8.2/v0.8.3 已发布 updater 会安装并可能在恢复路径调用该脚本；这里保留 v0.8.3 原始字节作为跨版本 Release 兼容资产，禁止新增产品能力。
+    notes: 仅进入 Windows Release ZIP 兼容旧 updater；generation 迁移成功后从安装目录删除，旧版本退出支持窗口后可整体移除。
+
+  - path: packaging/windows/Actovo.iss
+    class: packaging
+    owner: release
+    public_contract: true
+    deletable: false
+    notes: Inno Setup 定义，平台打包工具本身合理。
+
+  - path: packaging/windows/ActovoCore.iss
+    class: packaging
+    owner: release
+    public_contract: true
+    deletable: false
+
+  - path: packaging/windows/includes/code.iss
+    class: packaging
+    owner: release
+    public_contract: true
+    deletable: false
+    legacy_oversize: true
+    oversize_justification: Inno Setup Pascal 安装过程，平台打包工具本身合理。
+
+  - path: packaging/windows/includes/messages.iss
+    class: packaging
+    owner: release
+    public_contract: true
+    deletable: false
+
+  - path: packaging/windows/includes/migration.iss
+    class: packaging
+    owner: release
+    public_contract: false
+    deletable: false
+
+  - path: packaging/docker/docker-healthcheck.sh
+    class: ci
+    owner: release
+    public_contract: false
+    deletable: false
+
+  - path: packaging/docker/smoke-docker.sh
+    class: test
+    owner: ci
+    public_contract: false
+    deletable: true
+
+  - path: packaging/build-core-skill-bundle.py
+    class: packaging
+    owner: release
+    public_contract: false
+    deletable: false
+    notes: 构建辅助，低优先级。
+
+  - path: docker-entrypoint.sh
+    class: ci
+    owner: release
+    public_contract: false
+    deletable: false
+    notes: 容器启动边界，合理保留。
+
+  - path: scripts/test/test-agent-plugin-compatibility.py
+    class: test
+    owner: skill-runtime
+    public_contract: false
+    deletable: true
+    notes: 独立校验插件 Schema 与 MCP/Skill 可移植样本。
+
+  - path: scripts/test/test-windows-upgrade-isolated.ps1
+    class: test
+    owner: installer
+    public_contract: false
+    deletable: false
+    notes: 独立目录、端口、用户数据与启动项下验证历史版本升级、失败回滚和同版本覆盖；拒绝操作固定 AgentDock 管理员任务。
+
+  - path: packaging/windows/includes/native-launch.iss
+    class: packaging
+    owner: installer
+    public_contract: false
+    deletable: false
+    notes: Inno 的原生无控制台命令执行与后台运行时启动适配。
+
+  - path: scripts/test/test-windows-inno-isolated.ps1
+    class: test
+    owner: installer
+    public_contract: false
+    deletable: false
+    oversize_justification: 原生Inno隔离矩阵集中管理不同AppId、中文目录、故障注入、回滚、保留数据与空目录安装、卸载及生产启动项保护，需要同一清理作用域。
+    notes: 使用独立 AppID、目录和端口验证真实 Inno 升级、故障恢复、卸载与窗口事件。
+
+  - path: scripts/test/test-windows-inventory-performance.ps1
+    class: test
+    owner: desktop
+    public_contract: false
+    deletable: true
+    notes: 在能力数据副本上比较新旧 Core 清单耗时和成员一致性。
+
+  - path: scripts/test/test-windows-native-setup-exec.ps1
+    class: test
+    owner: installer
+    public_contract: false
+    deletable: false
+    notes: 原生执行器的 32/64 位进程、退出码、超时和可见控制台回归。
+
+  - path: scripts/test/test-windows-tunnel-lifecycle.ps1
+    class: test
+    owner: desktop
+    public_contract: false
+    deletable: false
+    notes: 隔离验证真实 Tunnel 重建、重复停止及启动和 Core 重载期间取消。
+
+  - path: scripts/test/testdata/native-setup/NativeSetupProbe.iss
+    class: test
+    owner: installer
+    public_contract: false
+    deletable: true
+    notes: 在真实 Inno 父进程下验证原生执行器的最小安装器夹具。
+
+  - path: scripts/ci/parallel-android/verify-evidence.py
+    class: ci
+    owner: release
+    public_contract: false
+    notes: 验证同SHA五API、测试截图与APK摘要，失败或取消禁止进入完整发布。
+
+  - path: scripts/ci/parallel-android/test-evidence.py
+    class: test
+    owner: release
+    public_contract: false
+    notes: 合成夹具覆盖Android缺失证据、取消、混合源码、截图及APK损坏。
+
+  - path: scripts/diagnostics/probe-context.py
+    class: dev
+    owner: runtime
+    public_contract: false
+    deletable: false
+    oversize_justification: 单一只读协议探针需要在同一会话内完成端点约束、认证初始化、工具目录解析、Context Bootstrap、语义分页无损重建、请求关联和敏感内容不导出检查；拆分会分离会话及游标状态并削弱“不重放 tools/call”的边界。
+    notes: Authenticated bounded MCP context probe; never retries tools/call, redirects credentials, or exports rule text.
+
+  - path: scripts/test/test-context-probe.py
+    class: test
+    owner: runtime
+    public_contract: false
+    deletable: false
+    notes: Loopback-only probe fixtures cover response bounds, credential redirects, failed tool results and no automatic replay.
+
+  - path: scripts/ci/parallel-android/test_host_executor.py
+    class: test
+    owner: android
+    public_contract: false
+    deletable: true
+    notes: 使用临时目录和本轮受管子进程验证宿主执行、非零退出、回执幂等、输入确认、PTY、截止时间与独立取消；不接触用户设备运行环境。

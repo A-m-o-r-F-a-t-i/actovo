@@ -1,0 +1,595 @@
+name: Windows Installer
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'scripts/**'
+      - 'packaging/**'
+      - 'desktop/windows/**'
+      - 'cmd/**'
+      - 'internal/**'
+      - 'go.mod'
+      - 'go.sum'
+      - '.github/workflows/windows-installer.yml'
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  changes:
+    name: Detect Windows installer changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      relevant: ${{ steps.filter.outputs.relevant }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Decide whether installer validation is required
+        id: filter
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [[ "$EVENT_NAME" != "pull_request" ]]; then
+            echo 'relevant=true' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          changed_paths="$(git diff --name-only "$BASE_SHA" "$HEAD_SHA" -- \
+            scripts \
+            packaging \
+            desktop/windows \
+            cmd \
+            internal \
+            go.mod \
+            go.sum \
+            .github/workflows/windows-installer.yml)"
+          if [[ -n "$changed_paths" ]]; then
+            printf 'Windows installer validation required by:\n%s\n' "$changed_paths"
+            echo 'relevant=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'No Windows installer-relevant changes detected.'
+            echo 'relevant=false' >> "$GITHUB_OUTPUT"
+          fi
+
+  validate:
+    name: Validate installer on Windows PowerShell 5.1
+    needs: changes
+    if: needs.changes.outputs.relevant == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          # Backward-compatibility gate checks the published v0.8.2/v0.8.3 updater source.
+          fetch-depth: 0
+
+      - name: Setup Go
+        uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Test Windows private storage
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          go test ./internal/envstore ./internal/fs/securepath
+
+      - name: Test archive normalization and security on Windows PowerShell 5.1
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & .\scripts\ci\parallel-installer\test-setup-archive.ps1
+
+      - name: Test Setup runtime diagnostics
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $runtimeTestAgentDockBinary = Join-Path $env:RUNNER_TEMP 'agentdock-runtime-launch-test.exe'
+          $env:CGO_ENABLED = '0'
+          $env:GOOS = 'windows'
+          $env:GOARCH = 'amd64'
+          go build -trimpath -o $runtimeTestAgentDockBinary .\cmd\actovo
+          if ($LASTEXITCODE -ne 0) { throw 'Runtime test Core build failed.' }
+          $runtimeTestNativeLauncher = Join-Path $env:RUNNER_TEMP 'actovo-tray-shim.exe'
+          go build -trimpath -ldflags '-s -w -H=windowsgui' -o $runtimeTestNativeLauncher .\cmd\actovo-shim
+          if ($LASTEXITCODE -ne 0) { throw 'Runtime test native GUI launcher build failed.' }
+          & .\scripts\test\test-windows-runtime-launch-diagnostics.ps1 `
+            -LauncherPath .\scripts\install\launch-windows-process.ps1 `
+            -AgentDockBinary $runtimeTestAgentDockBinary
+
+      - name: Test Task Scheduler session selection
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          go test ./internal/desktopruntime -run TestSelectInteractiveTaskSessionID -count=1
+
+      - name: Test native process-stop race and genuine access denial
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          go test ./internal/desktopruntime -run '^TestBinaryProcessStop' -count=3 -v
+          if ($LASTEXITCODE -ne 0) { throw 'Native process-stop regression failed.' }
+
+      - name: Run full install and in-place upgrade as standard user
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $releaseRoot = Join-Path $env:RUNNER_TEMP 'agentdock-current-release'
+          $distRoot = Join-Path $releaseRoot 'dist'
+          $bundleRoot = Join-Path $distRoot 'share\actovo\core-skills'
+          New-Item -ItemType Directory -Path $distRoot -Force | Out-Null
+
+          $env:CGO_ENABLED = '0'
+          $env:GOOS = 'windows'
+          $env:GOARCH = 'amd64'
+          go build -trimpath -o (Join-Path $distRoot 'actovo.exe') .\cmd\actovo
+          go build -trimpath -ldflags '-s -w' -o (Join-Path $distRoot 'actovo-migrate.exe') .\cmd\actovo-migrate
+          go build -trimpath -ldflags '-s -w' -o (Join-Path $distRoot 'actovo-arbiter.exe') .\cmd\actovo-arbiter
+          go build -trimpath -ldflags '-s -w' -o (Join-Path $distRoot 'actovo-shim.exe') .\cmd\actovo-shim
+          go build -trimpath -ldflags '-s -w -H=windowsgui' -o (Join-Path $distRoot 'actovo-tray-shim.exe') .\cmd\actovo-shim
+          $controlPanelOutput = Join-Path $distRoot 'control-panel'
+          dotnet publish .\desktop\windows\control-panel\Actovo.Workbench.csproj `
+            -c Release `
+            -r win-x64 `
+            --self-contained true `
+            -o $controlPanelOutput
+          Copy-Item (Join-Path $controlPanelOutput 'ACTOVO.Workbench.exe') (Join-Path $distRoot 'ACTOVO.Workbench.exe') -Force
+          Copy-Item .\packaging\windows\assets\actovo.ico (Join-Path $distRoot 'actovo.ico') -Force
+          Copy-Item .\packaging\windows\compat\manage-windows.ps1 (Join-Path $distRoot 'manage-windows.ps1') -Force
+          python .\packaging\build-core-skill-bundle.py --output $bundleRoot
+          & .\packaging\windows\build-wsl-helper-payload.ps1 -OutputDirectory (Join-Path $distRoot 'wsl-helper')
+
+          $assetName = 'actovo_windows_amd64.zip'
+          $archivePath = Join-Path $releaseRoot $assetName
+          Compress-Archive `
+            -Path (Join-Path $distRoot 'actovo.exe'), (Join-Path $distRoot 'actovo-migrate.exe'), (Join-Path $distRoot 'ACTOVO.Workbench.exe'), (Join-Path $distRoot 'actovo-arbiter.exe'), (Join-Path $distRoot 'actovo-shim.exe'), (Join-Path $distRoot 'actovo-tray-shim.exe'), (Join-Path $distRoot 'actovo.ico'), (Join-Path $distRoot 'manage-windows.ps1'), (Join-Path $distRoot 'share'), (Join-Path $distRoot 'wsl-helper') `
+            -DestinationPath $archivePath `
+            -Force
+          $hash = (Get-FileHash -LiteralPath $archivePath -Algorithm SHA256).Hash.ToLowerInvariant()
+          [IO.File]::WriteAllText(
+            "$archivePath.sha256",
+            "$hash  $assetName`n",
+            [Text.UTF8Encoding]::new($false)
+          )
+
+          $listener = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0)
+          $listener.Start()
+          $port = ([Net.IPEndPoint] $listener.LocalEndpoint).Port
+          $listener.Stop()
+          $releaseBaseUrl = "http://127.0.0.1:$port"
+          $server = Start-Process `
+            -FilePath 'python' `
+            -ArgumentList @('-m', 'http.server', $port, '--bind', '127.0.0.1', '--directory', $releaseRoot) `
+            -WindowStyle Hidden `
+            -PassThru
+          try {
+            $deadline = [DateTime]::UtcNow.AddSeconds(15)
+            do {
+              Start-Sleep -Milliseconds 250
+              try {
+                Invoke-WebRequest -UseBasicParsing -Uri "$releaseBaseUrl/$assetName.sha256" -TimeoutSec 2 | Out-Null
+                break
+              } catch {
+                if ([DateTime]::UtcNow -ge $deadline) { throw }
+              }
+            } while ($true)
+
+            & .\scripts\test\run-windows-installer-e2e-as-standard-user.ps1 `
+              -InstallerPath .\scripts\install\install.ps1 `
+              -Version latest `
+              -ReleaseBaseUrl $releaseBaseUrl
+          } finally {
+            Stop-Process -Id $server.Id -Force -ErrorAction SilentlyContinue
+          }
+
+      - name: Build current Windows binary
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Path dist -Force | Out-Null
+          $env:CGO_ENABLED = '0'
+          $env:GOOS = 'windows'
+          $env:GOARCH = 'amd64'
+          go build -trimpath -o dist\actovo.exe .\cmd\actovo
+          go build -trimpath -ldflags '-s -w' -o dist\actovo-migrate.exe .\cmd\actovo-migrate
+          go build -trimpath -ldflags '-s -w' -o dist\actovo-arbiter.exe .\cmd\actovo-arbiter
+          go build -trimpath -ldflags '-s -w' -o dist\actovo-shim.exe .\cmd\actovo-shim
+          go build -trimpath -ldflags '-s -w -H=windowsgui' -o dist\actovo-tray-shim.exe .\cmd\actovo-shim
+          dotnet publish .\desktop\windows\control-panel\Actovo.Workbench.csproj `
+            -c Release `
+            -r win-x64 `
+            --self-contained true `
+            -o dist\control-panel
+          Copy-Item .\dist\control-panel\ACTOVO.Workbench.exe .\dist\ACTOVO.Workbench.exe -Force
+          & .\packaging\windows\build-wsl-helper-payload.ps1 -OutputDirectory .\dist\wsl-helper
+
+      - name: Prepare offline AMD64 payload
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $payloadRoot = Join-Path $env:RUNNER_TEMP 'agentdock-offline-amd64'
+          Remove-Item -LiteralPath $payloadRoot -Recurse -Force -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory -Path $payloadRoot -Force | Out-Null
+
+          python .\packaging\build-core-skill-bundle.py --output .\dist\share\actovo\core-skills
+          Copy-Item .\packaging\windows\assets\actovo.ico .\dist\actovo.ico -Force
+          Copy-Item .\packaging\windows\compat\manage-windows.ps1 .\dist\manage-windows.ps1 -Force
+          $archivePath = Join-Path $payloadRoot 'actovo_windows_amd64.zip'
+          Compress-Archive `
+            -Path .\dist\actovo.exe, .\dist\actovo-migrate.exe, .\dist\ACTOVO.Workbench.exe, .\dist\actovo-arbiter.exe, .\dist\actovo-shim.exe, .\dist\actovo-tray-shim.exe, .\dist\actovo.ico, .\dist\manage-windows.ps1, .\dist\share, .\dist\wsl-helper `
+            -DestinationPath $archivePath `
+            -Force
+          $hash = (Get-FileHash -LiteralPath $archivePath -Algorithm SHA256).Hash.ToLowerInvariant()
+          $checksumPath = "$archivePath.sha256"
+          [IO.File]::WriteAllText($checksumPath, "$hash  actovo_windows_amd64.zip`n", [Text.UTF8Encoding]::new($false))
+
+          "AMD64_ARCHIVE=$archivePath" | Out-File -FilePath $env:GITHUB_ENV -Encoding ascii -Append
+          "AMD64_CHECKSUM=$checksumPath" | Out-File -FilePath $env:GITHUB_ENV -Encoding ascii -Append
+
+      - name: Download and verify cloudflared compatibility payload
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $ProgressPreference = 'SilentlyContinue'
+          $cloudflaredPath = Join-Path $env:RUNNER_TEMP 'cloudflared-windows-amd64.exe'
+          $cloudflaredUrl = 'https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-windows-amd64.exe'
+          for ($attempt = 1; $attempt -le 5; $attempt++) {
+            try {
+              Invoke-WebRequest -UseBasicParsing -Uri $cloudflaredUrl -OutFile $cloudflaredPath
+              break
+            } catch {
+              if ($attempt -eq 5) { throw }
+              Start-Sleep -Seconds 2
+            }
+          }
+          $cloudflaredSignature = Get-AuthenticodeSignature -LiteralPath $cloudflaredPath
+          if ($cloudflaredSignature.Status -ne [Management.Automation.SignatureStatus]::Valid) {
+            throw "cloudflared Authenticode signature is invalid: $($cloudflaredSignature.StatusMessage)"
+          }
+          "AMD64_CLOUDFLARED=$cloudflaredPath" | Out-File -FilePath $env:GITHUB_ENV -Encoding ascii -Append
+
+      - name: Test explicit AgentDock data import
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = Join-Path $env:RUNNER_TEMP 'actovo-import-fixture'
+          $source = Join-Path $root 'agentdock'
+          $destination = Join-Path $root 'actovo'
+          $selection = Join-Path $root 'selection.json'
+          $importer = (Resolve-Path .\dist\actovo-migrate.exe).Path
+          $artifact = Join-Path $source 'artifacts\example.txt'
+          New-Item -ItemType Directory -Path (Split-Path $artifact) -Force | Out-Null
+          [IO.File]::WriteAllText((Join-Path $source 'agentdock.env'), "AGENTDOCK_LOG_LEVEL=warn")
+          [IO.File]::WriteAllText($artifact, 'Selected artifact')
+          [IO.File]::WriteAllText((Join-Path $source 'artifacts\unselected.txt'), 'Other file')
+          [IO.File]::WriteAllText($selection, '{"categories":["settings","artifacts"],"artifacts":["example.txt"]}')
+          $inspection = & $importer inspect --source $source --destination $destination | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0 -or $inspection.source_product -ne 'AgentDock Workbench' -or (Test-Path $destination)) {
+            throw 'Inspection changed the destination or could not recognize the source.'
+          }
+          $setupSummary = (& $importer inspect --source $source --destination $destination --setup-summary) -join "`n"
+          if ($LASTEXITCODE -ne 0 -or $setupSummary -notmatch '(?m)^\[source\]\nproduct=AgentDock Workbench\nactive=false$' -or
+              $setupSummary -notmatch '(?m)^\[artifacts\]\nfiles=2\nbytes=\d+\nselected=false$') {
+            throw 'The Windows Setup summary did not reflect the inspected data and default selections.'
+          }
+          $installDirectory = Join-Path $root 'installation\bin'
+          $env:ACTOVO_HOME = $destination
+          $env:ACTOVO_DEFAULT_DIR = Join-Path $root 'workspace'
+          $listener = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0)
+          $listener.Start()
+          $port = $listener.LocalEndpoint.Port
+          $listener.Stop()
+          $parameters = @{
+            InstallDir = $installDirectory
+            OfflineArchive = $env:AMD64_ARCHIVE
+            OfflineChecksumFile = $env:AMD64_CHECKSUM
+            OfflineCloudflaredBinary = $env:AMD64_CLOUDFLARED
+            ImportSource = $source
+            ImportSelection = $selection
+            RegisterStartup = $true
+            TunnelMode = 'none'
+            Port = $port
+            StartupValueName = 'ACTOVO-Import-CI'
+            TrayStartupValueName = 'ACTOVO-Import-CI-Tray'
+            CloudflaredStartupValueName = 'ACTOVO-Import-CI-Tunnel'
+          }
+          try {
+            & .\scripts\install\install.ps1 @parameters
+            $health = Invoke-RestMethod -Uri "http://127.0.0.1:$port/healthz" -TimeoutSec 5
+            if (-not $health.ok) { throw 'ACTOVO did not start after import.' }
+            $receipt = Get-Content -LiteralPath (Join-Path $destination 'import-report.json') -Raw | ConvertFrom-Json
+            if (-not $receipt.committed -or $receipt.imported.artifacts -ne 1) {
+              throw 'The selected data was not committed by the installer.'
+            }
+          } finally {
+            if (Test-Path -LiteralPath (Join-Path $installDirectory 'actovo.exe') -PathType Leaf) {
+              & .\scripts\install\uninstall-windows.ps1 -InstallDir $installDirectory
+            }
+          }
+          if ((Get-Content -Raw (Join-Path $destination 'artifacts\imported\example.txt')) -ne 'Selected artifact' -or
+              (Test-Path (Join-Path $destination 'artifacts\imported\unselected.txt')) -or -not (Test-Path $artifact)) {
+            throw 'The explicit selection was not preserved.'
+          }
+          $resumed = & $importer resume --destination $destination --import-id $receipt.import_id | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0 -or -not $resumed.committed -or $resumed.import_id -ne $receipt.import_id) {
+            throw 'The existing import result could not be read back.'
+          }
+
+      - name: Test Quick Tunnel restart lifecycle
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $fakeCloudflared = Join-Path $env:RUNNER_TEMP 'fake-cloudflared.exe'
+          $env:CGO_ENABLED = '0'
+          $env:GOOS = 'windows'
+          $env:GOARCH = 'amd64'
+          go build -trimpath -o $fakeCloudflared .\scripts\test\testdata\fake-cloudflared
+          & .\scripts\test\test-windows-quick-tunnel-lifecycle.ps1 `
+            -InstallerPath .\scripts\install\install.ps1 `
+            -UninstallerPath .\scripts\install\uninstall-windows.ps1 `
+            -AgentDockArchive $env:AMD64_ARCHIVE `
+            -AgentDockChecksumFile $env:AMD64_CHECKSUM `
+            -FakeCloudflaredBinary $fakeCloudflared
+
+      - name: Test Named Tunnel install update and soft-failure recovery lifecycle
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $env:CGO_ENABLED = '0'
+          $env:GOOS = 'windows'
+          $env:GOARCH = 'amd64'
+
+          $fakeCloudflared = Join-Path $env:RUNNER_TEMP 'fake-cloudflared-named.exe'
+          go build -trimpath -o $fakeCloudflared .\scripts\test\testdata\fake-cloudflared
+
+          function Build-VersionedAgentDock {
+            param([string] $Version, [string] $OutputPath)
+
+            $sourcePath = (Resolve-Path '.\internal\buildinfo\buildinfo.go').Path
+            $source = Get-Content -LiteralPath $sourcePath -Raw
+            $replacement = [regex]::Replace(
+              $source,
+              'const Version = "[^"]+"',
+              "const Version = `"$Version`"",
+              1
+            )
+            if ($replacement -eq $source) {
+              throw 'Could not replace buildinfo.Version for Named Tunnel E2E.'
+            }
+
+            $replacementPath = Join-Path $env:RUNNER_TEMP "buildinfo-$Version.go"
+            $overlayPath = Join-Path $env:RUNNER_TEMP "buildinfo-$Version-overlay.json"
+            [IO.File]::WriteAllText($replacementPath, $replacement, [Text.UTF8Encoding]::new($false))
+            $replacements = @{}
+            $replacements[$sourcePath] = $replacementPath
+            [IO.File]::WriteAllText(
+              $overlayPath,
+              (@{ Replace = $replacements } | ConvertTo-Json -Depth 4),
+              [Text.UTF8Encoding]::new($false)
+            )
+            go build -trimpath -overlay $overlayPath -o $OutputPath .\cmd\actovo
+          }
+
+          $sourceCore = Join-Path $env:RUNNER_TEMP 'agentdock-named-source.exe'
+          $trialCore = Join-Path $env:RUNNER_TEMP 'agentdock-named-trial.exe'
+          Build-VersionedAgentDock -Version '0.0.0-named-source-e2e' -OutputPath $sourceCore
+          Build-VersionedAgentDock -Version '999.0.0-named-trial-e2e' -OutputPath $trialCore
+
+          & .\scripts\test\test-windows-named-tunnel-lifecycle.ps1 `
+            -InstallerPath .\scripts\install\install.ps1 `
+            -UninstallerPath .\scripts\install\uninstall-windows.ps1 `
+            -TargetAgentDockArchive $env:AMD64_ARCHIVE `
+            -TargetAgentDockChecksumFile $env:AMD64_CHECKSUM `
+            -SourceCoreBinary $sourceCore `
+            -TrialCoreBinary $trialCore `
+            -FakeCloudflaredBinary $fakeCloudflared
+
+      - name: Test Setup activation deferral
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & .\scripts\test\test-windows-setup-activation-deferred.ps1 `
+            -InstallerPath .\scripts\install\install.ps1 `
+            -AgentDockArchive $env:AMD64_ARCHIVE `
+            -AgentDockChecksumFile $env:AMD64_CHECKSUM `
+            -CloudflaredBinary $env:AMD64_CLOUDFLARED
+
+      - name: Compile offline AMD64 Setup
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = (& go run ./tools/release version).Trim()
+          if ($LASTEXITCODE -or $version -notmatch '^\d+\.\d+\.\d+$') { throw 'Could not read the ACTOVO version.' }
+
+          $outputDir = Join-Path $env:RUNNER_TEMP 'agentdock-setup'
+          $parameters = @{
+            Version = $version
+            Architecture = 'amd64'
+            AgentDockArchive = $env:AMD64_ARCHIVE
+            AgentDockChecksumFile = $env:AMD64_CHECKSUM
+            CloudflaredBinary = $env:AMD64_CLOUDFLARED
+            OutputDirectory = $outputDir
+          }
+          & .\packaging\windows\build-windows-offline-setup.ps1 @parameters
+          "SETUP_VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          [IO.File]::WriteAllText(
+            (Join-Path $outputDir 'version.txt'),
+            $version,
+            [Text.UTF8Encoding]::new($false)
+          )
+
+      - name: Upload compiled ACTOVO Setup
+        uses: actions/upload-artifact@v7
+        with:
+          name: actovo-windows-amd64-setup
+          path: |
+            ${{ runner.temp }}\agentdock-setup\ACTOVO-Setup-windows-amd64-v${{ env.SETUP_VERSION }}.exe
+            ${{ runner.temp }}\agentdock-setup\version.txt
+          if-no-files-found: error
+          retention-days: 3
+
+      - name: Run Setup install and uninstall E2E
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & .\scripts\test\test-windows-setup-e2e.ps1 `
+            -SetupPath (Join-Path $env:RUNNER_TEMP "agentdock-setup\ACTOVO-Setup-windows-amd64-v$env:SETUP_VERSION.exe") `
+            -LegacyCorePath .\dist\actovo.exe `
+            -LegacyTrayPath .\dist\ACTOVO.Workbench.exe `
+            -AllowLegacyTaskMutation
+
+      - name: Smoke test current binary as standard user
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & .\scripts\test\test-windows-current-binary-as-standard-user.ps1 `
+            -BinaryPath .\dist\actovo.exe
+
+      - name: Build offline ARM64 Workbench and Core packages
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & ./packaging/windows/build-windows-release.ps1 -Architectures arm64 -Candidate `
+            -OutputDirectory dist/windows-arm64 -CloudflaredBinary $env:AMD64_CLOUDFLARED
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: actovo-windows-arm64-candidate
+          path: |
+            dist/windows-arm64/release/*
+            dist/windows-arm64/headless/*
+            dist/windows-arm64/build-report.json
+          if-no-files-found: error
+          retention-days: 7
+
+  validate-arm64:
+    name: Verify and install Windows ARM64 packages
+    needs: [changes, validate]
+    if: needs.changes.outputs.relevant == 'true'
+    runs-on: windows-11-arm
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          cache: true
+      - uses: actions/download-artifact@v8
+        with:
+          name: actovo-windows-arm64-candidate
+          path: dist/windows-arm64
+      - name: Verify ARM64 payload identity
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString() -ne 'Arm64') {
+            throw 'This package must be verified on a Windows ARM64 host.'
+          }
+          $root = 'dist/windows-arm64'
+          $report = Get-Content -Raw "$root/build-report.json" | ConvertFrom-Json
+          $commit = (& git rev-parse HEAD).Trim()
+          if ($LASTEXITCODE) { throw 'Could not resolve the checked-out commit.' }
+          & ./scripts/test/verify-windows-release-assets.ps1 -ReleaseDirectory "$root/release" `
+            -BuildReport "$root/build-report.json" -ExpectedVersion $report.version -ExpectedCommit $commit `
+            -ExpectedChannel candidate-not-released -Architecture arm64 -Architectures arm64
+          if ($LASTEXITCODE) { throw 'ARM64 package verification failed.' }
+      - name: Install, repair and uninstall the ARM64 Workbench
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = 'dist/windows-arm64'
+          $version = (Get-Content -Raw "$root/build-report.json" | ConvertFrom-Json).version
+          $fixture = Join-Path $env:RUNNER_TEMP 'actovo-arm64-workbench-fixture'
+          Expand-Archive "$root/release/actovo_windows_arm64.zip" -DestinationPath $fixture
+          & ./scripts/test/test-windows-setup-e2e.ps1 `
+            -SetupPath "$root/release/ACTOVO-Setup-windows-arm64-v$version.exe" `
+            -LegacyCorePath (Join-Path $fixture 'actovo.exe') `
+            -LegacyTrayPath (Join-Path $fixture 'ACTOVO.Workbench.exe') -AllowLegacyTaskMutation
+          if ($LASTEXITCODE) { throw 'ARM64 Workbench installation failed.' }
+      - name: Install and uninstall the ARM64 Core package
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = 'dist/windows-arm64'
+          $report = Get-Content -Raw "$root/build-report.json" | ConvertFrom-Json -AsHashtable
+          $version = $report.version
+          $setupName = "ACTOVO-Core-Setup-windows-arm64-v$version.exe"
+          $zipName = "ACTOVO-Core-windows-arm64-v$version.zip"
+          foreach ($name in @($setupName, $zipName)) {
+            if ((Get-FileHash "$root/headless/$name" -Algorithm SHA256).Hash -ne $report.headless_assets[$name]) {
+              throw "Core package differs from the build report: $name"
+            }
+          }
+          $installer = (Resolve-Path "$root/headless/$setupName").Path
+          $directory = Join-Path $env:RUNNER_TEMP 'actovo-arm64-core'
+          $uninstaller = Join-Path $directory 'unins000.exe'
+          try {
+            $install = Start-Process -FilePath $installer -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=`"$directory`"" -WindowStyle Hidden -Wait -PassThru
+            if ($install.ExitCode -ne 0) { throw "Core Setup failed: $($install.ExitCode)" }
+            $coreVersion = & (Join-Path $directory 'actovo.exe') version --json | ConvertFrom-Json
+            if ($LASTEXITCODE -or $coreVersion.version -ne $version -or $coreVersion.platform -ne 'windows/arm64' -or
+                $coreVersion.commit -ne $report.commit.Substring(0, 12) -or
+                (Test-Path -LiteralPath (Join-Path $directory 'ACTOVO.Workbench.exe'))) {
+              throw 'ARM64 Core installation has unexpected files or identity.'
+            }
+          } finally {
+            if (Test-Path -LiteralPath $uninstaller -PathType Leaf) {
+              $uninstall = Start-Process -FilePath $uninstaller -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -WindowStyle Hidden -Wait -PassThru
+              if ($uninstall.ExitCode -ne 0 -or (Test-Path -LiteralPath (Join-Path $directory 'actovo.exe'))) {
+                throw 'ARM64 Core uninstall failed.'
+              }
+            }
+          }
+
+  gate:
+    name: Windows Installer gate
+    needs: [changes, validate, validate-arm64]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify installer validation result
+        shell: bash
+        env:
+          CHANGES_RESULT: ${{ needs.changes.result }}
+          RELEVANT: ${{ needs.changes.outputs.relevant }}
+          VALIDATE_RESULT: ${{ needs.validate.result }}
+          ARM64_RESULT: ${{ needs.validate-arm64.result }}
+        run: |
+          if [[ "$CHANGES_RESULT" != "success" ]]; then
+            echo "Windows installer change detection failed: $CHANGES_RESULT" >&2
+            exit 1
+          fi
+          if [[ "$RELEVANT" == "true" ]]; then
+            if [[ "$VALIDATE_RESULT" != "success" || "$ARM64_RESULT" != "success" ]]; then
+              echo "Windows package verification: amd64=$VALIDATE_RESULT arm64=$ARM64_RESULT" >&2
+              exit 1
+            fi
+            echo 'Windows installer-relevant changes passed native installation, repair, uninstall and explicit data import.'
+            exit 0
+          fi
+          if [[ "$VALIDATE_RESULT" != "skipped" || "$ARM64_RESULT" != "skipped" ]]; then
+            echo "Unexpected Windows package verification for an unrelated change: amd64=$VALIDATE_RESULT arm64=$ARM64_RESULT" >&2
+            exit 1
+          fi
+          echo 'Windows installer validation not required for this change.'

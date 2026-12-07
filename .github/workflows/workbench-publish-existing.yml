@@ -1,0 +1,240 @@
+name: ACTOVO Workbench Publish Verified Build
+run-name: Publish verified Workbench ${{ inputs.version }} from run ${{ inputs.run_id }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: 'Completed Workbench Release run with successful platform builds and artifact assembly'
+        required: true
+        type: string
+      commit:
+        description: 'Exact 40-character source SHA already tested and built'
+        required: true
+        type: string
+      version:
+        description: 'Existing verified product version, without v'
+        required: true
+        type: string
+
+      prerelease:
+        description: 'Recover a prerelease without changing stable Latest'
+        type: boolean
+        default: false
+      replace_published:
+        description: 'Explicitly replace or promote the already published prerelease for this verified tag'
+        type: boolean
+        default: false
+      replace_stable:
+        description: 'Explicitly replace the currently published stable Latest release for this verified tag'
+        type: boolean
+        default: false
+
+permissions:
+  actions: read
+  contents: write
+
+concurrency:
+  group: workbench-release-${{ inputs.commit }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.repository == 'A-m-o-r-F-a-t-i/actovo' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SOURCE_RUN: ${{ inputs.run_id }}
+      SOURCE_SHA: ${{ inputs.commit }}
+      PRODUCT_VERSION: ${{ inputs.version }}
+      PRERELEASE: ${{ inputs.prerelease || false }}
+      REPLACE_PUBLISHED: ${{ inputs.replace_published || false }}
+      REPLACE_STABLE: ${{ inputs.replace_stable || false }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Publisher regression without network writes
+        run: |
+          python3 -B scripts/test/test-workbench-release.py
+      - name: Verify original build and assembly succeeded
+        id: source
+        run: |
+          python3 - <<'PY'
+          import json, os, re, subprocess
+          run_id=os.environ['SOURCE_RUN']; sha=os.environ['SOURCE_SHA']; version=os.environ['PRODUCT_VERSION']
+          if not re.fullmatch(r'[0-9]+',run_id) or not re.fullmatch(r'[a-f0-9]{40}',sha) or not re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+',version):
+              raise RuntimeError('Invalid immutable build identity')
+          repo=os.environ['GITHUB_REPOSITORY']
+          if version=='0.0.1' and os.environ['PRERELEASE']!='true':
+              raise RuntimeError('ACTOVO 0.0.1 must remain on the prerelease channel')
+          def api(path):
+              return json.loads(subprocess.check_output(['gh','api',f'repos/{repo}/{path}'],text=True,timeout=60))
+          build=api(f'actions/runs/{run_id}')
+          expected_title=f'ACTOVO Workbench {sha}'
+          if (build.get('status')!='completed' or build.get('conclusion')!='success'
+                  or build.get('repository',{}).get('full_name')!=repo
+                  or build.get('path')!='.github/workflows/workbench-release.yml'
+                  or build.get('event')!='workflow_dispatch'
+                  or build.get('head_branch')!='main'
+                  or not re.fullmatch(r'[a-f0-9]{40}',build.get('head_sha',''))
+                  or build.get('display_title')!=expected_title):
+              raise RuntimeError('Source run does not match the verified Workbench workflow execution')
+          response=api(f'actions/runs/{run_id}/jobs?filter=latest&per_page=100')
+          if response['total_count']>100: raise RuntimeError('Unexpected source job count')
+          jobs={job['name']:job for job in response['jobs']}
+          required=['resolve-source','windows / Resolve requested ref once','windows / Linux transaction and concurrency regression','windows / Build verified unsigned Windows packages','Universal macOS Workbench application']
+          required += [f'Native {system} {arch}' for system in ['linux','darwin'] for arch in ['amd64','arm64']]
+          if version.startswith('0.') or tuple(map(int,version.split('.'))) >= (1,1,7):
+              required += ['windows / native-acceptance / native-windows (windows-11-arm, arm64, win-arm64)',
+                           'windows / native-acceptance / native-windows (windows-latest, amd64, win-x64)',
+                           'Native Windows ARM64 install and uninstall']
+          android_required=version.startswith('0.') or tuple(map(int,version.split('.'))) >= (1,1,8)
+          if android_required:
+              required += ['android / Source and bridge contracts','android / Prepare APK-bundled ARM64 Core','android / Android lint, unit tests and APKs','android / Aggregate candidate evidence']
+              required += [f'android / Emulator API {api}' for api in [26,33,34,35,37]]
+          for name in required:
+              if name not in jobs or jobs[name]['conclusion']!='success':
+                  raise RuntimeError('Required source validation did not succeed: '+name)
+          assembly=jobs.get('Verify complete artifact set and publish selected channel', jobs.get('Verify complete artifact set and publish Latest',{}))
+          if not any(step['name']=='Validate reports and assemble complete release' and step['conclusion']=='success' for step in assembly.get('steps',[])):
+              raise RuntimeError('Original complete-artifact assembly was not verified')
+          with open(os.environ['GITHUB_OUTPUT'],'a') as output:
+              output.write('android_required='+str(android_required).lower()+'\n')
+              output.write('android_release_required='+str(tuple(map(int,version.split('.'))) >= (1,1,9)).lower()+'\n')
+          print(f'All {len(required)} required platform/native validation jobs and complete assembly match '+sha)
+          PY
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.commit }}
+          path: verified-source
+          fetch-depth: 0
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: verified-source/go.mod
+          cache-dependency-path: verified-source/go.sum
+          cache: true
+      - name: Verify existing tag state before publication
+        env:
+          REPLACE_PUBLISHED: ${{ inputs.replace_published || false }}
+          REPLACE_STABLE: ${{ inputs.replace_stable || false }}
+        run: |
+          set -euo pipefail
+          test "$(git -C verified-source rev-parse HEAD)" = "$SOURCE_SHA"
+          current_tag_commit="$(git -C verified-source rev-list -n 1 "refs/tags/v$PRODUCT_VERSION")"
+          [[ "$current_tag_commit" =~ ^[0-9a-f]{40}$ ]]
+          if [[ "$REPLACE_PUBLISHED" == true && "$REPLACE_STABLE" == true ]]; then
+            echo 'Replacement modes are mutually exclusive.' >&2
+            exit 1
+          fi
+          if [[ "$REPLACE_STABLE" == true && "$PRERELEASE" == true ]]; then
+            echo 'Stable replacement must remain on the stable release channel.' >&2
+            exit 1
+          fi
+          if [[ "$REPLACE_PUBLISHED" != true && "$REPLACE_STABLE" != true ]]; then
+            test "$current_tag_commit" = "$SOURCE_SHA"
+          fi
+      - uses: actions/download-artifact@v8
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.run_id }}
+          pattern: workbench-*-*-${{ inputs.run_id }}
+          path: input/unix
+      - uses: actions/download-artifact@v8
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.run_id }}
+          name: actovo-windows-${{ inputs.version }}-${{ inputs.run_id }}
+          path: input/windows
+      - uses: actions/download-artifact@v8
+        if: startsWith(inputs.version, '0.')
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.run_id }}
+          pattern: headless-core-*-${{ inputs.run_id }}
+          path: input/headless
+      - uses: actions/download-artifact@v8
+        if: steps.source.outputs.android_required == 'true'
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.run_id }}
+          name: workbench-android-${{ inputs.run_id }}
+          path: input/android
+      - name: Isolate original Android signing evidence
+        if: steps.source.outputs.android_release_required == 'true'
+        run: |
+          set -euo pipefail
+          original="input/unix/workbench-android-release-${SOURCE_RUN}"
+          audit="original-build-evidence/workbench-android-release-${SOURCE_RUN}"
+          test -d "$original"
+          test ! -L "$original"
+          test ! -e "$audit"
+          test ! -L "$audit"
+          test ! -L original-build-evidence
+          mkdir -p original-build-evidence
+          mv -- "$original" "$audit"
+      - name: Preserve original Android signing evidence
+        if: steps.source.outputs.android_release_required == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: workbench-original-android-release-${{ inputs.run_id }}-${{ github.run_id }}
+          path: original-build-evidence/workbench-android-release-${{ inputs.run_id }}/*
+          if-no-files-found: error
+          retention-days: 30
+      - name: Sign verified Android installer with the stable release identity
+        if: steps.source.outputs.android_release_required == 'true'
+        env:
+          ANDROID_RELEASE_KEYSTORE_B64: ${{ secrets.ANDROID_RELEASE_KEYSTORE_B64 }}
+          ANDROID_RELEASE_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEYSTORE_PASSWORD }}
+          ANDROID_RELEASE_KEY_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test -n "$ANDROID_RELEASE_KEYSTORE_B64"
+          test -n "$ANDROID_RELEASE_KEYSTORE_PASSWORD"
+          test -n "$ANDROID_RELEASE_KEY_PASSWORD"
+          test -n "${ANDROID_HOME:-}"
+          if ! find "$ANDROID_HOME/build-tools" -type f -name apksigner -print -quit | grep -q . || ! find "$ANDROID_HOME/build-tools" -type f -name zipalign -print -quit | grep -q .; then
+            sdkmanager="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort -V | tail -1)"
+            test -x "$sdkmanager"
+            yes | "$sdkmanager" "build-tools;37.0.0" >/dev/null
+          fi
+          python3 verified-source/scripts/release/sign-android-release.py --input input --output input/android-release --version "$PRODUCT_VERSION" --commit "$SOURCE_SHA" --config verified-source/packaging/android/release-signing.json
+      - name: Preserve stable Android signing evidence
+        if: steps.source.outputs.android_release_required == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: workbench-android-release-${{ github.run_id }}
+          path: input/android-release/*
+          if-no-files-found: error
+          retention-days: 30
+      - name: Verify original payloads and publish by numeric ID
+        run: |
+          set -euo pipefail
+          args=()
+          if [[ "$PRERELEASE" == true ]]; then args+=(--prerelease); fi
+          if [[ "$REPLACE_PUBLISHED" == true ]]; then args+=(--replace-published); fi
+          if [[ "$REPLACE_STABLE" == true ]]; then args+=(--replace-stable); fi
+          python3 scripts/release/publish-workbench.py --source-root verified-source --input input --dist dist/release --version "$PRODUCT_VERSION" --commit "$SOURCE_SHA" --publish "${args[@]}"
+      - name: Record recovery and source identities
+        run: |
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          record={'build_run_id':os.environ['SOURCE_RUN'],'build_source_sha':os.environ['SOURCE_SHA'],'publication_run_id':os.environ['GITHUB_RUN_ID'],'publication_script_sha':os.environ['GITHUB_SHA'],'version':os.environ['PRODUCT_VERSION'],'product_name':'ACTOVO Workbench','state':'published_prerelease' if os.environ['PRERELEASE']=='true' else 'published_latest'}
+          Path('publication-result.json').write_text(json.dumps(record,ensure_ascii=False,indent=2)+'\n')
+          PY
+      - uses: actions/upload-artifact@v7
+        with:
+          name: workbench-publication-${{ github.run_id }}
+          path: |
+            publication-result.json
+            dist/release/release-manifest.json
+            dist/release/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 90

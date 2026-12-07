@@ -1,0 +1,514 @@
+name: ACTOVO Workbench Release
+run-name: ACTOVO Workbench ${{ inputs.ref || github.ref_name }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Exact commit or branch to validate and build'
+        type: string
+        required: true
+        default: main
+      publish:
+        description: 'Publish only after every platform passes; channel is selected by prerelease'
+        type: boolean
+        default: false
+      prerelease:
+        description: 'Publish a prerelease; preserve the stable Latest release'
+        type: boolean
+        default: true
+      installation_tests:
+        description: 'Run isolated Windows Setup installation/uninstall on the hosted runner'
+        type: boolean
+        default: true
+      ignore_macos_intel_scale:
+        description: 'Candidate only: omit the known macOS Intel 100k scale test; all other checks remain required'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: workbench-release-${{ inputs.ref || github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  resolve-source:
+    # Explicit same-version replacement uses the verified-build publisher.
+    # A moved tag must not dispatch a second automatic release.
+    if: github.repository == 'A-m-o-r-F-a-t-i/actovo'
+    runs-on: ubuntu-24.04
+    outputs:
+      commit: ${{ steps.identity.outputs.commit }}
+      version: ${{ steps.identity.outputs.version }}
+      stable_android: ${{ steps.identity.outputs.stable_android }}
+    steps:
+      - name: Reject publishing with an ignored validation gate
+        if: ${{ inputs.ignore_macos_intel_scale && (inputs.publish || github.event_name == 'push') }}
+        run: |
+          echo 'The macOS Intel scale exception is only allowed for non-publishing candidate builds.' >&2
+          exit 1
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          cache: true
+      - id: identity
+        env:
+          PUBLISH_RELEASE: ${{ inputs.publish }}
+          PRERELEASE: ${{ inputs.prerelease }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          commit="$(git rev-parse --verify 'HEAD^{commit}')"
+          [[ "$commit" =~ ^[0-9a-f]{40}$ ]]
+          version="$(go run ./tools/release version)"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          if [[ "$PUBLISH_RELEASE" == true ]]; then
+            test "$GITHUB_REF" = refs/heads/main
+            main_commit="$(git ls-remote --exit-code origin refs/heads/main | cut -f 1)"
+            test "$commit" = "$main_commit"
+            if [[ "$version" == 0.0.1 ]]; then test "$PRERELEASE" = true; fi
+          fi
+          stable_android="$(python3 -c 'import sys; print(str(tuple(map(int,sys.argv[1].split("."))) >= (1,1,9)).lower())' "$version")"
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "stable_android=$stable_android" >> "$GITHUB_OUTPUT"
+          python3 scripts/test/check-workbench-brand.py
+          python3 -B scripts/test/test-workbench-release.py
+
+  windows:
+    needs: resolve-source
+    uses: ./.github/workflows/windows-package.yml
+    with:
+      ref: ${{ needs.resolve-source.outputs.commit }}
+      architectures: amd64,arm64
+      release_build: true
+      installation_tests: ${{ inputs.installation_tests || inputs.publish || github.event_name == 'push' }}
+
+  android:
+    needs: [resolve-source, unix]
+    uses: ./.github/workflows/parallel-android.yml
+    with:
+      source_sha: ${{ needs.resolve-source.outputs.commit }}
+      core_artifact_name: workbench-linux-arm64-${{ github.run_id }}
+
+  windows-arm-package:
+    needs: [resolve-source, windows]
+    name: Native Windows ARM64 install and uninstall
+    runs-on: windows-11-arm
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.resolve-source.outputs.commit }}
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          cache: true
+      - uses: actions/download-artifact@v8
+        with:
+          name: ${{ needs.windows.outputs.artifact_name }}
+          path: dist/windows-package
+      - name: Native ARM64 packaged runtime validation
+        run: |
+          $ErrorActionPreference='Stop'
+          if ((go env GOARCH) -ne 'arm64') { throw 'ARM64 native runner required' }
+          & ./scripts/test/verify-windows-release-assets.ps1 -ReleaseDirectory dist/windows-package/release -BuildReport dist/windows-package/build-report.json -ExpectedVersion '${{ needs.resolve-source.outputs.version }}' -ExpectedCommit '${{ needs.resolve-source.outputs.commit }}' -ExpectedChannel release -ExpectedAuthenticode unsigned -Architecture arm64 -Architectures amd64,arm64
+          if ($LASTEXITCODE -ne 0) { throw 'Native ARM64 payload verification failed' }
+      - name: Native ARM64 receipt sharing and corruption regression
+        run: |
+          $ErrorActionPreference='Stop'
+          go test ./internal/desktopruntime -run '^TestPostmergeSetupReceipt' -count=3 -timeout=90s -v
+          if ($LASTEXITCODE -ne 0) { throw 'Native ARM64 receipt recovery regression failed' }
+      - name: Isolated ARM64 install repair and uninstall
+        run: |
+          $ErrorActionPreference='Stop'
+          $fixture=Join-Path $env:RUNNER_TEMP 'arm64-package-fixture'
+          Expand-Archive dist/windows-package/release/actovo_windows_arm64.zip -DestinationPath $fixture
+          & ./scripts/test/test-windows-setup-e2e.ps1 -SetupPath dist/windows-package/release/ACTOVO-Setup-windows-arm64-v${{ needs.resolve-source.outputs.version }}.exe -LegacyCorePath (Join-Path $fixture 'actovo.exe') -LegacyTrayPath (Join-Path $fixture 'ACTOVO.Workbench.exe') -AllowLegacyTaskMutation
+          if ($LASTEXITCODE -ne 0) { throw 'Native ARM64 install/repair/uninstall failed' }
+          @{version='${{ needs.resolve-source.outputs.version }}';commit='${{ needs.resolve-source.outputs.commit }}';platform='windows/arm64';native_execution='passed';native_installation='passed';scope='isolated runner install, repair, health, uninstall'} | ConvertTo-Json | Set-Content dist/verification-native-windows-arm64.json
+      - uses: actions/upload-artifact@v7
+        with:
+          name: workbench-windows-arm-native-${{ github.run_id }}
+          path: dist/verification-native-windows-arm64.json
+          if-no-files-found: error
+          retention-days: 30
+
+  unix:
+    needs: resolve-source
+    name: Native ${{ matrix.platform }} ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux
+            arch: amd64
+            runner: ubuntu-24.04
+          - platform: linux
+            arch: arm64
+            runner: ubuntu-24.04-arm
+          - platform: darwin
+            arch: amd64
+            runner: macos-15-intel
+          - platform: darwin
+            arch: arm64
+            runner: macos-15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.resolve-source.outputs.commit }}
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          cache: true
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Native backend regression
+        env:
+          IGNORE_INTEL_SCALE: ${{ inputs.ignore_macos_intel_scale && matrix.platform == 'darwin' && matrix.arch == 'amd64' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          # The activity package measures a strict 2s cold projection target.
+          # Do not share that measurement with unrelated in-test compiler
+          # processes on small native runners. Every package still runs, and
+          # the timed contract is repeated three times without relaxing it.
+          all_packages="$(go list ./...)"
+          activity_package="github.com/A-m-o-r-F-a-t-i/actovo/internal/activity"
+          remaining=()
+          found=0
+          while IFS= read -r package; do
+            if [[ "$package" == "$activity_package" ]]; then
+              found=$((found + 1))
+            else
+              remaining+=("$package")
+            fi
+          done <<< "$all_packages"
+          test "$found" -eq 1
+          test "${#remaining[@]}" -gt 0
+          if [[ "$IGNORE_INTEL_SCALE" == 'true' ]]; then
+            echo '::warning::User-authorized candidate exception: macOS Intel TestExecutionProjectionScale100k is ignored, not passed.'
+            echo 'macOS Intel 100k scale test: **ignored by explicit candidate request**. The original 2s limit is unchanged.' >> "$GITHUB_STEP_SUMMARY"
+            go test -p 1 ./internal/activity -skip '^TestExecutionProjectionScale100k$' -count=1 -timeout=8m
+          else
+            go test -p 1 ./internal/activity -count=1 -timeout=8m
+            go test -p 1 ./internal/activity -run '^TestExecutionProjectionScale100k$' -count=3 -v -timeout=8m
+          fi
+          go test -p 2 "${remaining[@]}" -count=1 -timeout=8m
+          go vet ./...
+      - name: Linux native package tools
+        if: matrix.platform == 'linux'
+        run: sudo apt-get update && sudo apt-get install -y rpm
+      - name: Native macOS app and packaging contracts
+        if: matrix.platform == 'darwin'
+        run: zsh scripts/test/test-macos-app.sh
+      - name: Build native payload and verify its actual identity
+        env:
+          EXPECTED_COMMIT: ${{ needs.resolve-source.outputs.commit }}
+          TARGET_OS: ${{ matrix.platform }}
+          TARGET_ARCH: ${{ matrix.arch }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          args=()
+          if [[ "$TARGET_OS" == linux ]]; then args+=(--verify-musl); fi
+          python3 packaging/build-unix-release.py --os "$TARGET_OS" --arch "$TARGET_ARCH" --commit "$EXPECTED_COMMIT" --output dist/unix --headless-output dist/headless "${args[@]}"
+      - name: Native Linux package manager installation and removal
+        if: matrix.platform == 'linux'
+        env:
+          ACTOVO_NATIVE_ACCEPTANCE: '1'
+          EXPECTED_COMMIT: ${{ needs.resolve-source.outputs.commit }}
+          EXPECTED_VERSION: ${{ needs.resolve-source.outputs.version }}
+          TARGET_ARCH: ${{ matrix.arch }}
+        run: python3 scripts/test/test-linux-native-packages.py --directory dist/unix --version "$EXPECTED_VERSION" --commit "$EXPECTED_COMMIT" --arch "$TARGET_ARCH"
+      - name: Record the explicit candidate validation exception
+        if: ${{ inputs.ignore_macos_intel_scale && matrix.platform == 'darwin' && matrix.arch == 'amd64' }}
+        env:
+          EXPECTED_COMMIT: ${{ needs.resolve-source.outputs.commit }}
+        run: |
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          Path('dist/unix/validation-exceptions-darwin-amd64.json').write_text(json.dumps({
+              'source_sha': os.environ['EXPECTED_COMMIT'],
+              'platform': 'darwin/amd64',
+              'test': 'TestExecutionProjectionScale100k',
+              'status': 'ignored_by_user_request',
+              'original_cold_limit_seconds': 2,
+              'publication': False
+          }, indent=2) + '\n')
+          PY
+      - uses: actions/upload-artifact@v7
+        with:
+          name: workbench-${{ matrix.platform }}-${{ matrix.arch }}-${{ github.run_id }}
+          path: dist/unix/*
+          if-no-files-found: error
+          retention-days: 30
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: headless-core-${{ matrix.platform }}-${{ matrix.arch }}-${{ github.run_id }}
+          path: dist/headless/*
+          if-no-files-found: error
+          retention-days: 30
+
+  macos-app:
+    needs: [resolve-source, unix]
+    name: macOS Workbench disk images and update archive
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.resolve-source.outputs.commit }}
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          cache: true
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: workbench-darwin-*-${{ github.run_id }}
+          path: payload
+          merge-multiple: true
+      - name: Verify official cloudflared inputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          for architecture in amd64 arm64; do
+            archive="$RUNNER_TEMP/cloudflared-$architecture.tgz"
+            directory="$RUNNER_TEMP/cloudflared-$architecture"
+            curl -fL --retry 5 --retry-delay 2 "https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-darwin-$architecture.tgz" -o "$archive"
+            mkdir -p "$directory"
+            tar -xzf "$archive" -C "$directory"
+            test -f "$directory/cloudflared" && test ! -L "$directory/cloudflared"
+            codesign --verify --deep --strict --verbose=2 "$directory/cloudflared"
+            install -m 0755 "$directory/cloudflared" "payload/cloudflared_darwin_$architecture"
+            (cd payload && shasum -a 256 "cloudflared_darwin_$architecture" > "cloudflared_darwin_$architecture.sha256")
+          done
+      - name: Build ad-hoc signed architecture-specific DMGs and universal update ZIP
+        env:
+          ACTOVO_MACOS_ARCHES: arm64,x86_64
+          ACTOVO_MACOS_APP_OUTPUT_DIR: dist/macos-app
+          ACTOVO_MACOS_OFFLINE_PAYLOAD_DIR: ${{ github.workspace }}/payload
+        run: zsh packaging/macos/build-app.sh
+      - name: Verify mounted disk image architectures, signatures and embedded Core
+        env:
+          EXPECTED_COMMIT: ${{ needs.resolve-source.outputs.commit }}
+          EXPECTED_VERSION: ${{ needs.resolve-source.outputs.version }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/test/verify-macos-workbench.py dist/macos-app "$EXPECTED_VERSION" "$EXPECTED_COMMIT"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: workbench-macos-app-${{ github.run_id }}
+          path: |
+            dist/macos-app/*.dmg
+            dist/macos-app/*.zip
+            dist/macos-app/*.sha256
+            dist/macos-app/verification-macos-app.json
+          if-no-files-found: error
+          retention-days: 30
+
+  container:
+    needs: resolve-source
+    name: Build Linux Core image for amd64 and arm64
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.resolve-source.outputs.commit }}
+          persist-credentials: false
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - run: mkdir -p dist
+      - name: Build OCI archive
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          target: runtime
+          platforms: linux/amd64,linux/arm64
+          tags: ghcr.io/a-m-o-r-f-a-t-i/actovo:v${{ needs.resolve-source.outputs.version }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/A-m-o-r-F-a-t-i/actovo
+            org.opencontainers.image.revision=${{ needs.resolve-source.outputs.commit }}
+            org.opencontainers.image.version=${{ needs.resolve-source.outputs.version }}
+          build-args: BUILD_COMMIT=${{ needs.resolve-source.outputs.commit }}
+          outputs: type=oci,dest=dist/actovo-core.oci.tar
+          provenance: false
+      - name: Check the image index contains both Linux architectures
+        run: |
+          set -euo pipefail
+          python3 - <<'PYCODE'
+          import json
+          import tarfile
+
+          with tarfile.open("dist/actovo-core.oci.tar") as archive:
+              index = json.load(archive.extractfile("index.json"))
+              manifests = list(index["manifests"])
+              platforms = set()
+              while manifests:
+                  descriptor = manifests.pop()
+                  platform = descriptor.get("platform", {})
+                  if platform.get("os") == "linux":
+                      platforms.add(platform["architecture"])
+                  elif descriptor["mediaType"].endswith(("image.index.v1+json", "manifest.list.v2+json")):
+                      digest = descriptor["digest"].replace(":", "/")
+                      manifests.extend(json.load(archive.extractfile("blobs/" + digest))["manifests"])
+              if platforms != {"amd64", "arm64"}:
+                  raise SystemExit(f"Unexpected OCI platforms: {platforms}")
+          PYCODE
+      - uses: actions/upload-artifact@v7
+        with:
+          name: container-core-${{ github.run_id }}
+          path: dist/actovo-core.oci.tar
+          if-no-files-found: error
+          retention-days: 14
+
+  publish:
+    needs: [resolve-source, windows, windows-arm-package, unix, macos-app, android, container]
+    name: Verify complete artifact set and publish selected channel
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: write
+      packages: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.resolve-source.outputs.commit }}
+          fetch-depth: 0
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          cache: true
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: workbench-*-${{ github.run_id }}
+          path: input/unix
+      - uses: actions/download-artifact@v8
+        with:
+          name: ${{ needs.windows.outputs.artifact_name }}
+          path: input/windows
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: headless-core-*-${{ github.run_id }}
+          path: input/headless
+      - name: Sign verified Android installer with the stable release identity
+        if: needs.resolve-source.outputs.stable_android == 'true'
+        env:
+          ANDROID_RELEASE_KEYSTORE_B64: ${{ secrets.ANDROID_RELEASE_KEYSTORE_B64 }}
+          ANDROID_RELEASE_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEYSTORE_PASSWORD }}
+          ANDROID_RELEASE_KEY_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEY_PASSWORD }}
+          EXPECTED_COMMIT: ${{ needs.resolve-source.outputs.commit }}
+          EXPECTED_VERSION: ${{ needs.resolve-source.outputs.version }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$ANDROID_RELEASE_KEYSTORE_B64"
+          test -n "$ANDROID_RELEASE_KEYSTORE_PASSWORD"
+          test -n "$ANDROID_RELEASE_KEY_PASSWORD"
+          test -n "${ANDROID_HOME:-}"
+          if ! find "$ANDROID_HOME/build-tools" -type f -name apksigner -print -quit | grep -q . || ! find "$ANDROID_HOME/build-tools" -type f -name zipalign -print -quit | grep -q .; then
+            sdkmanager="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort -V | tail -1)"
+            test -x "$sdkmanager"
+            yes | "$sdkmanager" "build-tools;37.0.0" >/dev/null
+          fi
+          python3 scripts/release/sign-android-release.py --input input --output input/android-release --version "$EXPECTED_VERSION" --commit "$EXPECTED_COMMIT"
+      - name: Preserve stable Android signing evidence
+        if: needs.resolve-source.outputs.stable_android == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: workbench-android-release-${{ github.run_id }}
+          path: input/android-release/*
+          if-no-files-found: error
+          retention-days: 30
+      - name: Validate reports and assemble complete release
+        env:
+          EXPECTED_COMMIT: ${{ needs.resolve-source.outputs.commit }}
+          EXPECTED_VERSION: ${{ needs.resolve-source.outputs.version }}
+          WINDOWS_COMMIT: ${{ needs.windows.outputs.commit }}
+          PRERELEASE: ${{ inputs.prerelease || false }}
+        run: |
+          set -euo pipefail
+          test "$EXPECTED_COMMIT" = "$WINDOWS_COMMIT"
+          args=()
+          if [[ "$PRERELEASE" == true ]]; then args+=(--prerelease); fi
+          python3 scripts/release/publish-workbench.py --input input --dist dist/release --version "$EXPECTED_VERSION" --commit "$EXPECTED_COMMIT" "${args[@]}"
+      - name: Include candidate exceptions in the assembled artifact
+        if: ${{ inputs.ignore_macos_intel_scale }}
+        run: |
+          cp input/unix/workbench-darwin-amd64-${{ github.run_id }}/validation-exceptions-darwin-amd64.json dist/release/candidate-validation-exceptions.json
+      - uses: actions/upload-artifact@v7
+        with:
+          name: workbench-complete-${{ github.run_id }}
+          path: dist/release/*
+          if-no-files-found: error
+          retention-days: 30
+      - uses: actions/download-artifact@v8
+        if: inputs.publish == true
+        with:
+          name: container-core-${{ github.run_id }}
+          path: input/container
+      - name: Publish verified Core image
+        id: core_image
+        if: inputs.publish == true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.resolve-source.outputs.version }}
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y skopeo
+          printf '%s\n' "$GH_TOKEN" | skopeo login --username "$GITHUB_ACTOR" --password-stdin ghcr.io
+          image="ghcr.io/a-m-o-r-f-a-t-i/actovo"
+          index="$(mktemp)"
+          trap 'rm -f -- "$index"' EXIT
+          skopeo copy --all "oci-archive:input/container/actovo-core.oci.tar" "docker://$image:v$VERSION"
+          skopeo inspect --raw "docker://$image:v$VERSION" >"$index"
+          jq -e '
+            [.manifests[].platform | select(.os == "linux") | .architecture] | sort == ["amd64","arm64"]
+          ' "$index"
+          checksum="$(sha256sum "$index")"
+          printf 'reference=%s@sha256:%s\n' "$image" "${checksum%% *}" >>"$GITHUB_OUTPUT"
+      - name: Publish only verified complete release
+        if: github.event_name == 'push' || inputs.publish == true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPECTED_COMMIT: ${{ needs.resolve-source.outputs.commit }}
+          EXPECTED_VERSION: ${{ needs.resolve-source.outputs.version }}
+          PRERELEASE: ${{ inputs.prerelease || false }}
+        run: |
+          set -euo pipefail
+          args=()
+          if [[ "$PRERELEASE" == true ]]; then args+=(--prerelease); fi
+          python3 scripts/release/publish-workbench.py --input input --dist dist/release --version "$EXPECTED_VERSION" --commit "$EXPECTED_COMMIT" --publish "${args[@]}"
+      - name: Update the prerelease image channel
+        if: inputs.publish == true && inputs.prerelease == true
+        env:
+          IMAGE_REF: ${{ steps.core_image.outputs.reference }}
+        run: |
+          set -euo pipefail
+          skopeo copy --all --preserve-digests "docker://$IMAGE_REF" "docker://${IMAGE_REF%@*}:prerelease"

@@ -1,0 +1,84 @@
+package io.github.amorfati.actovo.termux
+
+import io.github.amorfati.actovo.model.BridgeOperation
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.Assert.*
+import org.junit.Test
+
+class TermuxResultValidatorTest {
+    private val now = 1_800_000_000_000L
+    private val expected = BridgeOperation(
+        operationId = "op_123", requestId = "req_123", nonce = "abcdefghijklmnopqrstuvwxyzABCDE123456",
+        operation = "probe", createdAtEpochMs = now - 1000
+    )
+    private fun response(status: String = "healthy") = JSONObject()
+        .put("schema_version", 1).put("operation_id", expected.operationId)
+        .put("request_id", expected.requestId).put("nonce", expected.nonce)
+        .put("operation", expected.operation).put("status", status).put("message", "ok")
+    private fun validate(value: JSONObject, exit: Int? = 0, operation: BridgeOperation = expected) =
+        TermuxResultValidator.validate(operation, value.toString(), "", exit, -1, "", now)
+
+    @Test fun acceptsBoundSuccessfulResult() { assertEquals("succeeded", validate(response()).phase) }
+    @Test fun rejectsNonceMismatchEvenWithExitZero() {
+        assertEquals("failed", validate(response().put("nonce", "wrong")).phase)
+    }
+    @Test fun pendingManifestIsNotSuccess() {
+        assertEquals("pending_manifest", validate(response("pending_manifest")).phase)
+    }
+    @Test fun rejectsCredentialsEvenInsideNestedArrays() {
+        val value = response().put("extra", JSONArray().put(JSONObject().put("core_token", "fixture-only")))
+        assertEquals("failed", validate(value).phase)
+        assertFalse(validate(value).message.contains("fixture-only"))
+    }
+    @Test fun rejectsNonzeroAndMissingExitCode() {
+        assertEquals("failed", validate(response("pending_manifest"), 1).phase)
+        assertEquals("failed", validate(response(), null).phase)
+    }
+    @Test fun callbackAgeAndTerminalStateAreChecked() {
+        assertEquals("failed", validate(response(), operation = expected.copy(createdAtEpochMs = now + 1)).phase)
+        assertEquals("failed", validate(response(), operation = expected.copy(createdAtEpochMs = now - TermuxResultPolicy.MAX_CALLBACK_AGE_MS - 1)).phase)
+        assertEquals("succeeded", validate(response(), operation = expected.copy(createdAtEpochMs = now - TermuxResultPolicy.MAX_CALLBACK_AGE_MS)).phase)
+        for (phase in TermuxResultPolicy.terminalPhases) {
+            assertEquals("failed", validate(response(), operation = expected.copy(phase = phase)).phase)
+        }
+    }
+    @Test fun neverCopiesUnstructuredStderrOrPluginErrors() {
+        val secret = "fixture-password-do-not-save"
+        val malformed = TermuxResultValidator.validate(expected, "not-json", secret, 1, -1, secret, now)
+        val plugin = TermuxResultValidator.validate(expected, "", secret, 1, 1, secret, now)
+        assertFalse(malformed.message.contains(secret)); assertFalse(plugin.message.contains(secret))
+    }
+    @Test fun messageRedactionRetainsUsefulContext() {
+        val message = "startup failed; Bearer abc.def.test token=private-test " + "a".repeat(64)
+        val result = validate(response().put("message", message))
+        assertTrue(result.message.contains("startup failed"))
+        assertFalse(result.message.contains("abc.def.test"))
+        assertFalse(result.message.contains("private-test"))
+        assertFalse(result.message.contains("a".repeat(64)))
+    }
+    @Test fun enforcesUtf8SizeNotOnlyUtf16CharacterCount() {
+        assertEquals("failed", validate(response().put("message", "中".repeat(24000))).phase)
+    }
+    @Test fun onlyOfficialTransportSuccessCodeIsAccepted() {
+        assertTrue(validate(response()).receiptValid)
+        for (code in listOf<Int?>(null, 0, 1, -2)) {
+            val result = TermuxResultValidator.validate(expected, response().toString(), "", 0, code, "", now)
+            assertEquals("failed", result.phase)
+            assertFalse(result.receiptValid)
+        }
+    }
+    @Test fun malformedReceiptCannotSettleBusinessOutcome() {
+        assertFalse(validate(response().put("nonce", "wrong")).receiptValid)
+        assertFalse(validate(response(), null).receiptValid)
+        assertFalse(validate(response("future_status")).receiptValid)
+        assertTrue(validate(response(), 1).receiptValid)
+    }
+    @Test fun stderrUsesTheSameUtf8Budget() {
+        val result = TermuxResultValidator.validate(expected, response().toString(), "中".repeat(24000), 0, -1, "", now)
+        assertFalse(result.receiptValid)
+    }
+    @Test fun requestNonceIsNotASecretField() {
+        assertFalse(TermuxResultPolicy.containsSecretFields(response()))
+    }
+}
