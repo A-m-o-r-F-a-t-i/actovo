@@ -77,6 +77,7 @@ func contextToolContract(name string, cfg config.Config) (ToolContract, bool) {
 	output["dynamic_mcp_summary"] = toolcontract.OpenObject("Non-connecting catalog summary; zero candidates are authoritative only in a complete fresh selected catalog.")
 	output["task_binding"] = toolcontract.OpenObject("Current task, thread and workspace binding.")
 	output["task_usage_guidance"] = toolcontract.String("Instructions for recoverable work and plan updates.")
+	output["task_capabilities"] = toolcontract.OpenObject("Available task lifecycle actions and current bundle state.")
 	output["tool_domains"] = toolcontract.OpenObject("Host, direct device and nested MCP domains.")
 	output["tool_catalog_revision"] = toolcontract.String("Revision of the currently visible host and MCP directory.")
 	output["workdir"] = toolcontract.String("Selected execution workdir.")

@@ -131,7 +131,7 @@ func requiredPageHeader(full Result, first bool) Result {
 		// pagination. delivery.sequence_complete reports page delivery instead.
 		page["context_diagnostics"] = map[string]any{"complete": diagnostics["complete"], "components_complete": diagnostics["components_complete"], "binding_status": diagnostics["binding_status"]}
 	}
-	if first && full["host_tools"] != nil {
+	if first && full["tool_domains"] != nil {
 		for _, key := range contextBootstrapHeaderKeys {
 			if value, exists := full[key]; exists {
 				page[key] = value
@@ -149,7 +149,7 @@ func buildRequiredOutputPage(full Result, start, budget int) (Result, int, int, 
 	for _, key := range []string{"context_revision", "schema_revision", "operation", "capture", "host_tools", "bootstrap_complete"} {
 		delete(body, key)
 	}
-	if _, bootstrap := full["host_tools"]; bootstrap {
+	if full["tool_domains"] != nil {
 		for _, key := range contextBootstrapHeaderKeys {
 			delete(body, key)
 		}

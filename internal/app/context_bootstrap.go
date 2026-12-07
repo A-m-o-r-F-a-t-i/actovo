@@ -11,6 +11,7 @@ import (
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/activity"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/agentinstructions"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/contextguide"
+	toolcapability "github.com/A-m-o-r-F-a-t-i/actovo/internal/tool/capability"
 	toolcore "github.com/A-m-o-r-F-a-t-i/actovo/internal/tool/core"
 )
 
@@ -37,9 +38,16 @@ func (r *Runtime) prepareContextBootstrap(ctx context.Context, result Result, bi
 	result["tool_catalog_revision"] = r.ToolCatalogRevision(ctx)
 	result["task_usage_guidance"] = contextguide.TaskUsageGuidance
 	result["tool_domains"] = map[string]any{
-		"host":              map[string]any{"visible_to_actovo": false},
-		"actovo_builtin":    map[string]any{"invoke_via": "direct"},
-		"actovo_device_mcp": map[string]any{"invoke_via": "device_mcp_call"},
+		"chatgpt_host":   map[string]any{"owner": "chatgpt", "visible_to_actovo": false},
+		"actovo_builtin": map[string]any{"invoke_via": "direct_recipient", "search_via": nil},
+		"actovo_device_mcp": map[string]any{
+			"list_via": deviceMCPList, "describe_via": deviceMCPDescribe, "invoke_via": deviceMCPCall,
+		},
+	}
+	result["task_capabilities"] = map[string]any{
+		"bundle":     toolcapability.BundleTaskLifecycle,
+		"loaded":     r.BuiltinToolVisible(ctx, "task__resume"),
+		"can_resume": true, "can_create": true, "can_checkpoint": binding.TaskID != "",
 	}
 	instructions := maps.Clone(modelObject(result["instruction_files"]))
 	if instructions != nil {
@@ -111,7 +119,7 @@ func contextCatalogSummary(servers []any, warnings any, revision string) map[str
 // directory revision, so recomputing its server counts through another manager
 // can only lose provider-owned facts or mix revisions.
 func (r *Runtime) refreshContextBootstrapReference(ctx context.Context, reference, original Result) {
-	for _, key := range []string{"bootstrap_complete", "task_binding", "workdir", "workspace_id"} {
+	for _, key := range []string{"bootstrap_complete", "task_binding", "task_capabilities", "tool_domains", "workdir", "workspace_id"} {
 		if value, exists := original[key]; exists {
 			reference[key] = value
 		}
@@ -144,4 +152,4 @@ func contextWarningObjects(value any) []map[string]any {
 	return items
 }
 
-var contextBootstrapHeaderKeys = []string{"runtime", "workspace", "workdir", "workspace_id", "host_tools", "builtin_tool_bundles", "dynamic_mcp_summary", "task_binding", "tool_catalog_revision"}
+var contextBootstrapHeaderKeys = []string{"runtime", "workspace", "workdir", "workspace_id", "host_tools", "builtin_tool_bundles", "dynamic_mcp_summary", "task_binding", "task_capabilities", "tool_domains", "tool_catalog_revision"}
