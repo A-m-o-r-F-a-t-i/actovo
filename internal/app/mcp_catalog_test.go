@@ -391,6 +391,7 @@ func TestMCPResultContinuationUsesItsOwnCursor(t *testing.T) {
 	if nextMeta["call_id"] != original || delivery["fragment_encoding"] != "json" || integerArgument(delivery["byte_end"]) <= 0 {
 		t.Fatalf("result cursor was routed away from the original response: %#v", nextMeta)
 	}
+	assertToolResultMatchestestOutputSchema(t, continueResultTool, next)
 	replay, err := r.Call(ctx, continueResultTool, args)
 	if err != nil {
 		t.Fatal(err)

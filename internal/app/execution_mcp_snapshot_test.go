@@ -106,6 +106,16 @@ func TestDeviceMCPFixedRoutesUseExactDigestAndOneCall(t *testing.T) {
 	if !ok || len(rows) != 1 || rows[0]["tool"] != "write" || rows[0]["inputSchema"] != nil {
 		t.Fatalf("unexpected catalog projection: %#v", list["tools"])
 	}
+	assertToolResultMatchestestOutputSchema(t, deviceMCPList, list)
+	search, err := r.Call(ctx, deviceMCPSearch, map[string]any{"server": "catalog", "query": "write"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	matches, ok := search["tools"].([]map[string]any)
+	if !ok || len(matches) != 1 || matches[0]["tool"] != "write" || matches[0]["inputSchema"] != nil {
+		t.Fatalf("unexpected search projection: %#v", search["tools"])
+	}
+	assertToolResultMatchestestOutputSchema(t, deviceMCPSearch, search)
 	details, err := r.Call(ctx, deviceMCPDescribe, map[string]any{"tools": []map[string]any{{"server": "catalog", "tool": "write"}}})
 	if err != nil {
 		t.Fatalf("%v (%#v)", err, err)
@@ -114,6 +124,7 @@ func TestDeviceMCPFixedRoutesUseExactDigestAndOneCall(t *testing.T) {
 	if !ok || len(described) != 1 || described[0]["inputSchema"] == nil {
 		t.Fatalf("missing exact tool schema: %#v", details["tools"])
 	}
+	assertToolResultMatchestestOutputSchema(t, deviceMCPDescribe, details)
 	digest := stringArg(described[0], "schema_digest")
 	call := map[string]any{
 		"server": "catalog", "tool": "write", "arguments": map[string]any{"value": "one"},
@@ -133,4 +144,5 @@ func TestDeviceMCPFixedRoutesUseExactDigestAndOneCall(t *testing.T) {
 		meta["execution_state"] != "succeeded" || meta["server"] != "catalog" {
 		t.Fatalf("unexpected thin result: %#v", out)
 	}
+	assertToolResultMatchestestOutputSchema(t, deviceMCPCall, out)
 }

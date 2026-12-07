@@ -117,7 +117,8 @@ func TestCommandCompletionDirectObservationSuppressesAttachment(t *testing.T) {
 	r := completionRuntime(t)
 	ctx := scopeHost("direct-observation")
 	started := runDeferredCompletion(t, r, ctx, 0)
-	_, events := completionRoot(t, r, ctx, writeStdinTool, map[string]any{"chars": "", "session_id": stringArg(started, "session_id"), "yield_time_ms": 0}, true)
+	observed, events := completionRoot(t, r, ctx, writeStdinTool, map[string]any{"chars": "", "session_id": stringArg(started, "session_id"), "yield_time_ms": 0}, true)
+	assertToolResultMatchestestOutputSchema(t, writeStdinTool, observed)
 	if len(events) != 0 {
 		t.Fatal("same terminal fact duplicated within direct observation")
 	}
@@ -136,6 +137,24 @@ func TestCommandCompletionUnencodedResponseReleasesClaim(t *testing.T) {
 	if len(uncommitted) != 1 || len(committed) != 1 || uncommitted[0].EventID != committed[0].EventID {
 		t.Fatal("unencoded response consumed or changed event")
 	}
+}
+
+func TestRuntimeOutputContractTerminateSession(t *testing.T) {
+	r := completionRuntime(t)
+	ctx := scopeHost("terminate-session-contract")
+	command := "sleep 30"
+	if runtime.GOOS == "windows" {
+		command = "Start-Sleep -Seconds 30"
+	}
+	started, err := r.Call(ctx, "exec_command", map[string]any{"cmd": command, "execution_mode": "async", "timeout_ms": 15000})
+	if err != nil || stringArg(started, "status") != "running" {
+		t.Fatalf("start command: %#v, %v", started, err)
+	}
+	stopped, err := r.Call(ctx, terminateSessionTool, map[string]any{"session_id": stringArg(started, "session_id")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertToolResultMatchestestOutputSchema(t, terminateSessionTool, stopped)
 }
 
 func TestCommandCompletionSynchronousResultNeedsNoLaterNotice(t *testing.T) {

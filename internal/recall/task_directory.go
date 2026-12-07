@@ -61,6 +61,9 @@ func (r *Router) QueryTasks(ctx context.Context, subject string, query TaskQuery
 	if limit == 0 {
 		limit = pageSize
 	}
+	if limit == 0 {
+		limit = config.DefaultRecallTaskPageSize
+	}
 	result, err := r.taskDirectory.BrowseTaskSources(ctx, access, query.Query, query.Status, query.Cursor, limit)
 	return r.taskDirectoryResponse(ctx, result, err)
 }

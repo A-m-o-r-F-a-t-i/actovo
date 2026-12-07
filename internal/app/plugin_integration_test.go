@@ -55,10 +55,11 @@ func TestHeavyPluginProgressiveDisclosureAndAvailabilityOverlay(t *testing.T) {
 		t.Fatalf("plugin-owned MCP server leaked into top-level index: %#v", initial.DynamicMCP)
 	}
 
-	loaded, err := rt.Call(context.Background(), "plugin_load", map[string]any{"name": "pcb"})
+	loaded, err := rt.Call(context.Background(), loadPluginTool, map[string]any{"plugin": "pcb"})
 	if err != nil {
 		t.Fatal(err)
 	}
+	assertToolResultMatchestestOutputSchema(t, loadPluginTool, loaded)
 	var expanded struct {
 		Skills []struct {
 			Name string `json:"name"`

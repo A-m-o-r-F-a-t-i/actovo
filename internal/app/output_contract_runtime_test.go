@@ -65,11 +65,14 @@ func TestRuntimeOutputContractDefaultToolSuccessPaths(t *testing.T) {
 	}{
 		{name: "agentdock_context", args: map[string]any{}},
 		{name: "capability_load", args: map[string]any{"action": "list"}},
+		{name: "workspace_context"},
+		{name: "load_tool_bundle", args: map[string]any{"bundle": "workspace-management"}},
 		{name: "read_file", args: map[string]any{"path": "contract.txt"}},
 		{name: "list_dir", args: map[string]any{"path": "."}},
 		{name: "search_text", args: map[string]any{"path": ".", "query": "contract-marker"}},
 		{name: "apply_patch", args: map[string]any{"patch": "*** Begin Patch\n*** Update File: contract.txt\n@@\n-contract-marker\n+updated-marker\n*** End Patch\n"}},
-		{name: "exec_command", args: map[string]any{"cmd": "printf contract-marker", "execution_mode": "sync"}},
+		{name: "exec_command", args: map[string]any{"cmd": "echo contract-marker", "execution_mode": "sync"}},
+		{name: "list_sessions"},
 		{name: "session_observe", args: map[string]any{"action": "list"}},
 		{name: "session_act", args: map[string]any{"action": "kill_all"}},
 		{name: "task_manage", args: map[string]any{"action": "list"}},
@@ -93,7 +96,9 @@ func TestRuntimeOutputContractRecallReadMaintain(t *testing.T) {
 	cfg := config.Config{
 		AgentDockDefaultDir: root,
 		AgentDockHome:       filepath.Join(root, ".actovo"),
-		Recall:              config.RecallSettings{Mode: "host"},
+		Recall: config.RecallSettings{
+			Mode: "host", TaskDirectory: config.RecallTaskDirectorySettings{Enabled: true},
+		},
 	}
 	if err := cfg.Normalize(); err != nil {
 		t.Fatal(err)
@@ -110,6 +115,7 @@ func TestRuntimeOutputContractRecallReadMaintain(t *testing.T) {
 		t.Fatal(err)
 	}
 	assertToolResultMatchestestOutputSchema(t, "recall_write", result)
+	taskID := activityTask(t, runtime)
 	calls := []struct {
 		name string
 		args map[string]any
@@ -118,6 +124,7 @@ func TestRuntimeOutputContractRecallReadMaintain(t *testing.T) {
 		{name: "recall_maintain", args: map[string]any{"action": "status"}},
 		{name: "recall_maintain", args: map[string]any{"action": "versions", "path": path}},
 		{name: "recall_search", args: map[string]any{"query": "Contract", "include_snippet": true}},
+		{name: recallQueryTasksTool, args: map[string]any{"query": "Activity integration"}},
 	}
 	for _, call := range calls {
 		t.Run(call.name, func(t *testing.T) {
@@ -127,6 +134,11 @@ func TestRuntimeOutputContractRecallReadMaintain(t *testing.T) {
 			}
 			normalized := assertToolResultMatchestestOutputSchema(t, call.name, result)
 			switch call.name {
+			case recallQueryTasksTool:
+				tasks, _ := normalized["tasks"].([]any)
+				if len(tasks) != 1 || stringArg(modelObject(tasks[0]), "task_id") != taskID {
+					t.Fatalf("Recall did not return the matching local task: %#v", normalized)
+				}
 			case "recall_read":
 				entry := modelObject(normalized["entry"])
 				if entry["path"] != path || entry["content"] != content || stringArg(entry, "citation") == "" {

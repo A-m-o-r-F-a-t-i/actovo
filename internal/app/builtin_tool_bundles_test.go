@@ -189,19 +189,51 @@ func TestTaskLifecyclePersistsBoundPlan(t *testing.T) {
 	if taskID == "" || created["binding_updated"] != true {
 		t.Fatalf("the lifecycle create did not bind the conversation: %#v", created)
 	}
-	_, err = r.Call(ctx, "update_plan", map[string]any{
+	assertToolResultMatchestestOutputSchema(t, "task__create", created)
+	branch, err := r.Call(ctx, "task__thread_create", map[string]any{"task_id": taskID, "title": "Inspect saved thread"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	branchResult := assertToolResultMatchestestOutputSchema(t, "task__thread_create", branch)
+	branchID := stringArg(modelObject(branchResult["thread"]), "id")
+	if branchID == "" || branchID == "main" {
+		t.Fatalf("the task did not return a distinct thread: %#v", branch)
+	}
+	for _, call := range []struct {
+		name string
+		args map[string]any
+	}{
+		{"task__list", nil},
+		{"task__get", map[string]any{"task_id": taskID}},
+		{"task__thread_list", map[string]any{"task_id": taskID}},
+		{"task__thread_get", map[string]any{"task_id": taskID, "thread_id": branchID}},
+		{"task__thread_switch", map[string]any{"task_id": taskID, "thread_id": branchID}},
+		{"task__block", map[string]any{"summary": "Waiting for task recovery input"}},
+		{"task__resume", map[string]any{"task_id": taskID, "thread_id": branchID, "summary": "Recovery input is available"}},
+		{"task__set_current", map[string]any{"task_id": taskID, "thread_id": "main"}},
+		{"task__thread_switch", map[string]any{"task_id": taskID, "thread_id": "main"}},
+	} {
+		result, err := r.Call(ctx, call.name, call.args)
+		if err != nil {
+			t.Fatalf("%s: %v", call.name, err)
+		}
+		assertToolResultMatchestestOutputSchema(t, call.name, result)
+	}
+	plan, err := r.Call(ctx, "update_plan", map[string]any{
 		"plan": []map[string]any{{"step": "Capture progress", "status": "in_progress"}},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = r.Call(ctx, "task__checkpoint", map[string]any{
+	assertToolResultMatchestestOutputSchema(t, "update_plan", plan)
+	checkpoint, err := r.Call(ctx, "task__checkpoint", map[string]any{
 		"summary": "Verified the task binding", "next_action": "Read persisted plan",
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	thread, err := r.tasks.GetThread(taskID, "")
+	assertToolResultMatchestestOutputSchema(t, "task__checkpoint", checkpoint)
+	thread, err := r.tasks.GetThread(taskID, "main")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -213,22 +245,29 @@ func TestTaskLifecyclePersistsBoundPlan(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = r.Call(ctx, "task__final_review", map[string]any{
+	review, err := r.Call(ctx, "task__final_review", map[string]any{
 		"status": "pass", "summary": "Verified recovery", "verified": []string{"Read the saved checkpoint"},
-	}); err != nil {
+	})
+	if err != nil {
 		t.Fatal(err)
 	}
+	assertToolResultMatchestestOutputSchema(t, "task__final_review", review)
 	completed, err := r.Call(ctx, "task__complete", nil)
 	if err != nil || completed["task_id"] != taskID {
 		t.Fatalf("complete bound task: %#v, %v", completed, err)
 	}
+	assertToolResultMatchestestOutputSchema(t, "task__complete", completed)
 	// Resolve by the trusted host key without executing another tool. A new tool
 	// call would clear completed bindings as part of preparing its execution.
 	conversation, err := (activity.ConversationResolver{Registry: r.conversations}).Resolve(ctx)
 	if err != nil || conversation.ID == "" || conversation.State.ActiveTaskID != "" {
 		t.Fatalf("completion left a conversation binding: %#v, %v", conversation, err)
 	}
-
+	archived, err := r.Call(ctx, "task__archive", map[string]any{"task_id": taskID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertToolResultMatchestestOutputSchema(t, "task__archive", archived)
 }
 
 func TestACTOVODefaultModelDirectoryContainsNineteenTools(t *testing.T) {

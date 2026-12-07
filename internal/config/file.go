@@ -158,6 +158,8 @@ type RecallTaskDirectorySettings struct {
 	QueryTTLSeconds    int      `toml:"query_ttl_seconds"`
 }
 
+const DefaultRecallTaskPageSize = 50
+
 type FileService struct {
 	Path string
 }
@@ -177,7 +179,7 @@ func DefaultFileSettings() FileSettings {
 		}},
 		PeerMonitor: PeerMonitorSettings{MaxPeers: 16},
 		Recall: RecallSettings{Mode: "disabled", TaskDirectory: RecallTaskDirectorySettings{
-			Enabled: true, SourceConcurrency: 4, PageSize: 50, QueryTTLSeconds: 30, IndexRetentionDays: 7,
+			Enabled: true, SourceConcurrency: 4, PageSize: DefaultRecallTaskPageSize, QueryTTLSeconds: 30, IndexRetentionDays: 7,
 		}},
 	}
 }
