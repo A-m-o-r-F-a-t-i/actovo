@@ -44,9 +44,9 @@ func TestEngineInstallsLinuxLayoutWithoutStartingServices(t *testing.T) {
 		Version:        "v1.2.3",
 		Host:           "127.0.0.1",
 		Port:           8765,
-		ServiceName:    "agentdock",
-		ServiceUser:    "agentdock",
-		ServiceGroup:   "agentdock",
+		ServiceName:    "actovo",
+		ServiceUser:    "actovo",
+		ServiceGroup:   "actovo",
 		ServiceManager: "systemd",
 		SystemdDir:     systemdDir,
 		DataDir:        filepath.Join(root, "data"),
@@ -1624,7 +1624,7 @@ func TestWaitQuickTunnelReadyRequiresURLAndOAuth(t *testing.T) {
 	if err := waitTunnelReady(ctx, request, 200*time.Millisecond); err == nil {
 		t.Fatal("empty runtime must not be ready")
 	}
-	if err := os.WriteFile(filepath.Join(root, "agentdock.env"), []byte("ACTOVO_HOST=127.0.0.1\nAGENTDOCK_PORT=8765\nAGENTDOCK_OAUTH_ENABLED=false\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(root, "agentdock.env"), []byte("ACTOVO_HOST=127.0.0.1\nACTOVO_PORT=8765\nACTOVO_OAUTH_ENABLED=false\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(root, "quick-tunnel-url.txt"), []byte("https://fresh.trycloudflare.com\n"), 0o600); err != nil {
@@ -1633,7 +1633,7 @@ func TestWaitQuickTunnelReadyRequiresURLAndOAuth(t *testing.T) {
 	if err := waitTunnelReady(ctx, request, 200*time.Millisecond); err == nil {
 		t.Fatal("oauth still false must not be ready")
 	}
-	if err := os.WriteFile(filepath.Join(root, "agentdock.env"), []byte("ACTOVO_HOST=127.0.0.1\nAGENTDOCK_PORT=8765\nAGENTDOCK_SERVER_URL=https://fresh.trycloudflare.com\nAGENTDOCK_OAUTH_ENABLED=true\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(root, "agentdock.env"), []byte("ACTOVO_HOST=127.0.0.1\nACTOVO_PORT=8765\nACTOVO_SERVER_URL=https://fresh.trycloudflare.com\nACTOVO_OAUTH_ENABLED=true\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if err := waitTunnelReady(ctx, request, time.Second); err != nil {
@@ -1776,7 +1776,7 @@ func TestUninstallStopsUnitsThenPurgesWithoutRecreatingState(t *testing.T) {
 		Action:         ActionUninstall,
 		InstallRoot:    installRoot,
 		RuntimeRoot:    runtimeRoot,
-		ServiceName:    "agentdock",
+		ServiceName:    "actovo",
 		ServiceManager: "auto",
 		SystemdDir:     systemdDir,
 		PurgeConfig:    true,
