@@ -33,6 +33,7 @@ var (
 	ErrWorkspaceConflict = errors.New("workspace_revision_conflict")
 	ErrWorkspaceBoundary = errors.New("workspace_path_outside_root")
 	ErrWorkspaceLimit    = errors.New("workspace_registry_limit")
+	ErrWorkspaceDefault  = errors.New("workspace_is_configured_default")
 )
 
 type Record struct {
@@ -562,6 +563,36 @@ func (r *Registry) Register(ctx context.Context, input RegisterInput) (Record, e
 		return Record{}, err
 	}
 	return record, nil
+}
+
+// Remove deletes a registration without modifying its source or delivery roots.
+func (r *Registry) Remove(ctx context.Context, id string, expectedRevision *int) (Record, error) {
+	release, err := r.lock(ctx)
+	if err != nil {
+		return Record{}, err
+	}
+	defer release()
+	state, err := r.read()
+	if err != nil {
+		return Record{}, err
+	}
+	for index, record := range state.Records {
+		if record.ID != id {
+			continue
+		}
+		if expectedRevision == nil || *expectedRevision != record.RulesRevision {
+			return Record{}, ErrWorkspaceConflict
+		}
+		if record.ID == state.DefaultID {
+			return Record{}, ErrWorkspaceDefault
+		}
+		state.Records = append(state.Records[:index], state.Records[index+1:]...)
+		if err := r.write(state); err != nil {
+			return Record{}, err
+		}
+		return record, nil
+	}
+	return Record{}, ErrWorkspaceNotFound
 }
 
 func (r *Registry) makeRecord(input RegisterInput, previous *Record) (Record, error) {

@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -73,6 +74,81 @@ func TestWorkspaceToolContractsAndContextIsolation(t *testing.T) {
 	data, _ := json.Marshal(task)
 	if !strings.Contains(string(data), record.ID) {
 		t.Fatal("project mapping was not persisted")
+	}
+}
+
+func TestWorkspaceManagementBundleUpdatesRegistrationWithoutChangingBinding(t *testing.T) {
+	r := newRuntimeValidationTestRuntime(t)
+	ctx := WithModelProjection(scopeHost("workspace-management"))
+	initial, err := r.Call(ctx, "workspace_context", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	initialID := stringArg(initial, "workspace_id")
+	if initialID == "" {
+		t.Fatal("workspace_context did not bind the initial workspace")
+	}
+	if _, err := r.Call(ctx, loadToolBundle, map[string]any{"bundle": "workspace-management"}); err != nil {
+		t.Fatal(err)
+	}
+
+	root := t.TempDir()
+	projectFile := filepath.Join(root, "keep.txt")
+	if err := os.WriteFile(projectFile, []byte("project content"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	registered, err := r.Call(ctx, "workspace__register", map[string]any{"root": root, "name": "New project"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertToolResultMatchestestOutputSchema(t, "workspace__register", registered)
+	var record workspace.Record
+	if err := remarshal(registered["workspace"], &record); err != nil || record.ID == "" || record.ID == initialID {
+		t.Fatalf("registered workspace: %#v, %v", record, err)
+	}
+	updated, err := r.Call(ctx, "workspace__update", map[string]any{
+		"workspace_id": record.ID, "expected_revision": record.RulesRevision, "name": "Renamed project",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertToolResultMatchestestOutputSchema(t, "workspace__update", updated)
+	var newRecord workspace.Record
+	if err := remarshal(updated["workspace"], &newRecord); err != nil || newRecord.Name != "Renamed project" || newRecord.RulesRevision != record.RulesRevision+1 {
+		t.Fatalf("updated workspace: %#v, %v", newRecord, err)
+	}
+	args := map[string]any{"workspace_id": record.ID, "expected_revision": record.RulesRevision}
+	_, err = r.Call(ctx, "workspace__remove", args)
+	var failure *ToolError
+	if !errors.As(err, &failure) || failure.Code != "WORKSPACE_REVISION_CONFLICT" {
+		t.Fatalf("stale revision removal returned %v", err)
+	}
+	args["expected_revision"] = newRecord.RulesRevision
+	removed, err := r.Call(ctx, "workspace__remove", args)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertToolResultMatchestestOutputSchema(t, "workspace__remove", removed)
+	listed, err := r.Call(ctx, workspaceListTool, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertToolResultMatchestestOutputSchema(t, workspaceListTool, listed)
+	var records []workspace.Record
+	if err := remarshal(listed["workspaces"], &records); err != nil {
+		t.Fatal(err)
+	}
+	for _, listed := range records {
+		if listed.ID == record.ID {
+			t.Fatal("removed registration is still listed")
+		}
+	}
+	if actual, err := os.ReadFile(projectFile); err != nil || string(actual) != "project content" {
+		t.Fatalf("workspace removal changed project files: %q, %v", actual, err)
+	}
+	final, err := r.Call(ctx, "workspace_context", nil)
+	if err != nil || stringArg(final, "workspace_id") != initialID {
+		t.Fatalf("registry operations changed the active workspace: %#v, %v", final, err)
 	}
 }
 

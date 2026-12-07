@@ -61,6 +61,14 @@ func (s *Service) Manage(ctx context.Context, request Request) (Result, error) {
 	}
 }
 
+func (s *Service) Remove(ctx context.Context, request Request) (Result, error) {
+	record, err := s.registry.Remove(ctx, request.WorkspaceID, request.ExpectedRevision)
+	if err != nil {
+		return nil, registryError(err)
+	}
+	return Result{"action": "remove", "workspace": record}, nil
+}
+
 func registryError(err error) error {
 	code := "WORKSPACE_ERROR"
 	category := "validation"
@@ -72,6 +80,8 @@ func registryError(err error) error {
 		code = "WORKSPACE_NOT_FOUND"
 	case errors.Is(err, hostworkspace.ErrWorkspaceConflict):
 		code = "WORKSPACE_REVISION_CONFLICT"
+	case errors.Is(err, hostworkspace.ErrWorkspaceDefault):
+		code = "WORKSPACE_IS_DEFAULT"
 	case errors.Is(err, hostworkspace.ErrWorkspaceBoundary):
 		code = "WORKSPACE_PATH_OUTSIDE_ROOT"
 	case errors.Is(err, hostworkspace.ErrWorkspaceLimit):

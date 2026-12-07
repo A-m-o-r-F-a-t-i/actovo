@@ -58,7 +58,7 @@ func applyExecutionOverrides(name string, args map[string]any, binding activity.
 	}{
 		{"task_id", &binding.TaskID}, {"thread_id", &binding.ThreadID}, {"workspace_id", &binding.WorkspaceID},
 	} {
-		if name == "workspace_context" && field.name == "workspace_id" {
+		if field.name == "workspace_id" && (name == "workspace_context" || workspaceRegistrationAction(name) != "") {
 			continue
 		}
 		value := stringArg(args, field.name)

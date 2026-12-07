@@ -33,7 +33,7 @@ const (
 // Classification changes presentation only; it never grants execution permissions.
 func ClassifyOutput(name string, args map[string]any) OutputClass {
 	switch name {
-	case "agentdock_context", "workspace_context", "mcp_tool_inspect", "recall_query_tasks":
+	case "agentdock_context", "workspace_context", "mcp_tool_inspect", "recall_query_tasks", "workspace__list":
 		return OutputRequiredFull
 	case "read_file":
 		path, _ := args["path"].(string)

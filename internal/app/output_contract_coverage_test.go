@@ -32,6 +32,10 @@ var outputContractCoverageInventory = map[string]outputContractCoverageEntry{
 	"session_act":         {Variants: []string{"kill_all"}},
 	"task_manage":         {Variants: []string{"list"}},
 	// All four variants are validated by real calls in workspace_integration_test.go.
+	"workspace__list":          {Variants: []string{"success"}},
+	"workspace__register":      {Variants: []string{"success"}},
+	"workspace__update":        {Variants: []string{"success"}},
+	"workspace__remove":        {Variants: []string{"success"}},
 	"workspace_manage":         {Variants: []string{"list", "get", "register", "resolve"}},
 	"evolve":                   {Variants: []string{"propose"}},
 	"acp_session":              {Variants: []string{"info", "list", "new", "open", "update"}},

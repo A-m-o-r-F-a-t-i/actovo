@@ -10,7 +10,7 @@ import (
 )
 
 func usesUnifiedRequiredContinuation(name string) bool {
-	return name == "workspace_context" || name == recallQueryTasksTool
+	return name == "workspace_context" || name == recallQueryTasksTool || name == workspaceListTool
 }
 
 func requiredOutputPageBudget(name string, args map[string]any) int {

@@ -558,6 +558,9 @@ func (r *Runtime) executionFacts(name string, args map[string]any, state executi
 		semanticName = "task_manage"
 		f.Action = taskLifecycleAction(name, f.Action)
 	}
+	if action := workspaceRegistrationAction(name); action != "" {
+		semanticName, f.Action = "workspace_manage", action
+	}
 	switch semanticName {
 	case "update_plan":
 		f.Management = true

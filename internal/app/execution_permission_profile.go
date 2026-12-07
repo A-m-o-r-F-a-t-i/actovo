@@ -108,7 +108,7 @@ func (r *Runtime) profileFacts(f permission.Facts, args map[string]any, state ex
 		// Task metadata is host-owned control state, not arbitrary filesystem I/O.
 		f.EffectsKnown = f.ReadOnly || f.Management
 		f.WorkspaceBound = f.EffectsKnown
-	case "workspace_manage":
+	case "workspace_manage", workspaceListTool:
 		f.EffectsKnown = f.Action == "get" || f.Action == "list" || f.Action == "resolve"
 		f.WorkspaceBound = f.EffectsKnown
 	case "session_observe", "insertion_ack", continueResultTool, loadToolBundle, listSessionsTool:

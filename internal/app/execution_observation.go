@@ -48,7 +48,7 @@ func (r *Runtime) prepareObservedExecution(ctx context.Context, name string, arg
 	}
 	state.binding = binding
 	var selected workspace.Record
-	if state.scoped && name != "workspace_context" {
+	if state.scoped && name != "workspace_context" && workspaceRegistrationAction(name) == "" {
 		selected, err = r.workspaceRegistry.Select(ctx, binding.WorkspaceID, "")
 		if err != nil {
 			return state, workspaceFailure(err, binding, nil)
