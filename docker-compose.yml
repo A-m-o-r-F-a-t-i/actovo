@@ -1,6 +1,6 @@
 services:
   actovo:
-    image: ${ACTOVO_IMAGE:-ghcr.io/a-m-o-r-f-a-t-i/actovo:latest}
+    image: ${ACTOVO_IMAGE:-ghcr.io/a-m-o-r-f-a-t-i/actovo:v0.0.1}
     restart: unless-stopped
     logging:
       driver: json-file
