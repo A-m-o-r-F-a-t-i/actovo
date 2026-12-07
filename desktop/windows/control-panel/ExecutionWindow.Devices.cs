@@ -19,7 +19,11 @@ public partial class ExecutionWindow
     private sealed record RecallItem(string Path, string Label);
 
     private readonly Dictionary<PeerInsertionTarget, PeerDraft> _peerDrafts = [];
+    private readonly Dictionary<PeerInsertionTarget, string> _peerReceipts = [];
+    private readonly HashSet<PeerInsertionTarget> _peerSending = [];
     private PeerInsertionTarget? _peerInsertionTarget;
+    private string _peerConversationPath = "";
+    private ulong _peerCallsBefore;
     private CancellationTokenSource? _deviceRequest;
     private bool _updatingPeerList, _peerNetworkEnabled;
     private readonly Dictionary<string, System.Windows.Controls.Button> _peerGraphNodes = [];
@@ -35,6 +39,7 @@ public partial class ExecutionWindow
 
     private void LocalTasks_Click(object sender, RoutedEventArgs e)
     {
+        if (PeerConversationView.Visibility == Visibility.Visible) ClosePeerConversation();
         DeviceArea.Visibility = Visibility.Collapsed;
         LocalTaskArea.Visibility = Visibility.Visible;
         _deviceRequest?.Cancel();
@@ -347,7 +352,6 @@ public partial class ExecutionWindow
             PeerTasksMore.Visibility = Visibility.Collapsed;
             PeerTasksEmpty.Visibility = Visibility.Collapsed;
             PeerTasksList.ItemsSource = null;
-            PeerTaskDetail.Clear();
             SetPeerComposer(null);
             PeerCoverage.Text = "";
         }
@@ -427,8 +431,6 @@ public partial class ExecutionWindow
 
     private async void PeerTask_Changed(object sender, SelectionChangedEventArgs e)
     {
-        PeerTaskDetail.Clear();
-        SetPeerComposer(null);
         if (PeerTasksList.SelectedItem is not PeerTask task) return;
         var scroll = FindVisualChild<System.Windows.Controls.ScrollViewer>(PeerTasksList);
         var offset = scroll?.VerticalOffset ?? 0;
@@ -464,8 +466,8 @@ public partial class ExecutionWindow
                 detail.TryGetProperty("can_insert", out var allowed) && allowed.ValueKind == JsonValueKind.True)
                 SetPeerComposer(new PeerInsertionTarget(task.DeviceId, task.TaskId,
                     task.ConversationId, Field(detail, "thread_id")));
-            PeerTaskDetail.Text = Field(detail, "title") + "\n\n" +
-                string.Join("\n", Rows(calls, "calls").Select(row => $"{Field(row, "tool")}   ·   {Field(row, "status")}"));
+            _peerConversationPath = path;
+            ShowPeerCalls(calls, append: false);
             PeerConversationTitle.Text = Field(detail, "title", task.Title);
             DeviceViews.Visibility = Visibility.Collapsed;
             PeerConversationView.Visibility = Visibility.Visible;
@@ -478,9 +480,41 @@ public partial class ExecutionWindow
     {
         _deviceRequest?.Cancel();
         SetPeerComposer(null);
+        _peerConversationPath = "";
+        _peerCallsBefore = 0;
+        PeerCallTimeline.ItemsSource = null;
         PeerTasksList.UnselectAll();
         PeerConversationView.Visibility = Visibility.Collapsed;
         DeviceViews.Visibility = Visibility.Visible;
+    }
+
+    private void ShowPeerCalls(JsonElement view, bool append)
+    {
+        var rows = Rows(view, "calls").Select(row => new ExecutionCallRow(JsonSerializer.SerializeToElement(new
+        {
+            call_id = Field(row, "id"),
+            tool_name = Field(row, "tool"),
+            title = Field(row, "title"),
+            status = Field(row, "status"),
+            last_activity_at = Field(row, "updated_at"),
+        })));
+        var current = append && PeerCallTimeline.ItemsSource is IEnumerable<ExecutionCallRow> existing ? existing : [];
+        var byId = current.Concat(rows).DistinctBy(row => row.Id).OrderByDescending(row => row.LastActivityAt).ToArray();
+        PeerCallTimeline.ItemsSource = byId;
+        _peerCallsBefore = IsTrue(view, "has_more") && ulong.TryParse(Field(view, "next_before"), out var before) ? before : 0;
+        PeerCallsMore.Visibility = _peerCallsBefore > 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private async void PeerCallsMore_Click(object sender, RoutedEventArgs e)
+    {
+        if (_peerConversationPath.Length == 0 || _peerCallsBefore == 0) return;
+        var path = _peerConversationPath + "/calls?before=" + _peerCallsBefore.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        await RunDeviceQueryAsync(async token =>
+        {
+            var result = await _client.DeviceRequestAsync(path, token);
+            token.ThrowIfCancellationRequested();
+            ShowPeerCalls(result, append: true);
+        });
     }
 
     private static bool IsTrue(JsonElement value, string key) => value.ValueKind == JsonValueKind.Object &&
@@ -488,41 +522,81 @@ public partial class ExecutionWindow
 
     private void SetPeerComposer(PeerInsertionTarget? target)
     {
-        if (_peerInsertionTarget is { } previous)
-        {
-            var draft = PeerComposerText.Text.Trim();
-            if (draft.Length == 0) _peerDrafts.Remove(previous);
-            else if (!_peerDrafts.TryGetValue(previous, out var saved) || saved.Text != draft)
-                _peerDrafts[previous] = new PeerDraft(draft, Guid.NewGuid().ToString("N"));
-        }
+        if (_peerInsertionTarget == target) return;
+        if (_peerInsertionTarget is null) SaveComposerDraft();
+        else SavePeerComposerDraft();
         _peerInsertionTarget = target;
-        PeerComposer.Visibility = target is null ? Visibility.Collapsed : Visibility.Visible;
-        PeerComposerText.Text = target is not null && _peerDrafts.TryGetValue(target, out var entry) ? entry.Text : "";
-        PeerComposerReceipt.Text = "";
-    }
-
-    private async void SendPeerInsertion_Click(object sender, RoutedEventArgs e)
-    {
-        if (_peerInsertionTarget is not { } target || PeerComposerText.Text.Trim() is not { Length: > 0 } text) return;
-        if (!_peerDrafts.TryGetValue(target, out var draft) || draft.Text != text)
-            _peerDrafts[target] = draft = new PeerDraft(text, Guid.NewGuid().ToString("N"));
-        PeerComposerSend.IsEnabled = false;
+        _restoringDraft = true;
         try
         {
-            await RunDeviceQueryAsync(async token =>
+            if (target is null)
             {
-                var reply = await _client.SubmitPeerInsertionAsync(target.Device, target.Task, target.Conversation, target.Thread,
-                    draft.Submission, draft.Text, token);
-                token.ThrowIfCancellationRequested();
-                _peerDrafts.Remove(target);
-                if (_peerInsertionTarget != target) return;
-                if (PeerComposerText.Text.Trim() == draft.Text) PeerComposerText.Clear();
-                PeerComposerReceipt.Text = "已提交 · " + Field(reply, "status");
-            });
+                PeerInsertionHost.Content = null;
+                PeerInsertionHost.Visibility = Visibility.Collapsed;
+                LocalInsertionHost.Content = InsertionPanel;
+                RestoreComposerDraft();
+                UpdateComposerAvailability();
+                return;
+            }
+            LocalInsertionHost.Content = null;
+            PeerInsertionHost.Content = InsertionPanel;
+            PeerInsertionHost.Visibility = Visibility.Visible;
+            InsertionPanel.Visibility = Visibility.Visible;
+            InsertionTextBox.Text = _peerDrafts.GetValueOrDefault(target)?.Text ?? "";
+        }
+        finally { _restoringDraft = false; }
+        _imeComposing = false;
+        UpdatePeerComposer(target);
+    }
+
+    private void SavePeerComposerDraft()
+    {
+        if (_peerInsertionTarget is not { } target) return;
+        var text = InsertionTextBox.Text;
+        if (text.Length == 0) _peerDrafts.Remove(target);
+        else if (!_peerDrafts.TryGetValue(target, out var draft) || draft.Text != text)
+            _peerDrafts[target] = new PeerDraft(text, Guid.NewGuid().ToString("N"));
+    }
+
+    private void UpdatePeerComposer(PeerInsertionTarget target)
+    {
+        WithdrawInsertionButton.Visibility = Visibility.Collapsed;
+        InsertionTextBox.IsReadOnly = false;
+        var text = InsertionTextBox.Text;
+        var tooLong = System.Text.Encoding.UTF8.GetByteCount(text) > InsertionTextLimit;
+        SendInsertionButton.IsEnabled = !_peerSending.Contains(target) && !string.IsNullOrWhiteSpace(text) && !tooLong;
+        InsertionStatus.Text = tooLong ? "补充内容超过 8192 字节，请缩短后发送。" : _peerReceipts.GetValueOrDefault(target, "");
+    }
+
+    private async Task SendPeerInsertionAsync(PeerInsertionTarget target)
+    {
+        SavePeerComposerDraft();
+        if (!_peerDrafts.TryGetValue(target, out var draft) || string.IsNullOrWhiteSpace(draft.Text) ||
+            System.Text.Encoding.UTF8.GetByteCount(draft.Text) > InsertionTextLimit || !_peerSending.Add(target)) return;
+        _peerReceipts[target] = "正在发送";
+        UpdatePeerComposer(target);
+        try
+        {
+            var reply = await _client.SubmitPeerInsertionAsync(target.Device, target.Task, target.Conversation, target.Thread,
+                draft.Submission, draft.Text, _lifetime.Token);
+            if (_peerDrafts.GetValueOrDefault(target) == draft) _peerDrafts.Remove(target);
+            if (_peerInsertionTarget == target && InsertionTextBox.Text == draft.Text) InsertionTextBox.Clear();
+            _peerReceipts[target] = Field(reply, "status") switch
+            {
+                "pending" or "queued" => "已排队",
+                "delivered" => "已送达",
+                "acknowledged" => "已确认接收",
+                _ => "已提交",
+            };
+        }
+        catch (Exception error) when (error is System.Net.Http.HttpRequestException or System.IO.IOException or JsonException or InvalidOperationException or OperationCanceledException)
+        {
+            _peerReceipts[target] = "发送结果未知";
         }
         finally
         {
-            PeerComposerSend.IsEnabled = true;
+            _peerSending.Remove(target);
+            if (_peerInsertionTarget == target) UpdatePeerComposer(target);
         }
     }
 

@@ -76,13 +76,15 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
     private let status = WorkbenchUI.label("", font: .systemFont(ofSize: 13), color: WorkbenchPalette.secondaryText, lines: 2)
     private let authority = WorkbenchUI.label("", font: .systemFont(ofSize: 13), color: WorkbenchPalette.secondaryText, lines: 2)
     private let detail = NSTextView()
-    private let composer = WorkbenchUI.stack(.horizontal, spacing: 8)
     private let review = WorkbenchUI.stack(.horizontal, spacing: 8)
-    private let composerText = NSTextField()
-    private let composerReceipt = WorkbenchUI.label("", font: .systemFont(ofSize: 13), color: WorkbenchPalette.secondaryText, lines: 1)
-    private lazy var composerSend = WorkbenchUI.button(L10n.text("Send supplement"), target: self, action: #selector(sendInsertion))
+    private let timeline = WorkbenchTimelineViewController()
     private var insertionTarget: InsertionTarget?
     private var drafts: [InsertionTarget: Draft] = [:]
+    private var receipts: [InsertionTarget: String] = [:]
+    private var sending: Set<InsertionTarget> = []
+    private var peerConversation: (path: String, title: String, device: String)?
+    private var peerCalls: [WorkbenchCall] = []
+    private var peerCallCursor: UInt64 = 0
     private var loadingDevices = false
     private let tabs = NSSegmentedControl(labels: [L10n.text("Tasks"), L10n.text("Connection"), "Recall", L10n.text("Recall tasks"), L10n.text("Capture Inbox")], trackingMode: .selectOne, target: nil, action: nil)
     private lazy var search = WorkbenchUI.button(L10n.text("Search"), target: self, action: #selector(searchCurrent))
@@ -103,7 +105,6 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
     private var recallTaskQuery = ""
     private let taskPageLifetime: TimeInterval = 25
     private let detailHeader = WorkbenchUI.stack(.horizontal, spacing: 12)
-    private let conversationTitle = WorkbenchUI.label("", font: .systemFont(ofSize: 18, weight: .semibold))
     private let input = WorkbenchUI.stack(.horizontal, spacing: 8)
     private var conversationOpen = false
     private var endpoints: [Row] = []
@@ -171,8 +172,11 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
         stack.addArrangedSubview(resultsScroll)
         resultsScroll.setContentHuggingPriority(.defaultLow, for: .vertical)
         detailHeader.addArrangedSubview(WorkbenchUI.button(L10n.text("Back to tasks"), target: self, action: #selector(closeConversation)))
-        detailHeader.addArrangedSubview(conversationTitle)
         stack.addArrangedSubview(detailHeader)
+        addChild(timeline)
+        stack.addArrangedSubview(timeline.view)
+        timeline.onSendInsertion = { [weak self] text in self?.sendInsertion(text) }
+        timeline.onLoadOlder = { [weak self] in self?.loadOlderPeerCalls() }
         detailHeader.isHidden = true
 
         detail.isEditable = false
@@ -185,21 +189,13 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
         detail.setAccessibilityLabel(L10n.text("Selected result"))
         let detailScroll = scroll(for: detail)
         stack.addArrangedSubview(detailScroll)
-        composerText.placeholderString = L10n.text("Supplement the remote task")
-        composerText.setAccessibilityLabel(L10n.text("Supplement the remote task"))
-        composer.addArrangedSubview(composerText)
-        composer.addArrangedSubview(composerSend)
-        stack.addArrangedSubview(composer)
-        stack.addArrangedSubview(composerReceipt)
-        composer.isHidden = true
-        composerReceipt.isHidden = true
         review.addArrangedSubview(WorkbenchUI.button(L10n.text("Accept capture"), target: self, action: #selector(acceptCapture)))
         review.addArrangedSubview(WorkbenchUI.button(L10n.text("Discard capture"), target: self, action: #selector(discardCapture)))
         review.isHidden = true
         stack.addArrangedSubview(review)
         body.addSubview(stack)
         stack.pinEdges(to: body, insets: NSEdgeInsets(top: 22, left: 28, bottom: 20, right: 28))
-        for arranged in [header as NSView, status, authority, resultsScroll, detailScroll, composer, graphScroll] {
+        for arranged in [header as NSView, status, authority, resultsScroll, detailScroll, timeline.view, graphScroll] {
             arranged.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
         }
         detailScroll.setContentHuggingPriority(.defaultLow, for: .vertical)
@@ -362,13 +358,14 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
         let tasks = [0, 1, 3].contains(tabs.selectedSegment)
         tabs.isHidden = conversationOpen
         detailHeader.isHidden = !conversationOpen
+        timeline.view.isHidden = !conversationOpen
         graphControls.isHidden = !connection || conversationOpen
         graphScroll.isHidden = graphControls.isHidden
         authority.isHidden = (tabs.selectedSegment != 2 && !inbox) || conversationOpen
         coverage.isHidden = !tasks || conversationOpen
         input.isHidden = inbox || conversationOpen
         resultsScroll.isHidden = conversationOpen
-        detail.enclosingScrollView?.isHidden = tasks && !conversationOpen
+        detail.enclosingScrollView?.isHidden = tasks || conversationOpen
         more.isHidden = !tasks || nextCursor.isEmpty
     }
 
@@ -582,6 +579,9 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
         stop()
         conversationOpen = false
         showComposer(for: nil)
+        peerConversation = nil
+        peerCalls.removeAll()
+        peerCallCursor = 0
         updateControls()
     }
 
@@ -621,18 +621,49 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
                 showComposer(for: InsertionTarget(device: row.sourceID, conversation: row.id,
                     task: row.taskID, thread: conversation.text("thread_id")))
             }
-            conversationTitle.stringValue = conversation.text("title")
+            peerConversation = (path, conversation.text("title", fallback: row.title),
+                endpoints.first(where: { $0.id == row.sourceID })?.title ?? L10n.text("Remote device"))
+            peerCalls = []
+            appendPeerCalls(calls)
             conversationOpen = true
             updateControls()
-            detail.string = (calls["calls"].arrayValue ?? []).map {
-                $0.text("tool") + "   ·   " + $0.text("status")
-            }.joined(separator: "\n")
+        }
+    }
+
+    private func appendPeerCalls(_ value: WorkbenchJSON) {
+        guard let context = peerConversation else { return }
+        for call in value["calls"].arrayValue ?? [] {
+            let item = WorkbenchCall(json: .object([
+                "call_id": call["id"], "tool_name": call["tool"], "title": call["title"],
+                "status": call["status"], "updated_seq": call["sequence"], "last_activity_at": call["updated_at"],
+            ]))
+            if !peerCalls.contains(where: { $0.id == item.id }) { peerCalls.append(item) }
+        }
+        peerCallCursor = value["has_more"].boolValue == true ? value.unsigned("next_before") : 0
+        let target = insertionTarget
+        let available = target.map { !sending.contains($0) } ?? false
+        timeline.renderPeer(title: context.title, device: context.device, calls: peerCalls,
+                            hasOlder: peerCallCursor > 0, canInsert: available)
+        if let target, let receipt = receipts[target] {
+            timeline.updatePeerInsertion(message: receipt, canInsert: available)
+        }
+    }
+
+    private func loadOlderPeerCalls() {
+        guard let context = peerConversation, peerCallCursor > 0 else { return }
+        let path = context.path + "/calls?before=\(peerCallCursor)"
+        run { [weak self] in
+            guard let self else { return }
+            let value = try await client.get(path)
+            try Task.checkCancellation()
+            appendPeerCalls(value)
         }
     }
 
     private func showComposer(for target: InsertionTarget?) {
+        guard target != insertionTarget else { return }
         if let previous = insertionTarget {
-            let text = composerText.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+            let text = timeline.draftText.trimmingCharacters(in: .whitespacesAndNewlines)
             if text.isEmpty {
                 drafts.removeValue(forKey: previous)
             } else if drafts[previous]?.text != text {
@@ -640,35 +671,35 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
             }
         }
         insertionTarget = target
-        composerText.stringValue = target.flatMap { drafts[$0]?.text } ?? ""
-        composer.isHidden = target == nil
-        composerReceipt.stringValue = ""
-        composerReceipt.isHidden = true
+        timeline.draftText = target.flatMap { drafts[$0]?.text } ?? ""
     }
 
-    @objc private func sendInsertion() {
-        guard let target = insertionTarget else { return }
-        let text = composerText.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty else { return }
+    private func sendInsertion(_ text: String) {
+        guard let target = insertionTarget, sending.insert(target).inserted else { return }
         let draft = drafts[target].flatMap { $0.text == text ? $0 : nil } ?? Draft(text: text, submission: UUID().uuidString)
         drafts[target] = draft
-        composerSend.isEnabled = false
-        run { [weak self] in
+        receipts[target] = L10n.text("Sending")
+        timeline.updatePeerInsertion(message: L10n.text("Sending"), canInsert: false)
+        Task { [weak self] in
             guard let self else { return }
-            defer { composerSend.isEnabled = true }
             let path = "/v1/peers/\(segment(target.device))/tasks/\(segment(target.task))/insertions"
-            let result = try await client.post(path, body: .object([
-                "submission_id": .string(draft.submission), "conversation_id": .string(target.conversation),
-                "thread_id": .string(target.thread), "text": .string(draft.text)
-            ]))
-            try Task.checkCancellation()
-            drafts.removeValue(forKey: target)
-            guard insertionTarget == target else { return }
-            if composerText.stringValue.trimmingCharacters(in: .whitespacesAndNewlines) == draft.text {
-                composerText.stringValue = ""
+            do {
+                let result = try await client.post(path, body: .object([
+                    "submission_id": .string(draft.submission), "conversation_id": .string(target.conversation),
+                    "thread_id": .string(target.thread), "text": .string(draft.text)
+                ]))
+                if drafts[target]?.submission == draft.submission { drafts.removeValue(forKey: target) }
+                if insertionTarget == target && timeline.draftText.trimmingCharacters(in: .whitespacesAndNewlines) == draft.text {
+                    timeline.draftText = ""
+                }
+                receipts[target] = L10n.format("Submitted · %@", result.text("status"))
+            } catch {
+                receipts[target] = L10n.text("Send outcome unknown")
             }
-            composerReceipt.stringValue = L10n.format("Submitted · %@", result.text("status"))
-            composerReceipt.isHidden = false
+            sending.remove(target)
+            if insertionTarget == target {
+                timeline.updatePeerInsertion(message: receipts[target] ?? "", canInsert: true)
+            }
         }
     }
 

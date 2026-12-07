@@ -806,3 +806,6 @@
 "Remote device" = "远程设备";
 "Recall host" = "Recall 主机";
 "Paused" = "已暂停";
+"Insertion unavailable" = "当前无法发送插入";
+"Sending" = "正在发送";
+"Send outcome unknown" = "发送结果未知";

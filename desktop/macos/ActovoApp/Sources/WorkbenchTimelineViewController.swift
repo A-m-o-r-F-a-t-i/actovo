@@ -139,19 +139,10 @@ final class WorkbenchTimelineViewController: NSViewController, NSTableViewDataSo
         statusBanner.textColor = snapshot.stale ? WorkbenchPalette.warning : WorkbenchPalette.secondaryText
         statusBanner.toolTip = snapshot.lastLoadedAt.map { L10n.format("Last synchronized: %@", String(describing: WorkbenchFormatting.shortDate($0))) }
 
-        let nextEntries = Self.timeline(calls: snapshot.calls.calls, insertions: snapshot.insertions.items)
         let nextSelection = selectedInsertionID.map { "insertion:\($0)" }
             ?? snapshot.selectedCall.map { "call:\($0.id)" }
             ?? ""
-        let selectionChanged = selectedEntryID != nextSelection
-        selectedEntryID = nextSelection
-        if nextEntries != entries {
-            let origin = scroll.contentView.bounds.origin
-            entries = nextEntries
-            suppressSelection = true; table.reloadData(); suppressSelection = false
-            restoreSelection()
-            if !selectionChanged { scroll.contentView.scroll(to: origin); scroll.reflectScrolledClipView(scroll.contentView) }
-        } else if selectionChanged { restoreSelection() }
+        renderEntries(calls: snapshot.calls.calls, insertions: snapshot.insertions.items, selection: nextSelection)
         loadOlderButton.isHidden = !snapshot.calls.hasMore
         loadOlderButton.isEnabled = !model.isOperating && !model.isRefreshing
 
@@ -174,6 +165,45 @@ final class WorkbenchTimelineViewController: NSViewController, NSTableViewDataSo
         composer.isEditable = canCompose && !model.isOperating
         eligibilityHint = composerHint.stringValue
         updateComposerValidation()
+    }
+
+    var draftText: String {
+        get { composer.string }
+        set {
+            composer.string = newValue
+            updateComposerValidation()
+        }
+    }
+
+    func renderPeer(title: String, device: String, calls: [WorkbenchCall], hasOlder: Bool, canInsert: Bool) {
+        titleLabel.stringValue = title
+        metadataLabel.stringValue = device
+        taskBadge.isHidden = true
+        statusBanner.isHidden = true
+        loadOlderButton.isHidden = !hasOlder
+        renderEntries(calls: calls, insertions: [], selection: selectedEntryID)
+        composer.isEditable = canInsert
+        eligibilityHint = canInsert ? "" : L10n.text("Insertion unavailable")
+        updateComposerValidation()
+    }
+
+    func updatePeerInsertion(message: String, canInsert: Bool) {
+        composer.isEditable = canInsert
+        eligibilityHint = message
+        updateComposerValidation()
+    }
+
+    private func renderEntries(calls: [WorkbenchCall], insertions: [WorkbenchInsertion], selection nextSelection: String) {
+        let nextEntries = Self.timeline(calls: calls, insertions: insertions)
+        let selectionChanged = selectedEntryID != nextSelection
+        selectedEntryID = nextSelection
+        if nextEntries != entries {
+            let origin = scroll.contentView.bounds.origin
+            entries = nextEntries
+            suppressSelection = true; table.reloadData(); suppressSelection = false
+            restoreSelection()
+            if !selectionChanged { scroll.contentView.scroll(to: origin); scroll.reflectScrolledClipView(scroll.contentView) }
+        } else if selectionChanged { restoreSelection() }
     }
 
     func numberOfRows(in tableView: NSTableView) -> Int { entries.count }
@@ -205,7 +235,8 @@ final class WorkbenchTimelineViewController: NSViewController, NSTableViewDataSo
         let valid = count <= WorkbenchInsertionInput.maximumBytes
         sendButton.isEnabled = composer.isEditable && !text.isEmpty && valid
         let countText = L10n.format("%@ / %@ UTF-8 bytes", String(count), String(WorkbenchInsertionInput.maximumBytes))
-        composerHint.stringValue = (valid ? eligibilityHint : L10n.text("A supplement must contain 1–8192 UTF-8 bytes.")) + "\n" + countText
+        let hint = valid ? eligibilityHint : L10n.text("A supplement must contain 1–8192 UTF-8 bytes.")
+        composerHint.stringValue = hint.isEmpty ? countText : hint + "\n" + countText
     }
 
     @objc private func sendInsertion(_ sender: Any?) {

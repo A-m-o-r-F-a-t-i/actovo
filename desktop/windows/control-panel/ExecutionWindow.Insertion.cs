@@ -32,13 +32,14 @@ public partial class ExecutionWindow
     }
     private void SaveComposerDraft()
     {
-        if (_selected is not { IsUnknown: false, IsOrphan: false, IsGroupFooter: false } selected || InsertionTextBox is null) return;
+        if (_peerInsertionTarget is not null || _selected is not { IsUnknown: false, IsOrphan: false, IsGroupFooter: false } selected || InsertionTextBox is null) return;
         var text = InsertionTextBox.Text;
         if (text.Length == 0) _insertionDrafts.Remove(selected.Id);
         else if (_insertionDrafts.ContainsKey(selected.Id) || _insertionDrafts.Count < MaximumDrafts) _insertionDrafts[selected.Id] = text;
     }
     private void RestoreComposerDraft()
     {
+        if (_peerInsertionTarget is not null) return;
         _restoringDraft = true;
         try { InsertionTextBox.Text = _selected is { } selected ? _insertionDrafts.GetValueOrDefault(selected.Id, "") : ""; }
         finally { _restoringDraft = false; }
@@ -49,7 +50,7 @@ public partial class ExecutionWindow
     {
         DetailsPanel.Visibility = Visibility.Collapsed; _detailCall = null; _bottomPane = null;
         foreach (var pane in new FrameworkElement[] { InsertionPanel, CallDetailsTabs, TaskDetailsPanel, InfoDetailsText, DataManagementPanel })
-            pane.Visibility = Visibility.Collapsed;
+            if (!ReferenceEquals(pane, InsertionPanel) || _peerInsertionTarget is null) pane.Visibility = Visibility.Collapsed;
     }
     private bool SelectedConversationTerminated(ExecutionObject selected) =>
         _conversationSnapshot.Text("conversation_id") == selected.Id
@@ -69,6 +70,7 @@ public partial class ExecutionWindow
     private void UpdateComposerAvailability()
     {
         if (InsertionPanel is null || _closed) return;
+        if (_peerInsertionTarget is { } peer) { UpdatePeerComposer(peer); return; }
         var eligible = CanUseComposer();
         InsertionTextBox.IsReadOnly = _selected is { } current && !_insertionDrafts.ContainsKey(current.Id) && _insertionDrafts.Count >= MaximumDrafts;
         InsertButton.IsEnabled = eligible;
@@ -92,6 +94,7 @@ public partial class ExecutionWindow
     private void InsertionText_Changed(object sender, TextChangedEventArgs e)
     {
         if (_restoringDraft || !_initialized) return;
+        if (_peerInsertionTarget is { } peer) { SavePeerComposerDraft(); UpdatePeerComposer(peer); return; }
         SaveComposerDraft(); UpdateComposerAvailability(); RenderInsertionStatus();
     }
     private async void Insertion_KeyDown(object sender, KeyEventArgs e)
@@ -103,6 +106,7 @@ public partial class ExecutionWindow
     private async void SendInsertion_Click(object sender, RoutedEventArgs e) => await GuardAsync(SendInsertionAsync);
     private async Task SendInsertionAsync()
     {
+        if (_peerInsertionTarget is { } peer) { await SendPeerInsertionAsync(peer); return; }
         if (!CanUseComposer() || _selected is not { } selected) return;
         var conversation = selected.Id; var text = InsertionTextBox.Text;
         if (string.IsNullOrWhiteSpace(text) || Encoding.UTF8.GetByteCount(text) > InsertionTextLimit || !_insertionSending.Add(conversation)) return;
@@ -147,6 +151,7 @@ public partial class ExecutionWindow
     private void RenderInsertionStatus()
     {
         if (InsertionStatus is null) return;
+        if (_peerInsertionTarget is { } peer) { UpdatePeerComposer(peer); return; }
         WithdrawInsertionButton.Visibility = Visibility.Collapsed;
         if (InsertionTextBox.IsReadOnly) { InsertionStatus.Text = "已有 128 个对话草稿，请先发送或清空已有草稿。"; return; }
         if (Encoding.UTF8.GetByteCount(InsertionTextBox.Text) > InsertionTextLimit)

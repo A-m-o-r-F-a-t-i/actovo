@@ -238,15 +238,17 @@
         <DockPanel>
           <DockPanel x:Name="DetailsHeader" DockPanel.Dock="Top" Margin="0,0,0,4"><Button DockPanel.Dock="Right" Content="关闭" Click="CloseDetails_Click" FontSize="12"/><TextBlock x:Name="DetailsTitle" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/></DockPanel>
           <Grid>
+            <ContentControl x:Name="LocalInsertionHost" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
             <DockPanel x:Name="InsertionPanel" Visibility="Collapsed" LastChildFill="True">
               <Grid DockPanel.Dock="Bottom" Margin="0,8,0,0">
                 <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                 <TextBlock x:Name="InsertionStatus" Foreground="{DynamicResource SecondaryText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,8,0"/>
                 <Button x:Name="WithdrawInsertionButton" Grid.Column="1" Content="撤回" Click="WithdrawInsertion_Click" Visibility="Collapsed" Margin="0,0,8,0"/>
-                <Button x:Name="SendInsertionButton" Grid.Column="2" Content="发送" Click="SendInsertion_Click" MinWidth="56"/>
+                <Button x:Name="SendInsertionButton" Grid.Column="2" Content="发送插入" Click="SendInsertion_Click" MinWidth="56"/>
               </Grid>
               <TextBox x:Name="InsertionTextBox" AcceptsReturn="True" TextWrapping="Wrap" MinLines="2" MaxLines="5" MaxLength="8192" VerticalScrollBarVisibility="Auto" TextChanged="InsertionText_Changed" PreviewKeyDown="Insertion_KeyDown" ToolTip="补充要求；发送后等待下一次工具调用，5 分钟没有新调用则作废。Shift+Enter 换行。" AutomationProperties.Name="插入补充要求"/>
             </DockPanel>
+            </ContentControl>
             <TabControl x:Name="CallDetailsTabs" SelectionChanged="DetailTab_Changed" Visibility="Collapsed">
 			  <TabItem Header="调用与输出"><DockPanel>
 			    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,3,0,5"><Button Content="复制完整参数" Click="CopyFullRequest_Click" FontSize="12" ToolTip="按页读取并复制完整的已脱敏调用参数"/><Button Content="复制输出" Click="CopyOutput_Click" FontSize="12" ToolTip="复制当前已脱敏的输出页"/><Button Content="停止调用" Click="StopCall_Click" IsEnabled="{Binding CanStop}" FontSize="12"/><Button Content="审批" Click="Approve_Click" Visibility="{Binding NeedsApproval, Converter={StaticResource BoolVisibility}}" FontSize="12"/><Button Content="拒绝" Click="Reject_Click" Visibility="{Binding NeedsApproval, Converter={StaticResource BoolVisibility}}" FontSize="12"/><Button Content="重试说明" Click="RetryInstruction_Click" IsEnabled="{Binding CanRetry}" FontSize="12"/></StackPanel>
@@ -366,15 +368,14 @@
         <DockPanel x:Name="PeerConversationView" Grid.Row="2" Visibility="Collapsed" LastChildFill="True">
           <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
             <Button DockPanel.Dock="Left" Content="返回任务" Click="ClosePeerConversation_Click" Margin="0,0,16,0"/>
+            <Button DockPanel.Dock="Right" x:Name="PeerCallsMore" Content="更早记录" Click="PeerCallsMore_Click" Visibility="Collapsed"/>
             <TextBlock x:Name="PeerConversationTitle" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
           </DockPanel>
-          <DockPanel x:Name="PeerComposer" DockPanel.Dock="Bottom" Margin="0,8,0,0" Visibility="Collapsed">
-            <TextBlock x:Name="PeerComposerReceipt" DockPanel.Dock="Bottom" Style="{StaticResource MutedText}"/>
-            <Button x:Name="PeerComposerSend" DockPanel.Dock="Right" Content="发送补充" Click="SendPeerInsertion_Click"/>
-            <TextBox x:Name="PeerComposerText" AcceptsReturn="True" TextWrapping="Wrap" MinLines="2" MaxLines="4"
-                     MaxLength="8192" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="向远程任务发送补充"/>
-          </DockPanel>
-          <TextBox x:Name="PeerTaskDetail" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="远程对话活动"/>
+          <ContentControl x:Name="PeerInsertionHost" DockPanel.Dock="Bottom" Margin="0,8,0,0"
+                          HorizontalContentAlignment="Stretch" Visibility="Collapsed"/>
+          <ListBox x:Name="PeerCallTimeline" ItemTemplateSelector="{StaticResource CompactTimelineSelector}"
+                   VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
+                   ScrollViewer.CanContentScroll="True" AutomationProperties.Name="对话执行记录"/>
         </DockPanel>
       </Grid>
     </Grid>

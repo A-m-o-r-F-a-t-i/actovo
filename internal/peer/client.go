@@ -26,7 +26,8 @@ const maxPeerResponseBytes = 2 << 20
 
 type responseStatusError int
 
-func (e responseStatusError) Error() string { return fmt.Sprintf("peer returned HTTP %d", int(e)) }
+func (e responseStatusError) Error() string   { return fmt.Sprintf("peer returned HTTP %d", int(e)) }
+func (e responseStatusError) StatusCode() int { return int(e) }
 
 func (s *Service) currentSettings() config.PeerMonitorSettings {
 	if s.settingsFile == "" {

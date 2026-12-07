@@ -874,6 +874,14 @@ func TestLocalPeerTaskDirectoryMergesPagesAndReportsDeniedSource(t *testing.T) {
 	if got := get("", "monitor-secret"); got.Code != http.StatusUnauthorized {
 		t.Fatalf("monitor credential reached the local directory: %d", got.Code)
 	}
+	deniedRequest := httptest.NewRequest(http.MethodGet, "http://127.0.0.1/v1/peers/denied/tasks", nil)
+	deniedRequest.RemoteAddr = "127.0.0.1:10000"
+	deniedRequest.Header.Set("Authorization", "Bearer local-secret")
+	deniedReply := httptest.NewRecorder()
+	mux.ServeHTTP(deniedReply, deniedRequest)
+	if deniedReply.Code != http.StatusForbidden || !strings.Contains(deniedReply.Body.String(), "PEER_ACCESS_DENIED") {
+		t.Fatalf("peer permission response: HTTP %d, %s", deniedReply.Code, deniedReply.Body)
+	}
 	var cursor string
 	for _, id := range []string{"recent", "middle", "old"} {
 		q := ""

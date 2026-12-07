@@ -32,6 +32,23 @@ func localControl(cfg config.Config, handler http.HandlerFunc) http.HandlerFunc 
 func registerLocalPeerRoutes(mux *http.ServeMux, monitor *peer.Service, cfg config.Config) {
 	reply := func(w http.ResponseWriter, value any, err error) {
 		if err != nil {
+			var remote interface{ StatusCode() int }
+			if errors.As(err, &remote) {
+				switch remote.StatusCode() {
+				case http.StatusUnauthorized, http.StatusForbidden:
+					writeRuntimeAPIError(w, http.StatusForbidden, "PEER_ACCESS_DENIED", "Peer permission is required")
+					return
+				case http.StatusNotFound:
+					writeRuntimeAPIError(w, http.StatusNotFound, "PEER_TARGET_NOT_FOUND", "The peer target is unavailable")
+					return
+				case http.StatusConflict:
+					writeRuntimeAPIError(w, http.StatusConflict, "PEER_TARGET_CHANGED", "The peer target has changed")
+					return
+				case http.StatusGone:
+					writeRuntimeAPIError(w, http.StatusGone, "PEER_CURSOR_EXPIRED", "Refresh the peer task list")
+					return
+				}
+			}
 			writeRuntimeAPIError(w, http.StatusBadGateway, "PEER_UNAVAILABLE", "Peer request unavailable")
 			return
 		}

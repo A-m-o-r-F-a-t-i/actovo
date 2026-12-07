@@ -806,3 +806,6 @@
 "Remote device" = "Remote device";
 "Recall host" = "Recall host";
 "Paused" = "Paused";
+"Insertion unavailable" = "Insertion unavailable";
+"Sending" = "Sending";
+"Send outcome unknown" = "Send outcome unknown";
