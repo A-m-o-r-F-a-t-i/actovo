@@ -83,6 +83,7 @@ type DirectoryPage struct {
 }
 
 type Conversation struct {
+	DeviceID          string     `json:"device_id,omitempty"`
 	CanInsert         bool       `json:"can_insert,omitempty"`
 	CanCheckInsertion bool       `json:"can_check_insertion,omitempty"`
 	ID                string     `json:"conversation_id"`
@@ -146,6 +147,7 @@ type Supplement struct {
 }
 
 type Insertion struct {
+	TargetDeviceID string `json:"target_device_id,omitempty"`
 	SubmissionID   string `json:"submission_id"`
 	ConversationID string `json:"conversation_id"`
 	ThreadID       string `json:"thread_id"`

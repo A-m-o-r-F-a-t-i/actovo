@@ -35,6 +35,7 @@ type Router struct {
 	stopSnapshots  func()
 	stopEmbeddings func()
 	knowledge      knowledgeCache
+	accessLog      credentialAccessLog
 }
 
 type Response struct {

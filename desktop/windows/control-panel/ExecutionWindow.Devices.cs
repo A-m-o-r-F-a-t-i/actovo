@@ -13,7 +13,7 @@ public partial class ExecutionWindow
     private const string LocalPeer = "self";
     private sealed record PeerDevice(string Id, string Name, string Platform = "", bool RecallHost = false);
     private sealed record PeerTask(string DeviceId, string ConversationId, string TaskId, string Title, string Label, string Identity, bool FromRecall);
-    private sealed record PeerInsertionTarget(string Device, string Task, string Conversation, string Thread);
+    private sealed record PeerInsertionTarget(string Device, string Identity, string Task, string Conversation, string Thread);
     private sealed record PeerDraft(string Text, string Submission);
     private sealed record PeerTaskPage(PeerTask[] Tasks, string Query, string Filter, string Snapshot, string Cursor,
         string Coverage, string CoverageDetails, DateTimeOffset LoadedAt);
@@ -470,14 +470,17 @@ public partial class ExecutionWindow
             }
             var path = $"/v1/peers/{Escape(task.DeviceId)}/conversations/{Escape(task.ConversationId)}";
             var detail = await _client.DeviceRequestAsync(path, token);
+            var identity = Field(detail, "device_id");
+            if (task.Identity.Length != 0 && identity.Length != 0 && identity != task.Identity)
+                throw new InvalidOperationException("任务所属设备已变化，请刷新任务列表。");
             var calls = await _client.DeviceRequestAsync(path + "/calls", token);
             token.ThrowIfCancellationRequested();
             var thread = Field(detail, "thread_id");
             var canSend = thread.Length != 0 && Field(detail, "task_id") == task.TaskId && IsTrue(detail, "can_insert");
             var target = canSend
-                ? new PeerInsertionTarget(task.DeviceId, task.TaskId, task.ConversationId, thread)
+                ? new PeerInsertionTarget(task.DeviceId, identity, task.TaskId, task.ConversationId, thread)
                 : IsTrue(detail, "can_check_insertion")
-                    ? _lastPeerSubmission.GetValueOrDefault((task.DeviceId, task.TaskId, task.ConversationId))
+                    ? _lastPeerSubmission.GetValueOrDefault((identity.Length == 0 ? task.DeviceId : identity, task.TaskId, task.ConversationId))
                     : null;
             SetPeerComposer(target, canSend);
             _peerConversationPath = path;
@@ -619,13 +622,13 @@ public partial class ExecutionWindow
         if (!_peerDrafts.TryGetValue(target, out var draft) || string.IsNullOrWhiteSpace(draft.Text) ||
             System.Text.Encoding.UTF8.GetByteCount(draft.Text) > InsertionTextLimit || !_peerSending.Add(target)) return;
         _peerSubmissions[target] = draft;
-        _lastPeerSubmission[(target.Device, target.Task, target.Conversation)] = target;
+        _lastPeerSubmission[(target.Identity.Length == 0 ? target.Device : target.Identity, target.Task, target.Conversation)] = target;
         _peerReceipts[target] = "正在发送";
         UpdatePeerComposer(target);
         try
         {
             var reply = await _client.SubmitPeerInsertionAsync(target.Device, target.Task, target.Conversation, target.Thread,
-                draft.Submission, draft.Text, _lifetime.Token);
+                draft.Submission, draft.Text, target.Identity, _lifetime.Token);
             ApplyPeerReceipt(target, draft, reply);
         }
         catch (System.Net.Http.HttpRequestException error) when (error.StatusCode is System.Net.HttpStatusCode.Forbidden or
@@ -657,7 +660,7 @@ public partial class ExecutionWindow
         try
         {
             var path = $"/v1/peers/{Escape(target.Device)}/tasks/{Escape(target.Task)}/insertions" +
-                $"?conversation_id={Escape(target.Conversation)}&submission_id={Escape(draft.Submission)}";
+                $"?conversation_id={Escape(target.Conversation)}&submission_id={Escape(draft.Submission)}&target_device_id={Escape(target.Identity)}";
             var reply = await _client.DeviceRequestAsync(path, _lifetime.Token);
             ApplyPeerReceipt(target, draft, reply);
         }

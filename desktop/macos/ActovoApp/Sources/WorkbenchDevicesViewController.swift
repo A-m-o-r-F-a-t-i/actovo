@@ -57,6 +57,7 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
 
     private struct InsertionScope: Hashable {
         let device: String
+        let identity: String
         let conversation: String
         let task: String
     }
@@ -109,7 +110,10 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
     private let hostActions = WorkbenchUI.stack(.horizontal, spacing: 8)
     private lazy var hostActionToggle = WorkbenchUI.button(L10n.text("Backup and authority transfer"), target: self, action: #selector(toggleHostTransfer))
     private lazy var hostTransfer = WorkbenchRecallHostActionsViewController(client: client)
+    private lazy var credentialsToggle = WorkbenchUI.button(L10n.text("Recall clients"), target: self, action: #selector(toggleCredentials))
+    private lazy var hostCredentials = WorkbenchRecallCredentialsViewController(client: client)
     private var showsHostTransfer = false
+    private var showsCredentials = false
     private let hostMessage = WorkbenchUI.label("", lines: 2)
     private let hostSpace = NSView()
     private var hostAvailable = false
@@ -178,10 +182,15 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
         hostActions.addArrangedSubview(WorkbenchUI.button(L10n.text("Rebuild index"), target: self, action: #selector(rebuildRecallIndex)))
         stack.addArrangedSubview(hostActions)
         stack.addArrangedSubview(hostMessage)
-        stack.addArrangedSubview(hostActionToggle)
+        let hostOptions = WorkbenchUI.stack(.horizontal, spacing: 8)
+        hostOptions.addArrangedSubview(hostActionToggle)
+        hostOptions.addArrangedSubview(credentialsToggle)
+        stack.addArrangedSubview(hostOptions)
         addChild(hostTransfer)
         hostTransfer.didExport = { [weak self] in self?.loadAuthority() }
         stack.addArrangedSubview(hostTransfer.view)
+        addChild(hostCredentials)
+        stack.addArrangedSubview(hostCredentials.view)
         stack.addArrangedSubview(hostSpace)
         hostSpace.setContentHuggingPriority(.defaultLow, for: .vertical)
 
@@ -239,7 +248,7 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
         stack.addArrangedSubview(review)
         body.addSubview(stack)
         stack.pinEdges(to: body, insets: NSEdgeInsets(top: 22, left: 28, bottom: 20, right: 28))
-        for arranged in [header as NSView, status, authority, hostMessage, hostTransfer.view, resultsScroll, recallDrafts.view, detailScroll, timeline.view, graphScroll] {
+        for arranged in [header as NSView, status, authority, hostMessage, hostTransfer.view, hostCredentials.view, resultsScroll, recallDrafts.view, detailScroll, timeline.view, graphScroll] {
             arranged.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
         }
         detailScroll.setContentHuggingPriority(.defaultLow, for: .vertical)
@@ -438,8 +447,13 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
         hostActions.isHidden = !host || !hostAvailable || conversationOpen
         hostMessage.isHidden = !host || conversationOpen || hostMessage.stringValue.isEmpty
         hostActionToggle.isHidden = !host || conversationOpen
+        credentialsToggle.isHidden = !host || !hostAvailable || conversationOpen
         hostTransfer.view.isHidden = !host || conversationOpen || !showsHostTransfer
         if hostTransfer.view.isHidden { hostTransfer.stop() }
+        let hideCredentials = !host || !hostAvailable || conversationOpen || !showsCredentials
+        if !hostCredentials.view.isHidden && hideCredentials { hostCredentials.stop() }
+        if hostCredentials.view.isHidden && !hideCredentials { hostCredentials.show() }
+        hostCredentials.view.isHidden = hideCredentials
         hostSpace.isHidden = !host || conversationOpen
         coverage.isHidden = !tasks || conversationOpen
         input.isHidden = inbox || host || conversationOpen
@@ -707,9 +721,11 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
             }
             let path = "/v1/peers/\(segment(row.sourceID))/conversations/\(segment(row.id))"
             let conversation = try await client.get(path)
+            let identity = conversation.text("device_id")
+            guard row.identity.isEmpty || identity.isEmpty || row.identity == identity else { throw DeviceTaskError.sourceUnavailable }
             let calls = try await client.get(path + "/calls")
             try Task.checkCancellation()
-            let scope = InsertionScope(device: row.sourceID, conversation: row.id, task: row.taskID)
+            let scope = InsertionScope(device: row.sourceID, identity: identity, conversation: row.id, task: row.taskID)
             let thread = conversation.text("thread_id")
             if conversation["can_insert"].boolValue == true && conversation.text("task_id") == row.taskID && !thread.isEmpty {
                 showComposer(for: InsertionTarget(scope: scope, thread: thread), canSend: true)
@@ -791,10 +807,12 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
         Task { [weak self] in
             guard let self else { return }
             do {
-                let result = try await client.post(insertionPath(target), body: .object([
+                var input: [String: WorkbenchJSON] = [
                     "submission_id": .string(draft.submission), "conversation_id": .string(target.scope.conversation),
                     "thread_id": .string(target.thread), "text": .string(text)
-                ]))
+                ]
+                if !target.scope.identity.isEmpty { input["target_device_id"] = .string(target.scope.identity) }
+                let result = try await client.post(insertionPath(target), body: .object(input))
                 applyInsertionReceipt(result, target: target, draft: draft)
             } catch let WorkbenchClientError.http(status, _, message) where [400, 403, 404, 409].contains(status) {
                 receipts[target] = message
@@ -811,7 +829,7 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
         renderInsertion(target)
         Task { [weak self] in
             guard let self else { return }
-            let query = "?conversation_id=\(segment(target.scope.conversation))&submission_id=\(segment(draft.submission))"
+            let query = "?conversation_id=\(segment(target.scope.conversation))&submission_id=\(segment(draft.submission))&target_device_id=\(segment(target.scope.identity))"
             do {
                 let result = try await client.get(insertionPath(target) + query)
                 applyInsertionReceipt(result, target: target, draft: draft)
@@ -904,6 +922,13 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
 
     @objc private func toggleHostTransfer() {
         showsHostTransfer.toggle()
+        if showsHostTransfer { showsCredentials = false }
+        updateControls()
+    }
+
+    @objc private func toggleCredentials() {
+        showsCredentials.toggle()
+        if showsCredentials { showsHostTransfer = false }
         updateControls()
     }
 

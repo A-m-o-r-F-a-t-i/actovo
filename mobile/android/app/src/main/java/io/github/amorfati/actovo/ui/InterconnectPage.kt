@@ -19,7 +19,7 @@ import org.json.JSONObject
 
 private data class InterconnectItem(val id: String, val title: String, val description: String = "", val source: String = "", val deviceId: String = "", val taskId: String = "")
 
-internal data class PeerInsertionScope(val device: String, val conversation: String, val task: String)
+internal data class PeerInsertionScope(val device: String, val identity: String, val conversation: String, val task: String)
 internal data class PeerInsertionTarget(val scope: PeerInsertionScope, val thread: String)
 
 private data class PeerConversationView(
@@ -289,6 +289,8 @@ private fun taskItems(data: JSONObject, device: String, deviceName: String = "")
 private suspend fun readPeerConversation(viewModel: WorkbenchViewModel, row: InterconnectItem): PeerConversationView {
     val path = "/v1/peers/${Uri.encode(row.source)}/conversations/${Uri.encode(row.id)}"
     val conversation = viewModel.readInterconnect(path)
+    val identity = conversation.optString("device_id")
+    check(row.deviceId.isEmpty() || identity.isEmpty() || row.deviceId == identity) { "任务所属设备已变化，请刷新任务列表" }
     val timeline = viewModel.readInterconnect("$path/calls")
     val calls = objects(timeline, "calls").map {
         val elapsed = it.optLong("elapsed_ms", -1).takeIf { value -> value >= 0 }?.let { value -> "$value ms" }.orEmpty()
@@ -302,7 +304,7 @@ private suspend fun readPeerConversation(viewModel: WorkbenchViewModel, row: Int
     val context = listOf(conversation.optString("workspace_name"), conversation.optString("task_status").takeIf { selectedTask }.orEmpty())
         .filter(String::isNotBlank).joinToString(" · ")
     val plan = if (selectedTask) objects(conversation, "plan").map { it.optString("status") + " · " + it.optString("title") } else emptyList()
-    val scope = PeerInsertionScope(row.source, row.id, row.taskId)
+    val scope = PeerInsertionScope(row.source, identity, row.id, row.taskId)
     val thread = conversation.optString("thread_id")
     val target = if (conversation.optBoolean("can_insert") && conversation.optString("task_id") == row.taskId && thread.isNotEmpty()) {
         PeerInsertionTarget(scope, thread)

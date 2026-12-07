@@ -33,8 +33,12 @@ func (service FileService) Document() (Document, error) {
 	revision := sha256.Sum256(raw)
 	return Document{
 		Path: service.Path, TOML: string(raw), Revision: hex.EncodeToString(revision[:]),
-		HotReloadFields: []string{"peer_monitor.enabled", "peer_monitor.peers", "peer_monitor.credentials"},
+		HotReloadFields: []string{"peer_monitor.enabled", "peer_monitor.peers", "peer_monitor.credentials", "recall.credentials"},
 	}, nil
+}
+
+func (service FileService) DecodeDocument(document Document) (FileSettings, error) {
+	return service.decode([]byte(document.TOML))
 }
 
 func (service FileService) SaveDocument(ctx context.Context, expectedRevision, toml string) (Document, error) {

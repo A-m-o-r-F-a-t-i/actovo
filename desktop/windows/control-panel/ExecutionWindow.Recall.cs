@@ -11,6 +11,7 @@ public partial class ExecutionWindow
     private JsonElement _editingRecallDraft;
     private JsonElement _recallHost;
     private RecallRestore? _verifiedRecallRestore;
+    private string _recallCredentialRevision = "";
     private bool _updatingRecallDraftList;
 
     private async void RecallSection_Changed(object sender, SelectionChangedEventArgs e)
@@ -32,6 +33,7 @@ public partial class ExecutionWindow
         RecallAuthority.Text = title;
         RecallHostActions.Visibility = connection == "host" ? Visibility.Visible : Visibility.Collapsed;
         RecallTransferExport.Visibility = RecallHostActions.Visibility;
+        RecallCredentials.Visibility = RecallHostActions.Visibility;
         RecallRestoreApply.IsEnabled = connection != "host" && _verifiedRecallRestore is not null;
         RecallHostIdentity.Text = connection == "disabled" ? "" :
             $"Authority ID  {Field(view, "authority_id")}\nEpoch  {Field(view, "authority_epoch")}";
@@ -58,6 +60,71 @@ public partial class ExecutionWindow
         if (CurrentDeviceView == 2 && RecallDraftToggle.IsChecked == true)
             await LoadRecallDraftsAsync(token);
     }
+
+    private async void RecallCredentials_Opened(object sender, RoutedEventArgs e)
+    {
+        if (ReferenceEquals(e.OriginalSource, RecallCredentials)) await RunDeviceQueryAsync(LoadRecallCredentialsAsync);
+    }
+
+    private void RecallCredentials_Closed(object sender, RoutedEventArgs e)
+    {
+        if (ReferenceEquals(e.OriginalSource, RecallCredentials)) RecallCredentialResult.Clear();
+    }
+
+    private async Task LoadRecallCredentialsAsync(CancellationToken token)
+    {
+        var result = await _client.DeviceRequestAsync("/v1/recall/credentials", token);
+        token.ThrowIfCancellationRequested();
+        SetRecallCredentials(result);
+        var entries = Rows(result, "recent_access").Take(6).Select(row =>
+            $"{Field(row, "credential_id")} · {Field(row, "scope")} · HTTP {Field(row, "status")} · {Field(row, "elapsed_ms")} ms").ToArray();
+        RecallCredentialAccess.Text = entries.Length == 0 ? "" : "最近访问\n" + string.Join("\n", entries);
+    }
+
+    private void SetRecallCredentials(JsonElement result)
+    {
+        _recallCredentialRevision = Field(result, "revision");
+        var previous = (RecallCredentialList.SelectedItem as RecallItem)?.Path;
+        var items = Rows(result, "credentials").Select(row => new RecallItem(Field(row, "id"),
+            Field(row, "id") + "   ·   " + string.Join(", ", Rows(row, "scopes").Select(scope => scope.GetString())))).ToArray();
+        RecallCredentialList.ItemsSource = items;
+        RecallCredentialList.SelectedItem = items.FirstOrDefault(item => item.Path == previous) ?? items.FirstOrDefault();
+    }
+
+    private async void RecallCredentialAction_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not System.Windows.Controls.Button { Tag: string action } || !RecallCredentialFields.IsEnabled) return;
+        RecallCredentialResult.Clear();
+        if (action == "refresh")
+        {
+            await RunDeviceQueryAsync(LoadRecallCredentialsAsync);
+            return;
+        }
+        var creating = action == "create";
+        var id = creating ? RecallCredentialId.Text.Trim() : (RecallCredentialList.SelectedItem as RecallItem)?.Path ?? "";
+        if (id.Length == 0 || _recallCredentialRevision.Length == 0)
+        {
+            RecallCredentialResult.Text = "请填写新客户端 ID 或选择现有凭据";
+            return;
+        }
+        RecallCredentialFields.IsEnabled = false;
+        try
+        {
+            await RunDeviceQueryAsync(async token =>
+            {
+                var result = await _client.ChangeRecallCredentialAsync(new { action, id, expected_revision = _recallCredentialRevision,
+                    scopes = creating ? SplitRecallValues(RecallCredentialScopes.Text) : [],
+                    task_sources = creating ? SplitRecallValues(RecallCredentialSources.Text) : [],
+                    expires_at = creating ? RecallCredentialExpires.Text.Trim() : "" }, token);
+                token.ThrowIfCancellationRequested();
+                SetRecallCredentials(result);
+                RecallCredentialResult.Text = action == "revoke" ? "凭据已撤销" : "客户端密钥\n" + Field(result, "token");
+            });
+        }
+        finally { RecallCredentialFields.IsEnabled = true; }
+    }
+
+    private static string[] SplitRecallValues(string text) => text.Split([',', '，'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
     private async void RecallHostAction_Click(object sender, RoutedEventArgs e)
     {

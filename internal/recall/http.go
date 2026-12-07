@@ -138,6 +138,7 @@ func ParseReadRequest(params url.Values) (ReadRequest, error) {
 
 func (r *Router) requireScope(scope string, handler func(http.ResponseWriter, *http.Request, string)) http.HandlerFunc {
 	return func(w http.ResponseWriter, q *http.Request) {
+		started := time.Now()
 		host, _, _ := net.SplitHostPort(q.RemoteAddr)
 		if q.TLS == nil && !net.ParseIP(host).IsLoopback() {
 			writeError(w, http.StatusForbidden, "RECALL_TLS_REQUIRED")
@@ -161,6 +162,9 @@ func (r *Router) requireScope(scope string, handler func(http.ResponseWriter, *h
 			if err != nil || expected == "" || !hmac.Equal([]byte(token), []byte(expected)) {
 				continue
 			}
+			response := &credentialAccessWriter{ResponseWriter: w}
+			w = response
+			defer func() { r.accessLog.add(item.ID, scope, max(response.status, http.StatusOK), started) }()
 			if !item.ValidAt(time.Now()) {
 				writeError(w, http.StatusUnauthorized, "RECALL_CREDENTIAL_REQUIRED")
 				return

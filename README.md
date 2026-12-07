@@ -26,6 +26,8 @@ A Peer credential can restrict access to named workspaces through `workspace_ids
 
 Recall credentials can limit knowledge access by `entry_scopes` and `entry_kinds` and expire at the RFC 3339 timestamp in `expires_at`. These limits apply to search, entry reads and writes, version history, restores, and capture submissions. Reviewing the entire inbox, rebuilding the index, or making a snapshot requires unrestricted entry access and the `maintain` scope. Private notes use the separate `private-notes` scope.
 
+On the Recall host, open **Recall clients** to issue, rotate, or revoke client credentials and review recent access. Copy the new key when it appears and store it in the client's configured credential file.
+
 Recall indexes accepted knowledge separately from tasks. A configured Recall authority can query task summaries from approved devices. Each Recall credential defines its own allowed sources. Android can connect as a Recall client.
 
 Recall indexes cards, documents, facts, workflows, and evolution records. A search result contains the entry ID and revision. Pass those values as `entry_id` and `revision` to `recall_read` to retrieve the cited version.

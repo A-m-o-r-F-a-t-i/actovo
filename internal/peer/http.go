@@ -316,6 +316,7 @@ func (s *Service) conversation(w http.ResponseWriter, r *http.Request, _ string)
 		return
 	}
 	access, _ := r.Context().Value(authorizationKey{}).(authorization)
+	view.DeviceID = s.identity.DeviceID
 	view.CanCheckInsertion = slices.Contains(access.credential.Scopes, wire.ScopeInsert)
 	if view.CanCheckInsertion && view.TaskID != "" && view.ThreadID != "" {
 		view.CanInsert, _ = s.provider.PeerInsertionEligible(r.Context(), view.ID)
@@ -356,6 +357,10 @@ func (s *Service) insert(w http.ResponseWriter, r *http.Request, subject string)
 		http.Error(w, "Invalid insertion request", http.StatusBadRequest)
 		return
 	}
+	if request.TargetDeviceID != "" && request.TargetDeviceID != s.identity.DeviceID {
+		http.Error(w, "The target device changed", http.StatusConflict)
+		return
+	}
 	view, err := s.provider.PeerConversation(r.Context(), request.ConversationID)
 	if err != nil || !AllowsWorkspace(r.Context(), view.WorkspaceID) {
 		http.Error(w, "Conversation unavailable", http.StatusNotFound)
@@ -371,6 +376,10 @@ func (s *Service) insert(w http.ResponseWriter, r *http.Request, subject string)
 
 func (s *Service) insertionStatus(w http.ResponseWriter, r *http.Request, subject string) {
 	params := r.URL.Query()
+	if device := params.Get("target_device_id"); device != "" && device != s.identity.DeviceID {
+		http.Error(w, "The target device changed", http.StatusConflict)
+		return
+	}
 	conversation, submission := params.Get("conversation_id"), params.Get("submission_id")
 	if conversation == "" || submission == "" || len(submission) > 80 {
 		http.Error(w, "Invalid insertion status request", http.StatusBadRequest)

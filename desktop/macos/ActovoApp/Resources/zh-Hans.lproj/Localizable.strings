@@ -895,6 +895,17 @@
 "Expanded" = "已展开";
 "Collapsed" = "已折叠";
 "File edits only" = "只显示文件编辑";
+"Recall clients" = "客户端凭据";
+"New client ID" = "新客户端 ID";
+"Credential scopes, comma-separated" = "授权，以逗号分隔";
+"Task source IDs, comma-separated" = "任务来源 ID，以逗号分隔";
+"Expiration in RFC 3339 (optional)" = "过期时间，RFC 3339 格式，可留空";
+"Create credential" = "创建凭据";
+"Rotate selected key" = "轮换所选密钥";
+"Revoke selected credential" = "撤销所选凭据";
+"Enter a client ID or select an existing credential" = "请填写新客户端 ID 或选择现有凭据";
+"Client key" = "客户端密钥";
+"Credential revoked" = "凭据已撤销";
 "Use a new authority ID" = "使用新主机标识";
 "Install on this device" = "导入到本机";
 "age public recipient" = "age 公钥";

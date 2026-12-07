@@ -88,6 +88,27 @@ func registerLocalRecallRoutes(mux *http.ServeMux, authority *recall.Router, cfg
 		status, err := authority.LocalStatus(r.Context())
 		reply(w, status, err)
 	}))
+	mux.HandleFunc("GET /v1/recall/credentials", localControl(cfg, func(w http.ResponseWriter, _ *http.Request) {
+		result, err := authority.LocalCredentials()
+		reply(w, result, err)
+	}))
+	mux.HandleFunc("POST /v1/recall/credentials", localControl(cfg, func(w http.ResponseWriter, r *http.Request) {
+		var input recall.CredentialRequest
+		if !decodeExecutionBody(w, r, &input) {
+			return
+		}
+		result, err := authority.ChangeLocalCredential(r.Context(), input)
+		switch {
+		case errors.Is(err, config.ErrSettingsConflict), errors.Is(err, recall.ErrCredentialExists):
+			writeRuntimeAPIError(w, http.StatusConflict, "RECALL_CREDENTIAL_CONFLICT", "Refresh the credentials before applying this change")
+		case errors.Is(err, recall.ErrCredentialInvalid):
+			writeRuntimeAPIError(w, http.StatusBadRequest, err.Error(), "Check the credential ID, scopes and expiration")
+		case errors.Is(err, recall.ErrCredentialMissing):
+			writeRuntimeAPIError(w, http.StatusNotFound, err.Error(), "The Recall credential is unavailable")
+		default:
+			reply(w, result, err)
+		}
+	}))
 	mux.HandleFunc("POST /v1/recall/maintain", localControl(cfg, func(w http.ResponseWriter, r *http.Request) {
 		var input struct {
 			Action string `json:"action"`

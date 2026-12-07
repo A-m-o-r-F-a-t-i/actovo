@@ -81,9 +81,13 @@ internal sealed partial class ActivityClient : IDisposable
         SendAsync<JsonElement>(HttpMethod.Get, path, null, token);
 
     internal Task<JsonElement> SubmitPeerInsertionAsync(string device, string task, string conversation, string thread,
-        string submission, string text, CancellationToken token) =>
-        SendAsync<JsonElement>(HttpMethod.Post, $"/v1/peers/{Id(device)}/tasks/{Id(task)}/insertions",
-            new { submission_id = submission, conversation_id = conversation, thread_id = thread, text }, token);
+        string submission, string text, string identity, CancellationToken token)
+    {
+        var body = new Dictionary<string, string> { ["submission_id"] = submission, ["conversation_id"] = conversation,
+            ["thread_id"] = thread, ["text"] = text };
+        if (identity.Length > 0) body["target_device_id"] = identity;
+        return SendAsync<JsonElement>(HttpMethod.Post, $"/v1/peers/{Id(device)}/tasks/{Id(task)}/insertions", body, token);
+    }
 
     internal Task<JsonElement> UpdateConfigAsync(string revision, string toml, CancellationToken token) =>
         SendAsync<JsonElement>(HttpMethod.Put, "/v1/config", new { expected_revision = revision, toml }, token);
@@ -96,6 +100,9 @@ internal sealed partial class ActivityClient : IDisposable
 
     internal Task<JsonElement> ManageRecallHostAsync(object action, CancellationToken token) =>
         SendAsync<JsonElement>(HttpMethod.Post, "/v1/recall/host-actions", action, token, TimeSpan.FromMinutes(10));
+
+    internal Task<JsonElement> ChangeRecallCredentialAsync(object action, CancellationToken token) =>
+        SendAsync<JsonElement>(HttpMethod.Post, "/v1/recall/credentials", action, token);
 
     internal Task<JsonElement> SaveRecallDraftAsync(object draft, CancellationToken token) =>
         SendAsync<JsonElement>(HttpMethod.Post, "/v1/recall/drafts", draft, token);

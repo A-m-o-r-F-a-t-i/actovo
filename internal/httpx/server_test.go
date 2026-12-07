@@ -657,7 +657,7 @@ func TestPeerAndRecallCredentialsAndRecallRevisions(t *testing.T) {
 	cfg.PeerMonitor.Enabled = true
 	cfg.PeerMonitor.Credentials = []config.PeerCredential{
 		{ID: "remote", TokenFile: "peer.secret", Scopes: []string{wire.ScopeMonitor}},
-		{ID: "project", TokenFile: "project.secret", Scopes: []string{wire.ScopeMonitor, wire.ScopeDetail}, WorkspaceIDs: []string{"wsp_visible"}},
+		{ID: "project", TokenFile: "project.secret", Scopes: []string{wire.ScopeMonitor, wire.ScopeDetail, wire.ScopeInsert}, WorkspaceIDs: []string{"wsp_visible"}},
 	}
 	cfg.Recall.Mode = "host"
 	cfg.Recall.Credentials = []config.RecallCredential{
@@ -704,6 +704,8 @@ func TestPeerAndRecallCredentialsAndRecallRevisions(t *testing.T) {
 	check(http.StatusOK, request(http.MethodGet, "/api/peer/v1/summary", "peer-secret", "", "1"))
 	check(http.StatusForbidden, request(http.MethodGet, "/api/peer/v1/conversations/private", "peer-secret", "", "1"))
 	check(http.StatusForbidden, request(http.MethodGet, "/api/peer/v1/tasks/tsk_fixture/insertions?conversation_id=conv_fixture&submission_id=fixture", "peer-secret", "", "1"))
+	check(http.StatusConflict, request(http.MethodPost, "/api/peer/v1/tasks/tsk_fixture/insertions", "project-secret",
+		`{"conversation_id":"conv_fixture","thread_id":"main","submission_id":"fixture","text":"review project","target_device_id":"different-device"}`, "1"))
 	check(http.StatusUnauthorized, request(http.MethodGet, "/api/peer/v1/summary", "recall-secret", "", "1"))
 	check(http.StatusUnauthorized, request(http.MethodGet, "/api/recall/v1/status", "peer-secret", "", "1"))
 	check(http.StatusUnauthorized, request(http.MethodGet, "/api/recall/v1/status", "mcp-secret", "", "1"))
@@ -1036,6 +1038,62 @@ func TestConfigDocumentRejectsExternalChangesAndPreservesComments(t *testing.T) 
 	first, second := saved.Recall.Credentials[0], saved.Recall.Credentials[1]
 	if first.ExpiresAt != expires || second.ExpiresAt != "" || !slices.Equal(first.EntryScopes, []string{"project"}) || !slices.Equal(first.EntryKinds, []string{"markdown"}) {
 		t.Fatalf("TOML changed credential restrictions: %#v %#v", first, second)
+	}
+}
+
+func TestRecallLocalCredentialsRotateAndRevokeImmediately(t *testing.T) {
+	cfg := testConfig(t)
+	cfg.Recall.Mode = "host"
+	cfg.SettingsFile = filepath.Join(cfg.AgentDockHome, config.ConfigFileName)
+	ctx := t.Context()
+	settings := config.DefaultFileSettings()
+	settings.Runtime.StateRoot, settings.Runtime.WorkspaceRoot = cfg.AgentDockHome, cfg.AgentDockDefaultDir
+	settings.Recall.Mode = "host"
+	if _, err := (config.FileService{Path: cfg.SettingsFile}).Save(ctx, settings, 0); err != nil {
+		t.Fatal(err)
+	}
+	router, err := recall.NewRouter(ctx, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer router.Close()
+	status, err := router.Status(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mux := http.NewServeMux()
+	router.Register(mux)
+	access := func(token string) int {
+		request := httptest.NewRequest(http.MethodGet, "http://127.0.0.1/api/recall/v1/status", nil)
+		request.RemoteAddr = "127.0.0.1:4000"
+		request.Header.Set("Authorization", "Bearer "+token)
+		request.Header.Set("X-Recall-Authority", status.ID)
+		request.Header.Set("X-Recall-Epoch", fmt.Sprint(status.Epoch))
+		response := httptest.NewRecorder()
+		mux.ServeHTTP(response, request)
+		return response.Code
+	}
+	list, err := router.LocalCredentials()
+	if err != nil || list.Revision == "" {
+		t.Fatalf("read credentials: %+v, %v", list, err)
+	}
+	created, err := router.ChangeLocalCredential(ctx, recall.CredentialRequest{Action: "create", ExpectedRevision: list.Revision,
+		CredentialDescriptor: recall.CredentialDescriptor{ID: "workstation", Scopes: []string{"read"}}})
+	if err != nil || created.Token == "" || access(created.Token) != http.StatusOK {
+		t.Fatalf("create local Recall credential: %v", err)
+	}
+	readback, err := router.LocalCredentials()
+	if err != nil || readback.Token != "" || len(readback.Recent) != 1 || readback.Recent[0].ID != "workstation" || readback.Recent[0].Status != http.StatusOK {
+		t.Fatalf("credential readback or access evidence: %+v, %v", readback.Recent, err)
+	}
+	rotated, err := router.ChangeLocalCredential(ctx, recall.CredentialRequest{Action: "rotate", ExpectedRevision: created.Revision,
+		CredentialDescriptor: recall.CredentialDescriptor{ID: "workstation"}})
+	if err != nil || rotated.Token == "" || access(created.Token) != http.StatusUnauthorized || access(rotated.Token) != http.StatusOK {
+		t.Fatalf("rotating the credential did not switch access: %v", err)
+	}
+	if _, err := router.ChangeLocalCredential(ctx, recall.CredentialRequest{Action: "revoke", ExpectedRevision: rotated.Revision,
+		CredentialDescriptor: recall.CredentialDescriptor{ID: "workstation"}}); err != nil || access(rotated.Token) != http.StatusUnauthorized {
+		t.Fatalf("revoking the credential did not end access: %v", err)
 	}
 }
 

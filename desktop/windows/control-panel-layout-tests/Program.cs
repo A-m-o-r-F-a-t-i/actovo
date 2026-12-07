@@ -203,7 +203,8 @@ internal static class Program
             var row=Descendants(Named<ListBox>(window,"CallsList")).OfType<Grid>().First(grid=>grid.ColumnDefinitions.Count==9 && grid.DataContext is ExecutionCallRow);
             var stats=row.Children.OfType<ContentControl>().Single(control=>Grid.GetColumn(control)==1);
             Check(stats.ActualWidth>=100,"Detailed modification numbers were clipped.");
-            Check(Math.Abs(row.ColumnDefinitions[0].ActualWidth-header.ColumnDefinitions[0].ActualWidth)<2,"Detailed header and row columns are misaligned.");
+            Check(Math.Abs(row.ColumnDefinitions[0].ActualWidth-header.ColumnDefinitions[0].ActualWidth)<2,
+                $"Detailed header and row columns are misaligned. Header: {header.ActualWidth}/{header.ColumnDefinitions[0].ActualWidth}; row: {row.ActualWidth}/{row.ColumnDefinitions[0].ActualWidth}.");
             var labels=header.Children.OfType<TextBlock>().ToDictionary(Grid.GetColumn,block=>block.Text);
             Check(labels.GetValueOrDefault(4)=="RPC"&&labels.GetValueOrDefault(7)=="后台","RPC and background process durations do not have separate columns.");
         }

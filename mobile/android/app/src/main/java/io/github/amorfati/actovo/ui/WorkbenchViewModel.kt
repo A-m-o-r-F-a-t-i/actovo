@@ -154,7 +154,8 @@ class WorkbenchViewModel(
             try {
                 val response = graph.repository.managementClient().post(peerInsertionPath(target), JSONObject()
                     .put("submission_id", draft.submission).put("text", draft.text)
-                    .put("conversation_id", target.scope.conversation).put("thread_id", target.thread))
+                    .put("conversation_id", target.scope.conversation).put("thread_id", target.thread)
+                    .apply { if (target.scope.identity.isNotEmpty()) put("target_device_id", target.scope.identity) })
                 applyPeerReceipt(target, draft, response)
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -178,7 +179,8 @@ class WorkbenchViewModel(
         peerSending[target] = true
         viewModelScope.launch {
             try {
-                val query = "?conversation_id=${Uri.encode(target.scope.conversation)}&submission_id=${Uri.encode(draft.submission)}"
+                val query = "?conversation_id=${Uri.encode(target.scope.conversation)}&submission_id=${Uri.encode(draft.submission)}" +
+                    "&target_device_id=${Uri.encode(target.scope.identity)}"
                 applyPeerReceipt(target, draft, readInterconnect(peerInsertionPath(target) + query))
             } catch (cancelled: CancellationException) {
                 throw cancelled

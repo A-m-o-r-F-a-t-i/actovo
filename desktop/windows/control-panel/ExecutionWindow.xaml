@@ -19,8 +19,38 @@
               <Setter.Value>
                 <ControlTemplate TargetType="GroupItem">
                   <Expander IsExpanded="{Binding Name.IsExpanded, Mode=TwoWay}" Margin="0,0,0,8" HorizontalContentAlignment="Stretch">
+                    <Expander.Template>
+                      <ControlTemplate TargetType="Expander">
+                        <StackPanel>
+                          <ToggleButton Height="60" HorizontalContentAlignment="Stretch"
+                                        AutomationProperties.Name="{Binding Name.Heading}"
+                                        IsChecked="{Binding IsExpanded, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
+                            <ToggleButton.Template>
+                              <ControlTemplate TargetType="ToggleButton">
+                                <Border x:Name="ExecutionHeader" Background="{DynamicResource PanelBackground}" BorderBrush="Transparent" BorderThickness="1" CornerRadius="8" Padding="8,0">
+                                  <DockPanel LastChildFill="True">
+                                    <TextBlock x:Name="ExecutionChevron" Text="▸" Foreground="{DynamicResource SecondaryText}" Width="18" VerticalAlignment="Center"/>
+                                    <ContentPresenter/>
+                                  </DockPanel>
+                                </Border>
+                                <ControlTemplate.Triggers>
+                                  <Trigger Property="IsChecked" Value="True"><Setter TargetName="ExecutionChevron" Property="Text" Value="▾"/></Trigger>
+                                  <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="ExecutionHeader" Property="Background" Value="{DynamicResource HoverBackground}"/></Trigger>
+                                  <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="ExecutionHeader" Property="BorderBrush" Value="{DynamicResource FocusBrush}"/></Trigger>
+                                </ControlTemplate.Triggers>
+                              </ControlTemplate>
+                            </ToggleButton.Template>
+                            <ContentPresenter ContentSource="Header"/>
+                          </ToggleButton>
+                          <ContentPresenter x:Name="ExecutionGroupItems" ContentSource="Content" HorizontalAlignment="Stretch"/>
+                        </StackPanel>
+                        <ControlTemplate.Triggers>
+                          <Trigger Property="IsExpanded" Value="False"><Setter TargetName="ExecutionGroupItems" Property="Visibility" Value="Collapsed"/></Trigger>
+                        </ControlTemplate.Triggers>
+                      </ControlTemplate>
+                    </Expander.Template>
                     <Expander.Header>
-                      <StackPanel MinHeight="52" Margin="8,4" VerticalAlignment="Center">
+                      <StackPanel VerticalAlignment="Center">
                         <TextBlock Text="{Binding Name.Heading}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
                         <TextBlock Text="{Binding Name.Summary}" Foreground="{DynamicResource SecondaryText}" TextTrimming="CharacterEllipsis"/>
                       </StackPanel>
@@ -440,6 +470,29 @@
               <TextBlock x:Name="RecallMaintenanceStatus" Margin="0,8,0,0" TextWrapping="Wrap" Style="{StaticResource MutedText}"/>
               <Expander Header="主机标识" Margin="0,12,0,0">
                 <TextBox x:Name="RecallHostIdentity" IsReadOnly="True" TextWrapping="Wrap"/>
+              </Expander>
+              <Expander x:Name="RecallCredentials" Header="客户端凭据" Margin="0,12,0,0" Visibility="Collapsed" Expanded="RecallCredentials_Opened" Collapsed="RecallCredentials_Closed">
+                <StackPanel x:Name="RecallCredentialFields">
+                  <ComboBox x:Name="RecallCredentialList" DisplayMemberPath="Label" AutomationProperties.Name="Recall 客户端列表"/>
+                  <TextBlock Text="新客户端 ID" Margin="0,8,0,0"/>
+                  <TextBox x:Name="RecallCredentialId" AutomationProperties.Name="新客户端 ID"/>
+                  <TextBlock Text="授权，以逗号分隔" Margin="0,8,0,0"/>
+                  <TextBox x:Name="RecallCredentialScopes" Text="read" AutomationProperties.Name="Recall 客户端授权"/>
+                  <TextBlock Text="可用授权：read、write、capture、private-notes、maintain、recall.tasks.query" TextWrapping="Wrap" Style="{StaticResource MutedText}"/>
+                  <TextBlock Text="任务来源 ID，以逗号分隔" Margin="0,8,0,0"/>
+                  <TextBox x:Name="RecallCredentialSources" AutomationProperties.Name="Recall 客户端任务来源"/>
+                  <TextBlock Text="过期时间，可留空或使用 RFC 3339 格式" Margin="0,8,0,0"/>
+                  <TextBox x:Name="RecallCredentialExpires" AutomationProperties.Name="Recall 客户端过期时间"/>
+                  <WrapPanel Margin="0,8,0,0">
+                    <Button Content="创建凭据" Tag="create" Click="RecallCredentialAction_Click"/>
+                    <Button Content="轮换所选密钥" Tag="rotate" Click="RecallCredentialAction_Click"/>
+                    <Button Content="撤销所选凭据" Tag="revoke" Click="RecallCredentialAction_Click"/>
+                    <Button Content="刷新" Tag="refresh" Click="RecallCredentialAction_Click"/>
+                  </WrapPanel>
+                  <TextBox x:Name="RecallCredentialResult" IsReadOnly="True" TextWrapping="Wrap" Margin="0,8,0,0"
+                           AutomationProperties.Name="Recall 凭据操作结果"/>
+                  <TextBlock x:Name="RecallCredentialAccess" Margin="0,8,0,0" TextWrapping="Wrap" Style="{StaticResource MutedText}"/>
+                </StackPanel>
               </Expander>
               <Expander Header="加密备份与主机迁移" Margin="0,12,0,0">
                 <StackPanel x:Name="RecallTransferPanel">

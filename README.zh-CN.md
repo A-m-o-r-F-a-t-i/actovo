@@ -26,6 +26,8 @@ Windows、macOS 和 Android 提供原生工作台。通过 Peer 连接可浏览�
 
 Recall 凭据可用 `entry_scopes` 和 `entry_kinds` 限定知识条目范围，在 `expires_at` 写入 RFC 3339 格式的字符串设定失效时间。限制覆盖搜索、读写、历史版本、恢复和候选提交。审阅整个收件箱、重建索引和创建快照需要完整条目访问权限及 `maintain` 授权。私密笔记使用独立的 `private-notes` 授权。
 
+在 Recall 主机的「客户端凭据」中可创建、轮换或撤销凭据，也可查看最近访问。生成的新密钥会显示在本次操作结果中，可复制到客户端配置引用的凭据文件。
+
 Recall 为已接受的知识建立独立索引。Recall 主机可按授权范围查询设备任务，每份 Recall 凭据都单独指定可见来源。Android 可作为 Recall 客户端连接。
 
 Recall 索引卡片、文档、事实、工作流和演进记录。搜索结果包含条目 ID 和修订号，可将两者作为 `entry_id` 和 `revision` 传给 `recall_read`，读取引用对应的版本。

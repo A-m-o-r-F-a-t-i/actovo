@@ -895,6 +895,17 @@
 "Expanded" = "Expanded";
 "Collapsed" = "Collapsed";
 "File edits only" = "File edits only";
+"Recall clients" = "Recall clients";
+"New client ID" = "New client ID";
+"Credential scopes, comma-separated" = "Credential scopes, comma-separated";
+"Task source IDs, comma-separated" = "Task source IDs, comma-separated";
+"Expiration in RFC 3339 (optional)" = "Expiration in RFC 3339 (optional)";
+"Create credential" = "Create credential";
+"Rotate selected key" = "Rotate selected key";
+"Revoke selected credential" = "Revoke selected credential";
+"Enter a client ID or select an existing credential" = "Enter a client ID or select an existing credential";
+"Client key" = "Client key";
+"Credential revoked" = "Credential revoked";
 "Use a new authority ID" = "Use a new authority ID";
 "Install on this device" = "Install on this device";
 "age public recipient" = "age public recipient";
