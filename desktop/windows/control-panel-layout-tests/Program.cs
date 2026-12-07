@@ -117,7 +117,7 @@ internal static class Program
                 Check(click.Handled, "Click did not reach the shared pagination handler.");
                 Check(!((ExecutionObject)more.DataContext).IsPaging, "Unstarted view leaked a pagination marker.");
                 Check(Named<TextBox>(window,"RequestPayloadText").Text.Contains("workdir"),"Real request was not rendered.");
-                Check(Named<TextBox>(window,"ResponsePayloadText").Text.Contains("structured_content"),"Real structured output was not rendered.");
+                Check(Named<TextBox>(window,"ResponsePayloadText").Text.Contains("structuredContent"),"Real structured output was not rendered.");
                 Check(window.FindName("ConnectionButton") is null && window.FindName("OlderCallsButton") is null && window.FindName("CompactCallsChoice") is null,"Removed toolbar controls still exist.");
                 ValidateInsertionMessage(window);
                 window.Close();
@@ -175,12 +175,12 @@ internal static class Program
         collapsed.Apply(Json(new{title="历史项目",total=4,recent_count=0,mode="auto"}));
         window.Objects.Add(new ExecutionObject{Id="footer:inactive",IsGroupFooter=true,HasMore=false,WorkspaceKey=collapsed});
         var request="{\n  \"workdir\": \"C:/isolated-fixture\"\n}";
-        var output="{\n  \"structured_content\": {\"status\": \"ok\", \"items\": 200},\n  \"content\": [{\"type\": \"text\", \"text\": \"工具输出完整保存。\"}]\n}";
-        var row=new ExecutionCallRow(Json(new{call_id="call-fixture",conversation_id="conversation-0",tool_name="agentdock_context",display_title="加载上下文",status="succeeded",rpc_elapsed_ms=123,request_received_at=DateTimeOffset.UtcNow,request=new{state="complete",preview=request,bytes=request.Length,lines=3},response=new{state="complete",preview=output,bytes=output.Length,lines=4}}));
+        var output="{\n  \"structuredContent\": {\"status\": \"ok\", \"items\": 200},\n  \"content\": [{\"type\": \"text\", \"text\": \"工具输出完整保存。\"}]\n}";
+        var row=new ExecutionCallRow(Json(new{call_id="call-fixture",conversation_id="conversation-0",tool_name="workspace_context",display_title="加载上下文",status="succeeded",rpc_elapsed_ms=123,request_received_at=DateTimeOffset.UtcNow,request=new{state="complete",preview=request,bytes=request.Length,lines=3},response=new{state="complete",preview=output,bytes=output.Length,lines=4}}));
         window.Calls.Add(row);
-        window.Calls.Add(new ExecutionCallRow(Json(new{tool_name="file_edit",display_title="更新 src/example.go",status="succeeded",rpc_elapsed_ms=218,request_received_at=DateTimeOffset.UtcNow,file_edit=new{stats_state="known",insertions=26,deletions=9}})));
+        window.Calls.Add(new ExecutionCallRow(Json(new{tool_name="apply_patch",display_title="更新 src/example.go",status="succeeded",rpc_elapsed_ms=218,request_received_at=DateTimeOffset.UtcNow,file_edit=new{stats_state="known",insertions=26,deletions=9}})));
         window.Calls.Add(ExecutionCallRow.FromInsertion(Json(new { insertion_id="ins_layout", conversation_id="conversation-0", text="你好，我是帅哥。请先核对新增要求，再继续执行。", status="inner_appended", delivery_attempts=1, automatic_attempts_remaining=2, total_attempts_remaining=5, manual_retry_available=true, next_retry_at=DateTimeOffset.UtcNow.AddSeconds(30), receipt_type="none", created_at=DateTimeOffset.UtcNow, updated_at=DateTimeOffset.UtcNow, expires_at=DateTimeOffset.UtcNow.AddMinutes(5), delivery_reason="awaiting_receiver_receipt", call_id="call-layout-original" }),DateTimeOffset.UtcNow));
-        window.Calls.Add(new ExecutionCallRow(Json(new{tool_name="mcp_tool_call",display_title="读取服务状态",status="running",request_received_at=DateTimeOffset.UtcNow})));
+        window.Calls.Add(new ExecutionCallRow(Json(new{tool_name="device_mcp_call",display_title="读取服务状态",status="running",request_received_at=DateTimeOffset.UtcNow})));
         ExecutionGroups.Assign(window.Calls);
         CollectionViewSource.GetDefaultView(window.Calls).Refresh();
         Named<TextBlock>(window,"ObjectTitle").Text="修复工具响应与调用记录";
@@ -192,6 +192,12 @@ internal static class Program
     }
     private static void ValidateCallTable(Window window,bool detailed)
     {
+        var root=(FrameworkElement)window.Content;
+        var status=Named<ComboBox>(window,"CallStatusCombo");
+        var fileEdits=Named<CheckBox>(window,"LocalFileEditsOnly");
+        var statusBounds=status.TransformToAncestor(root).TransformBounds(new Rect(status.RenderSize));
+        var fileEditsBounds=fileEdits.TransformToAncestor(root).TransformBounds(new Rect(fileEdits.RenderSize));
+        Check(!statusBounds.IntersectsWith(fileEditsBounds),"Status and file-edit filters overlap.");
         var table=Named<Grid>(window,"CallTable");
         var scroller=Named<ScrollViewer>(window,"CallTableScroller");
         var header=Named<Grid>(window,"DetailedCallsHeader");

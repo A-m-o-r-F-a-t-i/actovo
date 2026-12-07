@@ -25,6 +25,7 @@ final class WorkbenchDetailViewController: NSViewController {
     private let copyButton = NSButton()
     private let exportButton = NSButton()
     private let conversationMenu = NSPopUpButton()
+    private let tabSelector = NSSegmentedControl()
     private let tabs = NSTabView()
 
     private let requestText: NSTextView
@@ -92,22 +93,37 @@ final class WorkbenchDetailViewController: NSViewController {
         header.addArrangedSubview(headerActions)
         header.addArrangedSubview(conversationMenu)
         header.addArrangedSubview(WorkbenchUI.button(L10n.text("Child calls"), target: self, action: #selector(openChildren)))
+        header.setContentHuggingPriority(.required, for: .vertical)
 
         tabs.addTabViewItem(tab(label: L10n.text("Call and output"), view: executionView()))
         tabs.addTabViewItem(tab(label: L10n.text("Task"), view: textTab(taskText, identifier: "workbench.detail.task")))
         tabs.addTabViewItem(tab(label: L10n.text("Permissions"), view: permissionView()))
         tabs.addTabViewItem(tab(label: L10n.text("User supplement"), view: insertionView()))
         tabs.addTabViewItem(tab(label: L10n.text("Technical"), view: textTab(technicalText, identifier: "workbench.detail.technical")))
-        tabs.tabViewType = .topTabsBezelBorder
+        tabs.tabViewType = .noTabsNoBorder
         tabs.setAccessibilityIdentifier("workbench.detail.tabs")
+        tabSelector.segmentCount = tabs.numberOfTabViewItems
+        for (index, item) in tabs.tabViewItems.enumerated() {
+            tabSelector.setLabel(item.label, forSegment: index)
+        }
+        tabSelector.segmentStyle = .texturedRounded
+        tabSelector.controlSize = .small
+        tabSelector.trackingMode = .selectOne
+        tabSelector.selectedSegment = 0
+        tabSelector.target = self
+        tabSelector.action = #selector(selectDetailTab(_:))
+        tabSelector.setAccessibilityLabel(L10n.text("Details"))
+        tabSelector.setAccessibilityIdentifier("workbench.detail.tab_selector")
 
         let stack = WorkbenchUI.stack(.vertical, spacing: 10)
         stack.alignment = .leading
         stack.addArrangedSubview(header)
+        stack.addArrangedSubview(tabSelector)
         stack.addArrangedSubview(tabs)
         root.addSubview(stack)
         stack.pinEdges(to: root, insets: NSEdgeInsets(top: 16, left: 14, bottom: 12, right: 14))
         header.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
+        tabSelector.widthAnchor.constraint(lessThanOrEqualTo: stack.widthAnchor).isActive = true
         tabs.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
         tabs.heightAnchor.constraint(greaterThanOrEqualToConstant: 390).isActive = true
         tabs.setContentHuggingPriority(.defaultLow, for: .vertical)
@@ -130,7 +146,10 @@ final class WorkbenchDetailViewController: NSViewController {
             titleLabel.stringValue = L10n.text("User supplement")
             subtitleLabel.stringValue = insertion.detailText
             insertionText.string = insertion.text + "\n\n" + insertion.raw.prettyPrinted
-            if insertionChanged { tabs.selectTabViewItem(at: 3) }
+            if insertionChanged {
+                tabSelector.selectedSegment = 3
+                tabs.selectTabViewItem(at: 3)
+            }
         } else if let call = snapshot.selectedCall {
             titleLabel.stringValue = call.title
             subtitleLabel.stringValue = call.metadataText
@@ -186,6 +205,11 @@ final class WorkbenchDetailViewController: NSViewController {
         readOutputButton.isEnabled = currentCall != nil && !model.isReadingPayload && model.payloadSlices[outputSource]?.hasMore != false
         reloadOutputButton.isEnabled = currentCall != nil && !model.isReadingPayload
         updateActions(model)
+    }
+
+    @objc private func selectDetailTab(_ sender: NSSegmentedControl) {
+        guard sender.selectedSegment >= 0 else { return }
+        tabs.selectTabViewItem(at: sender.selectedSegment)
     }
 
     @objc private func permissionSelectionChanged() {
@@ -428,7 +452,7 @@ final class WorkbenchDetailViewController: NSViewController {
         let identifier = currentInsertion?.id ?? currentCall?.id ?? "detail"
         let safe = identifier.replacingOccurrences(of: "/", with: "-")
         let panel = NSSavePanel()
-        panel.nameFieldStringValue = "agentdock-\(safe).json"
+        panel.nameFieldStringValue = "actovo-\(safe).json"
         panel.allowedContentTypes = [.json]
         guard panel.runModal() == .OK, let url = panel.url else { return }
         do {

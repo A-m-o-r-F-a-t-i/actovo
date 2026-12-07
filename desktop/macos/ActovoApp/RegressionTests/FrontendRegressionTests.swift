@@ -320,8 +320,9 @@ final class FrontendRegressionTests: XCTestCase {
         let model = WorkbenchViewModel(fixtureMode: true), detail = WorkbenchDetailViewController()
         _ = detail.view
         detail.render(model, selectedInsertion: nil)
-        let tabs = try XCTUnwrap(descendants(detail.view).first { $0.accessibilityIdentifier() == "workbench.detail.tabs" } as? NSTabView)
-        tabs.selectTabViewItem(at: 2)
+        let selector = try XCTUnwrap(descendants(detail.view).first { $0.accessibilityIdentifier() == "workbench.detail.tab_selector" } as? NSSegmentedControl)
+        selector.selectedSegment = 2
+        NSApp.sendAction(try XCTUnwrap(selector.action), to: selector.target, from: selector)
         let choice = try XCTUnwrap(descendants(detail.view).first { $0.accessibilityIdentifier() == "workbench.permission.mode" } as? NSPopUpButton)
         choice.selectItem(withTitle: L10n.text("Read only"))
         NSApp.sendAction(try XCTUnwrap(choice.action), to: choice.target, from: choice)
@@ -339,11 +340,15 @@ final class FrontendRegressionTests: XCTestCase {
         let selected = try XCTUnwrap(model.snapshot.insertions.items.first)
         detail.render(model, selectedInsertion: selected)
         let tabs = try XCTUnwrap(descendants(detail.view).first { $0.accessibilityIdentifier() == "workbench.detail.tabs" } as? NSTabView)
+        let selector = try XCTUnwrap(descendants(detail.view).first { $0.accessibilityIdentifier() == "workbench.detail.tab_selector" } as? NSSegmentedControl)
+        XCTAssertEqual(selector.selectedSegment, 3)
         XCTAssertEqual(tabs.indexOfTabViewItem(tabs.selectedTabViewItem!), 3)
-        tabs.selectTabViewItem(at: 1)
+        selector.selectedSegment = 1
+        NSApp.sendAction(try XCTUnwrap(selector.action), to: selector.target, from: selector)
         for _ in 0..<5 { detail.render(model, selectedInsertion: selected) }
         XCTAssertEqual(tabs.indexOfTabViewItem(tabs.selectedTabViewItem!), 1)
         detail.render(model, selectedInsertion: WorkbenchInsertion(json: .object(["insertion_id": .string("ins_new")])))
+        XCTAssertEqual(selector.selectedSegment, 3)
         XCTAssertEqual(tabs.indexOfTabViewItem(tabs.selectedTabViewItem!), 3)
     }
 

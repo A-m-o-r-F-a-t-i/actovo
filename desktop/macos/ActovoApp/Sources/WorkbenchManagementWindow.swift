@@ -264,7 +264,7 @@ final class WorkbenchManagementWindow: NSWindowController, NSWindowDelegate, NST
     }
     @objc private func copyDetail() { WorkbenchForms.copy(text.1.string) }
     @objc private func exportPage() {
-        WorkbenchForms.export(WorkbenchJSON.array(page?.items ?? []).prettyPrinted, name: "agentdock-\(resource.rawValue)-page-\(offset).json")
+        WorkbenchForms.export(WorkbenchJSON.array(page?.items ?? []).prettyPrinted, name: "actovo-\(resource.rawValue)-page-\(offset).json")
     }
     @objc private func performAction() {
         defer { actions.selectItem(at: 0) }
