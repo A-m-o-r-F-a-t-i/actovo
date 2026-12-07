@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "AgentDockWorkbenchAndroid"
+rootProject.name = "ActovoWorkbenchAndroid"
 include(":app", ":release-check")

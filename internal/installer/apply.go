@@ -83,7 +83,7 @@ func switchLiveBinary(staged stagedInstall) error {
 
 func activateLinux(ctx context.Context, request Request, staged stagedInstall) (activatedInstall, error) {
 	_ = ctx
-	envFile := filepath.Join(request.RuntimeRoot, "agentdock.env")
+	envFile := filepath.Join(request.RuntimeRoot, "actovo.env")
 	manifestPath := filepath.Join(request.RuntimeRoot, "desktop-runtime.json")
 	if err := os.MkdirAll(request.RuntimeRoot, 0o700); err != nil {
 		return activatedInstall{}, err
@@ -278,7 +278,7 @@ func activateDarwin(ctx context.Context, request Request, staged stagedInstall) 
 	if err := os.MkdirAll(request.RuntimeRoot, 0o700); err != nil {
 		return activatedInstall{}, err
 	}
-	envFile := filepath.Join(request.RuntimeRoot, "agentdock.env")
+	envFile := filepath.Join(request.RuntimeRoot, "actovo.env")
 	if err := staged.Journal.Snapshot(envFile); err != nil {
 		return activatedInstall{}, err
 	}
@@ -958,7 +958,7 @@ func readActivatedInstall(request Request) (activatedInstall, error) {
 	probe.ServerURL = ""
 	probe.Host = ""
 	probe.Port = 0
-	return resultFromEnv(filepath.Join(request.RuntimeRoot, "agentdock.env"), probe)
+	return resultFromEnv(filepath.Join(request.RuntimeRoot, "actovo.env"), probe)
 }
 
 func resultFromEnv(envFile string, request Request) (activatedInstall, error) {

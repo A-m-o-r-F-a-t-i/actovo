@@ -445,7 +445,7 @@ TMP_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/actovo-bootstrap.XXXXXX")"
 case "$PLATFORM" in
   linux)
     INSTALL_ROOT="${ACTOVO_SOURCE_DIR:-/opt/actovo}"
-    ENV_FILE="${ACTOVO_ENV_FILE:-/etc/actovo/agentdock.env}"
+    ENV_FILE="${ACTOVO_ENV_FILE:-/etc/actovo/actovo.env}"
     RUNTIME_ROOT="$(dirname "$ENV_FILE")"
     DATA_DIR="${ACTOVO_DATA_DIR:-/srv/actovo}"
     ACTOVO_HOME_DIR="${INSTALLER_AGENTDOCK_HOME:-$DATA_DIR/.actovo}"

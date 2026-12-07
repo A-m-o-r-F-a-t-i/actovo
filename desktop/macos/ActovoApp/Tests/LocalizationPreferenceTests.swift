@@ -17,13 +17,13 @@ struct LocalizationPreferenceTests {
         L10n.setLanguagePreference(.simplifiedChinese, defaults: defaults)
         precondition(L10n.languagePreference(defaults: defaults) == .simplifiedChinese)
 
-        defaults.set("zh-TW", forKey: "AgentDockUILanguage")
+        defaults.set("zh-TW", forKey: "ActovoUILanguage")
         precondition(L10n.languagePreference(defaults: defaults) == .system)
 
         L10n.setLanguagePreference(.english, defaults: defaults)
         L10n.setLanguagePreference(.system, defaults: defaults)
         precondition(L10n.languagePreference(defaults: defaults) == .system)
-        precondition(defaults.object(forKey: "AgentDockUILanguage") == nil)
+        precondition(defaults.object(forKey: "ActovoUILanguage") == nil)
 
         precondition(L10n.text("Change interface language?") != "")
         precondition(L10n.text("Changing the interface language restarts the AgentDock interface. Any unsaved changes in this window will be lost.") != "")

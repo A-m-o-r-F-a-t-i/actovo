@@ -202,7 +202,7 @@ func removeManagedUnits(request Request, manager string) error {
 }
 
 func purgeInstallConfig(request Request) error {
-	names := []string{"agentdock.env", "cloudflared.env", "desktop-runtime.json", "runtime.json", "active-version.json", "tailscale-funnel-state.json"}
+	names := []string{"actovo.env", "cloudflared.env", "desktop-runtime.json", "runtime.json", "active-version.json", "tailscale-funnel-state.json"}
 	var failures []error
 	for _, name := range names {
 		if err := removeExisting(filepath.Join(request.RuntimeRoot, name)); err != nil {

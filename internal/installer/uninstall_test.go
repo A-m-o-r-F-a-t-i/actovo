@@ -155,7 +155,7 @@ func TestUninstallPurgeConfigFailureIsNotCommitted(t *testing.T) {
 	if err := os.MkdirAll(runtimeRoot, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	envDir := filepath.Join(runtimeRoot, "agentdock.env")
+	envDir := filepath.Join(runtimeRoot, "actovo.env")
 	if err := os.Mkdir(envDir, 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -197,7 +197,7 @@ func TestUninstallPurgeDataFailureIsNotCommitted(t *testing.T) {
 	if err := os.MkdirAll(runtimeRoot, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(runtimeRoot, "agentdock.env"), []byte("ACTOVO_HOST=127.0.0.1\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(runtimeRoot, "actovo.env"), []byte("ACTOVO_HOST=127.0.0.1\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.Chmod(hold, 0o555); err != nil {

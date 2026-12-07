@@ -32,7 +32,7 @@ func provenFreshPermissionHome(request Request) string {
 	for _, root := range []string{request.InstallRoot, request.RuntimeRoot} {
 		for _, relative := range []string{
 			"runtime.json", "desktop-runtime.json", "desktop-version.txt",
-			"agentdock.env", "active-version.json", "versions", "generations",
+			"actovo.env", "active-version.json", "versions", "generations",
 			"install/transaction.json", "install/result.json", "install/results",
 			"update/transaction.json", "agentdock", "actovo.exe",
 			"bin/agentdock", "bin/actovo.exe", "bin/actovo-core.exe",

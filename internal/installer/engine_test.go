@@ -74,7 +74,7 @@ func TestEngineInstallsLinuxLayoutWithoutStartingServices(t *testing.T) {
 		t.Fatal("staged generation binary missing")
 	}
 
-	envPath := filepath.Join(runtimeRoot, "agentdock.env")
+	envPath := filepath.Join(runtimeRoot, "actovo.env")
 	values, err := envstore.ParseFile(envPath)
 	if err != nil {
 		t.Fatal(err)
@@ -151,7 +151,7 @@ func TestUnixActivationFailureRestoresPreviousBinary(t *testing.T) {
 		t.Fatalf("v1 live=%q", got)
 	}
 
-	envPath := filepath.Join(runtimeRoot, "agentdock.env")
+	envPath := filepath.Join(runtimeRoot, "actovo.env")
 	if err := os.Remove(envPath); err != nil {
 		t.Fatal(err)
 	}
@@ -317,7 +317,7 @@ func TestSkillFailureAfterActivateRestoresSourceAsActiveVersion(t *testing.T) {
 }
 
 func TestWriteCoreEnvironmentPreservesHostPortWhenUnspecified(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "agentdock.env")
+	path := filepath.Join(t.TempDir(), "actovo.env")
 	if err := writeCoreEnvironment(path, Request{
 		Host:      "127.0.0.2",
 		Port:      18888,
@@ -339,7 +339,7 @@ func TestWriteCoreEnvironmentPreservesHostPortWhenUnspecified(t *testing.T) {
 }
 
 func TestWriteCoreEnvironmentQuickTunnelWithoutURLDoesNotEnableOAuth(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "agentdock.env")
+	path := filepath.Join(t.TempDir(), "actovo.env")
 	first := Request{
 		Host:       "127.0.0.1",
 		Port:       8765,
@@ -379,7 +379,7 @@ func TestWriteCoreEnvironmentQuickTunnelWithoutURLDoesNotEnableOAuth(t *testing.
 }
 
 func TestWriteCoreEnvironmentPreservesOAuthOnRepair(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "agentdock.env")
+	path := filepath.Join(t.TempDir(), "actovo.env")
 	first := Request{
 		Host:       "127.0.0.1",
 		Port:       8765,
@@ -422,7 +422,7 @@ func TestWriteCoreEnvironmentPreservesOAuthOnRepair(t *testing.T) {
 }
 
 func TestWriteCoreEnvironmentPreservesUnmanagedKeys(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "agentdock.env")
+	path := filepath.Join(t.TempDir(), "actovo.env")
 	if err := os.WriteFile(path, []byte("ACTOVO_HOST=127.0.0.9\nCUSTOM_SERVICE_VALUE=preserved\nACTOVO_NEXUS_TOKEN=legacy\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -1017,7 +1017,7 @@ func TestAbandonRefreshesAlreadyRolledBackProjection(t *testing.T) {
 	if err := os.MkdirAll(runtimeRoot, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(runtimeRoot, "agentdock.env"), []byte(
+	if err := os.WriteFile(filepath.Join(runtimeRoot, "actovo.env"), []byte(
 		"ACTOVO_HOST=127.0.0.1\n"+
 			"ACTOVO_PORT=8765\n"+
 			"ACTOVO_SERVER_URL=https://new-quick.example.test\n",
@@ -1598,11 +1598,11 @@ func TestWaitWindowsQuickTunnelReadyUsesRuntimeFiles(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(root, "quick-tunnel-url.txt"), []byte(url+"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(root, "agentdock.env"), []byte("ACTOVO_SERVER_URL="+url+"\nAGENTDOCK_OAUTH_ENABLED=true\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(root, "actovo.env"), []byte("ACTOVO_SERVER_URL="+url+"\nAGENTDOCK_OAUTH_ENABLED=true\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if err := waitWindowsQuickTunnelReady(ctx, request, 200*time.Millisecond); err == nil {
-		t.Fatal("agentdock.env must not make Windows Quick Tunnel ready")
+		t.Fatal("actovo.env must not make Windows Quick Tunnel ready")
 	}
 	if err := os.WriteFile(filepath.Join(root, "server-url.txt"), []byte(url+"\n"), 0o600); err != nil {
 		t.Fatal(err)
@@ -1634,7 +1634,7 @@ func TestWaitQuickTunnelReadyRequiresURLAndOAuth(t *testing.T) {
 	if err := waitTunnelReady(ctx, request, 200*time.Millisecond); err == nil {
 		t.Fatal("empty runtime must not be ready")
 	}
-	if err := os.WriteFile(filepath.Join(root, "agentdock.env"), []byte("ACTOVO_HOST=127.0.0.1\nACTOVO_PORT=8765\nACTOVO_OAUTH_ENABLED=false\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(root, "actovo.env"), []byte("ACTOVO_HOST=127.0.0.1\nACTOVO_PORT=8765\nACTOVO_OAUTH_ENABLED=false\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(root, "quick-tunnel-url.txt"), []byte("https://fresh.trycloudflare.com\n"), 0o600); err != nil {
@@ -1643,7 +1643,7 @@ func TestWaitQuickTunnelReadyRequiresURLAndOAuth(t *testing.T) {
 	if err := waitTunnelReady(ctx, request, 200*time.Millisecond); err == nil {
 		t.Fatal("oauth still false must not be ready")
 	}
-	if err := os.WriteFile(filepath.Join(root, "agentdock.env"), []byte("ACTOVO_HOST=127.0.0.1\nACTOVO_PORT=8765\nACTOVO_SERVER_URL=https://fresh.trycloudflare.com\nACTOVO_OAUTH_ENABLED=true\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(root, "actovo.env"), []byte("ACTOVO_HOST=127.0.0.1\nACTOVO_PORT=8765\nACTOVO_SERVER_URL=https://fresh.trycloudflare.com\nACTOVO_OAUTH_ENABLED=true\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if err := waitTunnelReady(ctx, request, time.Second); err != nil {
@@ -1776,7 +1776,7 @@ func TestUninstallStopsUnitsThenPurgesWithoutRecreatingState(t *testing.T) {
 	if err := os.MkdirAll(systemdDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(runtimeRoot, "agentdock.env"), []byte("ACTOVO_HOST=127.0.0.1\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(runtimeRoot, "actovo.env"), []byte("ACTOVO_HOST=127.0.0.1\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(systemdDir, "actovo.service"), []byte("unit\n"), 0o644); err != nil {
@@ -1795,7 +1795,7 @@ func TestUninstallStopsUnitsThenPurgesWithoutRecreatingState(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if fileExists(filepath.Join(runtimeRoot, "agentdock.env")) {
+	if fileExists(filepath.Join(runtimeRoot, "actovo.env")) {
 		t.Fatal("env file should be purged")
 	}
 	if fileExists(filepath.Join(systemdDir, "actovo.service")) {

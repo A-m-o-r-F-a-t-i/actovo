@@ -106,7 +106,7 @@ func TestFreshInstallProofRejectsRepairAndPriorInstallation(t *testing.T) {
 	if provenFreshPermissionHome(request) != "" {
 		t.Fatal("repair cannot initialize defaults")
 	}
-	for _, relative := range []string{"runtime.json", "agentdock.env", "install/transaction.json",
+	for _, relative := range []string{"runtime.json", "actovo.env", "install/transaction.json",
 		"install/result.json", "active-version.json", "bin/actovo.exe", "bin/agentdock", "versions/v1/core"} {
 		t.Run(relative, func(t *testing.T) {
 			request := freshPermissionRequest(t)

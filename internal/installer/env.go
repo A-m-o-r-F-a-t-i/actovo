@@ -16,7 +16,7 @@ import (
 // install/repair 的空字段表示“保留”，不能要求 shell adapter 先读 env 再把
 // mode/token/server URL 或数据目录回填给 Engine；否则同一安装状态会有两个决策源。
 func hydrateExistingRuntime(request Request) (Request, error) {
-	coreEnv := filepath.Join(request.RuntimeRoot, "agentdock.env")
+	coreEnv := filepath.Join(request.RuntimeRoot, "actovo.env")
 	tunnelEnv := filepath.Join(request.RuntimeRoot, "cloudflared.env")
 
 	core, err := envstore.ParseFile(coreEnv)

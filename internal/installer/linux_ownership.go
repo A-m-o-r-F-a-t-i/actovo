@@ -55,7 +55,7 @@ func applyLinuxRuntimeOwnership(request Request, staged stagedInstall) error {
 	}
 
 	// runtime root 本身需要 service user 可写：Quick Tunnel 会用原子 rename
-	// 更新 agentdock.env，并创建 quick-tunnel-url.txt。只调整目录和运行时文件；
+	// 更新 actovo.env，并创建 quick-tunnel-url.txt。只调整目录和运行时文件；
 	// install/transaction.json、result 与 rollback journal 继续保持 root ownership。
 	serviceUser := strings.TrimSpace(request.ServiceUser)
 	runtimeRoot := strings.TrimSpace(request.RuntimeRoot)
@@ -81,7 +81,7 @@ func applyLinuxRuntimeOwnership(request Request, staged stagedInstall) error {
 		return fmt.Errorf("chmod runtime root %s: %w", runtimeRoot, err)
 	}
 	for _, name := range []string{
-		"agentdock.env",
+		"actovo.env",
 		"cloudflared.env",
 		"desktop-runtime.json",
 		"quick-tunnel-url.txt",

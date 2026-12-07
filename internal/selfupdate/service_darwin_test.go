@@ -16,7 +16,7 @@ func TestStandardMacOSPaths(t *testing.T) {
 
 	want := map[string]string{
 		"binary":       filepath.Join(home, ".local", "bin", "actovo"),
-		"service env":  filepath.Join(home, "Library", "Application Support", "ACTOVO", "agentdock.env"),
+		"service env":  filepath.Join(home, "Library", "Application Support", "ACTOVO", "actovo.env"),
 		"runtime root": filepath.Join(home, "Library", "Application Support", "ACTOVO"),
 		"launch agent": filepath.Join(home, "Library", "LaunchAgents", "io.github.amorfati.actovo.plist"),
 		"work dir":     filepath.Join(home, "ACTOVO"),
@@ -51,7 +51,7 @@ func TestPlatformHealthCandidatesReadsMacOSActovoEnv(t *testing.T) {
 		t.Fatal(err)
 	}
 	serviceEnv := []byte("ACTOVO_HOST=0.0.0.0\nACTOVO_PORT='18766'\n")
-	if err := os.WriteFile(filepath.Join(appSupport, "agentdock.env"), serviceEnv, 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(appSupport, "actovo.env"), serviceEnv, 0o600); err != nil {
 		t.Fatal(err)
 	}
 
@@ -116,7 +116,7 @@ func TestEnvironmentWithOverrideRemovesExistingValue(t *testing.T) {
 }
 
 func TestMacOSServiceAddressUsesLastExportedValues(t *testing.T) {
-	serviceEnv := filepath.Join(t.TempDir(), "agentdock.env")
+	serviceEnv := filepath.Join(t.TempDir(), "actovo.env")
 	content := []byte("ACTOVO_HOST=127.0.0.1\nAGENTDOCK_PORT=8765\nexport ACTOVO_HOST=::1\nexport ACTOVO_PORT=18766\n")
 	if err := os.WriteFile(serviceEnv, content, 0o600); err != nil {
 		t.Fatal(err)

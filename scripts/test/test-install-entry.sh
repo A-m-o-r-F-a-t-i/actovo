@@ -84,7 +84,7 @@ PATH="$FAKE_BIN:$PATH" \
   TEST_ENGINE_LOG="$LINUX_ROOT/engine.log" \
   ACTOVO_NO_SUDO=true ACTOVO_SERVICE_MANAGER=none \
   ACTOVO_SOURCE_DIR="$LINUX_ROOT/install" \
-  ACTOVO_ENV_FILE="$LINUX_ROOT/runtime/agentdock.env" \
+  ACTOVO_ENV_FILE="$LINUX_ROOT/runtime/actovo.env" \
   ACTOVO_DATA_DIR="$LINUX_ROOT/data" \
   ACTOVO_INSTALLER_BASE_URL="file://$RELEASE_DIR" \
   ACTOVO_NONINTERACTIVE=true ACTOVO_TUNNEL_MODE=none \
@@ -106,7 +106,7 @@ PATH="$FAKE_BIN:$PATH" \
   TEST_ENGINE_LOG="$LINUX_ROOT/explicit-engine.log" \
   ACTOVO_NO_SUDO=true ACTOVO_SERVICE_MANAGER=none \
   ACTOVO_SOURCE_DIR="$LINUX_ROOT/install" \
-  ACTOVO_ENV_FILE="$LINUX_ROOT/runtime/agentdock.env" \
+  ACTOVO_ENV_FILE="$LINUX_ROOT/runtime/actovo.env" \
   ACTOVO_DATA_DIR="$LINUX_ROOT/data" \
   ACTOVO_INSTALLER_BASE_URL="file://$RELEASE_DIR" \
   ACTOVO_NONINTERACTIVE=true ACTOVO_TUNNEL_MODE=none \
@@ -125,7 +125,7 @@ if PATH="$FAKE_BIN:$PATH" \
   TEST_ENGINE_LOG="$LINUX_ROOT/should-not-run.log" \
   ACTOVO_NO_SUDO=true ACTOVO_SERVICE_MANAGER=none \
   ACTOVO_SOURCE_DIR="$LINUX_ROOT/bad-install" \
-  ACTOVO_ENV_FILE="$LINUX_ROOT/bad-runtime/agentdock.env" \
+  ACTOVO_ENV_FILE="$LINUX_ROOT/bad-runtime/actovo.env" \
   ACTOVO_DATA_DIR="$LINUX_ROOT/bad-data" \
   ACTOVO_INSTALLER_BASE_URL="file://$RELEASE_DIR" \
   ACTOVO_NONINTERACTIVE=true ACTOVO_TUNNEL_MODE=none \
@@ -147,7 +147,7 @@ PATH="$FAKE_BIN:$PATH" \
   ACTOVO_HOME="$TMP_ROOT/host-production-home" \
   ACTOVO_NO_SUDO=true ACTOVO_SERVICE_MANAGER=none \
   ACTOVO_SOURCE_DIR="$LINUX_UNINSTALL/install" \
-  ACTOVO_ENV_FILE="$LINUX_UNINSTALL/runtime/agentdock.env" \
+  ACTOVO_ENV_FILE="$LINUX_UNINSTALL/runtime/actovo.env" \
   ACTOVO_DATA_DIR="$LINUX_UNINSTALL/data" \
   sh "$ENTRY" --uninstall --purge-data
 assert_arg uninstall "$LINUX_UNINSTALL/engine.log"

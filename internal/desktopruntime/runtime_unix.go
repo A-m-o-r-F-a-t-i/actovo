@@ -84,7 +84,7 @@ func loadUnixRuntime(runtimeRoot string) (unixRuntimeManifest, string, error) {
 		TunnelServiceName: tunnelServiceName,
 		AgentDockBinary:   agentDockBinary,
 		CloudflaredBinary: cloudflaredBinary,
-		EnvironmentFile:   filepath.Join(root, "agentdock.env"),
+		EnvironmentFile:   filepath.Join(root, "actovo.env"),
 		TunnelEnvironment: filepath.Join(root, "cloudflared.env"),
 	}
 	// App Bundle 不允许外部清单改写已签名 Helper 路径。CLI / Linux 读取 desktop-runtime.json。

@@ -18,7 +18,7 @@ enum UILanguagePreference: String, CaseIterable {
 }
 
 enum L10n {
-    private static let languagePreferenceKey = "AgentDockUILanguage"
+    private static let languagePreferenceKey = "ActovoUILanguage"
 
     static func languagePreference(defaults: UserDefaults = .standard) -> UILanguagePreference {
         guard let rawValue = defaults.string(forKey: languagePreferenceKey),

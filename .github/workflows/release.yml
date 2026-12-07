@@ -587,7 +587,7 @@ jobs:
           installer_tmp="$RUNNER_TEMP/installer"
           install_dir="$RUNNER_TEMP/agentdock-install"
           data_dir="$RUNNER_TEMP/agentdock-data"
-          env_file="$RUNNER_TEMP/agentdock.env"
+          env_file="$RUNNER_TEMP/actovo.env"
 
           mkdir -p "$installer_tmp"
           curl -fL "$release_base/install.sh" -o "$installer"

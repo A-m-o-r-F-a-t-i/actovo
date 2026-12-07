@@ -16,7 +16,7 @@ import (
 )
 
 func TestWriteCoreEnvironmentKeepsServiceDataDirectories(t *testing.T) {
-	envFile := filepath.Join(t.TempDir(), "agentdock.env")
+	envFile := filepath.Join(t.TempDir(), "actovo.env")
 	home := filepath.Join(t.TempDir(), "custom-state")
 	work := filepath.Join(t.TempDir(), "custom-work")
 
@@ -137,7 +137,7 @@ func TestEngineLinuxUpgradeKeepsServiceDataDirectories(t *testing.T) {
 				if err := RequireInspection(request.RuntimeRoot, "v"+version); err != nil {
 					t.Fatal(err)
 				}
-				values, err := envstore.ParseFile(filepath.Join(request.RuntimeRoot, "agentdock.env"))
+				values, err := envstore.ParseFile(filepath.Join(request.RuntimeRoot, "actovo.env"))
 				if err != nil {
 					t.Fatal(err)
 				}

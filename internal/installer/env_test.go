@@ -10,7 +10,7 @@ import (
 // env 文件的所有权在 Linux 上属于 Go Installer Engine（legacy shell 写入已删除）。
 // 契约：managed key 更新、未管理 key 保留、legacy Nexus 凭据清除。
 func TestWriteCoreEnvironmentPreservesUnknownAndStripsLegacyNexusKeys(t *testing.T) {
-	envFile := filepath.Join(t.TempDir(), "agentdock.env")
+	envFile := filepath.Join(t.TempDir(), "actovo.env")
 	initial := strings.Join([]string{
 		"ACTOVO_HOST=127.0.0.9",
 		"ACTOVO_PORT=19999",
@@ -87,7 +87,7 @@ func TestWriteTunnelEnvironmentKeepsTokenOutOfArgv(t *testing.T) {
 
 func TestHydrateExistingRuntimePreservesNamedTunnelWhenOmitted(t *testing.T) {
 	runtimeRoot := t.TempDir()
-	if err := os.WriteFile(filepath.Join(runtimeRoot, "agentdock.env"), []byte("ACTOVO_SERVER_URL=https://named.example.test\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(runtimeRoot, "actovo.env"), []byte("ACTOVO_SERVER_URL=https://named.example.test\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(runtimeRoot, "cloudflared.env"), []byte("ACTOVO_TUNNEL_MODE=named\nTUNNEL_TOKEN=stable-token\n"), 0o600); err != nil {
@@ -105,7 +105,7 @@ func TestHydrateExistingRuntimePreservesNamedTunnelWhenOmitted(t *testing.T) {
 
 func TestHydrateExistingRuntimeExplicitModeWins(t *testing.T) {
 	runtimeRoot := t.TempDir()
-	if err := os.WriteFile(filepath.Join(runtimeRoot, "agentdock.env"), []byte("ACTOVO_SERVER_URL=https://named.example.test\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(runtimeRoot, "actovo.env"), []byte("ACTOVO_SERVER_URL=https://named.example.test\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(runtimeRoot, "cloudflared.env"), []byte("ACTOVO_TUNNEL_MODE=named\nTUNNEL_TOKEN=stable-token\n"), 0o600); err != nil {

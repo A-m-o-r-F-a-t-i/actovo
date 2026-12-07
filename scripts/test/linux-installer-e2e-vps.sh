@@ -53,7 +53,7 @@ mkdir -p "$ROOT/dist"
 log "STEP 0: production baseline"
 systemctl is-active agentdock >/dev/null || fail "production agentdock not active"
 curl -sf -m 5 http://127.0.0.1:8765/healthz | grep -q '"ok":true' || fail "production healthz not ok"
-sudo sha256sum /etc/agentdock/agentdock.env /opt/agentdock/bin/agentdock | tee "$ROOT/prod-baseline.txt" >/dev/null
+sudo sha256sum /etc/agentdock/actovo.env /opt/agentdock/bin/agentdock | tee "$ROOT/prod-baseline.txt" >/dev/null
 
 log "STEP 1: fetch isolated installer bundle and release artifact"
 curl -fsSL "$ACTOVO_E2E_BUNDLE_URL" -o "$ROOT/bundle.zip"
@@ -80,7 +80,7 @@ run_e2e_install() {
     ACTOVO_NONINTERACTIVE=true \
     ACTOVO_SOURCE_DIR="$INSTALL_ROOT" \
     ACTOVO_DATA_DIR="$DATA_ROOT" \
-    ACTOVO_ENV_FILE="$RUNTIME_ROOT/agentdock.env" \
+    ACTOVO_ENV_FILE="$RUNTIME_ROOT/actovo.env" \
     ACTOVO_SERVICE_NAME="$SERVICE_NAME" \
     ACTOVO_SERVICE_USER="$E2E_USER" \
     ACTOVO_PORT="$PORT" \
@@ -92,7 +92,7 @@ run_e2e_uninstall() {
   env \
     ACTOVO_SOURCE_DIR="$INSTALL_ROOT" \
     ACTOVO_DATA_DIR="$DATA_ROOT" \
-    ACTOVO_ENV_FILE="$RUNTIME_ROOT/agentdock.env" \
+    ACTOVO_ENV_FILE="$RUNTIME_ROOT/actovo.env" \
     ACTOVO_SERVICE_NAME="$SERVICE_NAME" \
     ACTOVO_SERVICE_USER="$E2E_USER" \
     ACTOVO_SERVICE_MANAGER=systemd \
@@ -108,7 +108,7 @@ assert_ownership() {
   owner="$(stat -c '%U' "$RUNTIME_ROOT")"
   mode="$(stat -c '%a' "$RUNTIME_ROOT")"
   [[ "$owner:$mode" = "$E2E_USER:700" ]] || fail "runtime root owner/mode unexpected: $owner:$mode"
-  [[ "$(sudo stat -c '%U' "$RUNTIME_ROOT/agentdock.env")" = "$E2E_USER" ]] || fail "agentdock.env not owned by service user"
+  [[ "$(sudo stat -c '%U' "$RUNTIME_ROOT/actovo.env")" = "$E2E_USER" ]] || fail "actovo.env not owned by service user"
   [[ "$(sudo stat -c '%U' "$RUNTIME_ROOT/desktop-runtime.json")" = "$E2E_USER" ]] || fail "runtime manifest not owned by service user"
   [[ "$(sudo stat -c '%U:%a' "$RUNTIME_ROOT/install")" = "root:700" ]] || fail "installer state directory must remain root:700"
   bad="$(sudo find "$RUNTIME_ROOT/install" -not -user root -print -quit)"

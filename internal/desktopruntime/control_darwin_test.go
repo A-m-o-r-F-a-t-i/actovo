@@ -14,7 +14,7 @@ import (
 
 func TestDispatchControlRequestReportsStoppedCore(t *testing.T) {
 	runtimeRoot := t.TempDir()
-	if err := os.WriteFile(filepath.Join(runtimeRoot, "agentdock.env"), nil, 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(runtimeRoot, "actovo.env"), nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	// 使用已停止的服务状态测试桌面控制响应。

@@ -38,7 +38,7 @@ func standardMacOSPaths(home string) macOSPaths {
 	logDir := filepath.Join(home, "Library", "Logs", "ACTOVO")
 	return macOSPaths{
 		binary:      filepath.Join(home, ".local", "bin", "actovo"),
-		serviceEnv:  filepath.Join(appSupport, "agentdock.env"),
+		serviceEnv:  filepath.Join(appSupport, "actovo.env"),
 		runtimeRoot: appSupport,
 		launchAgent: filepath.Join(home, "Library", "LaunchAgents", macOSLaunchAgentLabel+".plist"),
 		workDir:     filepath.Join(home, "ACTOVO"),

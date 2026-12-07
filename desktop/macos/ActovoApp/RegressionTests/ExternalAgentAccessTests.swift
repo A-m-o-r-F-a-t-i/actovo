@@ -127,7 +127,7 @@ final class ExternalAgentAccessTests: XCTestCase {
             .appendingPathComponent("AgentDockExternalAgentAuthTests-\(UUID().uuidString)", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: root) }
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        let environmentURL = root.appendingPathComponent("agentdock.env")
+        let environmentURL = root.appendingPathComponent("actovo.env")
         let cases: [(name: String, oauthEnabled: Bool, authToken: String, expected: ExternalAgentAuthMode)] = [
             ("oauth", true, "token", .oauth),
             ("bearer", false, "token", .bearer),

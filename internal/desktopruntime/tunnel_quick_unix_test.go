@@ -35,7 +35,7 @@ func TestRunQuickTunnelWritesBackPublicURLAndRestartsCore(t *testing.T) {
 
 	root := t.TempDir()
 	runtimeRoot := filepath.Join(root, "runtime")
-	envFile := filepath.Join(runtimeRoot, "agentdock.env")
+	envFile := filepath.Join(runtimeRoot, "actovo.env")
 	cloudflared := filepath.Join(root, "fake-cloudflared")
 	serviceActionLog := filepath.Join(root, "service-actions.log")
 

@@ -576,7 +576,7 @@ func resolveListenAddress(request Request) (host string, port int) {
 		}
 		return host, port
 	}
-	values, err := envstore.ParseFile(filepath.Join(request.RuntimeRoot, "agentdock.env"))
+	values, err := envstore.ParseFile(filepath.Join(request.RuntimeRoot, "actovo.env"))
 	if err != nil {
 		return host, port
 	}
@@ -708,7 +708,7 @@ func waitUnixQuickTunnelReady(ctx context.Context, request Request, timeout time
 	var last error
 	for time.Now().Before(deadline) {
 		url := readQuickTunnelURL(request.RuntimeRoot)
-		values, err := envstore.ParseFile(filepath.Join(request.RuntimeRoot, "agentdock.env"))
+		values, err := envstore.ParseFile(filepath.Join(request.RuntimeRoot, "actovo.env"))
 		if err != nil {
 			last = err
 		} else if url == "" {

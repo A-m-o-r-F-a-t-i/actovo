@@ -17,7 +17,7 @@ struct AppPaths {
     var cloudflared: URL { appBundle.appendingPathComponent("Contents/Helpers/cloudflared") }
     var coreSkillBundle: URL { appBundle.appendingPathComponent("Contents/Resources/core-skills") }
     var appSupport: URL { home.appendingPathComponent("Library/Application Support/ACTOVO") }
-    var environment: URL { appSupport.appendingPathComponent("agentdock.env") }
+    var environment: URL { appSupport.appendingPathComponent("actovo.env") }
     var tunnelEnvironment: URL { appSupport.appendingPathComponent("cloudflared.env") }
     var tunnelTokenStore: URL { appSupport.appendingPathComponent("cloudflare-tunnel-token") }
     var quickTunnelURL: URL { appSupport.appendingPathComponent("quick-tunnel-url.txt") }
