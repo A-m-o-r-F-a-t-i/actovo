@@ -152,6 +152,9 @@ func applyMeasurements(call *ExecutionCall, event Event) {
 	}
 	if event.FileEdit != nil {
 		call.FileEdit = event.FileEdit.clone(true)
+		edit := event.FileEdit
+		call.FileMutation = !edit.DryRun && edit.Executed &&
+			(edit.Changed != nil && *edit.Changed || edit.Changed == nil && (edit.EffectState == "partial" || edit.AffectedCount != nil && *edit.AffectedCount > 0))
 	}
 }
 

@@ -146,7 +146,8 @@ func (r *Runtime) PeerConversationCalls(ctx context.Context, id string, before u
 			continue
 		}
 		view := wire.Call{ID: call.CallID, Tool: call.ToolName, Title: call.ToolName, Status: call.Status,
-			UpdatedAt: call.UpdatedAt, StartedAt: call.StartedAt, Sequence: call.UpdatedSeq, ElapsedMS: call.ElapsedMS}
+			UpdatedAt: call.UpdatedAt, StartedAt: call.StartedAt, Sequence: call.UpdatedSeq, ElapsedMS: call.ElapsedMS,
+			FileMutation: call.FileMutation}
 		if call.ToolExecution != nil {
 			view.Server = call.ToolExecution.Server
 			view.ToolRoute = call.ToolExecution.QualifiedName

@@ -7,6 +7,7 @@ namespace Actovo.Workbench;
 
 public partial class ExecutionWindow
 {
+    private ExecutionCallRow[] _peerCallRows = [];
     private const int PeerGraphColumns = 3;
     private const double PeerGraphNodeWidth = 166, PeerGraphNodeHeight = 48, PeerGraphSpacing = 24;
     private const string LocalPeer = "self";
@@ -503,6 +504,7 @@ public partial class ExecutionWindow
         SetPeerComposer(null);
         _peerConversationPath = "";
         _peerCallsBefore = 0;
+        _peerCallRows = [];
         PeerCallTimeline.ItemsSource = null;
         PeerTasksList.UnselectAll();
         PeerConversationView.Visibility = Visibility.Collapsed;
@@ -518,13 +520,20 @@ public partial class ExecutionWindow
             title = Field(row, "title"),
             status = Field(row, "status"),
             last_activity_at = Field(row, "updated_at"),
+            started_at = Field(row, "started_at"),
+            file_mutation = IsTrue(row, "file_mutation"),
             updated_seq = row.TryGetProperty("sequence", out var sequence) ? sequence : default(JsonElement?),
             elapsed_ms = row.TryGetProperty("elapsed_ms", out var elapsed) ? elapsed : default(JsonElement?),
             summary = string.Join(" · ", new[] { Field(row, "server"), Field(row, "tool_route"), Field(row, "outcome") }.Where(value => value.Length > 0)),
         })));
-        var current = append && PeerCallTimeline.ItemsSource is IEnumerable<ExecutionCallRow> existing ? existing : [];
+        var current = append ? _peerCallRows : [];
         var byId = current.Concat(rows).DistinctBy(row => row.Id).OrderByDescending(row => row.LastActivityAt).ToArray();
-        PeerCallTimeline.ItemsSource = byId;
+        ExecutionGroups.Assign(byId);
+        _peerCallRows = byId;
+        var grouped = new System.Windows.Data.ListCollectionView(byId);
+        grouped.GroupDescriptions.Add(new System.Windows.Data.PropertyGroupDescription(nameof(ExecutionCallRow.ExecutionGroup)));
+        grouped.Filter = MatchesFileEditFilter;
+        PeerCallTimeline.ItemsSource = grouped;
         _peerCallsBefore = IsTrue(view, "has_more") && ulong.TryParse(Field(view, "next_before"), out var before) ? before : 0;
         PeerCallsMore.Visibility = _peerCallsBefore > 0 ? Visibility.Visible : Visibility.Collapsed;
     }

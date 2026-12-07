@@ -736,7 +736,7 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
             let item = WorkbenchCall(json: .object([
                 "call_id": call["id"], "tool_name": call["tool"], "title": call["title"],
                 "status": call["status"], "updated_seq": call["sequence"], "last_activity_at": call["updated_at"],
-                "started_at": call["started_at"], "elapsed_ms": call["elapsed_ms"],
+                "started_at": call["started_at"], "elapsed_ms": call["elapsed_ms"], "file_mutation": call["file_mutation"],
                 "summary": .string([call.text("server"), call.text("tool_route"), call.text("outcome")].filter { !$0.isEmpty }.joined(separator: " · ")),
             ]))
             if !peerCalls.contains(where: { $0.id == item.id }) { peerCalls.append(item) }

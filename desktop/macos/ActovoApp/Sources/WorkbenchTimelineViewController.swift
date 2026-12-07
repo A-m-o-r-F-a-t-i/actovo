@@ -21,7 +21,11 @@ final class WorkbenchTimelineViewController: NSViewController, NSTableViewDataSo
     private let composerHint = WorkbenchUI.label(L10n.text("Select an active conversation to insert a supplement."), font: .systemFont(ofSize: 10.5), color: WorkbenchPalette.secondaryText, lines: 2)
     private let sendButton = NSButton()
     private let checkInsertionButton = NSButton()
+    private lazy var fileEditsOnly = NSButton(checkboxWithTitle: L10n.text("File edits only"), target: self, action: #selector(toggleFileEdits))
     private var entries = [WorkbenchTimelineEntry]()
+    private var groups = [WorkbenchTimelineEntry]()
+    private var expandedCalls = Set<String>()
+    private var beforeFileFilter: NSPoint?
     private var selectedEntryID = ""
     private var suppressSelection = false
     private var eligibilityHint = ""
@@ -51,6 +55,7 @@ final class WorkbenchTimelineViewController: NSViewController, NSTableViewDataSo
         heading.addArrangedSubview(titleLabel)
         heading.addArrangedSubview(metadataLabel)
         heading.addArrangedSubview(taskBadge)
+        heading.addArrangedSubview(fileEditsOnly)
         taskBadge.widthAnchor.constraint(lessThanOrEqualToConstant: 430).isActive = true
 
         let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("timeline"))
@@ -215,29 +220,97 @@ final class WorkbenchTimelineViewController: NSViewController, NSTableViewDataSo
     @objc private func checkInsertion(_ sender: Any?) { onCheckInsertion?() }
 
     private func renderEntries(calls: [WorkbenchCall], insertions: [WorkbenchInsertion], selection nextSelection: String) {
-        let nextEntries = Self.timeline(calls: calls, insertions: insertions)
+        groups = Self.timeline(calls: calls, insertions: insertions)
         let selectionChanged = selectedEntryID != nextSelection
         selectedEntryID = nextSelection
+        if selectionChanged, let group = groups.first(where: { entry in
+            entry.calls.contains(where: { "call:\($0.id)" == nextSelection })
+        }) {
+            expandedCalls.formUnion(group.calls.map(\.id))
+        }
+        refreshVisibleTimeline(preserveScroll: !selectionChanged)
+    }
+
+    private func refreshVisibleTimeline(preserveScroll: Bool) {
+        let nextEntries = groups.flatMap { entry -> [WorkbenchTimelineEntry] in
+            let calls = fileEditsOnly.state == .on ? entry.calls.filter { $0.raw["file_mutation"].boolValue == true } : entry.calls
+            if fileEditsOnly.state == .on && calls.isEmpty { return [] }
+            let header = calls.count == entry.calls.count ? entry : WorkbenchTimelineEntry(kind: .group(calls))
+            guard isExpanded(entry) else { return [header] }
+            return [header] + calls.map { WorkbenchTimelineEntry(kind: .call($0), grouped: true) }
+        }
         if nextEntries != entries {
             let origin = scroll.contentView.bounds.origin
             entries = nextEntries
             suppressSelection = true; table.reloadData(); suppressSelection = false
             restoreSelection()
-            if !selectionChanged { scroll.contentView.scroll(to: origin); scroll.reflectScrolledClipView(scroll.contentView) }
-        } else if selectionChanged { restoreSelection() }
+            if preserveScroll { scroll.contentView.scroll(to: origin); scroll.reflectScrolledClipView(scroll.contentView) }
+        } else if !preserveScroll { restoreSelection() }
+    }
+
+    @objc private func toggleFileEdits() {
+        if fileEditsOnly.state == .on { beforeFileFilter = scroll.contentView.bounds.origin }
+        refreshVisibleTimeline(preserveScroll: true)
+        if fileEditsOnly.state == .off, let origin = beforeFileFilter {
+            beforeFileFilter = nil
+            scroll.contentView.scroll(to: origin)
+            scroll.reflectScrolledClipView(scroll.contentView)
+        }
     }
 
     func numberOfRows(in tableView: NSTableView) -> Int { entries.count }
 
-    func tableView(_ tableView: NSTableView, heightOfRow row: Int) -> CGFloat { 82 }
+    func tableView(_ tableView: NSTableView, heightOfRow row: Int) -> CGFloat {
+        guard entries.indices.contains(row) else { return 60 }
+        if entries[row].grouped { return 42 }
+        if case .group = entries[row].kind { return 60 }
+        return 82
+    }
+
+    private func isExpanded(_ entry: WorkbenchTimelineEntry) -> Bool {
+        entry.calls.contains(where: { expandedCalls.contains($0.id) })
+    }
 
     func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
         guard entries.indices.contains(row) else { return nil }
+        let entry = entries[row]
+        if case let .group(calls) = entry.kind {
+            let preferred = calls.first(where: { $0.needsApproval || $0.status == "failed" }) ?? calls[0]
+            let expanded = isExpanded(entry)
+            let status = WorkbenchFormatting.state(preferred.status)
+            let times = [calls.last?.createdAt, calls.first?.createdAt].compactMap { $0?.formatted(date: .omitted, time: .shortened) }
+            let time = times.first == times.last ? times.first ?? "" : times.joined(separator: " – ")
+            let stats = L10n.format("%@ calls", String(calls.count))
+            let button = WorkbenchUI.button("\(expanded ? "▾" : "▸")  ACTOVO  ·  \(time)  ·  \(status)\n\(preferred.title)  ·  \(stats)", target: self, action: #selector(toggleExecutionGroup(_:)))
+            button.alignment = .left
+            button.cell?.wraps = true
+            button.identifier = NSUserInterfaceItemIdentifier(entry.identity)
+            button.setAccessibilityValue(expanded ? L10n.text("Expanded") : L10n.text("Collapsed"))
+            return button
+        }
         let identifier = NSUserInterfaceItemIdentifier("TimelineCell")
         let cell = (tableView.makeView(withIdentifier: identifier, owner: self) as? WorkbenchTimelineCellView)
             ?? WorkbenchTimelineCellView(identifier: identifier)
-        cell.render(entries[row])
+        cell.render(entry)
         return cell
+    }
+
+    @objc private func toggleExecutionGroup(_ sender: NSButton) {
+        guard let shown = entries.first(where: { $0.identity == sender.identifier?.rawValue }), let member = shown.calls.first,
+              let entry = groups.first(where: { $0.calls.contains(where: { $0.id == member.id }) }) else { return }
+        let ids = entry.calls.map(\.id)
+        if isExpanded(entry) { expandedCalls.subtract(ids) }
+        else {
+            if expandedCalls.count >= 4096 { expandedCalls = expandedCalls.intersection(groups.flatMap { $0.calls.map(\.id) }) }
+            expandedCalls.formUnion(ids)
+        }
+        refreshVisibleTimeline(preserveScroll: true)
+    }
+
+    func tableView(_ tableView: NSTableView, shouldSelectRow row: Int) -> Bool {
+        guard entries.indices.contains(row) else { return false }
+        if case .group = entries[row].kind { return false }
+        return true
     }
 
     func tableViewSelectionDidChange(_ notification: Notification) {
@@ -245,6 +318,7 @@ final class WorkbenchTimelineViewController: NSViewController, NSTableViewDataSo
         switch entries[table.selectedRow].kind {
         case let .call(call): onCallSelected?(call.id)
         case let .insertion(insertion): onInsertionSelected?(insertion)
+        case .group: break
         }
     }
 
@@ -293,10 +367,36 @@ final class WorkbenchTimelineViewController: NSViewController, NSTableViewDataSo
             .map { WorkbenchTimelineEntry(kind: .call($0)) }
         values.append(contentsOf: insertions.map { WorkbenchTimelineEntry(kind: .insertion($0)) })
         values.sort {
-            if $0.date == $1.date { return $0.identity > $1.identity }
-            return ($0.date ?? .distantPast) > ($1.date ?? .distantPast)
+            if $0.date == $1.date { return $0.sequence == $1.sequence ? $0.identity < $1.identity : $0.sequence < $1.sequence }
+            return ($0.date ?? .distantPast) < ($1.date ?? .distantPast)
         }
-        return values
+        var items = [WorkbenchTimelineEntry]()
+        var batch = [WorkbenchCall]()
+        func flush() {
+            if !batch.isEmpty { items.append(WorkbenchTimelineEntry(kind: .group(Array(batch.reversed())))) }
+            batch.removeAll(keepingCapacity: true)
+        }
+        for value in values {
+            if case let .call(call) = value.kind, !call.isInsertion {
+                if let previous = batch.last, !sharesGroup(previous, call) { flush() }
+                batch.append(call)
+            } else {
+                flush()
+                items.append(value)
+            }
+        }
+        flush()
+        return Array(items.reversed())
+    }
+
+    private static func sharesGroup(_ previous: WorkbenchCall, _ next: WorkbenchCall) -> Bool {
+        guard previous.conversationID == next.conversationID, previous.taskID == next.taskID,
+              previous.threadID == next.threadID, !previous.needsApproval, !next.needsApproval else { return false }
+        let group = previous.raw.text("execution_group_id")
+        let nextGroup = next.raw.text("execution_group_id")
+        if !group.isEmpty || !nextGroup.isEmpty { return group == nextGroup }
+        guard let old = previous.createdAt ?? previous.updatedAt, let new = next.createdAt ?? next.updatedAt else { return false }
+        return new.timeIntervalSince(old) <= 300
     }
 }
 
@@ -304,21 +404,38 @@ private struct WorkbenchTimelineEntry: Equatable {
     enum Kind: Equatable {
         case call(WorkbenchCall)
         case insertion(WorkbenchInsertion)
+        case group([WorkbenchCall])
     }
 
     let kind: Kind
+    var grouped = false
+
+    var calls: [WorkbenchCall] {
+        if case let .group(calls) = kind { return calls }
+        return []
+    }
 
     var identity: String {
         switch kind {
         case let .call(call): return "call:\(call.id)"
         case let .insertion(insertion): return "insertion:\(insertion.id)"
+        case let .group(calls): return "group:\(calls.last?.id ?? "")"
         }
     }
 
     var date: Date? {
         switch kind {
-        case let .call(call): return call.updatedAt ?? call.createdAt
+        case let .call(call): return call.createdAt ?? call.updatedAt
         case let .insertion(insertion): return insertion.createdAt
+        case let .group(calls): return calls.first?.createdAt
+        }
+    }
+
+    var sequence: UInt64 {
+        switch kind {
+        case let .call(call): return call.sequence
+        case let .group(calls): return calls.first?.sequence ?? 0
+        case .insertion: return 0
         }
     }
 }
@@ -372,7 +489,9 @@ private final class WorkbenchTimelineCellView: NSTableCellView {
             marker.layer?.backgroundColor = WorkbenchPalette.accent.cgColor
             setAccessibilityLabel(L10n.text("User supplement"))
             setAccessibilityValue(insertion.detailText)
+        case .group: break
         }
+        previewLabel.isHidden = entry.grouped
     }
 
     private static func preview(_ value: String) -> String {

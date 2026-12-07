@@ -55,7 +55,7 @@ func Test114PatchOperationsShareOneObservedRoot(t *testing.T) {
 			if call.ConversationID != conversationID || call.ToolName != "apply_patch" || call.Status != "succeeded" || call.ParentCallID != "" {
 				t.Fatalf("bad file-edit root: %+v", call)
 			}
-			if !strings.Contains(call.DisplayTitle, "apply_patch") || strings.Contains(call.DisplayTitle, "EDIT_FILE") || call.FileEdit == nil || call.FileEdit.Action != "patch" || call.FileEdit.EffectState != "complete" || call.FileEdit.AffectedCount == nil || *call.FileEdit.AffectedCount < 1 || !call.FileEdit.Executed {
+			if !strings.Contains(call.DisplayTitle, "apply_patch") || strings.Contains(call.DisplayTitle, "EDIT_FILE") || !call.FileMutation || call.FileEdit == nil || call.FileEdit.Action != "patch" || call.FileEdit.EffectState != "complete" || call.FileEdit.AffectedCount == nil || *call.FileEdit.AffectedCount < 1 || !call.FileEdit.Executed {
 				t.Fatalf("missing file-edit observation: %+v", call)
 			}
 			if call.RequestReceivedAt == nil || call.RPCCompletedAt == nil || call.RPCElapsedMS == nil || call.RPCStatus != "succeeded" || call.ExecutionElapsedMS == nil || call.WaitElapsedMS == nil {
@@ -90,7 +90,7 @@ func Test114PatchApprovalPreviewAndPreflightFailureRemainVisible(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if previewCall.FileEdit == nil || previewCall.FileEdit.Executed || previewCall.FileEdit.Changed == nil || *previewCall.FileEdit.Changed {
+	if previewCall.FileMutation || previewCall.FileEdit == nil || previewCall.FileEdit.Executed || previewCall.FileEdit.Changed == nil || *previewCall.FileEdit.Changed {
 		t.Fatalf("preview invented a write: %+v", previewCall.FileEdit)
 	}
 	approval, err := runtime.permissions.Approval(ctx, stringArg(preview, "approval_id"))

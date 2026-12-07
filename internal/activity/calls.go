@@ -32,7 +32,8 @@ type ExecutionCall struct {
 	LastActivityAt    *time.Time `json:"last_activity_at,omitempty"`
 	LastInteractionAt *time.Time `json:"last_interaction_at,omitempty"`
 	CallMeasurements
-	FileEdit *FileEditDetails `json:"file_edit,omitempty"`
+	FileEdit     *FileEditDetails `json:"file_edit,omitempty"`
+	FileMutation bool             `json:"file_mutation,omitempty"`
 	CallManagement
 	OwnerPID      int    `json:"owner_pid,omitempty"`
 	OwnerInstance string `json:"owner_instance,omitempty"`

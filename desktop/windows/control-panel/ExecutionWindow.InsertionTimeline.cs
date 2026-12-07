@@ -34,6 +34,7 @@ public partial class ExecutionWindow
         var previous = _updating; _updating = true;
         try
         {
+            var groupingChanged = ExecutionGroups.Assign(desired);
             var retained = desired.ToHashSet();
             for (var index = Calls.Count-1; index >= 0; index--) if (!retained.Contains(Calls[index])) Calls.RemoveAt(index);
             for (var index = 0; index < desired.Count; index++)
@@ -42,6 +43,7 @@ public partial class ExecutionWindow
                 var old = Calls.IndexOf(desired[index]);
                 if (old >= 0) Calls.Move(old,index); else Calls.Insert(index,desired[index]);
             }
+            if (groupingChanged || _fileEditsOnly) System.Windows.Data.CollectionViewSource.GetDefaultView(Calls).Refresh();
         }
         finally { _updating = previous; }
         if (_bottomPane == InfoDetailsText && DetailsTitle.Text == "用户补充" && Calls.FirstOrDefault(row => row.IsInsertion && row.Id == _shownInsertion) is { } shown) InfoDetailsText.Text = shown.InsertionDetails;
@@ -55,7 +57,7 @@ public partial class ExecutionWindow
         SyncInsertionTimeline();
         if (anchor is not null && !previousIds.SequenceEqual(Calls.Select(row => row.Id))) await RestoreCallAnchorAsync(anchor);
         else if (_following && Calls.Count > 0 && !previousIds.SequenceEqual(Calls.Select(row => row.Id)))
-            await Dispatcher.InvokeAsync(() => { if (!_closed && Calls.Count > 0) CallsList.ScrollIntoView(Calls[^1]); }, DispatcherPriority.Loaded);
+            await Dispatcher.InvokeAsync(() => { if (!_closed && Calls.Count > 0) ScrollToLatestCall(); }, DispatcherPriority.Loaded);
     }
 
     private void ShowInsertionDetails(ExecutionCallRow row)

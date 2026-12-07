@@ -23,15 +23,23 @@ internal static class InsertionTimelineTests
         var rows = InsertionTimeline.Merge([a,b], [Message("delivery_unknown"),Message("delivery_unknown")], "conv_1", "", "", "", "active", start.AddSeconds(5));
         check(rows.Select(row=>row.Id).SequenceEqual(new[]{"call_a","ins_1","call_b"}), "supplement is interleaved once by send time");
         var message = rows[1];
+        var late = new ExecutionCallRow(Json(new { call_id = "call_late", conversation_id = "conv_1", task_id = "task_1", created_at = start.AddMinutes(6), created_seq = 3, tool_name = "read_file", status = "succeeded" }));
+        ExecutionGroups.Assign([a, b, late]);
+        check(ReferenceEquals(a.ExecutionGroup, b.ExecutionGroup) && a.ExecutionGroup?.IsExpanded == false &&
+            !ReferenceEquals(b.ExecutionGroup, late.ExecutionGroup), "execution groups fold calls within five minutes by default");
+        ExecutionGroups.Assign(rows);
+        check(message.ExecutionGroup?.IsStandalone == true && !ReferenceEquals(a.ExecutionGroup, b.ExecutionGroup) &&
+            ExecutionGroups.OffsetOf(rows, "ins_1", 36) == 68, "supplements keep a separate row and establish a new execution group");
         check(message.IsInsertion && message.Title == "用户补充" && message.Duration == "" && message.Tool == "", "message is not a fabricated tool execution");
         check(!message.CanStop && !message.CanRetry && !message.NeedsApproval && !message.HasEditStatistics, "message never offers tool stop/replay/approval/statistics");
         check(message.CanRedeliverInsertion && message.CanCancelInsertion, "unconfirmed message allows bounded supplement-only controls");
         check(!message.Technical.Contains("must-not-appear") && !message.Technical.Contains("private-owner") && !message.Technical.Contains("forged-approval"), "timeline whitelist excludes receipt and executable control fields");
         check(message.InsertionDetails.Contains("你好，我是帅哥\n后续要求") && message.InsertionDetails.Contains("call_original") && message.InsertionDetails.Contains("outer_projection") && message.InsertionDetails.Contains("自动余量 2 次") && message.InsertionDetails.Contains("不能修复当前连接缺失的 insertion_ack 入口"), "message details retain content, correlation IDs and server-owned retry facts");
         check(message.InsertionPreview == "你好，我是帅哥 后续要求", "one-line preview does not alter original message");
-        check(InsertionTimeline.Anchor(rows, 45, 36) == ("ins_1",9.0), "mixed-height scroll anchor includes message rows");
-        check(InsertionTimeline.OffsetOf(rows,"call_b",36) == 98 && InsertionTimeline.OffsetOf(rows,"ins_1",36) == 36, "mixed-height restore keeps tool or message identity");
-        check(InsertionTimeline.OffsetOf(rows,"missing",36) == null && InsertionTimeline.Anchor([],0,36).Id == "", "missing anchors and empty timeline remain explicit");
+        check(ExecutionGroups.Anchor(rows, 77, 36) == ("ins_1",9.0), "grouped scroll anchors retain supplement positions");
+        b.ExecutionGroup!.IsExpanded = true;
+        check(ExecutionGroups.OffsetOf(rows,"call_b",36) == 198 && ExecutionGroups.OffsetOf(rows,"group:call_b",36) == 130, "expanded call and group header offsets retain their identities");
+        check(ExecutionGroups.OffsetOf(rows,"missing",36) == null && ExecutionGroups.Anchor([],0,36).Id == "", "missing anchors and empty timeline remain explicit");
         for (var cycle=0; cycle<100; cycle++) rows=InsertionTimeline.Merge(rows,[Message("delivery_unknown",2)],"conv_1","","","","active",start.AddSeconds(6));
         check(rows.Count==3 && ReferenceEquals(rows[1],message) && rows.Count(row=>!row.IsInsertion)==2, "repeated updates retain one message and unchanged tool count");
         rows=InsertionTimeline.Merge(rows,[Message("outer_forwarded",2,3)],"conv_1","","","","active",start.AddSeconds(6));

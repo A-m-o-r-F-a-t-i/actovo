@@ -105,17 +105,18 @@ type PlanStep struct {
 }
 
 type Call struct {
-	ID        string    `json:"id"`
-	Tool      string    `json:"tool"`
-	Title     string    `json:"title"`
-	Status    string    `json:"status"`
-	UpdatedAt time.Time `json:"updated_at"`
-	Sequence  uint64    `json:"sequence"`
-	StartedAt time.Time `json:"started_at,omitzero"`
-	ElapsedMS int64     `json:"elapsed_ms,omitempty"`
-	Server    string    `json:"server,omitempty"`
-	ToolRoute string    `json:"tool_route,omitempty"`
-	Outcome   string    `json:"outcome,omitempty"`
+	ID           string    `json:"id"`
+	Tool         string    `json:"tool"`
+	Title        string    `json:"title"`
+	Status       string    `json:"status"`
+	UpdatedAt    time.Time `json:"updated_at"`
+	Sequence     uint64    `json:"sequence"`
+	StartedAt    time.Time `json:"started_at,omitzero"`
+	ElapsedMS    int64     `json:"elapsed_ms,omitempty"`
+	Server       string    `json:"server,omitempty"`
+	ToolRoute    string    `json:"tool_route,omitempty"`
+	Outcome      string    `json:"outcome,omitempty"`
+	FileMutation bool      `json:"file_mutation,omitempty"`
 }
 
 type ConversationCalls struct {

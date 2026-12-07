@@ -12,6 +12,34 @@
         <ResourceDictionary Source="Themes/Tokens.xaml"/>
       </ResourceDictionary.MergedDictionaries>
       <BooleanToVisibilityConverter x:Key="BoolVisibility"/>
+      <GroupStyle x:Key="ExecutionGroupStyle">
+        <GroupStyle.ContainerStyle>
+          <Style TargetType="GroupItem">
+            <Setter Property="Template">
+              <Setter.Value>
+                <ControlTemplate TargetType="GroupItem">
+                  <Expander IsExpanded="{Binding Name.IsExpanded, Mode=TwoWay}" Margin="0,0,0,8">
+                    <Expander.Header>
+                      <StackPanel MinHeight="52" Margin="8,4" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Name.Heading}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock Text="{Binding Name.Summary}" Foreground="{DynamicResource SecondaryText}" TextTrimming="CharacterEllipsis"/>
+                      </StackPanel>
+                    </Expander.Header>
+                    <ItemsPresenter/>
+                  </Expander>
+                </ControlTemplate>
+              </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+              <DataTrigger Binding="{Binding Name.IsStandalone}" Value="True">
+                <Setter Property="Template">
+                  <Setter.Value><ControlTemplate TargetType="GroupItem"><ItemsPresenter/></ControlTemplate></Setter.Value>
+                </Setter>
+              </DataTrigger>
+            </Style.Triggers>
+          </Style>
+        </GroupStyle.ContainerStyle>
+      </GroupStyle>
       <Style x:Key="RailButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
         <Setter Property="FontFamily" Value="Segoe MDL2 Assets"/>
         <Setter Property="FontSize" Value="19"/>
@@ -211,6 +239,7 @@
           <ComboBox x:Name="CallStatusCombo" Width="92" Margin="8,0,0,0" SelectionChanged="CallFilter_Changed" SelectedIndex="0"><ComboBoxItem Content="全部状态" Tag=""/><ComboBoxItem Content="运行中" Tag="running"/><ComboBoxItem Content="待审批" Tag="pending_approval"/><ComboBoxItem Content="失败" Tag="failed"/><ComboBoxItem Content="待核对" Tag="unknown"/></ComboBox>
         </StackPanel>
         <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+		  <CheckBox x:Name="LocalFileEditsOnly" Content="只显示文件编辑" Click="FileEditsOnly_Click" Margin="0,0,10,0" VerticalAlignment="Center"/>
 		  <Button x:Name="CallPresentationButton" Content="简洁" Click="CallPresentation_Click" Margin="0,0,6,0" FontSize="12" ToolTip="切换到详细视图"/>
           <Button x:Name="FollowButton" Content="跟随" Click="Follow_Click" FontSize="12" ToolTip="跟随最新调用"/>
           <Button Content="···" Width="30" Padding="0" Click="CallMenu_Click" ToolTip="记录视图与导出" AutomationProperties.Name="记录视图与导出"/>
@@ -226,7 +255,8 @@
         <ListBox x:Name="CallsList" Grid.Row="1" ItemsSource="{Binding Calls}" ItemTemplateSelector="{StaticResource CompactTimelineSelector}" SelectionMode="Extended"
                  Padding="0" ScrollViewer.VerticalScrollBarVisibility="Visible"
                  SelectionChanged="Calls_Changed" PreviewMouseRightButtonDown="Calls_RightClick" PreviewMouseWheel="Calls_Wheel" ScrollViewer.ScrollChanged="Calls_ScrollChanged"
-				 VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel" ScrollViewer.CanContentScroll="True">
+				 VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.IsVirtualizingWhenGrouping="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel" ScrollViewer.CanContentScroll="True">
+          <ListBox.GroupStyle><StaticResource ResourceKey="ExecutionGroupStyle"/></ListBox.GroupStyle>
           <ListBox.ItemContainerStyle><Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}"><Setter Property="Height" Value="{StaticResource ExecutionRowHeight}"/><Style.Triggers><DataTrigger Binding="{Binding IsInsertion}" Value="True"><Setter Property="Height" Value="{x:Static local:InsertionTimeline.MessageRowHeight}"/></DataTrigger></Style.Triggers></Style></ListBox.ItemContainerStyle>
         </ListBox>
 		<Button x:Name="HistoryRetryButton" Grid.Row="1" Content="历史加载失败，重试" Click="RetryHistory_Click" Visibility="Collapsed" VerticalAlignment="Top" HorizontalAlignment="Center"/>
@@ -464,6 +494,7 @@
           <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
             <Button DockPanel.Dock="Left" Content="返回任务" Click="ClosePeerConversation_Click" Margin="0,0,16,0"/>
             <Button DockPanel.Dock="Right" x:Name="PeerCallsMore" Content="更早记录" Click="PeerCallsMore_Click" Visibility="Collapsed"/>
+            <CheckBox x:Name="PeerFileEditsOnly" DockPanel.Dock="Right" Content="只显示文件编辑" Click="FileEditsOnly_Click" Margin="0,0,10,0" VerticalAlignment="Center"/>
             <TextBlock x:Name="PeerConversationTitle" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
           </DockPanel>
           <TextBlock x:Name="PeerConversationContext" DockPanel.Dock="Top" Style="{StaticResource MutedText}" TextWrapping="Wrap"/>
@@ -473,8 +504,10 @@
           <ContentControl x:Name="PeerInsertionHost" DockPanel.Dock="Bottom" Margin="0,8,0,0"
                           HorizontalContentAlignment="Stretch" Visibility="Collapsed"/>
           <ListBox x:Name="PeerCallTimeline" ItemTemplateSelector="{StaticResource CompactTimelineSelector}"
-                   VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
-                   ScrollViewer.CanContentScroll="True" AutomationProperties.Name="对话执行记录"/>
+                   VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.IsVirtualizingWhenGrouping="True" VirtualizingPanel.VirtualizationMode="Recycling"
+                   ScrollViewer.CanContentScroll="True" AutomationProperties.Name="对话执行记录">
+            <ListBox.GroupStyle><StaticResource ResourceKey="ExecutionGroupStyle"/></ListBox.GroupStyle>
+          </ListBox>
         </DockPanel>
       </Grid>
     </Grid>

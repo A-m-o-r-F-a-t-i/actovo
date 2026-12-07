@@ -7,29 +7,6 @@ namespace Actovo.Workbench;
 public static class InsertionTimeline
 {
     public const double MessageRowHeight = 62;
-    public static (string Id, double WithinRow) Anchor(IReadOnlyList<ExecutionCallRow> rows, double offset, double callHeight)
-    {
-        var position = 0.0;
-        for (var index = 0; index < rows.Count; index++)
-        {
-            var height = rows[index].IsInsertion ? MessageRowHeight : callHeight;
-            if (offset < position + height || index == rows.Count - 1) return (rows[index].Id, Math.Clamp(offset - position, 0, height));
-            position += height;
-        }
-        return ("", 0);
-    }
-
-    public static double? OffsetOf(IEnumerable<ExecutionCallRow> rows, string id, double callHeight)
-    {
-        var position = 0.0;
-        foreach (var row in rows)
-        {
-            if (row.Id == id) return position;
-            position += row.IsInsertion ? MessageRowHeight : callHeight;
-        }
-        return null;
-    }
-
     public static List<ExecutionCallRow> Merge(IEnumerable<ExecutionCallRow> current, IEnumerable<JsonElement> messages, string conversation, string task, string search, string status, string view, DateTimeOffset? now)
     {
         var rows = current.ToArray();

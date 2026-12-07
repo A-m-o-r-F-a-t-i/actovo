@@ -66,6 +66,9 @@ public partial class ExecutionWindow : Window
 		InitializeSidebar();
 		_activityClock.Changed += (_, _) => { UpdateStopButton(); RefreshAutoProjectExpansion(); };
         CollectionViewSource.GetDefaultView(Objects).GroupDescriptions.Add(new PropertyGroupDescription(nameof(ExecutionObject.WorkspaceKey)));
+        var callView = CollectionViewSource.GetDefaultView(Calls);
+        callView.GroupDescriptions.Add(new PropertyGroupDescription(nameof(ExecutionCallRow.ExecutionGroup)));
+        callView.Filter = MatchesFileEditFilter;
         _filterTimer.Tick += async (_, _) => { _filterTimer.Stop(); await GuardAsync(() => LoadObjectsAsync()); };
         _callSearchTimer.Tick += async (_, _) => { _callSearchTimer.Stop(); await GuardAsync(() => LoadCallsAsync(false)); };
         _pulse.Tick += Pulse_Tick;
@@ -251,7 +254,7 @@ public partial class ExecutionWindow : Window
             _streamCancellation?.Dispose(); _streamCancellation = CancellationTokenSource.CreateLinkedTokenSource(SelectionToken);
             _streamTask = _client.ObserveExecutionsAsync(query, _cursor, message => Dispatcher.InvokeAsync(() => ApplyStreamAsync(message, generation, epoch)).Task.Unwrap(), _streamCancellation.Token);
         }
-        if (!older && _following && Calls.Count > 0) await Dispatcher.InvokeAsync(() => CallsList.ScrollIntoView(Calls[^1]), DispatcherPriority.Loaded);
+        if (!older && _following && Calls.Count > 0) await Dispatcher.InvokeAsync(ScrollToLatestCall, DispatcherPriority.Loaded);
 		if (!older) await GuardAsync(RefreshInsertionsAsync);
     }
     private bool MatchesScope(ExecutionCallRow row)
@@ -297,7 +300,7 @@ public partial class ExecutionWindow : Window
         else if (message.Kind == "call")
         {
             _cursor = Math.Max(_cursor, message.Seq); UpsertCall(message.Value); SyncInsertionTimeline(); UpdateEmpty();
-            if (_following && Calls.Count > 0) CallsList.ScrollIntoView(Calls[^1]);
+            if (_following && Calls.Count > 0) ScrollToLatestCall();
         }
         else if (message.Kind is "gap" or "warning") Warn(message.Message.Length > 0 ? message.Message : "部分历史记录已不可用。", message.Kind == "gap" ? "activity_retention_gap" : "");
         else if (message.Kind == "reset") await GuardAsync(() => LoadCallsAsync(false));
@@ -350,7 +353,7 @@ public partial class ExecutionWindow : Window
         finally { _tickRunning = false; }
     }
     private void UpdateStopButton() { UpdateComposerAvailability(); UpdateGoalModeButton(); }
-    private void UpdateEmpty() { EmptyPanel.Visibility = Calls.Count == 0 ? Visibility.Visible : Visibility.Collapsed; EmptyText.Text = "暂无符合条件的执行记录"; }
+    private void UpdateEmpty() { EmptyPanel.Visibility = CallsList.Items.IsEmpty ? Visibility.Visible : Visibility.Collapsed; EmptyText.Text = "暂无符合条件的执行记录"; }
     private void UpdateFollowButton() { FollowButton.Content = _following ? "跟随" : "继续跟随"; FollowButton.SetResourceReference(Button.BackgroundProperty, _following ? "SelectionBackground" : "PanelBackground"); }
     private void OpenDetails(string title, FrameworkElement pane)
     {
@@ -400,7 +403,7 @@ public partial class ExecutionWindow : Window
     private void CallSearch_Changed(object sender, TextChangedEventArgs e) { if (!_initialized) return; _callSearchTimer.Stop(); _callSearchTimer.Start(); }
     private async void CallFilter_Changed(object sender, SelectionChangedEventArgs e) { if (_initialized) await GuardAsync(() => LoadCallsAsync(false)); }
     private async void MoreObjects_Click(object sender, RoutedEventArgs e) => await GuardAsync(() => LoadObjectsAsync(true));
-    private void Follow_Click(object sender, RoutedEventArgs e) { _following = !_following; UpdateFollowButton(); if (_following && Calls.Count > 0) CallsList.ScrollIntoView(Calls[^1]); }
+    private void Follow_Click(object sender, RoutedEventArgs e) { _following = !_following; UpdateFollowButton(); if (_following && Calls.Count > 0) ScrollToLatestCall(); }
     private async void LinkTask_Click(object sender, RoutedEventArgs e)
     {
         if (_selected is { IsUnknown: false, IsOrphan: false, Terminated: false } selected)

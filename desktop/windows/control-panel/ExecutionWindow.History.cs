@@ -10,14 +10,16 @@ namespace Actovo.Workbench;
 public partial class ExecutionWindow
 {
     private bool _hasOlderCalls, _loadingOlderCalls, _restoringCallScroll, _historyReadFailed;
+    private bool _fileEditsOnly;
+    private CallScrollAnchor? _beforeFileFilter;
     private sealed record CallScrollAnchor(int Generation, string Id, double WithinRow, double AbsoluteOffset);
 
     private CallScrollAnchor CaptureCallAnchor()
     {
         var offset = FindVisualChild<ScrollViewer>(CallsList)?.VerticalOffset ?? 0;
         var height = (double)FindResource("ExecutionRowHeight");
-        var anchor = InsertionTimeline.Anchor(Calls, offset, height);
-        return new(_generation, anchor.Id, anchor.WithinRow, offset);
+        var anchor = ExecutionGroups.Anchor(VisibleCallRows(), offset, height);
+        return new(_generation, anchor.Id, anchor.Within, offset);
     }
     private async Task RestoreCallAnchorAsync(CallScrollAnchor anchor)
     {
@@ -28,7 +30,7 @@ public partial class ExecutionWindow
             await Dispatcher.InvokeAsync(() =>
             {
                 if (_closed || anchor.Generation != _generation) return;
-                var position = anchor.Id.Length > 0 ? InsertionTimeline.OffsetOf(Calls, anchor.Id, (double)FindResource("ExecutionRowHeight")) : null;
+                var position = anchor.Id.Length > 0 ? ExecutionGroups.OffsetOf(VisibleCallRows(), anchor.Id, (double)FindResource("ExecutionRowHeight")) : null;
                 var offset = position.HasValue ? position.Value + anchor.WithinRow : anchor.AbsoluteOffset;
                 CallsList.UpdateLayout();
                 FindVisualChild<ScrollViewer>(CallsList)?.ScrollToVerticalOffset(Math.Max(0, offset));
@@ -63,4 +65,34 @@ public partial class ExecutionWindow
         finally { _loadingOlderCalls = false; }
     }
     private async void RetryHistory_Click(object sender, RoutedEventArgs e) => await TryLoadOlderCallsAsync(true);
+
+    private void ScrollToLatestCall() => FindVisualChild<ScrollViewer>(CallsList)?.ScrollToEnd();
+
+    private IReadOnlyList<ExecutionCallRow> VisibleCallRows() => _fileEditsOnly ? Calls.Where(row => row.IsFileMutation).ToArray() : Calls;
+
+    private bool MatchesFileEditFilter(object row) => !_fileEditsOnly || row is ExecutionCallRow { IsFileMutation: true };
+
+    private async void FileEditsOnly_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not System.Windows.Controls.CheckBox checkbox) return;
+        var enabled = checkbox.IsChecked == true;
+        if (enabled == _fileEditsOnly) return;
+        var anchor = !_following ? CaptureCallAnchor() : null;
+        _fileEditsOnly = enabled;
+        LocalFileEditsOnly.IsChecked = PeerFileEditsOnly.IsChecked = enabled;
+        var updating = _updating;
+        _updating = true;
+        try
+        {
+            System.Windows.Data.CollectionViewSource.GetDefaultView(Calls).Refresh();
+            if (PeerCallTimeline.ItemsSource is System.ComponentModel.ICollectionView peerView) peerView.Refresh();
+        }
+        finally { _updating = updating; }
+        UpdateEmpty();
+        if (enabled) _beforeFileFilter = anchor;
+        if (!enabled && _beforeFileFilter?.Generation == _generation) anchor = _beforeFileFilter;
+        if (!enabled) _beforeFileFilter = null;
+        if (anchor is not null) await RestoreCallAnchorAsync(anchor);
+        else if (_following) ScrollToLatestCall();
+    }
 }
