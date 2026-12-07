@@ -75,6 +75,7 @@ jobs:
     needs: resolve-source
     permissions:
       contents: write
+      packages: write
     uses: ./.github/workflows/windows-package.yml
     with:
       ref: ${{ needs.resolve-source.outputs.commit }}
@@ -317,8 +318,64 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+  container:
+    needs: resolve-source
+    name: Build Linux Core image for amd64 and arm64
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.resolve-source.outputs.commit }}
+          persist-credentials: false
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - run: mkdir -p dist
+      - name: Build OCI archive
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          target: runtime
+          platforms: linux/amd64,linux/arm64
+          tags: ghcr.io/a-m-o-r-f-a-t-i/actovo:v${{ needs.resolve-source.outputs.version }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/A-m-o-r-F-a-t-i/actovo
+            org.opencontainers.image.revision=${{ needs.resolve-source.outputs.commit }}
+            org.opencontainers.image.version=${{ needs.resolve-source.outputs.version }}
+          build-args: BUILD_COMMIT=${{ needs.resolve-source.outputs.commit }}
+          outputs: type=oci,dest=dist/actovo-core.oci.tar
+          provenance: false
+      - name: Check the image index contains both Linux architectures
+        run: |
+          set -euo pipefail
+          python3 - <<'PYCODE'
+          import json
+          import tarfile
+
+          with tarfile.open("dist/actovo-core.oci.tar") as archive:
+              index = json.load(archive.extractfile("index.json"))
+              manifests = list(index["manifests"])
+              platforms = set()
+              while manifests:
+                  descriptor = manifests.pop()
+                  platform = descriptor.get("platform", {})
+                  if platform.get("os") == "linux":
+                      platforms.add(platform["architecture"])
+                  elif descriptor["mediaType"].endswith(("image.index.v1+json", "manifest.list.v2+json")):
+                      digest = descriptor["digest"].replace(":", "/")
+                      manifests.extend(json.load(archive.extractfile("blobs/" + digest))["manifests"])
+              if platforms != {"amd64", "arm64"}:
+                  raise SystemExit(f"Unexpected OCI platforms: {platforms}")
+          PYCODE
+      - uses: actions/upload-artifact@v7
+        with:
+          name: container-core-${{ github.run_id }}
+          path: dist/actovo-core.oci.tar
+          if-no-files-found: error
+          retention-days: 14
+
   publish:
-    needs: [resolve-source, windows, windows-arm-package, unix, macos-app, android]
+    needs: [resolve-source, windows, windows-arm-package, unix, macos-app, android, container]
     name: Verify complete artifact set and publish selected channel
     runs-on: ubuntu-24.04
     timeout-minutes: 25
@@ -403,6 +460,26 @@ jobs:
           path: dist/release/*
           if-no-files-found: error
           retention-days: 30
+      - uses: actions/download-artifact@v8
+        if: inputs.publish == true
+        with:
+          name: container-core-${{ github.run_id }}
+          path: input/container
+      - name: Publish verified Core image
+        if: inputs.publish == true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.resolve-source.outputs.version }}
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y skopeo
+          printf '%s\n' "$GH_TOKEN" | skopeo login --username "$GITHUB_ACTOR" --password-stdin ghcr.io
+          image="ghcr.io/a-m-o-r-f-a-t-i/actovo:v$VERSION"
+          skopeo copy --all "oci-archive:input/container/actovo-core.oci.tar" "docker://$image"
+          skopeo inspect --raw "docker://$image" | jq -e '
+            [.manifests[].platform | select(.os == "linux") | .architecture] | sort == ["amd64","arm64"]
+          '
       - name: Publish only verified complete release
         if: github.event_name == 'push' || inputs.publish == true
         env:
