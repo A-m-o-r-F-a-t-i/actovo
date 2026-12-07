@@ -19,9 +19,13 @@ import org.json.JSONObject
 
 private data class InterconnectItem(val id: String, val title: String, val description: String = "", val source: String = "", val deviceId: String = "", val taskId: String = "")
 
-internal data class PeerInsertionTarget(val device: String, val conversation: String, val task: String, val thread: String)
+internal data class PeerInsertionScope(val device: String, val conversation: String, val task: String)
+internal data class PeerInsertionTarget(val scope: PeerInsertionScope, val thread: String)
 
-private data class PeerConversationView(val title: String, val calls: List<String>, val insertionTarget: PeerInsertionTarget?)
+private data class PeerConversationView(
+    val title: String, val calls: List<String>, val insertionTarget: PeerInsertionTarget?,
+    val receiptScope: PeerInsertionScope?
+)
 
 @Composable
 internal fun InterconnectPage(state: WorkbenchUiState, viewModel: WorkbenchViewModel, modifier: Modifier) {
@@ -275,10 +279,13 @@ private suspend fun readPeerConversation(viewModel: WorkbenchViewModel, row: Int
     val calls = objects(viewModel.readInterconnect("$path/calls"), "calls").map {
         it.optString("tool") + " · " + it.optString("status")
     }
-    val target = if (conversation.optBoolean("can_insert") && conversation.optString("task_id") == row.taskId) {
-        PeerInsertionTarget(row.source, row.id, row.taskId, conversation.optString("thread_id"))
+    val scope = PeerInsertionScope(row.source, row.id, row.taskId)
+    val thread = conversation.optString("thread_id")
+    val target = if (conversation.optBoolean("can_insert") && conversation.optString("task_id") == row.taskId && thread.isNotEmpty()) {
+        PeerInsertionTarget(scope, thread)
     } else null
-    return PeerConversationView(conversation.optString("title", row.title), calls, target)
+    val receiptScope = scope.takeIf { conversation.optBoolean("can_check_insertion") }
+    return PeerConversationView(conversation.optString("title", row.title), calls, target, receiptScope)
 }
 
 @Composable
@@ -296,16 +303,21 @@ private fun RemoteConversationPage(
             LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(conversation.calls) { call -> Text(call, modifier = Modifier.testTag("interconnect-detail")) }
             }
-            val target = conversation.insertionTarget
+            val activeTarget = conversation.insertionTarget
+            val target = activeTarget ?: conversation.receiptScope?.let(viewModel::lastPeerSubmission)
             if (target != null) {
                 val draft = viewModel.peerDraftText(target)
-                InsertionTextField(draft) {
-                    if (it.toByteArray(Charsets.UTF_8).size <= 8192) viewModel.updatePeerDraft(target, it)
+                if (activeTarget != null) {
+                    InsertionTextField(draft) {
+                        if (it.toByteArray(Charsets.UTF_8).size <= 8192) viewModel.updatePeerDraft(target, it)
+                    }
                 }
                 val busy = viewModel.peerSending[target] == true
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { viewModel.sendPeerInsertion(target) },
-                        enabled = draft.isNotBlank() && !busy) { Text("发送插入") }
+                    if (activeTarget != null) {
+                        Button(onClick = { viewModel.sendPeerInsertion(target) },
+                            enabled = draft.isNotBlank() && !busy) { Text("发送插入") }
+                    }
                     if (viewModel.hasPeerSubmission(target)) {
                         TextButton(onClick = { viewModel.checkPeerInsertion(target) }, enabled = !busy) { Text("查询状态") }
                     }

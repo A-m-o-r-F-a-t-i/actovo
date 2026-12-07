@@ -99,7 +99,7 @@ func TestExecutionTaskContinuationViewAndClear(t *testing.T) {
 func TestExecutionCompletedTaskClearsContinuation(t *testing.T) {
 	r := executionTestRuntime(t)
 	ctx := scopeHost("complete")
-	scopeTask(t, r, ctx, "Complete")
+	taskID := scopeTask(t, r, ctx, "Complete")
 	for _, args := range []map[string]any{
 		{"action": "checkpoint", "completed_step_ids": []string{"verify"}, "summary": "Fixture verified"},
 		{"action": "final_review", "status": "pass", "summary": "Fixture verified", "verified": []string{"fixture verified"}},
@@ -109,8 +109,22 @@ func TestExecutionCompletedTaskClearsContinuation(t *testing.T) {
 			t.Fatalf("%v: %v", args, err)
 		}
 	}
-	if got := stringArg(scopeRead(t, r, ctx), "task_id"); got != "" {
+	current := scopeRead(t, r, ctx)
+	if got := stringArg(current, "task_id"); got != "" {
 		t.Fatal("completed task remained bound")
+	}
+	conversation := stringArg(current, "conversation_id")
+	tasks, err := r.PeerTasks(t.Context())
+	if err != nil || len(tasks) != 1 || tasks[0].TaskID != taskID || tasks[0].ConversationID != conversation {
+		t.Fatalf("completed task lost the recorded conversation: %#v, %v", tasks, err)
+	}
+	local := activity.WithLocalManagement(t.Context())
+	if _, err := r.RuntimeConversationLifecycle(local, conversation, "terminate", ConversationLifecycleRequest{Confirm: true}); err != nil {
+		t.Fatal(err)
+	}
+	view, err := r.PeerConversation(t.Context(), conversation)
+	if err != nil || view.ID != conversation || view.CanInsert || view.TaskID != "" || view.ThreadID != "" {
+		t.Fatalf("terminated conversation was not available for read-only inspection: %#v, %v", view, err)
 	}
 }
 func TestExecutionTwentyConcurrentCallsPerConversation(t *testing.T) {

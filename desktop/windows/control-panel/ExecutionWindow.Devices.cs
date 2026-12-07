@@ -21,8 +21,10 @@ public partial class ExecutionWindow
     private readonly Dictionary<PeerInsertionTarget, PeerDraft> _peerDrafts = [];
     private readonly Dictionary<PeerInsertionTarget, string> _peerReceipts = [];
     private readonly Dictionary<PeerInsertionTarget, PeerDraft> _peerSubmissions = [];
+    private readonly Dictionary<(string Device, string Task, string Conversation), PeerInsertionTarget> _lastPeerSubmission = [];
     private readonly HashSet<PeerInsertionTarget> _peerSending = [];
     private PeerInsertionTarget? _peerInsertionTarget;
+    private bool _peerCanSend;
     private string _peerConversationPath = "";
     private ulong _peerCallsBefore;
     private CancellationTokenSource? _deviceRequest;
@@ -463,10 +465,14 @@ public partial class ExecutionWindow
             var detail = await _client.DeviceRequestAsync(path, token);
             var calls = await _client.DeviceRequestAsync(path + "/calls", token);
             token.ThrowIfCancellationRequested();
-            if (Field(detail, "task_id") == task.TaskId &&
-                detail.TryGetProperty("can_insert", out var allowed) && allowed.ValueKind == JsonValueKind.True)
-                SetPeerComposer(new PeerInsertionTarget(task.DeviceId, task.TaskId,
-                    task.ConversationId, Field(detail, "thread_id")));
+            var thread = Field(detail, "thread_id");
+            var canSend = thread.Length != 0 && Field(detail, "task_id") == task.TaskId && IsTrue(detail, "can_insert");
+            var target = canSend
+                ? new PeerInsertionTarget(task.DeviceId, task.TaskId, task.ConversationId, thread)
+                : IsTrue(detail, "can_check_insertion")
+                    ? _lastPeerSubmission.GetValueOrDefault((task.DeviceId, task.TaskId, task.ConversationId))
+                    : null;
+            SetPeerComposer(target, canSend);
             _peerConversationPath = path;
             ShowPeerCalls(calls, append: false);
             PeerConversationTitle.Text = Field(detail, "title", task.Title);
@@ -521,9 +527,14 @@ public partial class ExecutionWindow
     private static bool IsTrue(JsonElement value, string key) => value.ValueKind == JsonValueKind.Object &&
         value.TryGetProperty(key, out var field) && field.ValueKind == JsonValueKind.True;
 
-    private void SetPeerComposer(PeerInsertionTarget? target)
+    private void SetPeerComposer(PeerInsertionTarget? target, bool canSend = false)
     {
-        if (_peerInsertionTarget == target) return;
+        _peerCanSend = canSend;
+        if (_peerInsertionTarget == target)
+        {
+            if (target is not null) UpdatePeerComposer(target);
+            return;
+        }
         if (_peerInsertionTarget is null) SaveComposerDraft();
         else SavePeerComposerDraft();
         _peerInsertionTarget = target;
@@ -566,19 +577,21 @@ public partial class ExecutionWindow
         WithdrawInsertionButton.Content = "查询状态";
         WithdrawInsertionButton.Visibility = _peerSubmissions.ContainsKey(target) ? Visibility.Visible : Visibility.Collapsed;
         WithdrawInsertionButton.IsEnabled = !_peerSending.Contains(target);
-        InsertionTextBox.IsReadOnly = false;
+        InsertionTextBox.IsReadOnly = !_peerCanSend;
         var text = InsertionTextBox.Text;
         var tooLong = System.Text.Encoding.UTF8.GetByteCount(text) > InsertionTextLimit;
-        SendInsertionButton.IsEnabled = !_peerSending.Contains(target) && !string.IsNullOrWhiteSpace(text) && !tooLong;
+        SendInsertionButton.IsEnabled = _peerCanSend && !_peerSending.Contains(target) && !string.IsNullOrWhiteSpace(text) && !tooLong;
         InsertionStatus.Text = tooLong ? "补充内容超过 8192 字节，请缩短后发送。" : _peerReceipts.GetValueOrDefault(target, "");
     }
 
     private async Task SendPeerInsertionAsync(PeerInsertionTarget target)
     {
+        if (!_peerCanSend) return;
         SavePeerComposerDraft();
         if (!_peerDrafts.TryGetValue(target, out var draft) || string.IsNullOrWhiteSpace(draft.Text) ||
             System.Text.Encoding.UTF8.GetByteCount(draft.Text) > InsertionTextLimit || !_peerSending.Add(target)) return;
         _peerSubmissions[target] = draft;
+        _lastPeerSubmission[(target.Device, target.Task, target.Conversation)] = target;
         _peerReceipts[target] = "正在发送";
         UpdatePeerComposer(target);
         try

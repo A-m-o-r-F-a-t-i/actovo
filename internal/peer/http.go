@@ -315,11 +315,10 @@ func (s *Service) conversation(w http.ResponseWriter, r *http.Request, _ string)
 		http.Error(w, "Conversation unavailable", http.StatusNotFound)
 		return
 	}
-	if view.TaskID != "" && view.ThreadID != "" {
-		access, _ := r.Context().Value(authorizationKey{}).(authorization)
-		if slices.Contains(access.credential.Scopes, wire.ScopeInsert) {
-			view.CanInsert, _ = s.provider.PeerInsertionEligible(r.Context(), view.ID)
-		}
+	access, _ := r.Context().Value(authorizationKey{}).(authorization)
+	view.CanCheckInsertion = slices.Contains(access.credential.Scopes, wire.ScopeInsert)
+	if view.CanCheckInsertion && view.TaskID != "" && view.ThreadID != "" {
+		view.CanInsert, _ = s.provider.PeerInsertionEligible(r.Context(), view.ID)
 	}
 	write(w, view)
 }

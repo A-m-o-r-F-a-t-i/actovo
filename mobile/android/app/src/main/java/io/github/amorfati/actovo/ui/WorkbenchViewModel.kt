@@ -130,6 +130,7 @@ class WorkbenchViewModel(
     internal val peerReceipts = androidx.compose.runtime.mutableStateMapOf<PeerInsertionTarget, String>()
     internal val peerSending = androidx.compose.runtime.mutableStateMapOf<PeerInsertionTarget, Boolean>()
     private val peerSubmissions = androidx.compose.runtime.mutableStateMapOf<PeerInsertionTarget, PeerDraft>()
+    private val lastPeerSubmissions = androidx.compose.runtime.mutableStateMapOf<PeerInsertionScope, PeerInsertionTarget>()
 
     internal fun peerDraftText(target: PeerInsertionTarget) = peerDrafts[target]?.text.orEmpty()
 
@@ -139,18 +140,20 @@ class WorkbenchViewModel(
     }
 
     internal fun hasPeerSubmission(target: PeerInsertionTarget) = peerSubmissions.containsKey(target)
+    internal fun lastPeerSubmission(scope: PeerInsertionScope) = lastPeerSubmissions[scope]
 
     internal fun sendPeerInsertion(target: PeerInsertionTarget) {
         val draft = peerDrafts[target] ?: return
         if (draft.text.isBlank() || draft.text.toByteArray(Charsets.UTF_8).size > 8192 || peerSending[target] == true) return
         peerSubmissions[target] = draft
+        lastPeerSubmissions[target.scope] = target
         peerSending[target] = true
         peerReceipts[target] = "正在发送"
         viewModelScope.launch {
             try {
                 val response = graph.repository.managementClient().post(peerInsertionPath(target), JSONObject()
                     .put("submission_id", draft.submission).put("text", draft.text)
-                    .put("conversation_id", target.conversation).put("thread_id", target.thread))
+                    .put("conversation_id", target.scope.conversation).put("thread_id", target.thread))
                 applyPeerReceipt(target, draft, response)
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -174,7 +177,7 @@ class WorkbenchViewModel(
         peerSending[target] = true
         viewModelScope.launch {
             try {
-                val query = "?conversation_id=${Uri.encode(target.conversation)}&submission_id=${Uri.encode(draft.submission)}"
+                val query = "?conversation_id=${Uri.encode(target.scope.conversation)}&submission_id=${Uri.encode(draft.submission)}"
                 applyPeerReceipt(target, draft, readInterconnect(peerInsertionPath(target) + query))
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -187,7 +190,7 @@ class WorkbenchViewModel(
     }
 
     private fun peerInsertionPath(target: PeerInsertionTarget) =
-        "/v1/peers/${Uri.encode(target.device)}/tasks/${Uri.encode(target.task)}/insertions"
+        "/v1/peers/${Uri.encode(target.scope.device)}/tasks/${Uri.encode(target.scope.task)}/insertions"
 
     private fun applyPeerReceipt(target: PeerInsertionTarget, draft: PeerDraft, response: JSONObject) {
         if (response.optString("insertion_id").isNotEmpty() && peerDrafts[target] == draft) peerDrafts.remove(target)

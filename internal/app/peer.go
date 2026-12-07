@@ -1,10 +1,12 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/activity"
@@ -20,10 +22,28 @@ func (r *Runtime) PeerTasks(ctx context.Context) ([]wire.Task, error) {
 	if err != nil {
 		return nil, err
 	}
-	targets := make(map[string]string)
+	type taskScope struct{ task, workspace string }
+	active := make(map[taskScope]string)
+	history := make(map[taskScope]string)
+	slices.SortFunc(conversations, func(a, b activity.Conversation) int {
+		if order := b.UpdatedAt.Compare(a.UpdatedAt); order != 0 {
+			return order
+		}
+		return cmp.Compare(a.ID, b.ID)
+	})
 	for _, conversation := range conversations {
-		if conversation.State.ActiveTaskID != "" && conversation.TerminatedAt == nil && conversation.TrashedAt == nil {
-			targets[conversation.State.ActiveTaskID] = conversation.ID
+		if conversation.TrashedAt != nil {
+			continue
+		}
+		scope := taskScope{conversation.State.ActiveTaskID, conversation.State.WorkspaceID}
+		if scope.task != "" && conversation.TerminatedAt == nil && active[scope] == "" {
+			active[scope] = conversation.ID
+		}
+		for _, taskID := range conversation.TaskIDs {
+			scope := taskScope{taskID, conversation.State.WorkspaceID}
+			if history[scope] == "" {
+				history[scope] = conversation.ID
+			}
 		}
 	}
 	tasks, err := r.tasks.ListDirectory()
@@ -32,6 +52,7 @@ func (r *Runtime) PeerTasks(ctx context.Context) ([]wire.Task, error) {
 	}
 	out := make([]wire.Task, 0, len(tasks))
 	for _, task := range tasks {
+		scope := taskScope{task.ID, task.WorkspaceID}
 		completed := 0
 		for _, step := range task.Steps {
 			if step.Status == taskstate.StepCompleted {
@@ -40,7 +61,7 @@ func (r *Runtime) PeerTasks(ctx context.Context) ([]wire.Task, error) {
 		}
 		out = append(out, wire.Task{
 			TaskID: task.ID, Title: task.Title, Status: string(task.Status), UpdatedAt: task.UpdatedAt,
-			ConversationID: targets[task.ID], WorkspaceID: task.WorkspaceID, Project: task.Project,
+			ConversationID: cmp.Or(active[scope], history[scope]), WorkspaceID: task.WorkspaceID, Project: task.Project,
 			PlanCompleted: completed, PlanTotal: len(task.Steps),
 		})
 	}
@@ -52,13 +73,17 @@ func (r *Runtime) PeerConversation(ctx context.Context, id string) (wire.Convers
 	if err != nil {
 		return wire.Conversation{}, err
 	}
-	if conversation.TrashedAt != nil || conversation.TerminatedAt != nil {
+	if conversation.TrashedAt != nil {
 		return wire.Conversation{}, errors.New("conversation is unavailable")
 	}
-	return wire.Conversation{
-		ID: conversation.ID, Title: conversation.Title, TaskID: conversation.State.ActiveTaskID,
-		ThreadID: conversation.State.ActiveTaskThreadID, UpdatedAt: conversation.UpdatedAt, WorkspaceID: conversation.State.WorkspaceID,
-	}, nil
+	view := wire.Conversation{
+		ID: conversation.ID, Title: conversation.Title, UpdatedAt: conversation.UpdatedAt,
+		WorkspaceID: conversation.State.WorkspaceID,
+	}
+	if conversation.TerminatedAt == nil {
+		view.TaskID, view.ThreadID = conversation.State.ActiveTaskID, conversation.State.ActiveTaskThreadID
+	}
+	return view, nil
 }
 
 func (r *Runtime) PeerConversationCalls(ctx context.Context, id string, before uint64) (wire.ConversationCalls, error) {

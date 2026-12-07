@@ -83,13 +83,14 @@ type DirectoryPage struct {
 }
 
 type Conversation struct {
-	CanInsert   bool      `json:"can_insert,omitempty"`
-	ID          string    `json:"conversation_id"`
-	Title       string    `json:"title"`
-	TaskID      string    `json:"task_id,omitempty"`
-	ThreadID    string    `json:"thread_id,omitempty"`
-	WorkspaceID string    `json:"-"`
-	UpdatedAt   time.Time `json:"updated_at"`
+	CanInsert         bool      `json:"can_insert,omitempty"`
+	CanCheckInsertion bool      `json:"can_check_insertion,omitempty"`
+	ID                string    `json:"conversation_id"`
+	Title             string    `json:"title"`
+	TaskID            string    `json:"task_id,omitempty"`
+	ThreadID          string    `json:"thread_id,omitempty"`
+	WorkspaceID       string    `json:"-"`
+	UpdatedAt         time.Time `json:"updated_at"`
 }
 
 type Call struct {

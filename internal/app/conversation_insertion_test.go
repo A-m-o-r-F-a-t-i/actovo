@@ -132,11 +132,15 @@ func TestPeerInsertionStatusIsBoundToSubmissionAndCredential(t *testing.T) {
 	if err != nil || queued.ID == "" || queued.Status != "pending" {
 		t.Fatalf("invalid peer receipt: %#v, %v", queued, err)
 	}
+	local := activity.WithLocalManagement(t.Context())
+	if _, err := r.RuntimeConversationLifecycle(local, conversation, "terminate", ConversationLifecycleRequest{Confirm: true}); err != nil {
+		t.Fatal(err)
+	}
 	for _, check := range []struct {
 		subject, task string
 		want          wire.InsertionReceipt
 	}{
-		{"device-a", target.TaskID, queued},
+		{"device-a", target.TaskID, wire.InsertionReceipt{ID: queued.ID, Status: "cancelled"}},
 		{"device-b", target.TaskID, wire.InsertionReceipt{Status: "not_found"}},
 		{"device-a", "tsk_other", wire.InsertionReceipt{Status: "not_found"}},
 	} {

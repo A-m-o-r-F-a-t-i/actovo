@@ -55,10 +55,14 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
         let fetchedAt: Date
     }
 
-    private struct InsertionTarget: Hashable {
+    private struct InsertionScope: Hashable {
         let device: String
         let conversation: String
         let task: String
+    }
+
+    private struct InsertionTarget: Hashable {
+        let scope: InsertionScope
         let thread: String
     }
 
@@ -79,9 +83,11 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
     private let review = WorkbenchUI.stack(.horizontal, spacing: 8)
     private let timeline = WorkbenchTimelineViewController()
     private var insertionTarget: InsertionTarget?
+    private var canSendInsertion = false
     private var drafts: [InsertionTarget: Draft] = [:]
     private var receipts: [InsertionTarget: String] = [:]
     private var submissions: [InsertionTarget: Draft] = [:]
+    private var lastSubmission: [InsertionScope: InsertionTarget] = [:]
     private var sending: Set<InsertionTarget> = []
     private var peerConversation: (path: String, title: String, device: String)?
     private var peerCalls: [WorkbenchCall] = []
@@ -620,9 +626,12 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
             let conversation = try await client.get(path)
             let calls = try await client.get(path + "/calls")
             try Task.checkCancellation()
-            if conversation["can_insert"].boolValue == true && conversation.text("task_id") == row.taskID {
-                showComposer(for: InsertionTarget(device: row.sourceID, conversation: row.id,
-                    task: row.taskID, thread: conversation.text("thread_id")))
+            let scope = InsertionScope(device: row.sourceID, conversation: row.id, task: row.taskID)
+            let thread = conversation.text("thread_id")
+            if conversation["can_insert"].boolValue == true && conversation.text("task_id") == row.taskID && !thread.isEmpty {
+                showComposer(for: InsertionTarget(scope: scope, thread: thread), canSend: true)
+            } else if conversation["can_check_insertion"].boolValue == true {
+                showComposer(for: lastSubmission[scope])
             }
             peerConversation = (path, conversation.text("title", fallback: row.title),
                 endpoints.first(where: { $0.id == row.sourceID })?.title ?? L10n.text("Remote device"))
@@ -645,7 +654,7 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
         peerCallCursor = value["has_more"].boolValue == true ? value.unsigned("next_before") : 0
         let target = insertionTarget
         timeline.renderPeer(title: context.title, device: context.device, calls: peerCalls,
-                            hasOlder: peerCallCursor > 0, canInsert: target != nil)
+                            hasOlder: peerCallCursor > 0, canInsert: canSendInsertion)
         if let target { renderInsertion(target) }
     }
 
@@ -660,7 +669,8 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
         }
     }
 
-    private func showComposer(for target: InsertionTarget?) {
+    private func showComposer(for target: InsertionTarget?, canSend: Bool = false) {
+        canSendInsertion = canSend
         guard target != insertionTarget else { return }
         saveInsertionDraft(timeline.draftText)
         insertionTarget = target
@@ -677,16 +687,18 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
     }
 
     private func sendInsertion(_ text: String) {
+        guard canSendInsertion else { return }
         saveInsertionDraft(timeline.draftText)
         guard let target = insertionTarget, let draft = drafts[target], sending.insert(target).inserted else { return }
         submissions[target] = draft
+        lastSubmission[target.scope] = target
         receipts[target] = L10n.text("Sending")
         renderInsertion(target)
         Task { [weak self] in
             guard let self else { return }
             do {
                 let result = try await client.post(insertionPath(target), body: .object([
-                    "submission_id": .string(draft.submission), "conversation_id": .string(target.conversation),
+                    "submission_id": .string(draft.submission), "conversation_id": .string(target.scope.conversation),
                     "thread_id": .string(target.thread), "text": .string(text)
                 ]))
                 applyInsertionReceipt(result, target: target, draft: draft)
@@ -705,7 +717,7 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
         renderInsertion(target)
         Task { [weak self] in
             guard let self else { return }
-            let query = "?conversation_id=\(segment(target.conversation))&submission_id=\(segment(draft.submission))"
+            let query = "?conversation_id=\(segment(target.scope.conversation))&submission_id=\(segment(draft.submission))"
             do {
                 let result = try await client.get(insertionPath(target) + query)
                 applyInsertionReceipt(result, target: target, draft: draft)
@@ -718,7 +730,7 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
     }
 
     private func insertionPath(_ target: InsertionTarget) -> String {
-        "/v1/peers/\(segment(target.device))/tasks/\(segment(target.task))/insertions"
+        "/v1/peers/\(segment(target.scope.device))/tasks/\(segment(target.scope.task))/insertions"
     }
 
     private func applyInsertionReceipt(_ result: WorkbenchJSON, target: InsertionTarget, draft: Draft) {
