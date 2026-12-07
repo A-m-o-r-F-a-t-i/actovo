@@ -110,11 +110,20 @@ func TestRuntimeOutputContractRecallReadMaintain(t *testing.T) {
 	t.Cleanup(func() { _ = runtime.Close() })
 	const path = "devices/test.md"
 	const content = "# Contract fixture"
-	result, err := runtime.Call(t.Context(), "recall_write", map[string]any{"path": path, "action": "create", "content": content})
+	from := time.Now().UTC()
+	result, err := runtime.Call(t.Context(), "recall_write", map[string]any{
+		"path": path, "action": "create", "content": content, "scope": "project",
+		"metadata": map[string]any{
+			"summary": "Calibration findings", "tags": []string{" Lab ", "Calibration"},
+			"workspace": "bench", "project": "meter", "task": "calibrate", "agent": "reviewer",
+			"facts": map[string]string{"gain": "1"},
+		},
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	assertToolResultMatchestestOutputSchema(t, "recall_write", result)
+	created := assertToolResultMatchestestOutputSchema(t, "recall_write", result)
+	createdRevision := modelObject(created["write"])["store_revision"]
 	taskID := activityTask(t, runtime)
 	calls := []struct {
 		name string
@@ -123,7 +132,11 @@ func TestRuntimeOutputContractRecallReadMaintain(t *testing.T) {
 		{name: "recall_read", args: map[string]any{"path": path}},
 		{name: "recall_maintain", args: map[string]any{"action": "status"}},
 		{name: "recall_maintain", args: map[string]any{"action": "versions", "path": path}},
-		{name: "recall_search", args: map[string]any{"query": "Contract", "include_snippet": true}},
+		{name: "recall_search", args: map[string]any{
+			"query": "Contract", "include_snippet": true, "scope": "project", "kind": "markdown",
+			"tags": []string{"lab", "CALIBRATION"}, "workspace": "bench", "project": "meter",
+			"task": "calibrate", "agent": "reviewer", "updated_from": from.Format(time.RFC3339Nano),
+		}},
 		{name: recallQueryTasksTool, args: map[string]any{"query": "Activity integration"}},
 	}
 	for _, call := range calls {
@@ -149,12 +162,41 @@ func TestRuntimeOutputContractRecallReadMaintain(t *testing.T) {
 				if len(entries) != 1 || modelObject(entries[0])["path"] != path || stringArg(modelObject(entries[0]), "citation") == "" {
 					t.Fatalf("search returned incomplete entries: %#v", entries)
 				}
+				entry := modelObject(entries[0])
+				if entry["summary"] != "Calibration findings" || entry["snippet"] == nil || entry["facts"] != nil || entry["content"] != nil {
+					t.Fatalf("unexpected search projection: %#v", entry)
+				}
 			case "recall_maintain":
 				if normalized["connection"] != "host" || (call.args["action"] == "versions" && len(normalized["versions"].([]any)) != 1) {
 					t.Fatalf("Recall authority did not return status or revisions: %#v", normalized)
 				}
 			}
 		})
+	}
+
+	excluded, err := runtime.Call(t.Context(), "recall_search", map[string]any{"query": "Contract", "updated_to": from.Add(-time.Second).Format(time.RFC3339Nano)})
+	if err != nil || excluded["entries"] != nil {
+		t.Fatalf("entry matched an earlier time range: %#v, %v", excluded, err)
+	}
+
+	factArgs := map[string]any{"path": path, "action": "update_fact", "fact_key": "gain", "fact_value": "2", "expected_revision": createdRevision}
+	updated, err := runtime.Call(t.Context(), "recall_write", factArgs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	updatedResult := modelObject(assertToolResultMatchestestOutputSchema(t, "recall_write", updated)["write"])
+	if modelObject(modelObject(updatedResult["entry"])["facts"])["gain"] != "2" {
+		t.Fatalf("fact update did not return the new value: %#v", updatedResult)
+	}
+	restored, err := runtime.Call(t.Context(), "recall_maintain", map[string]any{
+		"action": "restore", "path": path, "revision": createdRevision, "expected_revision": updatedResult["store_revision"],
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	restoredEntry := modelObject(modelObject(restored["write"])["entry"])
+	if modelObject(restoredEntry["facts"])["gain"] != "1" || restoredEntry["summary"] != "Calibration findings" {
+		t.Fatalf("restore did not recover the old metadata: %#v", restoredEntry)
 	}
 }
 

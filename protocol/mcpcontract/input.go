@@ -25,7 +25,18 @@ func InputSchema(name string) (map[string]any, bool) {
 			"device_ids": map[string]any{"type": "array", "items": stringField},
 		}
 	case ToolRecallSearch:
-		props = map[string]any{"query": stringField, "scope": stringField, "kind": stringField, "max_results": map[string]any{"type": "integer", "minimum": 1, "maximum": 100}, "include_snippet": booleanField}
+		props = map[string]any{
+			"query": stringField, "scope": stringField,
+			"kind":            enumProperty("Type of indexed Recall entry.", "all", "markdown", "card"),
+			"max_results":     boundedIntegerProperty("Maximum number of entries.", 1, 100),
+			"include_snippet": booleanField,
+		}
+		metadata := recallMetadataProperties()
+		for _, field := range []string{"tags", "workspace", "project", "task", "agent"} {
+			props[field] = metadata[field]
+		}
+		props["updated_from"] = map[string]any{"type": "string", "format": "date-time"}
+		props["updated_to"] = map[string]any{"type": "string", "format": "date-time"}
 		required = []string{"query"}
 	case ToolRecallRead:
 		props["path"] = stringField
@@ -42,15 +53,43 @@ func InputSchema(name string) (map[string]any, bool) {
 		props["revision"] = map[string]any{"type": "integer", "minimum": 1}
 		props["expected_revision"] = map[string]any{"type": "integer", "minimum": 0}
 	case ToolRecallWrite:
-		for _, field := range []string{"path", "kind", "scope", "title", "content", "old", "new"} {
+		for _, field := range []string{"path", "scope", "title", "content", "old", "new"} {
 			props[field] = stringField
 		}
-		props["action"] = map[string]any{"type": "string", "enum": []string{"create", "replace", "append", "patch", "delete", "capture"}}
+		props["kind"] = enumProperty("Type of entry when creating a record.", "markdown", "card")
+		props["action"] = enumProperty("Entry operation.", "create", "replace", "append", "patch", "update_fact", "delete", "capture")
 		props["expected_revision"] = map[string]any{"type": "integer", "minimum": 0}
 		props["preview"] = booleanField
+		props["metadata"] = strictObject(recallMetadataProperties())
+		props["fact_key"] = map[string]any{"type": "string", "minLength": 1, "maxLength": 96}
+		props["fact_value"] = map[string]any{"type": "string", "maxLength": 512}
 		required = []string{"path", "action"}
 	default:
 		return nil, false
 	}
-	return strictObject(props, required...), true
+	schema := strictObject(props, required...)
+	if name == ToolRecallWrite {
+		schema["if"] = map[string]any{"properties": map[string]any{"action": map[string]any{"const": "update_fact"}}}
+		schema["then"] = map[string]any{"required": []string{"fact_key", "fact_value"}}
+	}
+	return schema, true
+}
+
+func recallMetadataProperties() map[string]any {
+	properties := map[string]any{
+		"summary": map[string]any{"type": "string", "maxLength": 2048},
+		"tags": map[string]any{
+			"type": "array", "maxItems": 32,
+			"items": map[string]any{"type": "string", "minLength": 1, "maxLength": 96},
+		},
+		"facts": map[string]any{
+			"type": "object", "maxProperties": 32,
+			"propertyNames":        map[string]any{"type": "string", "minLength": 1, "maxLength": 96},
+			"additionalProperties": map[string]any{"type": "string", "maxLength": 512},
+		},
+	}
+	for _, field := range []string{"workspace", "project", "task", "agent"} {
+		properties[field] = map[string]any{"type": "string", "maxLength": 128}
+	}
+	return properties
 }

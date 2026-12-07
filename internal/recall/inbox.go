@@ -7,6 +7,7 @@ import (
 	"errors"
 	"net/http"
 	"path/filepath"
+	"reflect"
 	"time"
 
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/fs/filelock"
@@ -73,6 +74,9 @@ func normalizeCapture(input WriteRequest) (WriteRequest, error) {
 	if err := validateWrite(input); err != nil {
 		return WriteRequest{}, err
 	}
+	if err := normalizeWriteMetadata(&input); err != nil {
+		return WriteRequest{}, err
+	}
 	return input, nil
 }
 
@@ -125,13 +129,8 @@ func (s *Store) capture(ctx context.Context, input WriteRequest, requestID strin
 	if err != nil {
 		return nil, err
 	}
-	if current.Draft != draft {
-		a, b := current.Draft.ExpectedRevision, draft.ExpectedRevision
-		currentCopy := current.Draft
-		currentCopy.ExpectedRevision, draft.ExpectedRevision = nil, nil
-		if currentCopy != draft || (a == nil) != (b == nil) || a != nil && *a != *b {
-			return nil, ErrRequestConflict
-		}
+	if !reflect.DeepEqual(current.Draft, draft) {
+		return nil, ErrRequestConflict
 	}
 	return current, nil
 }

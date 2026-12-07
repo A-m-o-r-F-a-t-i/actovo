@@ -8,9 +8,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"slices"
 	"strings"
@@ -24,6 +26,8 @@ import (
 
 const maxEntryBytes = 1 << 20
 const maxSearchResults = 100
+const maxEntryTags = 32
+const maxEntryFacts = 32
 
 var ErrRevisionConflict = errors.New("RECALL_REVISION_CONFLICT")
 var ErrEntryNotFound = errors.New("RECALL_ENTRY_NOT_FOUND")
@@ -38,6 +42,7 @@ type Authority struct {
 }
 
 type Entry struct {
+	EntryMetadata
 	ID        string    `json:"id"`
 	Path      string    `json:"path"`
 	Kind      string    `json:"kind"`
@@ -50,25 +55,45 @@ type Entry struct {
 	Content   string    `json:"content,omitempty"`
 }
 
+type EntryMetadata struct {
+	Summary   string            `json:"summary,omitempty"`
+	Tags      []string          `json:"tags,omitempty"`
+	Workspace string            `json:"workspace,omitempty"`
+	Project   string            `json:"project,omitempty"`
+	Task      string            `json:"task,omitempty"`
+	Agent     string            `json:"agent,omitempty"`
+	Facts     map[string]string `json:"facts,omitempty"`
+}
+
 type SearchRequest struct {
-	Query          string `json:"query"`
-	Scope          string `json:"scope,omitempty"`
-	Kind           string `json:"kind,omitempty"`
-	MaxResults     int    `json:"max_results,omitempty"`
-	IncludeSnippet bool   `json:"include_snippet,omitempty"`
+	Query          string     `json:"query"`
+	Scope          string     `json:"scope,omitempty"`
+	Kind           string     `json:"kind,omitempty"`
+	MaxResults     int        `json:"max_results,omitempty"`
+	IncludeSnippet bool       `json:"include_snippet,omitempty"`
+	Tags           []string   `json:"tags,omitempty"`
+	Workspace      string     `json:"workspace,omitempty"`
+	Project        string     `json:"project,omitempty"`
+	Task           string     `json:"task,omitempty"`
+	Agent          string     `json:"agent,omitempty"`
+	UpdatedFrom    *time.Time `json:"updated_from,omitempty"`
+	UpdatedTo      *time.Time `json:"updated_to,omitempty"`
 }
 
 type WriteRequest struct {
-	Path             string  `json:"path"`
-	Kind             string  `json:"kind,omitempty"`
-	Scope            string  `json:"scope,omitempty"`
-	Title            string  `json:"title,omitempty"`
-	Content          string  `json:"content,omitempty"`
-	Old              string  `json:"old,omitempty"`
-	New              string  `json:"new,omitempty"`
-	Action           string  `json:"action"`
-	ExpectedRevision *uint64 `json:"expected_revision,omitempty"`
-	Preview          bool    `json:"preview,omitempty"`
+	Path             string         `json:"path"`
+	Kind             string         `json:"kind,omitempty"`
+	Scope            string         `json:"scope,omitempty"`
+	Title            string         `json:"title,omitempty"`
+	Content          string         `json:"content,omitempty"`
+	Old              string         `json:"old,omitempty"`
+	New              string         `json:"new,omitempty"`
+	Action           string         `json:"action"`
+	ExpectedRevision *uint64        `json:"expected_revision,omitempty"`
+	Preview          bool           `json:"preview,omitempty"`
+	Metadata         *EntryMetadata `json:"metadata,omitempty"`
+	FactKey          string         `json:"fact_key,omitempty"`
+	FactValue        *string        `json:"fact_value,omitempty"`
 }
 
 type WriteResult struct {
@@ -222,6 +247,13 @@ func (s *Store) Revision(ctx context.Context) (uint64, error) {
 }
 
 func (s *Store) Search(ctx context.Context, input SearchRequest) ([]Entry, error) {
+	tags, err := normalizeEntryTags(input.Tags)
+	if err != nil {
+		return nil, err
+	}
+	if input.UpdatedFrom != nil && input.UpdatedTo != nil && input.UpdatedFrom.After(*input.UpdatedTo) {
+		return nil, errors.New("Recall search start time must precede its end time")
+	}
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	limit := input.MaxResults
@@ -245,12 +277,38 @@ func (s *Store) Search(ctx context.Context, input SearchRequest) ([]Entry, error
 			args = append(args, value)
 		}
 	}
-	query := "SELECT e.id,e.path,e.kind,e.scope,e.title,e.revision,e.updated_at,'' FROM entries e " + cond + " ORDER BY e.revision DESC LIMIT ?"
+	for _, selector := range []struct{ field, value string }{
+		{"workspace", input.Workspace}, {"project", input.Project}, {"task", input.Task}, {"agent", input.Agent},
+	} {
+		if selector.value != "" {
+			cond += " AND json_extract(CAST(v.version_json AS TEXT), '$." + selector.field + "') = ?"
+			args = append(args, selector.value)
+		}
+	}
+	for _, tag := range tags {
+		cond += " AND EXISTS (SELECT 1 FROM json_each(CAST(v.version_json AS TEXT), '$.tags') WHERE value=?)"
+		args = append(args, tag)
+	}
+	for _, bound := range []struct {
+		operator string
+		value    *time.Time
+	}{{">=", input.UpdatedFrom}, {"<=", input.UpdatedTo}} {
+		if bound.value != nil {
+			// The stored UTC fraction is optional and variable-width. Removing Z
+			// preserves timestamp ordering for both whole and fractional seconds.
+			cond += " AND rtrim(e.updated_at, 'Z') " + bound.operator + " ?"
+			args = append(args, strings.TrimSuffix(bound.value.UTC().Format(time.RFC3339Nano), "Z"))
+		}
+	}
+	const columns = "SELECT e.id,e.path,e.kind,e.scope,e.title,e.revision,e.updated_at,v.version_json,"
+	const metadata = " LEFT JOIN versions v ON v.path=e.path AND v.revision=e.revision "
+	query := columns + "'' FROM entries e" + metadata + cond + " ORDER BY e.revision DESC LIMIT ?"
 	if len(words) > 0 {
 		for i := range words {
 			words[i] = "\"" + words[i] + "\""
 		}
-		query = "SELECT e.id,e.path,e.kind,e.scope,e.title,e.revision,e.updated_at,snippet(entry_search,2,'[',']',' … ',24) FROM entry_search JOIN entries e ON e.id=entry_search.id " + cond + " AND entry_search MATCH ? ORDER BY bm25(entry_search), e.revision DESC LIMIT ?"
+		query = columns + "snippet(entry_search,2,'[',']',' … ',24) FROM entry_search JOIN entries e ON e.id=entry_search.id" +
+			metadata + cond + " AND entry_search MATCH ? ORDER BY bm25(entry_search), e.revision DESC LIMIT ?"
 		args = append(args, strings.Join(words, " AND "))
 	}
 	args = append(args, limit)
@@ -263,11 +321,18 @@ func (s *Store) Search(ctx context.Context, input SearchRequest) ([]Entry, error
 	for rows.Next() {
 		var entry Entry
 		var updated string
-		if err := rows.Scan(&entry.ID, &entry.Path, &entry.Kind, &entry.Scope, &entry.Title, &entry.Revision, &updated, &entry.Snippet); err != nil {
+		var version []byte
+		if err := rows.Scan(&entry.ID, &entry.Path, &entry.Kind, &entry.Scope, &entry.Title, &entry.Revision, &updated, &version, &entry.Snippet); err != nil {
 			return nil, err
+		}
+		if len(version) != 0 {
+			if err := json.Unmarshal(version, &entry.EntryMetadata); err != nil {
+				return nil, err
+			}
 		}
 		entry.UpdatedAt, _ = time.Parse(time.RFC3339Nano, updated)
 		entry.Citation = s.citation(entry)
+		entry.Facts = nil
 		if !input.IncludeSnippet {
 			entry.Snippet = ""
 		}
@@ -297,13 +362,19 @@ func (s *Store) Read(ctx context.Context, name string) (Entry, error) {
 func (s *Store) find(ctx context.Context, name string) (Entry, error) {
 	var entry Entry
 	var updated string
-	err := s.db.QueryRowContext(ctx, "SELECT id,path,kind,scope,title,revision,updated_at FROM entries WHERE path=?", name).
-		Scan(&entry.ID, &entry.Path, &entry.Kind, &entry.Scope, &entry.Title, &entry.Revision, &updated)
+	var version []byte
+	err := s.db.QueryRowContext(ctx, "SELECT e.id,e.path,e.kind,e.scope,e.title,e.revision,e.updated_at,v.version_json FROM entries e LEFT JOIN versions v ON v.path=e.path AND v.revision=e.revision WHERE e.path=?", name).
+		Scan(&entry.ID, &entry.Path, &entry.Kind, &entry.Scope, &entry.Title, &entry.Revision, &updated, &version)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Entry{}, ErrEntryNotFound
 	}
 	if err != nil {
 		return Entry{}, err
+	}
+	if len(version) != 0 {
+		if err := json.Unmarshal(version, &entry.EntryMetadata); err != nil {
+			return Entry{}, err
+		}
 	}
 	entry.UpdatedAt, _ = time.Parse(time.RFC3339Nano, updated)
 	entry.Citation = s.citation(entry)
@@ -327,6 +398,9 @@ func (s *Store) Write(ctx context.Context, input WriteRequest, requestID string)
 		return WriteResult{}, err
 	}
 	if err := validateWrite(input); err != nil {
+		return WriteResult{}, err
+	}
+	if err := normalizeWriteMetadata(&input); err != nil {
 		return WriteResult{}, err
 	}
 	form, err := json.Marshal(input)
@@ -380,6 +454,9 @@ func (s *Store) Write(ctx context.Context, input WriteRequest, requestID string)
 	}
 	original := entry
 	entry.Scope = scope
+	if input.Metadata != nil {
+		entry.EntryMetadata = *input.Metadata
+	}
 	if input.Title != "" {
 		entry.Title = input.Title
 	}
@@ -392,6 +469,17 @@ func (s *Store) Write(ctx context.Context, input WriteRequest, requestID string)
 			return WriteResult{}, ErrRevisionConflict
 		}
 		body = strings.Replace(previous, input.Old, input.New, 1)
+	case "update_fact":
+		body = previous
+		facts := maps.Clone(entry.Facts)
+		if facts == nil {
+			facts = make(map[string]string, 1)
+		}
+		facts[input.FactKey] = *input.FactValue
+		if len(facts) > maxEntryFacts {
+			return WriteResult{}, errors.New("too many Recall facts")
+		}
+		entry.Facts = facts
 	case "delete":
 		body = ""
 	}
@@ -399,7 +487,8 @@ func (s *Store) Write(ctx context.Context, input WriteRequest, requestID string)
 		return WriteResult{}, errors.New("Recall entry exceeds its size limit")
 	}
 	result := WriteResult{Action: input.Action, Preview: input.Preview, StoreRevision: revision, Entry: entry}
-	if exists && input.Action != "delete" && body == previous && entry.Title == original.Title && entry.Scope == original.Scope {
+	if exists && input.Action != "delete" && body == previous && entry.Title == original.Title &&
+		entry.Scope == original.Scope && reflect.DeepEqual(entry.EntryMetadata, original.EntryMetadata) {
 		result.Duplicate = true
 		if requestID != "" && !input.Preview {
 			raw, err := json.Marshal(result)
@@ -438,12 +527,66 @@ func validateWrite(input WriteRequest) error {
 	}
 	switch input.Action {
 	case "create", "replace", "append", "patch", "delete":
+	case "update_fact":
+		if !validFactKey(input.FactKey) || input.FactValue == nil || len(*input.FactValue) > 512 {
+			return errors.New("update_fact requires a fact key and a value of at most 512 bytes")
+		}
 	default:
 		return errors.New("unsupported Recall write action")
 	}
 	if input.Kind != "" && input.Kind != "markdown" && input.Kind != "card" {
 		return errors.New("Recall kind must be markdown or card")
 	}
+	return nil
+}
+
+func normalizeEntryTags(values []string) ([]string, error) {
+	if len(values) > maxEntryTags {
+		return nil, errors.New("too many Recall tags")
+	}
+	var tags []string
+	for _, value := range values {
+		tag := strings.ToLower(strings.TrimSpace(value))
+		if tag == "" || len(tag) > 96 {
+			return nil, errors.New("Recall tags must be nonempty and at most 96 bytes")
+		}
+		tags = append(tags, tag)
+	}
+	slices.Sort(tags)
+	return slices.Compact(tags), nil
+}
+
+func validFactKey(key string) bool {
+	return key != "" && len(key) <= 96 && strings.TrimSpace(key) == key
+}
+
+func normalizeWriteMetadata(input *WriteRequest) error {
+	if input.Metadata == nil {
+		return nil
+	}
+	metadata := *input.Metadata
+	tags, err := normalizeEntryTags(metadata.Tags)
+	if err != nil {
+		return err
+	}
+	metadata.Tags = tags
+	if len(metadata.Summary) > 2048 ||
+		len(metadata.Workspace) > 128 || len(metadata.Project) > 128 ||
+		len(metadata.Task) > 128 || len(metadata.Agent) > 128 {
+		return errors.New("Recall entry metadata exceeds its size limit")
+	}
+	if len(metadata.Facts) > maxEntryFacts {
+		return errors.New("too many Recall facts")
+	}
+	for key, value := range metadata.Facts {
+		if !validFactKey(key) || len(value) > 512 {
+			return errors.New("invalid Recall fact key or value")
+		}
+	}
+	if len(metadata.Facts) == 0 {
+		metadata.Facts = nil
+	}
+	input.Metadata = &metadata
 	return nil
 }
 

@@ -31,13 +31,13 @@ func recallToolSpecs() []ToolSpec {
 				err = remarshal(response.TaskDirectory, &result)
 				return result, err
 			})},
-		{Name: "recall_search", Contract: recallAuthorityContract, Title: "Search Recall", Description: "Search indexed Markdown documents and cards on the configured Recall authority.", Annotations: readOnlyToolAnnotations(false), Handler: typedToolHandler("recall_search", func(ctx context.Context, r *Runtime, request recall.SearchRequest) (Result, error) {
+		{Name: "recall_search", Contract: recallAuthorityContract, Title: "Search Recall", Description: "Search indexed documents and cards by query, scope, kind, tags, associated work, or update time. Results carry a revision-specific citation.", Annotations: readOnlyToolAnnotations(false), Handler: typedToolHandler("recall_search", func(ctx context.Context, r *Runtime, request recall.SearchRequest) (Result, error) {
 			return recallAuthorityResult(r.recallRouter.Search(ctx, request))
 		})},
 		{Name: "recall_read", Contract: recallAuthorityContract, Title: "Read Recall entry", Description: "Read a Recall document or card by path.", Annotations: readOnlyToolAnnotations(false), Handler: typedToolHandler("recall_read", func(ctx context.Context, r *Runtime, request recallEntryRequest) (Result, error) {
 			return recallAuthorityResult(r.recallRouter.Read(ctx, request.Path))
 		})},
-		{Name: "recall_write", Contract: recallAuthorityContract, Title: "Write Recall entry", Description: "Create, replace, append, patch, delete or submit a proposal to the Recall inbox. Preview the change before committing and use the current entry revision for updates.", Annotations: mutatingToolAnnotations(false, false), Handler: typedToolHandler("recall_write", func(ctx context.Context, r *Runtime, request recall.WriteRequest) (Result, error) {
+		{Name: "recall_write", Contract: recallAuthorityContract, Title: "Write Recall entry", Description: "Choose an action for an entry path. Use update_fact to update a single fact, or capture to submit an inbox proposal. Preview the change and use the current entry revision for updates.", Annotations: mutatingToolAnnotations(false, false), Handler: typedToolHandler("recall_write", func(ctx context.Context, r *Runtime, request recall.WriteRequest) (Result, error) {
 			callID := activity.FromContext(ctx).CallID
 			if request.Action == "capture" {
 				request.Action = "create"

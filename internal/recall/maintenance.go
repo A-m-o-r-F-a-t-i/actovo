@@ -129,7 +129,7 @@ func (s *Store) Restore(ctx context.Context, request MaintenanceRequest, request
 	}
 	result, err := s.Write(ctx, WriteRequest{
 		Path: request.Path, Kind: version.Kind, Title: version.Title, Scope: version.Scope,
-		Content: string(content), Action: action, ExpectedRevision: request.ExpectedRevision,
+		Content: string(content), Action: action, ExpectedRevision: request.ExpectedRevision, Metadata: &version.EntryMetadata,
 	}, requestID)
 	return &result, err
 }

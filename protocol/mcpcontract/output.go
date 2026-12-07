@@ -12,16 +12,37 @@ func OutputSchema(name string) (map[string]any, bool) {
 		return nil, false
 	}
 	output := openObject("Recall authority response.")
-	if name == ToolRecallSearch {
+	if name == ToolRecallSearch || name == ToolRecallRead || name == ToolRecallWrite {
 		field := map[string]any{"type": "string"}
 		entry := openObject("Indexed entry and its revision-specific citation.")
-		entry["properties"] = map[string]any{
+		properties := recallMetadataProperties()
+		for key, value := range map[string]any{
 			"id": field, "path": field, "title": field,
 			"kind": field, "scope": field, "citation": field,
-			"revision": map[string]any{"type": "integer", "minimum": 1}, "snippet": field,
+			"revision":   map[string]any{"type": "integer", "minimum": 1},
+			"updated_at": map[string]any{"type": "string", "format": "date-time"},
+		} {
+			properties[key] = value
 		}
+		entry["properties"] = properties
 		entry["required"] = []string{"id", "path", "title", "revision", "citation"}
-		output["properties"] = map[string]any{"entries": map[string]any{"type": "array", "items": entry}}
+		switch name {
+		case ToolRecallSearch:
+			delete(properties, "facts")
+			properties["snippet"] = field
+			output["properties"] = map[string]any{"entries": map[string]any{"type": "array", "items": entry}}
+		case ToolRecallRead:
+			properties["content"] = field
+			output["properties"] = map[string]any{"entry": entry}
+		case ToolRecallWrite:
+			// A no-op can return the current entry even for a preview.
+			write := strictObject(map[string]any{
+				"entry": entry, "action": field, "committed": booleanProperty("Whether a new revision was committed."),
+				"preview": booleanProperty("Whether the change was previewed."), "duplicate": booleanProperty("Whether the write was already applied."),
+				"store_revision": map[string]any{"type": "integer", "minimum": 0},
+			}, "entry", "action", "committed", "preview", "store_revision")
+			output["properties"] = map[string]any{"write": write, "capture": openObject("Proposal awaiting review.")}
+		}
 	}
 	return output, true
 }

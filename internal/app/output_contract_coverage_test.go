@@ -78,7 +78,7 @@ var outputContractCoverageInventory = map[string]outputContractCoverageEntry{
 	"view_image":          {Variants: []string{"success"}},
 	"recall_search":       {Variants: []string{"success"}},
 	"recall_read":         {Variants: []string{"success"}},
-	"recall_write":        {Variants: []string{"create", "replace", "append", "patch", "delete"}},
+	"recall_write":        {Variants: []string{"create", "replace", "append", "patch", "update_fact", "delete"}},
 	"recall_maintain":     {Variants: []string{"status", "versions"}},
 	"recall_query_tasks":  {Variants: []string{"success"}},
 	"private_note_manage": {Variants: []string{"search", "read", "write", "delete", "status"}},

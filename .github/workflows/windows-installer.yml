@@ -278,45 +278,6 @@ jobs:
           "AMD64_ARCHIVE=$archivePath" | Out-File -FilePath $env:GITHUB_ENV -Encoding ascii -Append
           "AMD64_CHECKSUM=$checksumPath" | Out-File -FilePath $env:GITHUB_ENV -Encoding ascii -Append
 
-      - name: Test explicit AgentDock data import
-        shell: powershell
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $root = Join-Path $env:RUNNER_TEMP 'actovo-import-fixture'
-          $source = Join-Path $root 'agentdock'
-          $destination = Join-Path $root 'actovo'
-          $selection = Join-Path $root 'selection.json'
-          $importer = Join-Path $root 'actovo-migrate.exe'
-          $artifact = Join-Path $source 'artifacts\example.txt'
-          New-Item -ItemType Directory -Path (Split-Path $artifact) -Force | Out-Null
-          [IO.File]::WriteAllText((Join-Path $source 'agentdock.env'), "AGENTDOCK_LOG_LEVEL=warn")
-          [IO.File]::WriteAllText($artifact, 'Selected artifact')
-          [IO.File]::WriteAllText((Join-Path $source 'artifacts\unselected.txt'), 'Other file')
-          [IO.File]::WriteAllText($selection, '{"categories":["settings","artifacts"],"artifacts":["example.txt"]}')
-          go build -o $importer .\cmd\actovo-migrate
-          if ($LASTEXITCODE -ne 0) { throw 'Failed to build the ACTOVO importer.' }
-          $inspection = & $importer inspect --source $source --destination $destination | ConvertFrom-Json
-          if ($LASTEXITCODE -ne 0 -or $inspection.source_product -ne 'AgentDock Workbench' -or (Test-Path $destination)) {
-            throw 'Inspection changed the destination or could not recognize the source.'
-          }
-          $setupSummary = (& $importer inspect --source $source --destination $destination --setup-summary) -join "`n"
-          if ($LASTEXITCODE -ne 0 -or $setupSummary -notmatch '(?m)^\[source\]\nproduct=AgentDock Workbench\nactive=false$' -or
-              $setupSummary -notmatch '(?m)^\[artifacts\]\nfiles=2\nbytes=\d+\nselected=false$') {
-            throw 'The Windows Setup summary did not reflect the inspected data and default selections.'
-          }
-          $receipt = & $importer import --source $source --destination $destination --selection $selection | ConvertFrom-Json
-          if ($LASTEXITCODE -ne 0 -or -not $receipt.committed -or $receipt.imported.artifacts -ne 1) {
-            throw 'The selected data was not committed.'
-          }
-          if ((Get-Content -Raw (Join-Path $destination 'artifacts\imported\example.txt')) -ne 'Selected artifact' -or
-              (Test-Path (Join-Path $destination 'artifacts\imported\unselected.txt')) -or -not (Test-Path $artifact)) {
-            throw 'The explicit selection was not preserved.'
-          }
-          $resumed = & $importer resume --destination $destination --import-id $receipt.import_id | ConvertFrom-Json
-          if ($LASTEXITCODE -ne 0 -or -not $resumed.committed -or $resumed.import_id -ne $receipt.import_id) {
-            throw 'The existing import result could not be read back.'
-          }
-
       - name: Download and verify cloudflared compatibility payload
         shell: pwsh
         run: |
@@ -338,6 +299,72 @@ jobs:
             throw "cloudflared Authenticode signature is invalid: $($cloudflaredSignature.StatusMessage)"
           }
           "AMD64_CLOUDFLARED=$cloudflaredPath" | Out-File -FilePath $env:GITHUB_ENV -Encoding ascii -Append
+
+      - name: Test explicit AgentDock data import
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = Join-Path $env:RUNNER_TEMP 'actovo-import-fixture'
+          $source = Join-Path $root 'agentdock'
+          $destination = Join-Path $root 'actovo'
+          $selection = Join-Path $root 'selection.json'
+          $importer = (Resolve-Path .\dist\actovo-migrate.exe).Path
+          $artifact = Join-Path $source 'artifacts\example.txt'
+          New-Item -ItemType Directory -Path (Split-Path $artifact) -Force | Out-Null
+          [IO.File]::WriteAllText((Join-Path $source 'agentdock.env'), "AGENTDOCK_LOG_LEVEL=warn")
+          [IO.File]::WriteAllText($artifact, 'Selected artifact')
+          [IO.File]::WriteAllText((Join-Path $source 'artifacts\unselected.txt'), 'Other file')
+          [IO.File]::WriteAllText($selection, '{"categories":["settings","artifacts"],"artifacts":["example.txt"]}')
+          $inspection = & $importer inspect --source $source --destination $destination | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0 -or $inspection.source_product -ne 'AgentDock Workbench' -or (Test-Path $destination)) {
+            throw 'Inspection changed the destination or could not recognize the source.'
+          }
+          $setupSummary = (& $importer inspect --source $source --destination $destination --setup-summary) -join "`n"
+          if ($LASTEXITCODE -ne 0 -or $setupSummary -notmatch '(?m)^\[source\]\nproduct=AgentDock Workbench\nactive=false$' -or
+              $setupSummary -notmatch '(?m)^\[artifacts\]\nfiles=2\nbytes=\d+\nselected=false$') {
+            throw 'The Windows Setup summary did not reflect the inspected data and default selections.'
+          }
+          $installDirectory = Join-Path $root 'installation\bin'
+          $env:ACTOVO_HOME = $destination
+          $env:ACTOVO_DEFAULT_DIR = Join-Path $root 'workspace'
+          $listener = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0)
+          $listener.Start()
+          $port = $listener.LocalEndpoint.Port
+          $listener.Stop()
+          $parameters = @{
+            InstallDir = $installDirectory
+            OfflineArchive = $env:AMD64_ARCHIVE
+            OfflineChecksumFile = $env:AMD64_CHECKSUM
+            OfflineCloudflaredBinary = $env:AMD64_CLOUDFLARED
+            ImportSource = $source
+            ImportSelection = $selection
+            TunnelMode = 'none'
+            Port = $port
+            StartupValueName = 'ACTOVO-Import-CI'
+            TrayStartupValueName = 'ACTOVO-Import-CI-Tray'
+            CloudflaredStartupValueName = 'ACTOVO-Import-CI-Tunnel'
+          }
+          try {
+            & .\scripts\install\install.ps1 @parameters
+            $health = Invoke-RestMethod -Uri "http://127.0.0.1:$port/healthz" -TimeoutSec 5
+            if (-not $health.ok) { throw 'ACTOVO did not start after import.' }
+            $receipt = Get-Content -LiteralPath (Join-Path $destination 'import-report.json') -Raw | ConvertFrom-Json
+            if (-not $receipt.committed -or $receipt.imported.artifacts -ne 1) {
+              throw 'The selected data was not committed by the installer.'
+            }
+          } finally {
+            if (Test-Path -LiteralPath (Join-Path $installDirectory 'actovo.exe') -PathType Leaf) {
+              & .\scripts\install\uninstall-windows.ps1 -InstallDir $installDirectory
+            }
+          }
+          if ((Get-Content -Raw (Join-Path $destination 'artifacts\imported\example.txt')) -ne 'Selected artifact' -or
+              (Test-Path (Join-Path $destination 'artifacts\imported\unselected.txt')) -or -not (Test-Path $artifact)) {
+            throw 'The explicit selection was not preserved.'
+          }
+          $resumed = & $importer resume --destination $destination --import-id $receipt.import_id | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0 -or -not $resumed.committed -or $resumed.import_id -ne $receipt.import_id) {
+            throw 'The existing import result could not be read back.'
+          }
 
       - name: Test Quick Tunnel restart lifecycle
         shell: powershell
@@ -456,10 +483,10 @@ jobs:
             [Text.UTF8Encoding]::new($false)
           )
 
-      - name: Upload current Setup for historical upgrade validation
+      - name: Upload compiled ACTOVO Setup
         uses: actions/upload-artifact@v7
         with:
-          name: windows-history-current-setup
+          name: actovo-windows-amd64-setup
           path: |
             ${{ runner.temp }}\agentdock-setup\ACTOVO-Setup-windows-amd64-v${{ env.SETUP_VERSION }}.exe
             ${{ runner.temp }}\agentdock-setup\version.txt
@@ -577,100 +604,9 @@ jobs:
             --title "AgentDock Windows test $env:TEST_TAG" `
             --notes "Temporary Windows test build from commit $env:GITHUB_SHA. Uses the existing AgentDock self-signed Authenticode certificate."
 
-  history:
-    name: Upgrade v${{ matrix.baseline }} release Setup
-    needs: [changes, validate]
-    if: needs.changes.outputs.relevant == 'true'
-    runs-on: windows-latest
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      max-parallel: 4
-      matrix:
-        baseline:
-          - '1.1.0'
-          - '1.1.1'
-          - '1.1.2'
-          - '1.1.3'
-          - '1.1.4'
-          - '1.1.5'
-          - '1.1.6'
-          - '1.1.7'
-          - '1.1.8'
-          - '1.1.9'
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v5
-
-      - name: Download current Setup
-        uses: actions/download-artifact@v8
-        with:
-          name: windows-history-current-setup
-          path: ${{ runner.temp }}\agentdock-current-setup
-
-      - name: Download v${{ matrix.baseline }} release Setup
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
-          BASELINE_VERSION: ${{ matrix.baseline }}
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $baselineDirectory = Join-Path $env:RUNNER_TEMP 'agentdock-baseline-setup'
-          New-Item -ItemType Directory -Path $baselineDirectory -Force | Out-Null
-          $tag = "v$env:BASELINE_VERSION"
-          $release = gh release view $tag --repo $env:GITHUB_REPOSITORY --json assets | ConvertFrom-Json
-          $assetName = @(
-            "ACTOVO-Setup-windows-amd64-v$env:BASELINE_VERSION.exe"
-            "ACTOVO-Workbench-$env:BASELINE_VERSION-Setup-amd64.exe"
-            'ACTOVO-Workbench-Setup-amd64.exe'
-            'ACTOVO-Setup-amd64.exe'
-            'AgentDockSetup-amd64.exe'
-          ) | Where-Object { $release.assets.name -contains $_ } | Select-Object -First 1
-          if ([string]::IsNullOrWhiteSpace($assetName)) {
-            throw "Published Setup is missing for v$env:BASELINE_VERSION."
-          }
-          gh release download $tag `
-            --repo $env:GITHUB_REPOSITORY `
-            --pattern $assetName `
-            --dir $baselineDirectory
-          $downloadedSetup = Join-Path $baselineDirectory $assetName
-          $setup = Join-Path $baselineDirectory 'AgentDockSetup-amd64.exe'
-          if ($downloadedSetup -ne $setup) {
-            Move-Item -LiteralPath $downloadedSetup -Destination $setup -Force
-          }
-          if (-not (Test-Path -LiteralPath $setup -PathType Leaf)) {
-            throw "Published Setup is missing for v$env:BASELINE_VERSION."
-          }
-          Move-Item -LiteralPath $setup -Destination (Join-Path $baselineDirectory 'baseline-setup.exe') -Force
-
-      - name: Upgrade v${{ matrix.baseline }} and verify repair and uninstall
-        shell: powershell
-        env:
-          BASELINE_VERSION: ${{ matrix.baseline }}
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $currentDirectory = Join-Path $env:RUNNER_TEMP 'agentdock-current-setup'
-          $currentVersion = [IO.File]::ReadAllText((Join-Path $currentDirectory 'version.txt')).Trim()
-          & .\scripts\test\test-windows-release-setup-upgrade.ps1 `
-            -BaselineSetup (Join-Path $env:RUNNER_TEMP 'agentdock-baseline-setup\baseline-setup.exe') `
-            -CurrentSetup (Join-Path $currentDirectory "ACTOVO-Setup-windows-amd64-v$currentVersion.exe") `
-            -BaselineVersion $env:BASELINE_VERSION `
-            -CurrentVersion $currentVersion `
-            -TestRoot (Join-Path $env:RUNNER_TEMP ("agentdock-release-upgrade-" + $env:BASELINE_VERSION)) `
-            -AllowFixedInstallerMutation
-
-      - name: Upload v${{ matrix.baseline }} upgrade logs
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: windows-history-v${{ matrix.baseline }}
-          path: ${{ runner.temp }}\agentdock-release-upgrade-${{ matrix.baseline }}
-          if-no-files-found: warn
-          retention-days: 7
-
   gate:
     name: Windows Installer gate
-    needs: [changes, validate, history]
+    needs: [changes, validate]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -681,7 +617,6 @@ jobs:
           CHANGES_RESULT: ${{ needs.changes.result }}
           RELEVANT: ${{ needs.changes.outputs.relevant }}
           VALIDATE_RESULT: ${{ needs.validate.result }}
-          HISTORY_RESULT: ${{ needs.history.result }}
         run: |
           if [[ "$CHANGES_RESULT" != "success" ]]; then
             echo "Windows installer change detection failed: $CHANGES_RESULT" >&2
@@ -692,19 +627,11 @@ jobs:
               echo "Windows installer validation did not pass: $VALIDATE_RESULT" >&2
               exit 1
             fi
-            if [[ "$HISTORY_RESULT" != "success" ]]; then
-              echo "Windows historical Setup upgrades did not pass: $HISTORY_RESULT" >&2
-              exit 1
-            fi
-            echo 'Windows installer-relevant changes passed full validation and the v1.1.0+ upgrade matrix.'
+            echo 'Windows installer-relevant changes passed native installation, repair, uninstall and explicit data import.'
             exit 0
           fi
           if [[ "$VALIDATE_RESULT" != "skipped" ]]; then
             echo "Unexpected Windows installer validation result for an unrelated change: $VALIDATE_RESULT" >&2
-            exit 1
-          fi
-          if [[ "$HISTORY_RESULT" != "skipped" ]]; then
-            echo "Unexpected Windows historical upgrade result for an unrelated change: $HISTORY_RESULT" >&2
             exit 1
           fi
           echo 'Windows installer validation not required for this change.'

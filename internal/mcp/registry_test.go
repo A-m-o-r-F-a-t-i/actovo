@@ -3,6 +3,7 @@ package mcp
 import (
 	"context"
 	"errors"
+	"fmt"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -323,14 +324,6 @@ func TestTaskManageSchemaExposesLifecycleActions(t *testing.T) {
 		}
 	}
 
-	templateProps := schemaProperties(t, "workflow_template_manage")
-	assertSameStrings(t, enumStrings(t, templateProps["action"]), []string{"publish", "retire", "list", "get", "get_many", "match", "vector_index"})
-	for _, name := range []string{"template", "template_id", "template_ids", "template_version", "template_status", "allow_long_template", "long_template_reason", "goal", "device", "type"} {
-		if _, ok := templateProps[name]; !ok {
-			t.Fatalf("workflow_template_manage input schema missing %q", name)
-		}
-	}
-
 	outputProps, ok := outputSchema("task_manage")["properties"].(map[string]any)
 	if !ok {
 		t.Fatal("task_manage output schema properties missing")
@@ -341,14 +334,13 @@ func TestTaskManageSchemaExposesLifecycleActions(t *testing.T) {
 		}
 	}
 
-	workflowOutputProps, ok := outputSchema("workflow_template_manage")["properties"].(map[string]any)
-	if !ok {
-		t.Fatal("workflow_template_manage output schema properties missing")
+	checkpointProps := schemaProperties(t, "task__checkpoint")
+	ids, _ := checkpointProps["completed_step_ids"].(map[string]any)
+	if fmt.Sprint(ids["minItems"]) != "1" || fmt.Sprint(ids["maxItems"]) != "12" || ids["uniqueItems"] != true || checkpointProps["action"] != nil {
+		t.Fatalf("task lifecycle checkpoint should expose bounded step IDs: %#v", checkpointProps)
 	}
-	for _, name := range []string{"candidates", "recommended", "best_candidate_score", "score_thresholds", "composition_required", "next_required_action"} {
-		if _, ok := workflowOutputProps[name]; !ok {
-			t.Fatalf("workflow_template_manage output schema missing %q", name)
-		}
+	if _, ok := toolDefinition("workflow_template_manage"); ok {
+		t.Fatal("removed workflow template tool still has a definition")
 	}
 }
 
@@ -379,47 +371,20 @@ func TestLegacyModelEntrypointsAreRemoved(t *testing.T) {
 
 func TestRecallModelChoiceFieldsUseEnums(t *testing.T) {
 	searchProps := schemaProperties(t, "recall_search")
-	for _, want := range []string{"all", "markdown", "card"} {
-		if !containsString(enumStrings(t, searchProps["kind"]), want) {
-			t.Fatalf("recall_search kind enum missing %s: %#v", want, searchProps["kind"])
-		}
-	}
-	if containsString(enumStrings(t, searchProps["kind"]), "note") {
-		t.Fatalf("recall_search kind enum should not expose note: %#v", searchProps["kind"])
-	}
+	assertSameStrings(t, enumStrings(t, searchProps["kind"]), []string{"all", "markdown", "card"})
 	if _, ok := searchProps["note_scope"]; ok {
 		t.Fatal("recall_search should not expose note_scope")
 	}
 
 	writeProps := schemaProperties(t, "recall_write")
-	for _, want := range []string{"card", "markdown"} {
-		if !containsString(enumStrings(t, writeProps["target"]), want) {
-			t.Fatalf("recall_write target enum missing %s: %#v", want, writeProps["target"])
-		}
-	}
-	if containsString(enumStrings(t, writeProps["target"]), "note") {
-		t.Fatalf("recall_write target enum should not expose note: %#v", writeProps["target"])
-	}
-	for _, want := range []string{"plan", "create", "replace", "append", "patch", "update_fact", "diff", "delete"} {
-		if !containsString(enumStrings(t, writeProps["action"]), want) {
-			t.Fatalf("recall_write action enum missing %s: %#v", want, writeProps["action"])
-		}
-	}
+	assertSameStrings(t, enumStrings(t, writeProps["kind"]), []string{"markdown", "card"})
+	assertSameStrings(t, enumStrings(t, writeProps["action"]), []string{"create", "replace", "append", "patch", "update_fact", "delete", "capture"})
 	if _, ok := writeProps["note_scope"]; ok {
 		t.Fatal("recall_write should not expose note_scope")
 	}
 
 	maintainProps := schemaProperties(t, "recall_maintain")
-	for _, want := range []string{"list", "lint", "embedding_status", "reindex", "reindex_cards"} {
-		if !containsString(enumStrings(t, maintainProps["action"]), want) {
-			t.Fatalf("recall_maintain action enum missing %s: %#v", want, maintainProps["action"])
-		}
-	}
-	for _, removed := range []string{"sync_status", "sync", "status"} {
-		if containsString(enumStrings(t, maintainProps["action"]), removed) {
-			t.Fatalf("recall_maintain still exposes removed sync action %s: %#v", removed, maintainProps["action"])
-		}
-	}
+	assertSameStrings(t, enumStrings(t, maintainProps["action"]), []string{"status", "versions", "restore", "reindex", "snapshot"})
 }
 
 func TestRecallPublicSchemasAreClosedForModelFacingArgs(t *testing.T) {
@@ -436,15 +401,15 @@ func TestPrivateNoteManageModelEntrypoint(t *testing.T) {
 	if !ok {
 		t.Fatal("private_note_manage definition missing")
 	}
-	for _, text := range []string{"Do not use by default", "NexusDock private note vault", "Search is metadata-only", "Actions: search, read, write, delete, status, or maintain"} {
+	for _, text := range []string{"Search metadata", "read explicitly selected pages", "encrypted Recall private notes", "require the current revision"} {
 		if !strings.Contains(def.Description, text) {
 			t.Fatalf("private_note_manage description missing %q: %q", text, def.Description)
 		}
 	}
 
 	props := schemaProperties(t, "private_note_manage")
-	assertSameStrings(t, enumStrings(t, props["action"]), []string{"search", "read", "write", "delete", "status", "maintain"})
-	for _, name := range []string{"query", "path", "category", "title", "content", "confirmed", "overwrite", "status_action", "maintenance_action"} {
+	assertSameStrings(t, enumStrings(t, props["action"]), []string{"search", "read", "write", "delete", "status"})
+	for _, name := range []string{"query", "path", "title", "content", "expected_revision", "offset"} {
 		if _, ok := props[name]; !ok {
 			t.Fatalf("private_note_manage input schema missing %q", name)
 		}
@@ -468,12 +433,12 @@ func TestRecallToolDescriptionsMatchCompactModelEntrypoints(t *testing.T) {
 	if !ok {
 		t.Fatal("recall_write definition missing")
 	}
-	for _, legacy := range []string{"append_note", "kind=", "target=auto"} {
+	for _, legacy := range []string{"append_note", "target=card/markdown", "target=auto"} {
 		if strings.Contains(writeDef.Description, legacy) {
 			t.Fatalf("recall_write description should not advertise legacy alias %q: %q", legacy, writeDef.Description)
 		}
 	}
-	for _, required := range []string{"target=card/markdown", "action"} {
+	for _, required := range []string{"entry path", "action", "update_fact", "inbox proposal", "current entry revision"} {
 		if !strings.Contains(writeDef.Description, required) {
 			t.Fatalf("recall_write description missing %q: %q", required, writeDef.Description)
 		}
@@ -486,25 +451,26 @@ func TestRecallWriteSchemaExposesCompactCoreFields(t *testing.T) {
 	if !ok {
 		t.Fatal("recall_write input schema properties missing")
 	}
-	for _, name := range []string{"target", "action", "title", "content", "summary", "confirmed", "path", "overwrite", "max_bytes", "old", "new", "append", "section", "section_content", "key", "value", "facts", "append_if_missing", "allow_warnings"} {
+	for _, name := range []string{"action", "path", "kind", "scope", "title", "content", "old", "new", "expected_revision", "preview", "metadata", "fact_key", "fact_value"} {
 		if _, ok := inputProps[name]; !ok {
 			t.Fatalf("recall_write input schema missing compact core field %q", name)
 		}
 	}
-	for _, name := range []string{"kind", "project", "prefix", "scope", "status", "confidence", "source", "evidence", "boundary", "pattern", "replacement", "operations", "dry_run", "query", "note_scope", "conclusion", "open_questions"} {
+	for _, name := range []string{"target", "overwrite", "confirmed", "append_note", "project", "prefix", "status", "confidence", "source", "evidence", "boundary", "pattern", "replacement", "operations", "dry_run", "query", "note_scope", "conclusion", "open_questions"} {
 		if _, ok := inputProps[name]; ok {
 			t.Fatalf("recall_write input schema should hide advanced/internal field %q", name)
 		}
 	}
 	required, _ := schema["required"].([]string)
-	if len(required) != 2 || required[0] != "target" || required[1] != "action" {
-		t.Fatalf("recall_write should require model-selected target/action, got %#v", schema["required"])
+	assertSameStrings(t, required, []string{"path", "action"})
+	if condition, ok := schema["then"].(map[string]any); !ok || !reflect.DeepEqual(condition["required"], []string{"fact_key", "fact_value"}) {
+		t.Fatalf("recall_write must require both update_fact fields: %#v", condition)
 	}
 	outputProps, ok := outputSchema("recall_write")["properties"].(map[string]any)
 	if !ok {
 		t.Fatal("recall_write output schema properties missing")
 	}
-	for _, name := range []string{"recall_target", "recall_action", "card", "warnings", "capture_plan", "similar_results", "recall", "diff", "updates"} {
+	for _, name := range []string{"write", "capture"} {
 		if _, ok := outputProps[name]; !ok {
 			t.Fatalf("recall_write output schema missing %q", name)
 		}
@@ -516,7 +482,7 @@ func TestRecallSearchSchemaHidesInternalRoutingFields(t *testing.T) {
 	if !ok {
 		t.Fatal("recall_search input schema properties missing")
 	}
-	for _, name := range []string{"prefix", "exclude_prefix", "mode", "scope", "include_search_results", "note_scope"} {
+	for _, name := range []string{"prefix", "exclude_prefix", "mode", "include_search_results", "note_scope"} {
 		if _, ok := inputProps[name]; ok {
 			t.Fatalf("recall_search input schema should hide internal field %q", name)
 		}
@@ -524,8 +490,14 @@ func TestRecallSearchSchemaHidesInternalRoutingFields(t *testing.T) {
 	for _, key := range []string{"conversation_id", "task_id", "thread_id", "step_id", "workspace_id", "activity_label", "retry_of_call_id"} {
 		delete(inputProps, key)
 	}
-	if len(inputProps) != 3 || inputProps["query"] == nil || inputProps["kind"] == nil || inputProps["max_results"] == nil {
+	fields := []string{"query", "kind", "scope", "max_results", "include_snippet", "tags", "workspace", "project", "task", "agent", "updated_from", "updated_to"}
+	if len(inputProps) != len(fields) {
 		t.Fatalf("recall_search model-facing inputs drifted: %#v", inputProps)
+	}
+	for _, field := range fields {
+		if inputProps[field] == nil {
+			t.Fatalf("recall_search is missing %q", field)
+		}
 	}
 	outputProps, ok := outputSchema("recall_search")["properties"].(map[string]any)
 	if !ok {
