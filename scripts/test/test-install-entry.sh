@@ -50,12 +50,12 @@ make_release() {
   arch="$2"
   payload="$TMP_ROOT/payload-$platform-$arch"
   rm -rf "$payload"
-  mkdir -p "$payload/bin" "$payload/share/agentdock/core-skills/packages"
-  cat >"$payload/bin/agentdock" <<'EOF'
+  mkdir -p "$payload/bin" "$payload/share/actovo/core-skills/packages"
+  cat >"$payload/bin/actovo" <<'EOF'
 #!/bin/sh
 set -eu
 if [ "${1:-}" = install ] && [ "${2:-}" = --engine-ready ]; then
-  printf '%s\n' 'agentdock-installer-engine schema=1'
+  printf '%s\n' 'actovo-installer-engine schema=1'
   exit 0
 fi
 if [ -n "${TEST_ENGINE_LOG:-}" ]; then
@@ -65,9 +65,9 @@ fi
 # The public bootstrap only requires a successful structured Engine call here.
 printf '%s\n' '{"schema_version":1,"state":"committed"}'
 EOF
-  chmod +x "$payload/bin/agentdock"
-  printf '%s\n' '{"schema_version":1,"bundle_version":"test","skills":[]}' >"$payload/share/agentdock/core-skills/manifest.json"
-  asset="agentdock_${platform}_${arch}.tar.gz"
+  chmod +x "$payload/bin/actovo"
+  printf '%s\n' '{"schema_version":1,"bundle_version":"test","skills":[]}' >"$payload/share/actovo/core-skills/manifest.json"
+  asset="actovo_${platform}_${arch}.tar.gz"
   tar -czf "$RELEASE_DIR/$asset" -C "$payload" .
   checksum_asset "$asset"
 }
@@ -96,8 +96,8 @@ assert_arg --runtime-root "$LINUX_ROOT/engine.log"
 assert_arg "$LINUX_ROOT/runtime" "$LINUX_ROOT/engine.log"
 assert_arg --data-dir "$LINUX_ROOT/engine.log"
 assert_arg "$LINUX_ROOT/data" "$LINUX_ROOT/engine.log"
-assert_no_arg --agentdock-home "$LINUX_ROOT/engine.log"
-assert_no_arg --agentdock-default-dir "$LINUX_ROOT/engine.log"
+assert_no_arg --actovo-home "$LINUX_ROOT/engine.log"
+assert_no_arg --actovo-default-dir "$LINUX_ROOT/engine.log"
 
 # Only explicit data path overrides may replace a committed service Home. The
 # Engine resolves omitted install/upgrade paths from its own persisted config.
@@ -110,16 +110,16 @@ PATH="$FAKE_BIN:$PATH" \
   ACTOVO_DATA_DIR="$LINUX_ROOT/data" \
   ACTOVO_INSTALLER_BASE_URL="file://$RELEASE_DIR" \
   ACTOVO_NONINTERACTIVE=true ACTOVO_TUNNEL_MODE=none \
-  sh "$ENTRY" --agentdock-home "$LINUX_ROOT/custom-state" \
-    --agentdock-default-dir "$LINUX_ROOT/custom-work"
-assert_arg --agentdock-home "$LINUX_ROOT/explicit-engine.log"
+  sh "$ENTRY" --actovo-home "$LINUX_ROOT/custom-state" \
+    --actovo-default-dir "$LINUX_ROOT/custom-work"
+assert_arg --actovo-home "$LINUX_ROOT/explicit-engine.log"
 assert_arg "$LINUX_ROOT/custom-state" "$LINUX_ROOT/explicit-engine.log"
-assert_arg --agentdock-default-dir "$LINUX_ROOT/explicit-engine.log"
+assert_arg --actovo-default-dir "$LINUX_ROOT/explicit-engine.log"
 assert_arg "$LINUX_ROOT/custom-work" "$LINUX_ROOT/explicit-engine.log"
 
 # A checksum mismatch must fail before the Engine executes.
-cp "$RELEASE_DIR/agentdock_linux_amd64.tar.gz.sha256" "$TMP_ROOT/linux.sha.good"
-printf '%064d  agentdock_linux_amd64.tar.gz\n' 0 >"$RELEASE_DIR/agentdock_linux_amd64.tar.gz.sha256"
+cp "$RELEASE_DIR/actovo_linux_amd64.tar.gz.sha256" "$TMP_ROOT/linux.sha.good"
+printf '%064d  actovo_linux_amd64.tar.gz\n' 0 >"$RELEASE_DIR/actovo_linux_amd64.tar.gz.sha256"
 if PATH="$FAKE_BIN:$PATH" \
   TEST_UNAME_S=Linux TEST_UNAME_M=x86_64 \
   TEST_ENGINE_LOG="$LINUX_ROOT/should-not-run.log" \
@@ -134,13 +134,13 @@ if PATH="$FAKE_BIN:$PATH" \
 fi
 grep -Fq 'SHA-256 校验失败' "$LINUX_ROOT/checksum.err" || fail "checksum failure was not explicit"
 [ ! -e "$LINUX_ROOT/should-not-run.log" ] || fail "Engine ran after checksum failure"
-mv "$TMP_ROOT/linux.sha.good" "$RELEASE_DIR/agentdock_linux_amd64.tar.gz.sha256"
+mv "$TMP_ROOT/linux.sha.good" "$RELEASE_DIR/actovo_linux_amd64.tar.gz.sha256"
 
 # Linux purge-data forwards deterministic user-data paths to Engine. The shell no
 # longer recursively removes state based on ambient ACTOVO_HOME.
 LINUX_UNINSTALL="$TMP_ROOT/linux-uninstall"
 mkdir -p "$LINUX_UNINSTALL/install/bin" "$LINUX_UNINSTALL/runtime" "$LINUX_UNINSTALL/data/.actovo" "$LINUX_UNINSTALL/data/ACTOVO"
-cp "$TMP_ROOT/payload-linux-amd64/bin/agentdock" "$LINUX_UNINSTALL/install/bin/agentdock"
+cp "$TMP_ROOT/payload-linux-amd64/bin/actovo" "$LINUX_UNINSTALL/install/bin/actovo"
 PATH="$FAKE_BIN:$PATH" \
   TEST_UNAME_S=Linux TEST_UNAME_M=x86_64 \
   TEST_ENGINE_LOG="$LINUX_UNINSTALL/engine.log" \
@@ -163,7 +163,7 @@ HOST_STATE="$TMP_ROOT/host-production/.actovo"
 HOST_WORK="$TMP_ROOT/host-production/AgentDock"
 mkdir -p "$MAC_ROOT/bin" "$MAC_ROOT/runtime" "$HOST_STATE" "$HOST_WORK"
 printf 'keep\n' >"$HOST_STATE/must-survive"
-cp "$TMP_ROOT/payload-darwin-amd64/bin/agentdock" "$MAC_ROOT/bin/actovo"
+cp "$TMP_ROOT/payload-darwin-amd64/bin/actovo" "$MAC_ROOT/bin/actovo"
 printf 'legacy executable\n' >"$MAC_ROOT/bin/agentdock"
 
 # Ordinary uninstall also recursively removes runtime/log/app paths. A custom
@@ -199,7 +199,7 @@ if PATH="$FAKE_BIN:$PATH" \
   sh "$ENTRY" --uninstall --purge-data >/dev/null 2>"$MAC_ROOT/guard.err"; then
   fail "macOS purge-data accepted inherited runtime cleanup targets"
 fi
-grep -Fq '必须显式提供 --agentdock-home' "$MAC_ROOT/guard.err" || fail "macOS purge guard error missing"
+grep -Fq '必须显式提供 --actovo-home' "$MAC_ROOT/guard.err" || fail "macOS purge guard error missing"
 grep -Fqx 'keep' "$HOST_STATE/must-survive" || fail "macOS purge guard touched ambient production state"
 
 # Even explicit cleanup flags may not name the whole user HOME. This check runs
@@ -212,7 +212,7 @@ if PATH="$FAKE_BIN:$PATH" \
   ACTOVO_INSTALL_DIR="$MAC_ROOT/bin" ACTOVO_RUNTIME_ROOT="$MAC_ROOT/runtime" \
   ACTOVO_APP_PATH="$MAC_ROOT/ACTOVO.app" \
   sh "$ENTRY" --uninstall --purge-data \
-    --agentdock-home "$HOME" --agentdock-default-dir "$SAFE_WORK" >/dev/null 2>"$MAC_ROOT/home-guard.err"; then
+    --actovo-home "$HOME" --actovo-default-dir "$SAFE_WORK" >/dev/null 2>"$MAC_ROOT/home-guard.err"; then
   fail "macOS purge-data accepted the whole user HOME as a cleanup target"
 fi
 grep -Eq '不能是(整个用户主目录|系统顶层目录)' "$MAC_ROOT/home-guard.err" || fail "macOS whole-home purge guard error missing"
@@ -231,7 +231,7 @@ PATH="$FAKE_BIN:$PATH" \
   ACTOVO_INSTALL_DIR="$MAC_ROOT/bin" ACTOVO_RUNTIME_ROOT="$MAC_ROOT/runtime" \
   ACTOVO_APP_PATH="$MAC_ROOT/ACTOVO.app" \
   sh "$ENTRY" --uninstall --purge-data \
-    --agentdock-home "$ISO_STATE" --agentdock-default-dir "$ISO_WORK"
+    --actovo-home "$ISO_STATE" --actovo-default-dir "$ISO_WORK"
 [ ! -e "$ISO_STATE" ] || fail "explicit isolated state was not removed"
 [ ! -e "$ISO_WORK" ] || fail "explicit isolated workspace was not removed"
 [ ! -e "$MAC_ROOT/bin/actovo" ] || fail "ACTOVO binary was not removed"

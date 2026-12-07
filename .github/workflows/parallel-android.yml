@@ -285,7 +285,7 @@ jobs:
           import hashlib, json, os
           from pathlib import Path
           root=Path(os.environ['RUNNER_TEMP'])/'android-core-input'
-          archives=[path for path in root.rglob('agentdock_linux_arm64.tar.gz') if path.is_file() and not path.is_symlink()]
+          archives=[path for path in root.rglob('actovo_linux_arm64.tar.gz') if path.is_file() and not path.is_symlink()]
           reports=[path for path in root.rglob('verification-linux-arm64.json') if path.is_file() and not path.is_symlink()]
           if len(archives)!=1 or len(reports)!=1:
               raise SystemExit(f'unexpected Linux ARM64 input set: archives={len(archives)} reports={len(reports)}')
@@ -479,6 +479,7 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: ~/.gradle/caches/modules-2
+          fail-on-cache-miss: true
           key: wb07-gradle-modules-${{ env.SOURCE_SHA }}-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Enable KVM

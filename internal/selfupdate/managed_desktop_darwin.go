@@ -87,7 +87,7 @@ func applyManagedDesktopOnlyUpdate(ctx context.Context, request applyRequest) (a
 		return applyResult{}, true, err
 	}
 	fmt.Fprintln(request.Output, "正在预检新版 ACTOVO.app 与内置 Skill...")
-	trialCore := filepath.Join(trialPath, "Contents", "Helpers", "agentdock")
+	trialCore := filepath.Join(trialPath, "Contents", "Helpers", "actovo")
 	trialSkills := filepath.Join(trialPath, "Contents", "Resources", "core-skills")
 	if err := bootstrapBundledSkills(ctx, trialCore, trialSkills, request.Output); err != nil {
 		return applyResult{}, true, err
@@ -168,7 +168,7 @@ func applyManagedDesktopOnlyUpdate(ctx context.Context, request applyRequest) (a
 		return applyResult{}, true, errors.New(message)
 	}
 
-	targetCore := filepath.Join(request.DesktopTargetPath, "Contents", "Helpers", "agentdock")
+	targetCore := filepath.Join(request.DesktopTargetPath, "Contents", "Helpers", "actovo")
 	if err := finalizeLegacySkillMigration(ctx, targetCore, request.Output); err != nil {
 		fmt.Fprintf(request.Output, "警告：legacy Skill migration 暂未收口，旧目录将继续保留用于回滚: %v\n", err)
 	}

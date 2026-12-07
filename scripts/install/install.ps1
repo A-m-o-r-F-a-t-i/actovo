@@ -1269,7 +1269,7 @@ function Test-AgentDockReleasePayloadPath {
     ) -contains $Name) {
         return $true
     }
-    return $Name.StartsWith('share/agentdock/core-skills/', [StringComparison]::Ordinal) -or
+    return $Name.StartsWith('share/actovo/core-skills/', [StringComparison]::Ordinal) -or
         $Name.StartsWith('wsl-helper/', [StringComparison]::Ordinal)
 }
 
@@ -1581,7 +1581,7 @@ try {
     throw
 }
 
-$assetName = "agentdock_windows_$architecture.zip"
+$assetName = "actovo_windows_$architecture.zip"
 $releaseBaseUrl = ''
 $tempRoot = Join-Path ([IO.Path]::GetTempPath()) ("agentdock-install-" + [Guid]::NewGuid().ToString('N'))
 $archivePath = Join-Path $tempRoot $assetName
@@ -1880,7 +1880,7 @@ try {
             throw "Release archive does not contain generation update component: $generationFile"
         }
     }
-    $coreSkillBundle = Join-Path $extractDir 'share\agentdock\core-skills'
+    $coreSkillBundle = Join-Path $extractDir 'share\actovo\core-skills'
     $coreSkillManifest = Join-Path $coreSkillBundle 'manifest.json'
     if (-not (Test-Path -LiteralPath $coreSkillBundle -PathType Container) -or
         -not (Test-Path -LiteralPath $coreSkillManifest -PathType Leaf)) {
@@ -1959,7 +1959,7 @@ try {
         }
     }
     $engineReadyOutput = & $sourceBinary install --engine-ready 2>$null
-    if ($LASTEXITCODE -ne 0 -or ("$engineReadyOutput" -notlike '*agentdock-installer-engine*')) {
+    if ($LASTEXITCODE -ne 0 -or ("$engineReadyOutput" -notlike '*actovo-installer-engine*')) {
         throw 'Release archive does not contain an Installer Engine capable AgentDock binary.'
     }
     $generationBootstrapDirectory = Join-Path $versionsDir $payloadVersion
@@ -2452,8 +2452,8 @@ exit `$LASTEXITCODE
             '--port', "$Port",
             '--tunnel-mode', $resolvedTunnelMode,
             '--privilege-mode', $effectivePrivilegeMode,
-            '--agentdock-home', $runtimeAgentDockHome,
-            '--agentdock-default-dir', $runtimeAgentDockDefaultDir,
+            '--actovo-home', $runtimeAgentDockHome,
+            '--actovo-default-dir', $runtimeAgentDockDefaultDir,
             '--startup-value-name', $runValueName,
             '--tray-startup-value-name', $trayRunValueName,
             '--cloudflared-startup-value-name', $cloudflaredRunValueName,

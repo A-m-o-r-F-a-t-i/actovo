@@ -95,7 +95,7 @@ if (-not (Test-Path -LiteralPath $releaseRoot -PathType Container)) {
 $reportPath = Resolve-RequiredFile -Path $BuildReport -Description 'Build report'
 if ($Architectures -notcontains $Architecture -or @($Architectures | Select-Object -Unique).Count -ne $Architectures.Count) { throw 'Invalid architecture verification scope.' }
 $expectedNames = @('install.ps1','install.ps1.sha256') + @($Architectures | ForEach-Object {
-    "ACTOVO-Setup-windows-$_-v$ExpectedVersion.exe"; "ACTOVO-Setup-windows-$_-v$ExpectedVersion.exe.sha256"; "agentdock_windows_$_.zip"; "agentdock_windows_$_.zip.sha256"
+    "ACTOVO-Setup-windows-$_-v$ExpectedVersion.exe"; "ACTOVO-Setup-windows-$_-v$ExpectedVersion.exe.sha256"; "actovo_windows_$_.zip"; "actovo_windows_$_.zip.sha256"
 }) | Sort-Object
 $actualNames = @(Get-ChildItem -LiteralPath $releaseRoot -File | Select-Object -ExpandProperty Name | Sort-Object)
 $difference = @(Compare-Object -ReferenceObject $expectedNames -DifferenceObject $actualNames)
@@ -104,7 +104,7 @@ if ($difference.Count -ne 0) {
 }
 
 $digests = [ordered]@{}
-foreach ($name in @("ACTOVO-Setup-windows-$Architecture-v$ExpectedVersion.exe", "agentdock_windows_$Architecture.zip", 'install.ps1')) {
+foreach ($name in @("ACTOVO-Setup-windows-$Architecture-v$ExpectedVersion.exe", "actovo_windows_$Architecture.zip", 'install.ps1')) {
     $digests[$name] = Assert-Checksum `
         -PayloadPath (Join-Path $releaseRoot $name) `
         -ChecksumPath (Join-Path $releaseRoot "$name.sha256")
@@ -138,7 +138,7 @@ $temporaryRoot = Join-Path ([IO.Path]::GetTempPath()) ('agentdock-release-verify
 New-Item -ItemType Directory -Path $temporaryRoot | Out-Null
 try {
     Expand-Archive `
-        -LiteralPath (Join-Path $releaseRoot "agentdock_windows_$Architecture.zip") `
+        -LiteralPath (Join-Path $releaseRoot "actovo_windows_$Architecture.zip") `
         -DestinationPath $temporaryRoot
     $corePath = Resolve-RequiredFile `
         -Path (Join-Path $temporaryRoot 'actovo.exe') `
@@ -160,7 +160,7 @@ try {
     $buildMetadata = (& go version -m $corePath | Out-String)
     if ($LASTEXITCODE -ne 0 -or -not $buildMetadata.Contains('GOARCH='+$Architecture) -or -not $buildMetadata.Contains($ExpectedCommit)) { throw 'Packaged Core build metadata does not match the verified source/architecture.' }
     $desktopProduct = (Get-Item (Join-Path $temporaryRoot 'ACTOVO.Workbench.exe')).VersionInfo.ProductName
-    $packagedLicense = Resolve-RequiredFile (Join-Path $temporaryRoot 'share\agentdock\LICENSE') 'Repository license'
+    $packagedLicense = Resolve-RequiredFile (Join-Path $temporaryRoot 'share\actovo\LICENSE') 'Repository license'
     if ((Get-FileHash -LiteralPath $packagedLicense -Algorithm SHA256).Hash -ne (Get-FileHash -LiteralPath (Join-Path $PSScriptRoot '..\..\LICENSE') -Algorithm SHA256).Hash) { throw 'Windows package license mismatch.' }
     if ($desktopProduct -ne 'ACTOVO Workbench') { throw "Unexpected desktop product name: $desktopProduct" }
     $expectedSkills = @('agentdock-user-guide','skill-authoring','skill-installation')
@@ -183,7 +183,7 @@ try {
 
     # Exercise the payload actually shipped to Setup, not a handwritten manifest.
     # Only this temporary Skill home is changed; no Setup, server or task is started.
-    $bundleDirectory = Join-Path $temporaryRoot 'share/agentdock/core-skills'
+    $bundleDirectory = Join-Path $temporaryRoot 'share/actovo/core-skills'
     $skillHome = Join-Path $temporaryRoot 'skill-bootstrap-home'
     New-Item -ItemType Directory -Path $skillHome | Out-Null
     foreach ($phase in @('fresh', 'repeat')) {

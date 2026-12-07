@@ -28,8 +28,8 @@ function New-TestArchive {
             'actovo-arbiter.exe' = 'arbiter'
             'actovo-shim.exe' = 'shim'
             'actovo-tray-shim.exe' = 'tray-shim'
-            'share/agentdock/core-skills/manifest.json' = '{}'
-            'share/agentdock/core-skills/README.md' = 'skill'
+            'share/actovo/core-skills/manifest.json' = '{}'
+            'share/actovo/core-skills/README.md' = 'skill'
             'wsl-helper/manifest.json' = '{}'
             'wsl-helper/actovo-wsl-helper-linux-amd64' = 'amd64'
             'wsl-helper/actovo-wsl-helper-linux-arm64' = 'arm64'
@@ -108,7 +108,7 @@ try {
     New-TestArchive -Path $normalArchive
     $summary = Expand-AgentDockReleaseArchive -ArchivePath $normalArchive -DestinationPath $normalDestination
     Assert-True ((Get-Content -LiteralPath (Join-Path $normalDestination 'actovo.exe') -Raw) -eq 'core') 'core payload was not extracted'
-    Assert-True (Test-Path -LiteralPath (Join-Path $normalDestination 'share\agentdock\core-skills\manifest.json')) 'Skill manifest was not extracted'
+    Assert-True (Test-Path -LiteralPath (Join-Path $normalDestination 'share\actovo\core-skills\manifest.json')) 'Skill manifest was not extracted'
     Assert-True (-not (Test-Path -LiteralPath (Join-Path $normalDestination 'docs\not-installed.txt'))) 'irrelevant payload was written'
     Assert-True ($summary.entry_count -eq 12) "unexpected catalogue count: $($summary.entry_count)"
     Assert-True ($summary.selected_entry_count -eq 11) "unexpected selected count: $($summary.selected_entry_count)"
@@ -118,11 +118,11 @@ try {
     $legacyDestination = Join-Path $normalRoot 'legacy-extract'
     New-TestArchive -Path $legacyArchive -BackslashPaths -Mutate {
         param($archive)
-        Add-TestEntry -Archive $archive -Name 'share\agentdock\'
+        Add-TestEntry -Archive $archive -Name 'share\actovo\'
     }
     $legacy = Expand-AgentDockReleaseArchive -ArchivePath $legacyArchive -DestinationPath $legacyDestination
     Assert-True ($legacy.selected_entry_count -eq 11) 'legacy backslash ZIP did not preserve selected payload'
-    Assert-True ((Get-Content -LiteralPath (Join-Path $legacyDestination 'share\agentdock\core-skills\manifest.json') -Raw) -eq '{}') 'legacy nested payload was not extracted'
+    Assert-True ((Get-Content -LiteralPath (Join-Path $legacyDestination 'share\actovo\core-skills\manifest.json') -Raw) -eq '{}') 'legacy nested payload was not extracted'
     Assert-True (-not (Test-Path -LiteralPath (Join-Path $legacyDestination 'docs\not-installed.txt'))) 'legacy normalization bypassed selection'
 } finally {
     Remove-Item -LiteralPath $normalRoot -Recurse -Force -ErrorAction SilentlyContinue
@@ -147,7 +147,7 @@ foreach ($unsafe in @('..\escape.exe', 'share\..\escape.exe', '\rooted.exe', '\\
 
 Assert-ArchiveRejected -Name 'separator-alias' -ExpectedMessage 'duplicate' -Mutate {
     param($archive)
-    Add-TestEntry -Archive $archive -Name 'share\agentdock\core-skills\manifest.json' -Content 'duplicate'
+    Add-TestEntry -Archive $archive -Name 'share\actovo\core-skills\manifest.json' -Content 'duplicate'
 }
 
 Assert-ArchiveRejected -Name 'backslash-parent-file' -ExpectedMessage 'file/directory conflict' -Mutate {

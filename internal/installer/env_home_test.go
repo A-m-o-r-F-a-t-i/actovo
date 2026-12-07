@@ -74,7 +74,7 @@ func TestEngineLinuxUpgradeKeepsServiceDataDirectories(t *testing.T) {
 			payload := func(version string) string {
 				t.Helper()
 				path := writeUnixPayload(t, root, "payload-"+version, "#!/bin/sh\nexit 0\n")
-				bundleDir := filepath.Join(path, "share", "agentdock", "core-skills")
+				bundleDir := filepath.Join(path, "share", "actovo", "core-skills")
 				packageDir := filepath.Join(bundleDir, "home-regression")
 				if err := os.MkdirAll(packageDir, 0o700); err != nil {
 					t.Fatal(err)

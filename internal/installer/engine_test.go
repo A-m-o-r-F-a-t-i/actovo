@@ -26,10 +26,10 @@ func TestEngineInstallsLinuxLayoutWithoutStartingServices(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(payload, "bin"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(payload, "bin", "agentdock"), []byte("#!/bin/sh\n"), 0o755); err != nil {
+	if err := os.WriteFile(filepath.Join(payload, "bin", "actovo"), []byte("#!/bin/sh\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	skills := filepath.Join(payload, "share", "agentdock", "core-skills")
+	skills := filepath.Join(payload, "share", "actovo", "core-skills")
 	if err := os.MkdirAll(skills, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -66,11 +66,11 @@ func TestEngineInstallsLinuxLayoutWithoutStartingServices(t *testing.T) {
 	if activated.LocalMCPURL != "http://127.0.0.1:8765/mcp" {
 		t.Fatalf("mcp url=%s", activated.LocalMCPURL)
 	}
-	live := filepath.Join(installRoot, "bin", "agentdock")
+	live := filepath.Join(installRoot, "bin", "actovo")
 	if !fileExists(live) {
 		t.Fatal("live binary missing")
 	}
-	if !fileExists(filepath.Join(installRoot, "versions", "v1.2.3", "agentdock")) {
+	if !fileExists(filepath.Join(installRoot, "versions", "v1.2.3", "actovo")) {
 		t.Fatal("staged generation binary missing")
 	}
 
@@ -122,10 +122,10 @@ func TestUnixActivationFailureRestoresPreviousBinary(t *testing.T) {
 	if err := os.MkdirAll(payload2, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(payload1, "agentdock"), []byte("version-one"), 0o755); err != nil {
+	if err := os.WriteFile(filepath.Join(payload1, "actovo"), []byte("version-one"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(payload2, "agentdock"), []byte("version-two"), 0o755); err != nil {
+	if err := os.WriteFile(filepath.Join(payload2, "actovo"), []byte("version-two"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	base := Request{
@@ -142,7 +142,7 @@ func TestUnixActivationFailureRestoresPreviousBinary(t *testing.T) {
 	if _, err := (Engine{}).Run(context.Background(), first); err != nil {
 		t.Fatal(err)
 	}
-	live := filepath.Join(installRoot, "bin", "agentdock")
+	live := filepath.Join(installRoot, "bin", "actovo")
 	got, err := os.ReadFile(live)
 	if err != nil {
 		t.Fatal(err)
@@ -201,7 +201,7 @@ func TestRepairUsesExistingLiveBinary(t *testing.T) {
 	if err := os.MkdirAll(payload, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(payload, "agentdock"), []byte("installed"), 0o755); err != nil {
+	if err := os.WriteFile(filepath.Join(payload, "actovo"), []byte("installed"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := (Engine{}).Run(context.Background(), Request{
@@ -248,10 +248,10 @@ func TestSkillFailureAfterActivateRestoresSourceAsActiveVersion(t *testing.T) {
 	if err := os.MkdirAll(payload2, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(payload1, "agentdock"), []byte("version-one"), 0o755); err != nil {
+	if err := os.WriteFile(filepath.Join(payload1, "actovo"), []byte("version-one"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(payload2, "agentdock"), []byte("version-two"), 0o755); err != nil {
+	if err := os.WriteFile(filepath.Join(payload2, "actovo"), []byte("version-two"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	base := Request{
@@ -289,7 +289,7 @@ func TestSkillFailureAfterActivateRestoresSourceAsActiveVersion(t *testing.T) {
 	if result.ActiveVersion != "v1.0.0" {
 		t.Fatalf("active_version=%s want v1.0.0 after skill failure rollback", result.ActiveVersion)
 	}
-	got, err := os.ReadFile(filepath.Join(installRoot, "bin", "agentdock"))
+	got, err := os.ReadFile(filepath.Join(installRoot, "bin", "actovo"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -455,21 +455,21 @@ func TestWriteCoreEnvironmentPreservesUnmanagedKeys(t *testing.T) {
 func TestWindowsGenerationLayoutAndManifest(t *testing.T) {
 	root := t.TempDir()
 	payload := filepath.Join(root, "payload")
-	if err := os.MkdirAll(filepath.Join(payload, "share", "agentdock", "core-skills"), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(payload, "share", "actovo", "core-skills"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.MkdirAll(filepath.Join(payload, "wsl-helper"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	for name, body := range map[string]string{
-		"actovo.exe":           "core",
-		"ACTOVO.Workbench.exe": "tray",
-		"actovo-arbiter.exe":   "arbiter",
-		"actovo-shim.exe":      "shim",
-		"actovo-tray-shim.exe": "tray-shim",
-		"actovo.ico":           "icon",
-		"share/agentdock/core-skills/manifest.json": "{}",
-		"wsl-helper/manifest.json":                  "{}",
+		"actovo.exe":                             "core",
+		"ACTOVO.Workbench.exe":                   "tray",
+		"actovo-arbiter.exe":                     "arbiter",
+		"actovo-shim.exe":                        "shim",
+		"actovo-tray-shim.exe":                   "tray-shim",
+		"actovo.ico":                             "icon",
+		"share/actovo/core-skills/manifest.json": "{}",
+		"wsl-helper/manifest.json":               "{}",
 	} {
 		path := filepath.Join(payload, filepath.FromSlash(name))
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
@@ -894,13 +894,13 @@ func TestLinuxTunnelUnitIsSnapshottedInJournal(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(request.InstallRoot, "bin"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(request.InstallRoot, "bin", "agentdock"), []byte("bin"), 0o755); err != nil {
+	if err := os.WriteFile(filepath.Join(request.InstallRoot, "bin", "actovo"), []byte("bin"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	journal := newJournal(request.RuntimeRoot, "tunnel-journal")
 	staged := stagedInstall{
-		Binary:     filepath.Join(request.InstallRoot, "bin", "agentdock"),
-		LiveBinary: filepath.Join(request.InstallRoot, "bin", "agentdock"),
+		Binary:     filepath.Join(request.InstallRoot, "bin", "actovo"),
+		LiveBinary: filepath.Join(request.InstallRoot, "bin", "actovo"),
 		Journal:    journal,
 	}
 	if _, err := activateLinux(context.Background(), request, staged); err != nil {
@@ -933,7 +933,7 @@ func TestAbandonRewritesCommittedStateToRolledBack(t *testing.T) {
 	if err := os.MkdirAll(payload, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(payload, "agentdock"), []byte("v1"), 0o755); err != nil {
+	if err := os.WriteFile(filepath.Join(payload, "actovo"), []byte("v1"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := (Engine{}).Run(context.Background(), Request{
@@ -1110,7 +1110,7 @@ func TestDeferCommitStaysTrialUntilCommit(t *testing.T) {
 	if err := os.MkdirAll(payload, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(payload, "agentdock"), []byte("v1"), 0o755); err != nil {
+	if err := os.WriteFile(filepath.Join(payload, "actovo"), []byte("v1"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	prepared, err := (Engine{}).Run(context.Background(), Request{
@@ -1197,7 +1197,7 @@ func TestAbandonTrialAndRollbackFailed(t *testing.T) {
 	if err := os.MkdirAll(payload, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(payload, "agentdock"), []byte("v1"), 0o755); err != nil {
+	if err := os.WriteFile(filepath.Join(payload, "actovo"), []byte("v1"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	base := Request{
@@ -1234,7 +1234,7 @@ func TestAbandonTrialAndRollbackFailed(t *testing.T) {
 	if err := os.MkdirAll(failedPayload, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(failedPayload, "agentdock"), []byte("v1"), 0o755); err != nil {
+	if err := os.WriteFile(filepath.Join(failedPayload, "actovo"), []byte("v1"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	failedReq := base
@@ -1279,7 +1279,7 @@ func TestInterruptedTrialIsRolledBackBeforeNextInstall(t *testing.T) {
 		if err := os.MkdirAll(dir, 0o755); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(filepath.Join(dir, "agentdock"), []byte(body), 0o755); err != nil {
+		if err := os.WriteFile(filepath.Join(dir, "actovo"), []byte(body), 0o755); err != nil {
 			t.Fatal(err)
 		}
 		return filepath.Dir(dir)
@@ -1328,7 +1328,7 @@ func TestInterruptedTrialIsRolledBackBeforeNextInstall(t *testing.T) {
 	if tx.SourceVersion != "v1.0.0" {
 		t.Fatalf("v3 source_version=%s, want v1.0.0 not interrupted v2 trial", tx.SourceVersion)
 	}
-	got, err := os.ReadFile(filepath.Join(installRoot, "bin", "agentdock"))
+	got, err := os.ReadFile(filepath.Join(installRoot, "bin", "actovo"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1348,7 +1348,7 @@ func TestMissingJournalAfterActivateBlocksEveryRetry(t *testing.T) {
 	if err := os.MkdirAll(payload, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(payload, "agentdock"), []byte("version-one"), 0o755); err != nil {
+	if err := os.WriteFile(filepath.Join(payload, "actovo"), []byte("version-one"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	base := Request{
@@ -1365,7 +1365,7 @@ func TestMissingJournalAfterActivateBlocksEveryRetry(t *testing.T) {
 	if _, err := (Engine{}).Run(context.Background(), first); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(installRoot, "bin", "agentdock"), []byte("version-two"), 0o755); err != nil {
+	if err := os.WriteFile(filepath.Join(installRoot, "bin", "actovo"), []byte("version-two"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	store, err := NewStore(runtimeRoot)
@@ -1392,7 +1392,7 @@ func TestMissingJournalAfterActivateBlocksEveryRetry(t *testing.T) {
 	}
 	third := base
 	third.Version = "v3.0.0"
-	if err := os.WriteFile(filepath.Join(payload, "agentdock"), []byte("version-three"), 0o755); err != nil {
+	if err := os.WriteFile(filepath.Join(payload, "actovo"), []byte("version-three"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := (Engine{}).Run(context.Background(), third); err == nil {
@@ -1401,7 +1401,7 @@ func TestMissingJournalAfterActivateBlocksEveryRetry(t *testing.T) {
 	if _, err := (Engine{}).Run(context.Background(), third); err == nil {
 		t.Fatal("second retry must still refuse; failed without journal is not handled")
 	}
-	got, err := os.ReadFile(filepath.Join(installRoot, "bin", "agentdock"))
+	got, err := os.ReadFile(filepath.Join(installRoot, "bin", "actovo"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1421,7 +1421,7 @@ func TestCommitDoesNotReturnStaleCommittedResult(t *testing.T) {
 	if err := os.MkdirAll(payload, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(payload, "agentdock"), []byte("v1"), 0o755); err != nil {
+	if err := os.WriteFile(filepath.Join(payload, "actovo"), []byte("v1"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	base := Request{

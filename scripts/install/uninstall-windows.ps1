@@ -213,7 +213,7 @@ $engineUninstallTransactionId = ''
 $engineCommitBinary = ''
 if (Test-Path -LiteralPath $agentDockBinary -PathType Leaf) {
     $engineReadyOutput = & $agentDockBinary install --engine-ready 2>$null
-    if ($LASTEXITCODE -eq 0 -and ("$engineReadyOutput" -like '*agentdock-installer-engine*')) {
+    if ($LASTEXITCODE -eq 0 -and ("$engineReadyOutput" -like '*actovo-installer-engine*')) {
         # Keep uninstall trial until every OS-adapter removal succeeds, including PurgeState.
         # The engine keeps uninstall transactions reentrant by transaction id: a pending trial
         # rebinds to the same transaction, terminal states start a new one. The script no longer
@@ -282,7 +282,7 @@ if (Test-Path -LiteralPath $agentDockBinary -PathType Leaf) {
                 throw "Pending uninstall transaction $pendingTransactionId cannot resume because both the stable binary and detached Engine helper are missing."
             }
             $resumeReadyOutput = & $engineCommitBinary install --engine-ready 2>$null
-            if ($LASTEXITCODE -ne 0 -or ("$resumeReadyOutput" -notlike '*agentdock-installer-engine*')) {
+            if ($LASTEXITCODE -ne 0 -or ("$resumeReadyOutput" -notlike '*actovo-installer-engine*')) {
                 throw "Detached Installer Engine is not usable for pending uninstall transaction $pendingTransactionId."
             }
             $engineUninstallPrepared = $true

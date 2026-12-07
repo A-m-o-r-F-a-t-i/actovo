@@ -461,14 +461,14 @@ begin
     InstallProgressPage.SetProgress(1, 4);
     ExtractTemporaryFile('install.ps1');
     ExtractTemporaryFile('launch-windows-process.ps1');
-    ExtractTemporaryFile('agentdock_windows_{#PayloadArchitecture}.zip');
-    ExtractTemporaryFile('agentdock_windows_{#PayloadArchitecture}.zip.sha256');
+    ExtractTemporaryFile('actovo_windows_{#PayloadArchitecture}.zip');
+    ExtractTemporaryFile('actovo_windows_{#PayloadArchitecture}.zip.sha256');
     ExtractTemporaryFile('cloudflared.exe');
 
     PowerShellPath := NativePowerShellPath();
     InstallScriptPath := ExpandConstant('{tmp}\install.ps1');
-    OfflineArchivePath := ExpandConstant('{tmp}\agentdock_windows_{#PayloadArchitecture}.zip');
-    OfflineChecksumPath := ExpandConstant('{tmp}\agentdock_windows_{#PayloadArchitecture}.zip.sha256');
+    OfflineArchivePath := ExpandConstant('{tmp}\actovo_windows_{#PayloadArchitecture}.zip');
+    OfflineChecksumPath := ExpandConstant('{tmp}\actovo_windows_{#PayloadArchitecture}.zip.sha256');
     OfflineCloudflaredPath := ExpandConstant('{tmp}\cloudflared.exe');
     ResultFilePath := ExpandConstant('{tmp}\agentdock-install-result.ini');
     DeleteFile(ResultFilePath);

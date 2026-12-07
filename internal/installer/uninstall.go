@@ -226,8 +226,8 @@ func purgeInstallData(request Request) error {
 		name string
 		path string
 	}{
-		{name: "agentdock-home", path: request.AgentDockHome},
-		{name: "agentdock-default-dir", path: request.AgentDockDefaultDir},
+		{name: "actovo-home", path: request.AgentDockHome},
+		{name: "actovo-default-dir", path: request.AgentDockDefaultDir},
 	} {
 		if strings.TrimSpace(target.path) == "" {
 			continue

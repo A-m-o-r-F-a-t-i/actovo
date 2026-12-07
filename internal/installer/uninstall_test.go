@@ -732,13 +732,13 @@ func TestUninstallIntentFreezesPurgeDataPaths(t *testing.T) {
 
 	drifted := request
 	drifted.AgentDockHome = filepath.Join(root, "other-state")
-	if err := ensureUninstallIntentMatches(transaction, drifted); err == nil || !strings.Contains(err.Error(), "agentdock-home") {
-		t.Fatalf("agentdock-home drift must be rejected, got %v", err)
+	if err := ensureUninstallIntentMatches(transaction, drifted); err == nil || !strings.Contains(err.Error(), "actovo-home") {
+		t.Fatalf("actovo-home drift must be rejected, got %v", err)
 	}
 
 	drifted = request
 	drifted.AgentDockDefaultDir = filepath.Join(root, "other-workspace")
-	if err := ensureUninstallIntentMatches(transaction, drifted); err == nil || !strings.Contains(err.Error(), "agentdock-default-dir") {
-		t.Fatalf("agentdock-default-dir drift must be rejected, got %v", err)
+	if err := ensureUninstallIntentMatches(transaction, drifted); err == nil || !strings.Contains(err.Error(), "actovo-default-dir") {
+		t.Fatalf("actovo-default-dir drift must be rejected, got %v", err)
 	}
 }

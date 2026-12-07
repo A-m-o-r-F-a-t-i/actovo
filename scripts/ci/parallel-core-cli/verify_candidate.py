@@ -55,7 +55,7 @@ def main() -> int:
     output = args.output.resolve()
     rpm_arch = "x86_64" if args.arch == "amd64" else "aarch64"
     expected_names = [
-        f"agentdock_linux_{args.arch}.tar.gz",
+        f"actovo_linux_{args.arch}.tar.gz",
         f"actovo-workbench_{args.version}_{args.arch}.deb",
         f"actovo-workbench-{args.version}-1.{rpm_arch}.rpm",
     ]

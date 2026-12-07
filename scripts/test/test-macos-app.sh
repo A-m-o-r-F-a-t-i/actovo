@@ -97,17 +97,17 @@ esac
 # 收进 Contents/Helpers，而不是继续携带安装后再解包的离线载荷。
 payload_dir="$TMP_ROOT/offline-payload"
 payload_build="$TMP_ROOT/offline-build"
-mkdir -p "$payload_dir" "$payload_build/bin" "$payload_build/share/agentdock"
+mkdir -p "$payload_dir" "$payload_build/bin" "$payload_build/share/actovo"
 (
   cd "$ROOT_DIR"
   CGO_ENABLED=0 GOOS=darwin GOARCH="$release_arch" \
-    go build -trimpath -o "$payload_build/bin/agentdock" ./cmd/actovo
+    go build -trimpath -o "$payload_build/bin/actovo" ./cmd/actovo
 )
 python3 "$ROOT_DIR/packaging/build-core-skill-bundle.py" \
-  --output "$payload_build/share/agentdock/core-skills"
-agentdock_archive="agentdock_darwin_${release_arch}.tar.gz"
+  --output "$payload_build/share/actovo/core-skills"
+agentdock_archive="actovo_darwin_${release_arch}.tar.gz"
 tar -C "$payload_build" -czf "$payload_dir/$agentdock_archive" \
-  bin/agentdock share/agentdock/core-skills
+  bin/actovo share/actovo/core-skills
 (
   cd "$payload_dir"
   shasum -a 256 "$agentdock_archive" > "$agentdock_archive.sha256"

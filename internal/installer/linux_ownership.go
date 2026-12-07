@@ -112,7 +112,7 @@ func chmodPath(path string, mode os.FileMode) error {
 }
 
 // chmodGenerationTree 将 generation 树收敛为可被 service user 读取的状态：
-// 目录 0755，常规文件 0644，agentdock 二进制 0755。
+// 目录 0755，常规文件 0644，actovo 二进制 0755。
 func chmodGenerationTree(root string) error {
 	return filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
 		if err != nil {
@@ -124,7 +124,7 @@ func chmodGenerationTree(root string) error {
 		if !entry.Type().IsRegular() {
 			return nil
 		}
-		if filepath.Base(path) == "agentdock" {
+		if filepath.Base(path) == "actovo" {
 			return os.Chmod(path, 0o755)
 		}
 		return os.Chmod(path, 0o644)

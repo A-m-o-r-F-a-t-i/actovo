@@ -42,7 +42,7 @@ func TestExtractCoreSkillBundleFromWindowsArchive(t *testing.T) {
 }
 
 func TestExtractCoreSkillBundleRequiresManifest(t *testing.T) {
-	archive := makeTarGzWithoutBundle(t, "bin/agentdock", []byte("binary"))
+	archive := makeTarGzWithoutBundle(t, "bin/actovo", []byte("binary"))
 	if _, err := extractCoreSkillBundle(archive, "linux", t.TempDir()); err == nil {
 		t.Fatal("extractCoreSkillBundle() accepted archive without manifest")
 	}

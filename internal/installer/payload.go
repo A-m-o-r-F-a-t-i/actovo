@@ -41,8 +41,8 @@ func unixLiveBinary(request Request) string {
 		// 调用方给出的生产路径必须原样进 plist/unit，禁止 Abs/Clean。
 		return request.LiveBinary
 	}
-	nested := filepath.Join(request.InstallRoot, "bin", "agentdock")
-	direct := filepath.Join(request.InstallRoot, "agentdock")
+	nested := filepath.Join(request.InstallRoot, "bin", "actovo")
+	direct := filepath.Join(request.InstallRoot, "actovo")
 	binaryPath := strings.TrimSpace(request.BinaryPath)
 	if binaryPath != "" && filepath.Clean(binaryPath) == filepath.Clean(direct) {
 		return binaryPath
@@ -54,14 +54,14 @@ func stageUnixPayload(request Request, journal *rollbackJournal) (stagedInstall,
 	staged := stagedInstall{Journal: journal, LiveBinary: unixLiveBinary(request)}
 	source := strings.TrimSpace(request.BinaryPath)
 	if source == "" && request.PayloadDir != "" {
-		source = firstExisting(filepath.Join(request.PayloadDir, "bin", "agentdock"), filepath.Join(request.PayloadDir, "agentdock"))
+		source = firstExisting(filepath.Join(request.PayloadDir, "bin", "actovo"), filepath.Join(request.PayloadDir, "actovo"))
 	}
 	if source == "" {
 		if fileExists(staged.LiveBinary) {
 			staged.Binary = staged.LiveBinary
 			return staged, nil
 		}
-		return staged, fmt.Errorf("找不到 AgentDock 二进制")
+		return staged, fmt.Errorf("找不到 ACTOVO 二进制")
 	}
 	generation := filepath.Join(request.InstallRoot, "versions", request.Version)
 	if err := os.MkdirAll(filepath.Dir(generation), 0o755); err != nil {
@@ -79,7 +79,7 @@ func stageUnixPayload(request Request, journal *rollbackJournal) (stagedInstall,
 			return staged, err
 		}
 	}
-	stagedBinary := filepath.Join(staging, "agentdock")
+	stagedBinary := filepath.Join(staging, "actovo")
 	if err := copyTree(source, stagedBinary, 0o755); err != nil {
 		return staged, err
 	}
@@ -88,7 +88,7 @@ func stageUnixPayload(request Request, journal *rollbackJournal) (stagedInstall,
 	}
 	bundle := strings.TrimSpace(request.SkillBundle)
 	if bundle == "" && request.PayloadDir != "" {
-		candidate := filepath.Join(request.PayloadDir, "share", "agentdock", "core-skills")
+		candidate := filepath.Join(request.PayloadDir, "share", "actovo", "core-skills")
 		if dirExists(candidate) {
 			bundle = candidate
 		}
@@ -112,7 +112,7 @@ func stageUnixPayload(request Request, journal *rollbackJournal) (stagedInstall,
 	if err := os.Rename(staging, generation); err != nil {
 		return staged, err
 	}
-	staged.Binary = filepath.Join(generation, "agentdock")
+	staged.Binary = filepath.Join(generation, "actovo")
 	staged.GenerationDir = generation
 	if bundle != "" {
 		staged.SkillBundle = filepath.Join(generation, "core-skills")

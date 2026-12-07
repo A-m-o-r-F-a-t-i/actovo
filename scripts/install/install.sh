@@ -29,11 +29,11 @@ TUNNEL_TOKEN_FILE=""
 HOST_VALUE="${ACTOVO_HOST:-}"
 PORT_VALUE="${ACTOVO_PORT:-}"
 LOG_LEVEL_VALUE="${ACTOVO_LOG_LEVEL:-}"
-INSTALLER_AGENTDOCK_HOME="${ACTOVO_INSTALLER_AGENTDOCK_HOME:-}"
+INSTALLER_HOME="${ACTOVO_INSTALLER_HOME:-}"
 INSTALLER_DEFAULT_DIR="${ACTOVO_INSTALLER_DEFAULT_DIR:-}"
-INSTALLER_AGENTDOCK_HOME_EXPLICIT=false
+INSTALLER_HOME_EXPLICIT=false
 INSTALLER_DEFAULT_DIR_EXPLICIT=false
-[ -n "$INSTALLER_AGENTDOCK_HOME" ] && INSTALLER_AGENTDOCK_HOME_EXPLICIT=true
+[ -n "$INSTALLER_HOME" ] && INSTALLER_HOME_EXPLICIT=true
 [ -n "$INSTALLER_DEFAULT_DIR" ] && INSTALLER_DEFAULT_DIR_EXPLICIT=true
 
 cleanup() {
@@ -71,7 +71,7 @@ ACTOVO Unix 安装与维护入口。
   sh install.sh --version latest|vX.Y.Z
   sh install.sh --import-source OLD_DIR --import-selection SELECTION_JSON
   sh install.sh --uninstall [--purge-config|--purge-data]
-  sh install.sh --agentdock-home DIR --agentdock-default-dir DIR
+  sh install.sh --actovo-home DIR --actovo-default-dir DIR
 
 说明：
   Linux 默认安装 systemd/OpenRC 服务；macOS CLI 默认只安装运行时，使用
@@ -334,7 +334,7 @@ install_cloudflared() {
 }
 
 prepare_payload() {
-  asset="agentdock_${PLATFORM}_${ARCH}.tar.gz"
+  asset="actovo_${PLATFORM}_${ARCH}.tar.gz"
   archive="$TMP_ROOT/$asset"
   checksum="$archive.sha256"
   payload="$TMP_ROOT/payload"
@@ -344,17 +344,17 @@ prepare_payload() {
   verify_checksum "$archive" "$checksum"
   mkdir -p "$payload"
   tar -xzf "$archive" -C "$payload"
-  ENGINE="$payload/bin/agentdock"
+  ENGINE="$payload/bin/actovo"
   if [ ! -f "$ENGINE" ] || [ -L "$ENGINE" ]; then
-    die "Release archive 缺少 bin/agentdock"
+    die "Release archive 缺少 bin/actovo"
   fi
   chmod 700 "$ENGINE"
   ready="$($ENGINE install --engine-ready 2>/dev/null || true)"
   case "$ready" in
-    *agentdock-installer-engine*) ;;
+    *actovo-installer-engine*) ;;
     *) die "Release binary 不支持 Installer Engine；请使用与该版本匹配的旧安装入口。" ;;
   esac
-  [ -d "$payload/share/agentdock/core-skills" ] || die "Release archive 缺少 core-skills"
+  [ -d "$payload/share/actovo/core-skills" ] || die "Release archive 缺少 core-skills"
   PAYLOAD_DIR="$payload"
 }
 
@@ -383,11 +383,11 @@ while [ "$#" -gt 0 ]; do
     --uninstall) UNINSTALL=true; shift ;;
     --purge-config) PURGE_CONFIG=true; shift ;;
     --purge-data) PURGE_CONFIG=true; PURGE_DATA=true; shift ;;
-    --agentdock-home)
-      [ "$#" -ge 2 ] || die "--agentdock-home 缺少值"
-      INSTALLER_AGENTDOCK_HOME="$2"; INSTALLER_AGENTDOCK_HOME_EXPLICIT=true; shift 2 ;;
-    --agentdock-default-dir)
-      [ "$#" -ge 2 ] || die "--agentdock-default-dir 缺少值"
+    --actovo-home)
+      [ "$#" -ge 2 ] || die "--actovo-home 缺少值"
+      INSTALLER_HOME="$2"; INSTALLER_HOME_EXPLICIT=true; shift 2 ;;
+    --actovo-default-dir)
+      [ "$#" -ge 2 ] || die "--actovo-default-dir 缺少值"
       INSTALLER_DEFAULT_DIR="$2"; INSTALLER_DEFAULT_DIR_EXPLICIT=true; shift 2 ;;
     --import-source)
       [ "$#" -ge 2 ] || die "--import-source 缺少值"
@@ -448,21 +448,21 @@ case "$PLATFORM" in
     ENV_FILE="${ACTOVO_ENV_FILE:-/etc/actovo/actovo.env}"
     RUNTIME_ROOT="$(dirname "$ENV_FILE")"
     DATA_DIR="${ACTOVO_DATA_DIR:-/srv/actovo}"
-    ACTOVO_HOME_DIR="${INSTALLER_AGENTDOCK_HOME:-$DATA_DIR/.actovo}"
+    ACTOVO_HOME_DIR="${INSTALLER_HOME:-$DATA_DIR/.actovo}"
     ACTOVO_DEFAULT_DIR_VALUE="${INSTALLER_DEFAULT_DIR:-$DATA_DIR/ACTOVO}"
     SERVICE_NAME="${ACTOVO_SERVICE_NAME:-actovo}"
     SERVICE_USER="${ACTOVO_SERVICE_USER:-actovo}"
     SERVICE_MANAGER="$(detect_service_manager)"
     SYSTEMD_DIR="${ACTOVO_SYSTEMD_DIR:-/etc/systemd/system}"
     OPENRC_DIR="${ACTOVO_OPENRC_DIR:-/etc/init.d}"
-    STABLE_BINARY="$INSTALL_ROOT/bin/agentdock"
+    STABLE_BINARY="$INSTALL_ROOT/bin/actovo"
     CLOUDFLARED_TARGET="${ACTOVO_CLOUDFLARED_INSTALL_PATH:-/usr/local/bin/cloudflared}"
     ;;
   darwin)
     INSTALL_ROOT="${ACTOVO_INSTALL_DIR:-$HOME/.local/bin}"
     RUNTIME_ROOT="${ACTOVO_RUNTIME_ROOT:-$HOME/Library/Application Support/ACTOVO}"
     DATA_DIR="${INSTALLER_DEFAULT_DIR:-${ACTOVO_DEFAULT_DIR:-$HOME/ACTOVO}}"
-    ACTOVO_HOME_DIR="${INSTALLER_AGENTDOCK_HOME:-${ACTOVO_HOME:-$HOME/.actovo}}"
+    ACTOVO_HOME_DIR="${INSTALLER_HOME:-${ACTOVO_HOME:-$HOME/.actovo}}"
     ACTOVO_DEFAULT_DIR_VALUE="$DATA_DIR"
     LAUNCH_AGENTS_DIR="${ACTOVO_LAUNCH_AGENTS_DIR:-$HOME/Library/LaunchAgents}"
     STABLE_BINARY="$INSTALL_ROOT/actovo"
@@ -492,13 +492,13 @@ if [ "$UNINSTALL" = true ] && [ "$PURGE_DATA" = true ] && [ "$PLATFORM" = darwin
   # ACTOVO.app 启动的子进程会继承生产 ACTOVO_HOME/DEFAULT_DIR。自定义布局下
   # 这些运行时变量不能自动升级成递归删除目标；必须由 installer 专用参数明确确认。
   if [ "$DARWIN_CUSTOM_LAYOUT" = true ]; then
-    [ "$INSTALLER_AGENTDOCK_HOME_EXPLICIT" = true ] || \
-      die "自定义/继承的 macOS 环境执行 --purge-data 时必须显式提供 --agentdock-home（或 ACTOVO_INSTALLER_AGENTDOCK_HOME）。"
+    [ "$INSTALLER_HOME_EXPLICIT" = true ] || \
+      die "自定义/继承的 macOS 环境执行 --purge-data 时必须显式提供 --actovo-home（或 ACTOVO_INSTALLER_HOME）。"
     [ "$INSTALLER_DEFAULT_DIR_EXPLICIT" = true ] || \
-      die "自定义/继承的 macOS 环境执行 --purge-data 时必须显式提供 --agentdock-default-dir（或 ACTOVO_INSTALLER_DEFAULT_DIR）。"
+      die "自定义/继承的 macOS 环境执行 --purge-data 时必须显式提供 --actovo-default-dir（或 ACTOVO_INSTALLER_DEFAULT_DIR）。"
   fi
-  ACTOVO_HOME_DIR="$(require_safe_user_data_path "AgentDock HOME" "$ACTOVO_HOME_DIR" "$INSTALL_ROOT" "$RUNTIME_ROOT")"
-  ACTOVO_DEFAULT_DIR_VALUE="$(require_safe_user_data_path "AgentDock 默认工作目录" "$ACTOVO_DEFAULT_DIR_VALUE" "$INSTALL_ROOT" "$RUNTIME_ROOT")"
+  ACTOVO_HOME_DIR="$(require_safe_user_data_path "ACTOVO HOME" "$ACTOVO_HOME_DIR" "$INSTALL_ROOT" "$RUNTIME_ROOT")"
+  ACTOVO_DEFAULT_DIR_VALUE="$(require_safe_user_data_path "ACTOVO 默认工作目录" "$ACTOVO_DEFAULT_DIR_VALUE" "$INSTALL_ROOT" "$RUNTIME_ROOT")"
 fi
 
 if [ "$UNINSTALL" = true ]; then
@@ -508,7 +508,7 @@ if [ "$UNINSTALL" = true ]; then
       set -- uninstall --install-root "$INSTALL_ROOT" --runtime-root "$RUNTIME_ROOT" \
         --service-name "$SERVICE_NAME" --service-manager "$SERVICE_MANAGER" \
         --systemd-dir "$SYSTEMD_DIR" --openrc-dir "$OPENRC_DIR" \
-        --agentdock-home "$ACTOVO_HOME_DIR" --agentdock-default-dir "$ACTOVO_DEFAULT_DIR_VALUE"
+        --actovo-home "$ACTOVO_HOME_DIR" --actovo-default-dir "$ACTOVO_DEFAULT_DIR_VALUE"
       if [ "$PURGE_DATA" = true ]; then
         set -- "$@" --purge-data
       elif [ "$PURGE_CONFIG" = true ]; then
@@ -528,7 +528,7 @@ if [ "$UNINSTALL" = true ]; then
       fi
       "$STABLE_BINARY" uninstall --install-root "$INSTALL_ROOT" --runtime-root "$RUNTIME_ROOT" \
         --launch-agents-dir "$LAUNCH_AGENTS_DIR" --purge-config \
-        --agentdock-home "$ACTOVO_HOME_DIR" --agentdock-default-dir "$ACTOVO_DEFAULT_DIR_VALUE" >/dev/null
+        --actovo-home "$ACTOVO_HOME_DIR" --actovo-default-dir "$ACTOVO_DEFAULT_DIR_VALUE" >/dev/null
       rm -f "$STABLE_BINARY" "$INSTALL_ROOT/cloudflared"
       rm -rf "$INSTALL_ROOT/versions" "$RUNTIME_ROOT"
       if [ -n "$LOG_DIR" ]; then rm -rf "$LOG_DIR"; fi
@@ -602,15 +602,15 @@ case "$PLATFORM" in
       --service-user "$SERVICE_USER" --service-group "$SERVICE_GROUP" \
       --service-manager "$SERVICE_MANAGER" --data-dir "$DATA_DIR" \
       --systemd-dir "$SYSTEMD_DIR" --openrc-dir "$OPENRC_DIR"
-    if [ "$INSTALLER_AGENTDOCK_HOME_EXPLICIT" = true ]; then set -- "$@" --agentdock-home "$ACTOVO_HOME_DIR"; fi
-    if [ "$INSTALLER_DEFAULT_DIR_EXPLICIT" = true ]; then set -- "$@" --agentdock-default-dir "$ACTOVO_DEFAULT_DIR_VALUE"; fi
+    if [ "$INSTALLER_HOME_EXPLICIT" = true ]; then set -- "$@" --actovo-home "$ACTOVO_HOME_DIR"; fi
+    if [ "$INSTALLER_DEFAULT_DIR_EXPLICIT" = true ]; then set -- "$@" --actovo-default-dir "$ACTOVO_DEFAULT_DIR_VALUE"; fi
     if [ "$SERVICE_MANAGER" = none ] || [ "$NO_START" = true ]; then set -- "$@" --no-start --skip-health; fi
     ;;
   darwin)
     set -- install --install-root "$INSTALL_ROOT" --runtime-root "$RUNTIME_ROOT" \
       --payload-dir "$PAYLOAD_DIR" --live-binary "$STABLE_BINARY" \
-      --data-dir "$DATA_DIR" --agentdock-home "$ACTOVO_HOME_DIR" \
-      --agentdock-default-dir "$ACTOVO_DEFAULT_DIR_VALUE" \
+      --data-dir "$DATA_DIR" --actovo-home "$ACTOVO_HOME_DIR" \
+      --actovo-default-dir "$ACTOVO_DEFAULT_DIR_VALUE" \
       --launch-agents-dir "$LAUNCH_AGENTS_DIR"
     if [ "$REGISTER_SERVICE" = true ]; then
       set -- "$@" --register-service

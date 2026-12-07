@@ -41,16 +41,16 @@ jobs:
           GOARCH: ${{ matrix.goarch }}
         run: |
           set -euo pipefail
-          asset="agentdock_linux_${GOARCH}.tar.gz"
+          asset="actovo_linux_${GOARCH}.tar.gz"
           build_date="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
           source_commit="$(git rev-parse HEAD)"
           mkdir -p dist/bin
           go build -trimpath \
             -ldflags="-s -w -X github.com/A-m-o-r-F-a-t-i/actovo/internal/buildinfo.Commit=${source_commit} -X github.com/A-m-o-r-F-a-t-i/actovo/internal/buildinfo.BuildDate=${build_date}" \
-            -o dist/bin/agentdock ./cmd/actovo
+            -o dist/bin/actovo ./cmd/actovo
           go build -trimpath -ldflags='-s -w' -o dist/bin/actovo-migrate ./cmd/actovo-migrate
-          python3 packaging/build-core-skill-bundle.py --output dist/share/agentdock/core-skills
-          tar -C dist -czf "$asset" bin/agentdock bin/actovo-migrate share/agentdock/core-skills
+          python3 packaging/build-core-skill-bundle.py --output dist/share/actovo/core-skills
+          tar -C dist -czf "$asset" bin/actovo bin/actovo-migrate share/actovo/core-skills
           shasum -a 256 "$asset" > "$asset.sha256"
 
       - name: Upload artifact
@@ -58,8 +58,8 @@ jobs:
         with:
           name: agentdock-linux-${{ matrix.goarch }}
           path: |
-            agentdock_linux_${{ matrix.goarch }}.tar.gz
-            agentdock_linux_${{ matrix.goarch }}.tar.gz.sha256
+            actovo_linux_${{ matrix.goarch }}.tar.gz
+            actovo_linux_${{ matrix.goarch }}.tar.gz.sha256
           if-no-files-found: error
 
   build-macos:
@@ -88,16 +88,16 @@ jobs:
           GOARCH: ${{ matrix.goarch }}
         run: |
           set -euo pipefail
-          asset="agentdock_darwin_${GOARCH}.tar.gz"
+          asset="actovo_darwin_${GOARCH}.tar.gz"
           build_date="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
           source_commit="$(git rev-parse HEAD)"
           mkdir -p dist/bin
           go build -trimpath \
             -ldflags="-s -w -X github.com/A-m-o-r-F-a-t-i/actovo/internal/buildinfo.Commit=${source_commit} -X github.com/A-m-o-r-F-a-t-i/actovo/internal/buildinfo.BuildDate=${build_date}" \
-            -o dist/bin/agentdock ./cmd/actovo
+            -o dist/bin/actovo ./cmd/actovo
           go build -trimpath -ldflags='-s -w' -o dist/bin/actovo-migrate ./cmd/actovo-migrate
-          python3 packaging/build-core-skill-bundle.py --output dist/share/agentdock/core-skills
-          tar -C dist -czf "$asset" bin/agentdock bin/actovo-migrate share/agentdock/core-skills
+          python3 packaging/build-core-skill-bundle.py --output dist/share/actovo/core-skills
+          tar -C dist -czf "$asset" bin/actovo bin/actovo-migrate share/actovo/core-skills
           shasum -a 256 "$asset" > "$asset.sha256"
 
       - name: Upload artifact
@@ -105,8 +105,8 @@ jobs:
         with:
           name: agentdock-macos-${{ matrix.goarch }}
           path: |
-            agentdock_darwin_${{ matrix.goarch }}.tar.gz
-            agentdock_darwin_${{ matrix.goarch }}.tar.gz.sha256
+            actovo_darwin_${{ matrix.goarch }}.tar.gz
+            actovo_darwin_${{ matrix.goarch }}.tar.gz.sha256
           if-no-files-found: error
 
   build-macos-app:
@@ -165,8 +165,8 @@ jobs:
 
           (
             cd payload
-            shasum -a 256 -c agentdock_darwin_amd64.tar.gz.sha256
-            shasum -a 256 -c agentdock_darwin_arm64.tar.gz.sha256
+            shasum -a 256 -c actovo_darwin_amd64.tar.gz.sha256
+            shasum -a 256 -c actovo_darwin_arm64.tar.gz.sha256
             shasum -a 256 -c cloudflared_darwin_amd64.sha256
             shasum -a 256 -c cloudflared_darwin_arm64.sha256
           )
@@ -308,8 +308,8 @@ jobs:
           GOARCH: ${{ matrix.goarch }}
         run: |
           $ErrorActionPreference = 'Stop'
-          $asset = "agentdock_windows_$env:GOARCH.zip"
-          python .\packaging\build-core-skill-bundle.py --output dist\share\agentdock\core-skills
+          $asset = "actovo_windows_$env:GOARCH.zip"
+          python .\packaging\build-core-skill-bundle.py --output dist\share\actovo\core-skills
           Copy-Item .\packaging\windows\assets\actovo.ico dist\actovo.ico -Force
           # v0.8.2/v0.8.3 updater 将 manage-windows.ps1 视为桌面归档必需项。
           # 当前运行时不再调用它；这里只保留 Release 契约，迁移成功后会从安装目录清理。
@@ -323,8 +323,8 @@ jobs:
         with:
           name: agentdock-windows-${{ matrix.goarch }}
           path: |
-            agentdock_windows_${{ matrix.goarch }}.zip
-            agentdock_windows_${{ matrix.goarch }}.zip.sha256
+            actovo_windows_${{ matrix.goarch }}.zip
+            actovo_windows_${{ matrix.goarch }}.zip.sha256
           if-no-files-found: error
 
   build-windows-setup:
@@ -387,8 +387,8 @@ jobs:
           & .\packaging\windows\build-windows-offline-setup.ps1 `
             -Version $version `
             -Architecture '${{ matrix.goarch }}' `
-            -AgentDockArchive '.\payload\agentdock_windows_${{ matrix.goarch }}.zip' `
-            -AgentDockChecksumFile '.\payload\agentdock_windows_${{ matrix.goarch }}.zip.sha256' `
+            -AgentDockArchive '.\payload\actovo_windows_${{ matrix.goarch }}.zip' `
+            -AgentDockChecksumFile '.\payload\actovo_windows_${{ matrix.goarch }}.zip.sha256' `
             -CloudflaredBinary '.\payload\cloudflared.exe' `
             -OutputDirectory $outputDir `
             -SignedBuild
@@ -610,7 +610,7 @@ jobs:
           ACTOVO_AUTH_TOKEN=test-token \
             sh "$installer"
 
-          "$install_dir/bin/agentdock" --help >/dev/null 2>&1
+          "$install_dir/bin/actovo" --help >/dev/null 2>&1
 
           test -f "$data_dir/.actovo/skills/.system/.actovo-system-skills.marker"
           for skill in skill-authoring skill-installation; do
@@ -725,7 +725,7 @@ jobs:
           ACTOVO_INSTALLER_BASE_URL="$release_base" \
           ACTOVO_INSTALL_DIR="$RUNNER_TEMP/bin" \
             sh "$installer" --version "$tag"
-          "$RUNNER_TEMP/bin/agentdock" --help >/dev/null 2>&1
+          "$RUNNER_TEMP/bin/actovo" --help >/dev/null 2>&1
           test -f "$RUNNER_TEMP/home/.actovo/skills/.system/.actovo-system-skills.marker"
           for skill in skill-authoring skill-installation; do
             state="$RUNNER_TEMP/home/.actovo/skills/.state/$skill.json"
@@ -737,9 +737,9 @@ jobs:
           ACTOVO_INSTALLER_BASE_URL="$release_base" \
           ACTOVO_INSTALL_DIR="$RUNNER_TEMP/bin" \
             sh "$installer" --uninstall --purge-data \
-              --agentdock-home "$RUNNER_TEMP/home/.actovo" \
-              --agentdock-default-dir "$RUNNER_TEMP/home/AgentDock"
-          test ! -e "$RUNNER_TEMP/bin/agentdock"
+              --actovo-home "$RUNNER_TEMP/home/.actovo" \
+              --actovo-default-dir "$RUNNER_TEMP/home/AgentDock"
+          test ! -e "$RUNNER_TEMP/bin/actovo"
           test ! -e "$RUNNER_TEMP/home/.actovo"
 
   verify-windows-release:

@@ -38,9 +38,9 @@ def linux_packages(stage: Path, output: Path, version: str, arch: str) -> list[P
         temp = Path(temporary)
         package = temp/'package'
         (package/'usr/bin').mkdir(parents=True)
-        shutil.copy2(stage/'bin/agentdock', package/'usr/bin/actovo')
+        shutil.copy2(stage/'bin/actovo', package/'usr/bin/actovo')
         shutil.copy2(stage/'bin/actovo-migrate', package/'usr/bin/actovo-migrate')
-        shutil.copytree(stage/'share/agentdock', package/'usr/share/actovo')
+        shutil.copytree(stage/'share/actovo', package/'usr/share/actovo')
         documentation = package/'usr/share/doc/actovo-workbench'
         documentation.mkdir(parents=True)
         shutil.copy2(ROOT/'LICENSE', documentation/'copyright')
@@ -62,7 +62,7 @@ def linux_packages(stage: Path, output: Path, version: str, arch: str) -> list[P
             raise RuntimeError('Debian package architecture mismatch')
         extracted = temp/'deb-extracted'
         run('dpkg-deb','--extract',str(deb),str(extracted))
-        if digest(extracted/'usr/bin/actovo') != digest(stage/'bin/agentdock'):
+        if digest(extracted/'usr/bin/actovo') != digest(stage/'bin/actovo'):
             raise RuntimeError('Debian package changed the verified runtime')
         rpmarch = 'x86_64' if arch == 'amd64' else 'aarch64'
         rpmtop = temp/'rpm'
@@ -113,9 +113,9 @@ def headless_unix_packages(
         services = resources / 'services'
         binaries.mkdir(parents=True)
         services.mkdir(parents=True)
-        shutil.copy2(stage / 'bin/agentdock', binaries / 'actovo')
+        shutil.copy2(stage / 'bin/actovo', binaries / 'actovo')
         shutil.copy2(stage / 'bin/actovo-migrate', binaries)
-        shutil.copytree(stage / 'share/agentdock/core-skills', resources / 'core-skills')
+        shutil.copytree(stage / 'share/actovo/core-skills', resources / 'core-skills')
         shutil.copy2(ROOT / 'LICENSE', resources)
         shutil.copy2(ROOT / 'packaging/core/config.example.toml', resources)
         assets = []
@@ -210,14 +210,14 @@ def main() -> None:
         environment = dict(os.environ,CGO_ENABLED='0',GOOS=args.os,GOARCH=args.arch)
         date = datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
         flags = f'-s -w -X github.com/A-m-o-r-F-a-t-i/actovo/internal/buildinfo.Commit={commit} -X github.com/A-m-o-r-F-a-t-i/actovo/internal/buildinfo.BuildDate={date}'
-        binary = stage/'bin/agentdock'
+        binary = stage/'bin/actovo'
         go_tags = ['-tags', 'actovo_android'] if args.android_core else []
         run('go','build','-trimpath',*go_tags,'-ldflags',flags,'-o',str(binary),'./cmd/actovo',env=environment)
         if not args.android_core:
             run('go','build','-trimpath','-ldflags','-s -w','-o',str(stage/'bin/actovo-migrate'),'./cmd/actovo-migrate',env=environment)
-        run('python3',str(ROOT/'packaging/build-core-skill-bundle.py'),'--output',str(stage/'share/agentdock/core-skills'))
-        shutil.copy2(ROOT/'LICENSE',stage/'share/agentdock/LICENSE')
-        if digest(stage/'share/agentdock/LICENSE') != digest(ROOT/'LICENSE'):
+        run('python3',str(ROOT/'packaging/build-core-skill-bundle.py'),'--output',str(stage/'share/actovo/core-skills'))
+        shutil.copy2(ROOT/'LICENSE',stage/'share/actovo/LICENSE')
+        if digest(stage/'share/actovo/LICENSE') != digest(ROOT/'LICENSE'):
             raise RuntimeError('License was not preserved in the package')
         info = json.loads(run(str(binary),'version','--json'))
         if (info.get('product_name'),info['version'],info['commit'],info['platform']) != (PRODUCT,version,commit[:12],f'{args.os}/{args.arch}'):
@@ -225,8 +225,8 @@ def main() -> None:
         home = Path(temporary)/'home';home.mkdir()
         env = dict(environment,ACTOVO_HOME=str(home),ACTOVO_DEFAULT_DIR=str(home))
         for _ in range(2):
-            run(str(binary),'skill','bootstrap','--bundle',str(stage/'share/agentdock/core-skills'),env=env)
-        archive = output/f'agentdock_{args.os}_{args.arch}.tar.gz'
+            run(str(binary),'skill','bootstrap','--bundle',str(stage/'share/actovo/core-skills'),env=env)
+        archive = output/f'actovo_{args.os}_{args.arch}.tar.gz'
         with tarfile.open(archive,'w:gz') as tar:
             tar.add(stage/'bin',arcname='bin')
             tar.add(stage/'share',arcname='share')

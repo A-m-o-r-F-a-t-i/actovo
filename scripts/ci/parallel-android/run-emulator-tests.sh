@@ -8,7 +8,7 @@ mkdir -p "$evidence/screenshots" "$evidence/reports"
 version_code=$((101090000 + GITHUB_RUN_NUMBER))
 
 set +e
-timeout --signal=TERM --kill-after=20s 15m gradle -p "$repo_root/mobile/android" --no-daemon --stacktrace connectedDebugAndroidTest \
+timeout --signal=TERM --kill-after=20s 15m gradle -p "$repo_root/mobile/android" --offline --no-daemon --stacktrace connectedDebugAndroidTest \
   -PagentdockAndroidVersionCode="$version_code" \
   -PagentdockCandidateSha="$SOURCE_SHA" \
   -PagentdockCandidateRunId="$GITHUB_RUN_ID" \
@@ -93,7 +93,7 @@ PY
 release_evidence="$evidence/release-startup"
 mkdir -p "$release_evidence"
 set +e
-timeout --signal=TERM --kill-after=20s 10m gradle -p "$repo_root/mobile/android" --no-daemon --stacktrace :release-check:connectedReleaseAndroidTest \
+timeout --signal=TERM --kill-after=20s 10m gradle -p "$repo_root/mobile/android" --offline --no-daemon --stacktrace :release-check:connectedReleaseAndroidTest \
   -PagentdockAndroidVersionCode="$version_code" \
   -PagentdockCandidateSha="$SOURCE_SHA" \
   -PagentdockCandidateRunId="$GITHUB_RUN_ID" \

@@ -10,9 +10,9 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
-)
 
-const linuxServiceName = "agentdock"
+	"github.com/A-m-o-r-F-a-t-i/actovo/internal/config"
+)
 
 type systemdService struct {
 	name string
@@ -31,23 +31,23 @@ func (service systemdService) Restart(ctx context.Context) error {
 }
 
 func detectManagedService(ctx context.Context, targetPath string) managedService {
-	loadState, err := exec.CommandContext(ctx, "systemctl", "show", "--property=LoadState", "--value", linuxServiceName).Output()
+	loadState, err := exec.CommandContext(ctx, "systemctl", "show", "--property=LoadState", "--value", config.DefaultServiceName).Output()
 	if err != nil || strings.TrimSpace(string(loadState)) != "loaded" {
 		return nil
 	}
-	execStart, err := exec.CommandContext(ctx, "systemctl", "show", "--property=ExecStart", "--value", linuxServiceName).Output()
+	execStart, err := exec.CommandContext(ctx, "systemctl", "show", "--property=ExecStart", "--value", config.DefaultServiceName).Output()
 	if err != nil {
 		return nil
 	}
 	cleanTarget := filepath.Clean(targetPath)
-	if !strings.Contains(string(execStart), cleanTarget) && cleanTarget != "/opt/agentdock/bin/agentdock" {
+	if !strings.Contains(string(execStart), cleanTarget) {
 		return nil
 	}
-	return systemdService{name: linuxServiceName}
+	return systemdService{name: config.DefaultServiceName}
 }
 
 func platformHealthCandidates(ctx context.Context, _ string) []string {
-	pidOutput, err := exec.CommandContext(ctx, "systemctl", "show", "--property=MainPID", "--value", linuxServiceName).Output()
+	pidOutput, err := exec.CommandContext(ctx, "systemctl", "show", "--property=MainPID", "--value", config.DefaultServiceName).Output()
 	if err != nil {
 		return nil
 	}

@@ -107,7 +107,7 @@ func TestFreshInstallProofRejectsRepairAndPriorInstallation(t *testing.T) {
 		t.Fatal("repair cannot initialize defaults")
 	}
 	for _, relative := range []string{"runtime.json", "actovo.env", "install/transaction.json",
-		"install/result.json", "active-version.json", "bin/actovo.exe", "bin/agentdock", "versions/v1/core"} {
+		"install/result.json", "active-version.json", "bin/actovo.exe", "bin/actovo", "versions/v1/core"} {
 		t.Run(relative, func(t *testing.T) {
 			request := freshPermissionRequest(t)
 			path := filepath.Join(request.InstallRoot, filepath.FromSlash(relative))

@@ -36,7 +36,7 @@ const (
 	maxExtractedPayloadBytes      = 64 << 20
 	macOSDesktopArchiveName       = "ACTOVO-macos-universal.zip"
 	legacyMacOSDesktopArchiveName = "AgentDock-macos-universal.zip"
-	coreSkillBundlePrefix         = "share/agentdock/core-skills/"
+	coreSkillBundlePrefix         = "share/actovo/core-skills/"
 )
 
 var errNoRelease = errors.New("no published release")
@@ -793,11 +793,11 @@ func platformAssetNames(goos, goarch string) (archiveName, executableName string
 	}
 	switch goos {
 	case "darwin":
-		return "agentdock_darwin_" + goarch + ".tar.gz", "agentdock", nil
+		return "actovo_darwin_" + goarch + ".tar.gz", "actovo", nil
 	case "linux":
-		return "agentdock_linux_" + goarch + ".tar.gz", "agentdock", nil
+		return "actovo_linux_" + goarch + ".tar.gz", "actovo", nil
 	case "windows":
-		return "agentdock_windows_" + goarch + ".zip", "actovo.exe", nil
+		return "actovo_windows_" + goarch + ".zip", "actovo.exe", nil
 	default:
 		return "", "", fmt.Errorf("当前系统暂不支持内置更新：%s/%s", goos, goarch)
 	}

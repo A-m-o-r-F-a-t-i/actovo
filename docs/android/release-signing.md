@@ -35,7 +35,7 @@ Android CI 候选继续使用临时 debug 身份，用于 lint、JVM、仪器测
 2. 候选 APK 及精确 `.sha256` 旁车文件。
 3. `verification-android-release.json`，记录固定证书指纹、公开 APK 摘要和来源候选摘要。
 4. 公开 APK 及精确 `.sha256` 旁车文件。
-5. 同一提交的 `agentdock_linux_arm64.tar.gz` 与原生验证报告，用于核对 APK 内置 Core。
+5. 同一提交的 `actovo_linux_arm64.tar.gz` 与原生验证报告，用于核对 APK 内置 Core。
 
 公开签名报告中的 `source_apk` 必须与候选报告完全一致，`bundled_core` 必须绑定 APK 内部资产、Linux ARM64 原始归档名称和 SHA-256。证书指纹、来源摘要、内置 Core 或公开 APK 摘要任一不匹配，发布任务立即失败。GitHub Release 只发布 APK，不再发布 Core 归档、部署清单或分离签名。
 

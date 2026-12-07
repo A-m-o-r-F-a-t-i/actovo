@@ -115,8 +115,8 @@ def headless_assets(version: str) -> list[str]:
     return assets
 
 def expected_payloads(version: str) -> list[str]:
-    payloads = [f'agentdock_{platform}_{arch}.tar.gz' for platform in ['linux','darwin'] for arch in ['amd64','arm64']] + [
-        f'agentdock_windows_{arch}.zip' for arch in ['amd64','arm64']] + windows_setup_names(version) + [
+    payloads = [f'actovo_{platform}_{arch}.tar.gz' for platform in ['linux','darwin'] for arch in ['amd64','arm64']] + [
+        f'actovo_windows_{arch}.zip' for arch in ['amd64','arm64']] + windows_setup_names(version) + [
         *macos_image_names(version),'ACTOVO-macos-universal.zip',
         f'actovo-workbench_{version}_amd64.deb',f'actovo-workbench_{version}_arm64.deb',
         f'actovo-workbench-{version}-1.x86_64.rpm',f'actovo-workbench-{version}-1.aarch64.rpm',
@@ -144,11 +144,11 @@ def public_update_assets() -> list[str]:
     """Return the immutable archives required by the built-in updater."""
     macos_zip='ACTOVO-macos-universal.zip'
     payloads = [
-        f'agentdock_{platform}_{arch}.tar.gz'
+        f'actovo_{platform}_{arch}.tar.gz'
         for platform in ['linux','darwin']
         for arch in ['amd64','arm64']
     ] + [
-        f'agentdock_windows_{arch}.zip' for arch in ['amd64','arm64']
+        f'actovo_windows_{arch}.zip' for arch in ['amd64','arm64']
     ] + [macos_zip]
     return [item for name in payloads for item in (name,name+'.sha256')]
 
@@ -270,7 +270,7 @@ def assemble(inputs: Path,dist: Path,version: str,commit: str,prerelease: bool=F
         if digest(candidate)!=candidate_checksum or locate(inputs,candidate_name+'.sha256').read_text(encoding='utf-8-sig').strip()!=f'{candidate_checksum}  {candidate_name}':
             raise RuntimeError('Android candidate bytes differ from verified evidence')
         if stable_android or version.startswith('0.'):
-            raw_core_name='agentdock_linux_arm64.tar.gz'
+            raw_core_name='actovo_linux_arm64.tar.gz'
             raw_core_checksum=digest(locate(inputs,raw_core_name))
             bundled_core_asset='assets/actovo-core-arm64.tgz'
             if zip_member_digest(candidate,bundled_core_asset)!=raw_core_checksum:

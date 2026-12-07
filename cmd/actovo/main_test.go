@@ -61,7 +61,7 @@ func TestInstallEngineReadyDoesNotStartServer(t *testing.T) {
 	if err := run(context.Background(), []string{"install", "--engine-ready"}, stdout, &bytes.Buffer{}); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(stdout.String(), "agentdock-installer-engine") {
+	if !strings.Contains(stdout.String(), "actovo-installer-engine") {
 		t.Fatalf("engine-ready handshake missing: %q", stdout.String())
 	}
 }

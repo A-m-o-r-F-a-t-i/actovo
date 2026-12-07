@@ -117,8 +117,8 @@ kill -0 "$$"
 # The supervised child must not inherit the bridge's mutation lock descriptor.
 rm -f "$node/core.pid" "$node/core.identity"
 mkdir -p "$tmp/mock-bin" "$node/versions/fixture/bin"
-printf '#!/bin/sh\nexit 1\n' >"$node/versions/fixture/bin/agentdock"
-chmod 700 "$node/versions/fixture/bin/agentdock"
+printf '#!/bin/sh\nexit 1\n' >"$node/versions/fixture/bin/actovo"
+chmod 700 "$node/versions/fixture/bin/actovo"
 ln -s versions/fixture "$node/current"
 printf '%064d\n' 0 >"$node/auth-token"
 cat >"$tmp/mock-bin/proot-distro" <<'MOCK_PROOT'
@@ -155,7 +155,7 @@ text = bridge.read_text()
 module = bridge.with_name('actovo_workbench.py')
 code = "import importlib.util,sys; from pathlib import Path; spec=importlib.util.spec_from_file_location('bridge',sys.argv[1]); m=importlib.util.module_from_spec(spec); spec.loader.exec_module(m); m.safe_extract(Path(sys.argv[2]),Path(sys.argv[3]))"
 cases = [
-    ("good", [("bin/agentdock", tarfile.REGTYPE, b"fixture")], True),
+    ("good", [("bin/actovo", tarfile.REGTYPE, b"fixture")], True),
     ("traversal", [("../escape", tarfile.REGTYPE, b"fixture")], False),
     ("absolute", [("/tmp/escape", tarfile.REGTYPE, b"fixture")], False),
     ("symlink", [("bin/link", tarfile.SYMTYPE, b"")], False),
@@ -176,8 +176,8 @@ for name, entries, success in cases:
     result = subprocess.run([sys.executable, "-c", code, str(module), str(archive), str(stage)], capture_output=True, text=True)
     assert (result.returncode == 0) == success, (name, result.stderr)
     if success:
-        assert (stage / "bin/agentdock").read_bytes() == b"fixture"
-        assert (stage / "bin/agentdock").stat().st_mode & 0o7777 == 0o755
+        assert (stage / "bin/actovo").read_bytes() == b"fixture"
+        assert (stage / "bin/actovo").stat().st_mode & 0o7777 == 0o755
     else:
         assert not any(stage.iterdir()), (name, "partial extraction before validation")
 print("9 archive cases passed")

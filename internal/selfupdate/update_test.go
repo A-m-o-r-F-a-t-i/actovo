@@ -35,8 +35,8 @@ func TestInspectUpdateReportsAvailableVersionWithoutApplying(t *testing.T) {
 		_ = json.NewEncoder(w).Encode(release{
 			TagName: "v0.6.2",
 			Assets: []releaseAsset{
-				{Name: "agentdock_windows_amd64.zip", URL: "https://example.invalid/archive"},
-				{Name: "agentdock_windows_amd64.zip.sha256", URL: "https://example.invalid/checksum"},
+				{Name: "actovo_windows_amd64.zip", URL: "https://example.invalid/archive"},
+				{Name: "actovo_windows_amd64.zip.sha256", URL: "https://example.invalid/checksum"},
 			},
 		})
 	}))
@@ -55,7 +55,7 @@ func TestInspectUpdateReportsAvailableVersionWithoutApplying(t *testing.T) {
 	if !inspection.Result.UpdateAvailable || inspection.Result.CurrentVersion != "v0.6.1" || inspection.Result.LatestVersion != "v0.6.2" {
 		t.Fatalf("unexpected check result: %#v", inspection.Result)
 	}
-	if inspection.ArchiveName != "agentdock_windows_amd64.zip" || inspection.ExecutableName != "actovo.exe" {
+	if inspection.ArchiveName != "actovo_windows_amd64.zip" || inspection.ExecutableName != "actovo.exe" {
 		t.Fatalf("unexpected inspection assets: %#v", inspection)
 	}
 }
@@ -65,8 +65,8 @@ func TestInspectUpdateRequiresMacOSDesktopAssetsWhenAppIsInstalled(t *testing.T)
 		_ = json.NewEncoder(w).Encode(release{
 			TagName: "v0.7.1",
 			Assets: []releaseAsset{
-				{Name: "agentdock_darwin_arm64.tar.gz", URL: "https://example.invalid/core"},
-				{Name: "agentdock_darwin_arm64.tar.gz.sha256", URL: "https://example.invalid/core-checksum"},
+				{Name: "actovo_darwin_arm64.tar.gz", URL: "https://example.invalid/core"},
+				{Name: "actovo_darwin_arm64.tar.gz.sha256", URL: "https://example.invalid/core-checksum"},
 				{Name: macOSDesktopArchiveName, URL: "https://example.invalid/app"},
 				{Name: macOSDesktopArchiveName + ".sha256", URL: "https://example.invalid/app-checksum"},
 			},
@@ -96,8 +96,8 @@ func TestInspectUpdateAcceptsLegacyMacOSDesktopAssetName(t *testing.T) {
 		_ = json.NewEncoder(w).Encode(release{
 			TagName: "v0.7.1",
 			Assets: []releaseAsset{
-				{Name: "agentdock_darwin_arm64.tar.gz", URL: "https://example.invalid/core"},
-				{Name: "agentdock_darwin_arm64.tar.gz.sha256", URL: "https://example.invalid/core-checksum"},
+				{Name: "actovo_darwin_arm64.tar.gz", URL: "https://example.invalid/core"},
+				{Name: "actovo_darwin_arm64.tar.gz.sha256", URL: "https://example.invalid/core-checksum"},
 				{Name: legacyMacOSDesktopArchiveName, URL: "https://example.invalid/app"},
 				{Name: legacyMacOSDesktopArchiveName + ".sha256", URL: "https://example.invalid/app-checksum"},
 			},
@@ -180,8 +180,8 @@ func TestInspectUpdateRepairsOlderDesktopWhenCoreIsCurrent(t *testing.T) {
 		_ = json.NewEncoder(w).Encode(release{
 			TagName: "v0.7.1",
 			Assets: []releaseAsset{
-				{Name: "agentdock_darwin_arm64.tar.gz", URL: "https://example.invalid/core"},
-				{Name: "agentdock_darwin_arm64.tar.gz.sha256", URL: "https://example.invalid/core-checksum"},
+				{Name: "actovo_darwin_arm64.tar.gz", URL: "https://example.invalid/core"},
+				{Name: "actovo_darwin_arm64.tar.gz.sha256", URL: "https://example.invalid/core-checksum"},
 				{Name: macOSDesktopArchiveName, URL: "https://example.invalid/app"},
 				{Name: macOSDesktopArchiveName + ".sha256", URL: "https://example.invalid/app-checksum"},
 			},
@@ -214,8 +214,8 @@ func TestInspectUpdateUsesWindowsReleaseBundleForDesktopUpdate(t *testing.T) {
 		_ = json.NewEncoder(w).Encode(release{
 			TagName: "v0.7.5",
 			Assets: []releaseAsset{
-				{Name: "agentdock_windows_amd64.zip", URL: "https://example.invalid/windows"},
-				{Name: "agentdock_windows_amd64.zip.sha256", URL: "https://example.invalid/windows.sha256"},
+				{Name: "actovo_windows_amd64.zip", URL: "https://example.invalid/windows"},
+				{Name: "actovo_windows_amd64.zip.sha256", URL: "https://example.invalid/windows.sha256"},
 			},
 		})
 	}))
@@ -246,8 +246,8 @@ func TestInspectUpdateRepairsMissingWindowsDesktopMarkerWhenCoreIsCurrent(t *tes
 		_ = json.NewEncoder(w).Encode(release{
 			TagName: "v0.7.5",
 			Assets: []releaseAsset{
-				{Name: "agentdock_windows_amd64.zip", URL: "https://example.invalid/windows"},
-				{Name: "agentdock_windows_amd64.zip.sha256", URL: "https://example.invalid/windows.sha256"},
+				{Name: "actovo_windows_amd64.zip", URL: "https://example.invalid/windows"},
+				{Name: "actovo_windows_amd64.zip.sha256", URL: "https://example.invalid/windows.sha256"},
 			},
 		})
 	}))
@@ -277,8 +277,8 @@ func TestInspectUpdateRejectsMacOSReleaseWithoutDesktopAsset(t *testing.T) {
 		_ = json.NewEncoder(w).Encode(release{
 			TagName: "v0.7.1",
 			Assets: []releaseAsset{
-				{Name: "agentdock_darwin_arm64.tar.gz", URL: "https://example.invalid/core"},
-				{Name: "agentdock_darwin_arm64.tar.gz.sha256", URL: "https://example.invalid/core-checksum"},
+				{Name: "actovo_darwin_arm64.tar.gz", URL: "https://example.invalid/core"},
+				{Name: "actovo_darwin_arm64.tar.gz.sha256", URL: "https://example.invalid/core-checksum"},
 			},
 		})
 	}))
@@ -329,8 +329,8 @@ func TestInspectUpdateKeepsPrereleasesOnExplicitChannel(t *testing.T) {
 			{TagName: "v0.9.0", Draft: true, Prerelease: true},
 			{TagName: "v0.0.3", Prerelease: true},
 			{TagName: "v0.0.10", Prerelease: true, Assets: []releaseAsset{
-				{Name: "agentdock_windows_amd64.zip", URL: "https://example.invalid/archive"},
-				{Name: "agentdock_windows_amd64.zip.sha256", URL: "https://example.invalid/checksum"},
+				{Name: "actovo_windows_amd64.zip", URL: "https://example.invalid/archive"},
+				{Name: "actovo_windows_amd64.zip.sha256", URL: "https://example.invalid/checksum"},
 			}},
 			{TagName: "v0.0.9", Prerelease: true},
 		})
@@ -362,7 +362,7 @@ func TestInspectUpdateKeepsPrereleasesOnExplicitChannel(t *testing.T) {
 }
 
 func TestRunDownloadsVerifiesAndAppliesRelease(t *testing.T) {
-	archive := makeTarGz(t, "bin/agentdock", []byte("new-binary"))
+	archive := makeTarGz(t, "bin/actovo", []byte("new-binary"))
 	digest := sha256.Sum256(archive)
 	var server *httptest.Server
 	server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -371,14 +371,14 @@ func TestRunDownloadsVerifiesAndAppliesRelease(t *testing.T) {
 			_ = json.NewEncoder(w).Encode(release{
 				TagName: "v0.4.5",
 				Assets: []releaseAsset{
-					{Name: "agentdock_darwin_arm64.tar.gz", URL: server.URL + "/archive"},
-					{Name: "agentdock_darwin_arm64.tar.gz.sha256", URL: server.URL + "/checksum"},
+					{Name: "actovo_darwin_arm64.tar.gz", URL: server.URL + "/archive"},
+					{Name: "actovo_darwin_arm64.tar.gz.sha256", URL: server.URL + "/checksum"},
 				},
 			})
 		case "/archive":
 			_, _ = w.Write(archive)
 		case "/checksum":
-			fmt.Fprintf(w, "%s  agentdock_darwin_arm64.tar.gz\n", hex.EncodeToString(digest[:]))
+			fmt.Fprintf(w, "%s  actovo_darwin_arm64.tar.gz\n", hex.EncodeToString(digest[:]))
 		default:
 			http.NotFound(w, r)
 		}
@@ -429,7 +429,7 @@ func TestRunDownloadsVerifiesAndAppliesRelease(t *testing.T) {
 }
 
 func TestRunStagesMacOSDesktopAppWithCoreUpdate(t *testing.T) {
-	coreArchive := makeTarGz(t, "bin/agentdock", []byte("new-core"))
+	coreArchive := makeTarGz(t, "bin/actovo", []byte("new-core"))
 	coreDigest := sha256.Sum256(coreArchive)
 	desktopArchive := []byte("signed-app-archive")
 	desktopDigest := sha256.Sum256(desktopArchive)
@@ -440,8 +440,8 @@ func TestRunStagesMacOSDesktopAppWithCoreUpdate(t *testing.T) {
 			_ = json.NewEncoder(w).Encode(release{
 				TagName: "v0.7.1",
 				Assets: []releaseAsset{
-					{Name: "agentdock_darwin_arm64.tar.gz", URL: server.URL + "/core"},
-					{Name: "agentdock_darwin_arm64.tar.gz.sha256", URL: server.URL + "/core.sha256"},
+					{Name: "actovo_darwin_arm64.tar.gz", URL: server.URL + "/core"},
+					{Name: "actovo_darwin_arm64.tar.gz.sha256", URL: server.URL + "/core.sha256"},
 					{Name: macOSDesktopArchiveName, URL: server.URL + "/desktop"},
 					{Name: macOSDesktopArchiveName + ".sha256", URL: server.URL + "/desktop.sha256"},
 				},
@@ -449,7 +449,7 @@ func TestRunStagesMacOSDesktopAppWithCoreUpdate(t *testing.T) {
 		case "/core":
 			_, _ = w.Write(coreArchive)
 		case "/core.sha256":
-			fmt.Fprintf(w, "%s  agentdock_darwin_arm64.tar.gz\n", hex.EncodeToString(coreDigest[:]))
+			fmt.Fprintf(w, "%s  actovo_darwin_arm64.tar.gz\n", hex.EncodeToString(coreDigest[:]))
 		case "/desktop":
 			_, _ = w.Write(desktopArchive)
 		case "/desktop.sha256":
@@ -573,14 +573,14 @@ func TestRunRepairsWindowsDesktopOnlyWhenCoreIsCurrent(t *testing.T) {
 			_ = json.NewEncoder(w).Encode(release{
 				TagName: "v0.7.5",
 				Assets: []releaseAsset{
-					{Name: "agentdock_windows_amd64.zip", URL: server.URL + "/windows"},
-					{Name: "agentdock_windows_amd64.zip.sha256", URL: server.URL + "/windows.sha256"},
+					{Name: "actovo_windows_amd64.zip", URL: server.URL + "/windows"},
+					{Name: "actovo_windows_amd64.zip.sha256", URL: server.URL + "/windows.sha256"},
 				},
 			})
 		case "/windows":
 			_, _ = w.Write(desktopArchive)
 		case "/windows.sha256":
-			fmt.Fprintf(w, "%s  agentdock_windows_amd64.zip\n", hex.EncodeToString(desktopDigest[:]))
+			fmt.Fprintf(w, "%s  actovo_windows_amd64.zip\n", hex.EncodeToString(desktopDigest[:]))
 		default:
 			http.NotFound(w, r)
 		}
@@ -628,7 +628,7 @@ func TestRunRepairsWindowsDesktopOnlyWhenCoreIsCurrent(t *testing.T) {
 }
 
 func TestRunRejectsChecksumBeforeApplying(t *testing.T) {
-	archive := makeTarGz(t, "bin/agentdock", []byte("new-binary"))
+	archive := makeTarGz(t, "bin/actovo", []byte("new-binary"))
 	var server *httptest.Server
 	server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
@@ -636,14 +636,14 @@ func TestRunRejectsChecksumBeforeApplying(t *testing.T) {
 			_ = json.NewEncoder(w).Encode(release{
 				TagName: "v0.4.5",
 				Assets: []releaseAsset{
-					{Name: "agentdock_linux_amd64.tar.gz", URL: server.URL + "/archive"},
-					{Name: "agentdock_linux_amd64.tar.gz.sha256", URL: server.URL + "/checksum"},
+					{Name: "actovo_linux_amd64.tar.gz", URL: server.URL + "/archive"},
+					{Name: "actovo_linux_amd64.tar.gz.sha256", URL: server.URL + "/checksum"},
 				},
 			})
 		case "/archive":
 			_, _ = w.Write(archive)
 		case "/checksum":
-			fmt.Fprintln(w, strings.Repeat("0", 64), " agentdock_linux_amd64.tar.gz")
+			fmt.Fprintln(w, strings.Repeat("0", 64), " actovo_linux_amd64.tar.gz")
 		default:
 			http.NotFound(w, r)
 		}
@@ -738,9 +738,9 @@ func TestPlatformAssetNames(t *testing.T) {
 		archive      string
 		executable   string
 	}{
-		{goos: "darwin", goarch: "arm64", archive: "agentdock_darwin_arm64.tar.gz", executable: "agentdock"},
-		{goos: "linux", goarch: "amd64", archive: "agentdock_linux_amd64.tar.gz", executable: "agentdock"},
-		{goos: "windows", goarch: "arm64", archive: "agentdock_windows_arm64.zip", executable: "actovo.exe"},
+		{goos: "darwin", goarch: "arm64", archive: "actovo_darwin_arm64.tar.gz", executable: "actovo"},
+		{goos: "linux", goarch: "amd64", archive: "actovo_linux_amd64.tar.gz", executable: "actovo"},
+		{goos: "windows", goarch: "arm64", archive: "actovo_windows_arm64.zip", executable: "actovo.exe"},
 	}
 	for _, test := range tests {
 		archive, executable, err := platformAssetNames(test.goos, test.goarch)

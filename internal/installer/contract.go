@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/A-m-o-r-F-a-t-i/actovo/internal/config"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/updateengine"
 )
 
@@ -257,12 +258,12 @@ func ensureUninstallIntentMatches(transaction Transaction, request Request) erro
 	if transaction.PurgeData {
 		if !sameInstallPath(transaction.AgentDockHome, request.AgentDockHome) {
 			return fmt.Errorf(
-				"uninstall 事务 %s 的 agentdock-home 清理目标不匹配：事务=%s，本次=%s；请用原始清理路径恢复该 trial",
+				"uninstall 事务 %s 的 actovo-home 清理目标不匹配：事务=%s，本次=%s；请用原始清理路径恢复该 trial",
 				transaction.TransactionID, transaction.AgentDockHome, request.AgentDockHome)
 		}
 		if !sameInstallPath(transaction.AgentDockDefaultDir, request.AgentDockDefaultDir) {
 			return fmt.Errorf(
-				"uninstall 事务 %s 的 agentdock-default-dir 清理目标不匹配：事务=%s，本次=%s；请用原始清理路径恢复该 trial",
+				"uninstall 事务 %s 的 actovo-default-dir 清理目标不匹配：事务=%s，本次=%s；请用原始清理路径恢复该 trial",
 				transaction.TransactionID, transaction.AgentDockDefaultDir, request.AgentDockDefaultDir)
 		}
 	}
@@ -325,7 +326,7 @@ func normalizeRequest(request Request) (Request, error) {
 		return Request{}, errors.New("oauth-token-secret 已指定时不能为空")
 	}
 	if request.ServiceName == "" {
-		request.ServiceName = "agentdock"
+		request.ServiceName = config.DefaultServiceName
 	}
 	if request.ServiceManager == "" {
 		request.ServiceManager = "auto"
@@ -368,8 +369,8 @@ func validatePurgeDataTargets(request Request) error {
 		name string
 		path string
 	}{
-		{name: "agentdock-home", path: request.AgentDockHome},
-		{name: "agentdock-default-dir", path: request.AgentDockDefaultDir},
+		{name: "actovo-home", path: request.AgentDockHome},
+		{name: "actovo-default-dir", path: request.AgentDockDefaultDir},
 	} {
 		if err := validatePurgeDataTarget(target.name, target.path, request.InstallRoot, request.RuntimeRoot); err != nil {
 			return err

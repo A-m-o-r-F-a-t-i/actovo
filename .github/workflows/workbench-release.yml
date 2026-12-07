@@ -131,7 +131,7 @@ jobs:
         run: |
           $ErrorActionPreference='Stop'
           $fixture=Join-Path $env:RUNNER_TEMP 'arm64-package-fixture'
-          Expand-Archive dist/windows-package/release/agentdock_windows_arm64.zip -DestinationPath $fixture
+          Expand-Archive dist/windows-package/release/actovo_windows_arm64.zip -DestinationPath $fixture
           & ./scripts/test/test-windows-setup-e2e.ps1 -SetupPath dist/windows-package/release/ACTOVO-Setup-windows-arm64-v${{ needs.resolve-source.outputs.version }}.exe -LegacyCorePath (Join-Path $fixture 'actovo.exe') -LegacyTrayPath (Join-Path $fixture 'ACTOVO.Workbench.exe') -AllowLegacyTaskMutation
           if ($LASTEXITCODE -ne 0) { throw 'Native ARM64 install/repair/uninstall failed' }
           @{version='${{ needs.resolve-source.outputs.version }}';commit='${{ needs.resolve-source.outputs.commit }}';platform='windows/arm64';native_execution='passed';native_installation='passed';scope='isolated runner install, repair, health, uninstall'} | ConvertTo-Json | Set-Content dist/verification-native-windows-arm64.json

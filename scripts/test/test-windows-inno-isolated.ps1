@@ -230,8 +230,8 @@ try {
     Set-TestText $codePath $code
     $definitionText = $definitionText.Replace("{userdesktop}\{code:GetLocalizedMessage|DesktopShortcutName}.lnk", "{app}\{code:GetLocalizedMessage|DesktopShortcutName}.lnk")
     Set-TestText $definition $definitionText
-    Copy-Item $Archive (Join-Path $payload 'agentdock_windows_amd64.zip')
-    Copy-Item ($Archive + '.sha256') (Join-Path $payload 'agentdock_windows_amd64.zip.sha256')
+    Copy-Item $Archive (Join-Path $payload 'actovo_windows_amd64.zip')
+    Copy-Item ($Archive + '.sha256') (Join-Path $payload 'actovo_windows_amd64.zip.sha256')
     Copy-Item $CloudflaredBinary (Join-Path $payload 'cloudflared.exe')
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     $zip = [IO.Compression.ZipFile]::OpenRead($Archive)
@@ -253,9 +253,9 @@ try {
         [IO.Compression.ZipFile]::ExtractToDirectory($Archive, $failingExtract)
         Move-Item (Join-Path $failingExtract 'actovo.exe') (Join-Path $failingExtract 'agentdock-real.exe')
         Copy-Item -LiteralPath $CoreFailureWrapper -Destination (Join-Path $failingExtract 'actovo.exe')
-        $failingArchive = Join-Path $failingPayload 'agentdock_windows_amd64.zip'
+        $failingArchive = Join-Path $failingPayload 'actovo_windows_amd64.zip'
         [IO.Compression.ZipFile]::CreateFromDirectory($failingExtract, $failingArchive)
-        ((Get-FileHash $failingArchive).Hash.ToLowerInvariant() + '  agentdock_windows_amd64.zip') | Set-Content ($failingArchive + '.sha256') -Encoding ascii
+        ((Get-FileHash $failingArchive).Hash.ToLowerInvariant() + '  actovo_windows_amd64.zip') | Set-Content ($failingArchive + '.sha256') -Encoding ascii
         Copy-Item (Join-Path $payload 'cloudflared.exe'), (Join-Path $payload 'agentdock-setup-launcher.exe'), (Join-Path $payload 'actovo-migrate.exe') $failingPayload
         Invoke-IsolatedProcess $compiler @("/DAppVersion=$ExpectedVersion", "/DOutputDir=$coreFailureOutput", "/DOfflinePayloadDir=$failingPayload", $definition) 'compile-core-failure'
     }

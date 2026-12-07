@@ -79,15 +79,15 @@ try {
         Assert-NativeExit 'WPF publish'
         Copy-Item -LiteralPath (Join-Path $panel 'ACTOVO.Workbench.exe') -Destination (Join-Path $payload 'ACTOVO.Workbench.exe') -Force
         Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'assets\actovo.ico') -Destination (Join-Path $payload 'actovo.ico') -Force
-        & python ./packaging/build-core-skill-bundle.py --output (Join-Path $payload 'share\agentdock\core-skills')
+        & python ./packaging/build-core-skill-bundle.py --output (Join-Path $payload 'share\actovo\core-skills')
         Assert-NativeExit 'Core Skill bundle'
-        Copy-Item -LiteralPath (Join-Path $repository 'LICENSE') -Destination (Join-Path $payload 'share\agentdock\LICENSE') -Force
+        Copy-Item -LiteralPath (Join-Path $repository 'LICENSE') -Destination (Join-Path $payload 'share\actovo\LICENSE') -Force
         if (Test-Path -LiteralPath (Join-Path $payload 'wsl-helper')) { Remove-Item -LiteralPath (Join-Path $payload 'wsl-helper') -Recurse -Force }
         Copy-Item -LiteralPath $helperRoot -Destination (Join-Path $payload 'wsl-helper') -Recurse
         if ($SignedBuild) {
             & (Join-Path $PSScriptRoot 'sign-windows.ps1') -Path @('actovo.exe','actovo-migrate.exe','ACTOVO.Workbench.exe','actovo-arbiter.exe','actovo-shim.exe','actovo-tray-shim.exe').ForEach({ Join-Path $payload $_ })
         }
-        $archive = Join-Path $releaseRoot "agentdock_windows_$architecture.zip"
+        $archive = Join-Path $releaseRoot "actovo_windows_$architecture.zip"
         $paths = @('actovo.exe','actovo-migrate.exe','ACTOVO.Workbench.exe','actovo-arbiter.exe','actovo-shim.exe','actovo-tray-shim.exe','actovo.ico','share','wsl-helper').ForEach({ Join-Path $payload $_ })
         Compress-Archive -LiteralPath $paths -DestinationPath $archive -Force
         Write-Checksum $archive
@@ -96,7 +96,7 @@ try {
         New-Item -ItemType Directory -Force -Path $coreShare | Out-Null
         $coreBinaries = @('actovo.exe', 'actovo-migrate.exe').ForEach({ Join-Path $payload $_ })
         Copy-Item -LiteralPath $coreBinaries -Destination $corePayload -Force
-        Copy-Item -LiteralPath (Join-Path $payload 'share\agentdock\core-skills') -Destination $coreShare -Recurse -Force
+        Copy-Item -LiteralPath (Join-Path $payload 'share\actovo\core-skills') -Destination $coreShare -Recurse -Force
         $coreResources = @(
             (Join-Path $repository 'LICENSE'),
             (Join-Path $repository 'packaging\core\config.example.toml'),

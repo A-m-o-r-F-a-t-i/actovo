@@ -17,12 +17,12 @@ runtime_root="$TMP_ROOT/runtime"
 state_dir="$home/.actovo"
 work_dir="$home/ACTOVO"
 launch_agents="$home/Library/LaunchAgents"
-mkdir -p "$release" "$payload/bin" "$payload/share/agentdock" "$home" "$launch_agents"
+mkdir -p "$release" "$payload/bin" "$payload/share/actovo" "$home" "$launch_agents"
 
-CGO_ENABLED=0 GOOS=darwin GOARCH="$arch" go build -trimpath -o "$payload/bin/agentdock" ./cmd/actovo
-python3 packaging/build-core-skill-bundle.py --output "$payload/share/agentdock/core-skills"
-asset="agentdock_darwin_${arch}.tar.gz"
-tar -C "$payload" -czf "$release/$asset" bin/agentdock share/agentdock/core-skills
+CGO_ENABLED=0 GOOS=darwin GOARCH="$arch" go build -trimpath -o "$payload/bin/actovo" ./cmd/actovo
+python3 packaging/build-core-skill-bundle.py --output "$payload/share/actovo/core-skills"
+asset="actovo_darwin_${arch}.tar.gz"
+tar -C "$payload" -czf "$release/$asset" bin/actovo share/actovo/core-skills
 shasum -a 256 "$release/$asset" | awk -v a="$asset" '{print $1 "  " a}' > "$release/$asset.sha256"
 
 run_install() {
@@ -31,7 +31,7 @@ run_install() {
   ACTOVO_INSTALL_DIR="$install_dir" \
   ACTOVO_RUNTIME_ROOT="$runtime_root" \
   ACTOVO_LAUNCH_AGENTS_DIR="$launch_agents" \
-  ACTOVO_INSTALLER_AGENTDOCK_HOME="$state_dir" \
+  ACTOVO_INSTALLER_HOME="$state_dir" \
   ACTOVO_INSTALLER_DEFAULT_DIR="$work_dir" \
   ACTOVO_NONINTERACTIVE=true \
   ACTOVO_TUNNEL_MODE=none \
@@ -71,7 +71,7 @@ assert_committed
 printf keep > "$state_dir/purge-marker"
 printf keep > "$work_dir/purge-marker"
 print -- '[macos] purge'
-run_install --uninstall --purge-data --agentdock-home "$state_dir" --agentdock-default-dir "$work_dir"
+run_install --uninstall --purge-data --actovo-home "$state_dir" --actovo-default-dir "$work_dir"
 [[ ! -e "$install_dir/actovo" ]]
 [[ ! -e "$runtime_root" ]]
 [[ ! -e "$state_dir" ]]

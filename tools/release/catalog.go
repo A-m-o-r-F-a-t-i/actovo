@@ -56,12 +56,12 @@ func verifyDist(dir string, stdout io.Writer) error {
 func ReleaseCatalog() []Artifact {
 	payloads := []Artifact{
 		{Name: "ACTOVO-Android-arm64-v" + buildinfo.Version + ".apk", Kind: "android-package", Platform: "android", Arch: "arm64", Required: true, PublicContract: true},
-		{Name: "agentdock_linux_amd64.tar.gz", Kind: "binary-archive", Platform: "linux", Arch: "amd64", Required: true, PublicContract: true},
-		{Name: "agentdock_linux_arm64.tar.gz", Kind: "binary-archive", Platform: "linux", Arch: "arm64", Required: true, PublicContract: true},
-		{Name: "agentdock_darwin_amd64.tar.gz", Kind: "binary-archive", Platform: "darwin", Arch: "amd64", Required: true, PublicContract: true},
-		{Name: "agentdock_darwin_arm64.tar.gz", Kind: "binary-archive", Platform: "darwin", Arch: "arm64", Required: true, PublicContract: true},
-		{Name: "agentdock_windows_amd64.zip", Kind: "binary-archive", Platform: "windows", Arch: "amd64", Required: true, PublicContract: true},
-		{Name: "agentdock_windows_arm64.zip", Kind: "binary-archive", Platform: "windows", Arch: "arm64", Required: true, PublicContract: true},
+		{Name: "actovo_linux_amd64.tar.gz", Kind: "binary-archive", Platform: "linux", Arch: "amd64", Required: true, PublicContract: true},
+		{Name: "actovo_linux_arm64.tar.gz", Kind: "binary-archive", Platform: "linux", Arch: "arm64", Required: true, PublicContract: true},
+		{Name: "actovo_darwin_amd64.tar.gz", Kind: "binary-archive", Platform: "darwin", Arch: "amd64", Required: true, PublicContract: true},
+		{Name: "actovo_darwin_arm64.tar.gz", Kind: "binary-archive", Platform: "darwin", Arch: "arm64", Required: true, PublicContract: true},
+		{Name: "actovo_windows_amd64.zip", Kind: "binary-archive", Platform: "windows", Arch: "amd64", Required: true, PublicContract: true},
+		{Name: "actovo_windows_arm64.zip", Kind: "binary-archive", Platform: "windows", Arch: "arm64", Required: true, PublicContract: true},
 		{Name: "ACTOVO-macos-universal.zip", Kind: "desktop-update", Platform: "darwin", Arch: "universal", Required: true, PublicContract: true},
 		{Name: "actovo-workbench_" + buildinfo.Version + "_amd64.deb", Kind: "debian-package", Platform: "linux", Arch: "amd64", Required: true, PublicContract: true},
 		{Name: "actovo-workbench_" + buildinfo.Version + "_arm64.deb", Kind: "debian-package", Platform: "linux", Arch: "arm64", Required: true, PublicContract: true},

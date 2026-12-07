@@ -21,12 +21,12 @@ func TestReleaseCatalogPublishesInstallersAndUpdaterPayloads(t *testing.T) {
 		"ACTOVO-Setup-windows-arm64-v" + buildinfo.Version + ".exe": false,
 	}
 	updatePayloads := []string{
-		"agentdock_linux_amd64.tar.gz",
-		"agentdock_linux_arm64.tar.gz",
-		"agentdock_darwin_amd64.tar.gz",
-		"agentdock_darwin_arm64.tar.gz",
-		"agentdock_windows_amd64.zip",
-		"agentdock_windows_arm64.zip",
+		"actovo_linux_amd64.tar.gz",
+		"actovo_linux_arm64.tar.gz",
+		"actovo_darwin_amd64.tar.gz",
+		"actovo_darwin_arm64.tar.gz",
+		"actovo_windows_amd64.zip",
+		"actovo_windows_arm64.zip",
 		"ACTOVO-macos-universal.zip",
 	}
 	for _, name := range updatePayloads {

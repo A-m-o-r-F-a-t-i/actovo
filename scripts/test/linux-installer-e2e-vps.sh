@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
-# AgentDock Linux Installer E2E：systemd + 非 root 用户 + passwordless sudo。
-# 只使用 agentdock-e2e 命名空间和隔离目录；结束时校验 production 未变化。
+# ACTOVO Linux 安装测试通过 systemd 和独立服务用户核对旧 AgentDock 部署。
+# 只使用 actovo-e2e 命名空间和隔离目录；结束时校验 production 未变化。
 set -Eeuo pipefail
 
-ROOT=/tmp/agentdock-linux-e2e
+ROOT=/tmp/actovo-linux-e2e
 INSTALLER_USER="$(id -un)"
-E2E_USER=agentdock-e2e
-INSTALL_ROOT=/opt/agentdock-e2e
-RUNTIME_ROOT=/etc/agentdock-e2e
-DATA_ROOT=/srv/agentdock-e2e
-SERVICE_NAME=agentdock-e2e
+E2E_USER=actovo-e2e
+INSTALL_ROOT=/opt/actovo-e2e
+RUNTIME_ROOT=/etc/actovo-e2e
+DATA_ROOT=/srv/actovo-e2e
+SERVICE_NAME=actovo-e2e
 PORT=18765
 HTTP_PORT=18080
 
@@ -53,7 +53,7 @@ mkdir -p "$ROOT/dist"
 log "STEP 0: production baseline"
 systemctl is-active agentdock >/dev/null || fail "production agentdock not active"
 curl -sf -m 5 http://127.0.0.1:8765/healthz | grep -q '"ok":true' || fail "production healthz not ok"
-sudo sha256sum /etc/agentdock/actovo.env /opt/agentdock/bin/agentdock | tee "$ROOT/prod-baseline.txt" >/dev/null
+sudo sha256sum /etc/agentdock/agentdock.env /opt/agentdock/bin/agentdock | tee "$ROOT/prod-baseline.txt" >/dev/null
 
 log "STEP 1: fetch isolated installer bundle and release artifact"
 curl -fsSL "$ACTOVO_E2E_BUNDLE_URL" -o "$ROOT/bundle.zip"
@@ -61,18 +61,18 @@ printf '%s  %s\n' "$ACTOVO_E2E_BUNDLE_SHA256" "$ROOT/bundle.zip" | sha256sum -c 
 python3 -m zipfile -e "$ROOT/bundle.zip" "$ROOT"
 [[ -f "$ROOT/scripts-install/install.sh" ]] || fail "install.sh missing from bundle"
 
-curl -fsSL "$ACTOVO_E2E_TARBALL_URL" -o "$ROOT/dist/agentdock_linux_amd64.tar.gz"
-curl -fsSL "$ACTOVO_E2E_SHA_URL" -o "$ROOT/dist/agentdock_linux_amd64.tar.gz.sha256"
+curl -fsSL "$ACTOVO_E2E_TARBALL_URL" -o "$ROOT/dist/actovo_linux_amd64.tar.gz"
+curl -fsSL "$ACTOVO_E2E_SHA_URL" -o "$ROOT/dist/actovo_linux_amd64.tar.gz.sha256"
 (
   cd "$ROOT/dist"
-  sha256sum -c agentdock_linux_amd64.tar.gz.sha256 >/dev/null
+  sha256sum -c actovo_linux_amd64.tar.gz.sha256 >/dev/null
 ) || fail "release tarball sha mismatch"
 
 log "STEP 2: serve release artifact locally"
 python3 -m http.server "$HTTP_PORT" --bind 127.0.0.1 --directory "$ROOT/dist" >"$ROOT/http.log" 2>&1 &
 HTTP_PID=$!
 sleep 1
-curl -sf -m 5 "http://127.0.0.1:$HTTP_PORT/agentdock_linux_amd64.tar.gz.sha256" >/dev/null || fail "local artifact server not serving"
+curl -sf -m 5 "http://127.0.0.1:$HTTP_PORT/actovo_linux_amd64.tar.gz.sha256" >/dev/null || fail "local artifact server not serving"
 
 run_e2e_install() {
   env \
@@ -103,7 +103,7 @@ assert_ownership() {
   local bad owner mode
   bad="$(sudo find "$INSTALL_ROOT" -not -user root -print -quit)"
   [[ -z "$bad" ]] || fail "install tree contains non-root entry: $bad"
-  [[ "$(stat -c '%U:%a' "$INSTALL_ROOT/bin/agentdock")" = "root:755" ]] || fail "live binary owner/mode invalid"
+  [[ "$(stat -c '%U:%a' "$INSTALL_ROOT/bin/actovo")" = "root:755" ]] || fail "live binary owner/mode invalid"
 
   owner="$(stat -c '%U' "$RUNTIME_ROOT")"
   mode="$(stat -c '%a' "$RUNTIME_ROOT")"
@@ -123,7 +123,7 @@ assert_ownership() {
 assert_committed_and_healthy() {
   systemctl is-active "$SERVICE_NAME" >/dev/null || fail "$SERVICE_NAME not active"
   curl -sf -m 5 "http://127.0.0.1:$PORT/healthz" | grep -q '"ok":true' || fail "e2e healthz not ok"
-  sudo "$INSTALL_ROOT/bin/agentdock" install inspect --state-root "$RUNTIME_ROOT" --require-committed >/dev/null || fail "inspect not committed"
+  sudo "$INSTALL_ROOT/bin/actovo" install inspect --state-root "$RUNTIME_ROOT" --require-committed >/dev/null || fail "inspect not committed"
 }
 
 log "STEP 3: fresh install as non-root user with sudo bridge"

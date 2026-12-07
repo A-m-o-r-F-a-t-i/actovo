@@ -156,7 +156,7 @@ func TestMacOSDesktopUpdateInstallsAndRestoresApp(t *testing.T) {
 
 func TestApplyPlatformUpdateRestoresCoreAndAppWhenSkillBootstrapFails(t *testing.T) {
 	dir := t.TempDir()
-	coreTarget := filepath.Join(dir, "bin", "agentdock")
+	coreTarget := filepath.Join(dir, "bin", "actovo")
 	coreStaged := filepath.Join(dir, "staged-agentdock")
 	if err := os.MkdirAll(filepath.Dir(coreTarget), 0o700); err != nil {
 		t.Fatal(err)

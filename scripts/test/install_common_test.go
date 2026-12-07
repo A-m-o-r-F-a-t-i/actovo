@@ -40,7 +40,7 @@ func TestUnifiedInstallerEntryOwnsUnixBootstrap(t *testing.T) {
 	}
 	entry := string(data)
 	for _, want := range []string{
-		`agentdock_${PLATFORM}_${ARCH}.tar.gz`,
+		`actovo_${PLATFORM}_${ARCH}.tar.gz`,
 		"install --engine-ready",
 		"ACTOVO_INSTALLER_BASE_URL",
 		"verify_checksum",

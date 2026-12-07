@@ -78,7 +78,7 @@ func copyWindowsGenerationPayload(payload, staging string) error {
 			return err
 		}
 	}
-	skillsSrc := filepath.Join(payload, "share", "agentdock", "core-skills")
+	skillsSrc := filepath.Join(payload, "share", "actovo", "core-skills")
 	if dirExists(skillsSrc) {
 		if err := copyTree(skillsSrc, filepath.Join(staging, "core-skills"), 0o644); err != nil {
 			return err

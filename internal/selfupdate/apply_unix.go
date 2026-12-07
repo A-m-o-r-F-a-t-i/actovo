@@ -191,7 +191,7 @@ func applyDesktopOnlyUpdate(ctx context.Context, request applyRequest) (applyRes
 		return applyResult{}, rollback(err)
 	}
 
-	installedCore := filepath.Join(request.DesktopTargetPath, "Contents", "Helpers", "agentdock")
+	installedCore := filepath.Join(request.DesktopTargetPath, "Contents", "Helpers", "actovo")
 	installedSkills := filepath.Join(request.DesktopTargetPath, "Contents", "Resources", "core-skills")
 	fmt.Fprintln(request.Output, "正在更新官方核心 Skill...")
 	reportUpdateStage(request.Progress, UpdateStageUpdatingSkill, request.CurrentVersion, request.TargetVersion, "")

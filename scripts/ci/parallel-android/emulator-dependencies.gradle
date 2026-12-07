@@ -1,0 +1,23 @@
+// Resolve the Android Gradle plugin's device-test runner dependencies before
+// the emulator matrix starts. assembleDebugAndroidTest does not resolve UTP.
+gradle.beforeProject { project ->
+    if (project.path == ':app' || project.path == ':release-check') {
+        project.tasks.register('resolveEmulatorDependencies') {
+            doLast {
+                def runners = project.configurations.findAll { configuration ->
+                    configuration.canBeResolved && configuration.name.startsWith('unified-test-platform-')
+                }
+                if (runners.isEmpty()) {
+                    throw new GradleException("No Android device test runner configurations in ${project.path}")
+                }
+                runners.each { configuration ->
+                    logger.lifecycle("Resolved ${configuration.name}: ${configuration.files.size()} files")
+                }
+                def orchestrator = project.configurations.findByName('androidTestUtil')
+                if (orchestrator?.canBeResolved) {
+                    logger.lifecycle("Resolved ${orchestrator.name}: ${orchestrator.files.size()} files")
+                }
+            }
+        }
+    }
+}

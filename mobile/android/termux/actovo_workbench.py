@@ -494,7 +494,7 @@ class NodeBackend:
 
     def binary_version(self, directory: Path) -> str:
         relative = directory.relative_to(self.root).as_posix()
-        result = subprocess.run(["proot-distro", "login", self.config["distro"], "--bind", f"{self.root}:/opt/actovo-workbench", "--", f"/opt/actovo-workbench/{relative}/bin/agentdock", "version", "--json"], capture_output=True, timeout=20, close_fds=True)
+        result = subprocess.run(["proot-distro", "login", self.config["distro"], "--bind", f"{self.root}:/opt/actovo-workbench", "--", f"/opt/actovo-workbench/{relative}/bin/actovo", "version", "--json"], capture_output=True, timeout=20, close_fds=True)
         check(result.returncode == 0 and len(result.stdout) <= 65536, "verification_failed", "Core 版本探针失败")
         try:
             return json.loads(result.stdout)["version"]
@@ -571,7 +571,7 @@ class NodeBackend:
 
 def core_launch_command(config: dict) -> str:
     Deployment.validate_config(config)
-    return 'exec /opt/actovo-workbench/current/bin/agentdock serve --config /opt/actovo-workbench/config.toml'
+    return 'exec /opt/actovo-workbench/current/bin/actovo serve --config /opt/actovo-workbench/config.toml'
 
 
 def write_core_settings(root: Path, config: dict) -> None:
@@ -967,7 +967,7 @@ class Deployment:
         self.save(journal, "verify", target=target_name)
         if target.exists():
             metadata = self.metadata(target_name)
-            check(metadata.get("sha256") == archive_digest and metadata.get("binary_sha256") == sha256(target / "bin/agentdock"),
+            check(metadata.get("sha256") == archive_digest and metadata.get("binary_sha256") == sha256(target / "bin/actovo"),
                   "version_conflict", "已有版本目录内容不同；未覆盖")
         else:
             if stage.exists():
@@ -975,10 +975,10 @@ class Deployment:
                 shutil.rmtree(stage)
             stage.mkdir(mode=0o700)
             safe_extract(archive, stage)
-            check((stage / "bin/agentdock").is_file() and os.access(stage / "bin/agentdock", os.X_OK), "verification_failed", "缺少可执行 Core")
+            check((stage / "bin/actovo").is_file() and os.access(stage / "bin/actovo", os.X_OK), "verification_failed", "缺少可执行 Core")
             check(self.backend.binary_version(stage) == version, "version_mismatch", "APK 内置 Core 自报版本与 APK 不一致")
             metadata = {"version": version, "platform": "linux", "arch": "arm64", "sha256": archive_digest}
-            metadata["binary_sha256"] = sha256(stage / "bin/agentdock")
+            metadata["binary_sha256"] = sha256(stage / "bin/actovo")
             metadata["data_schema"] = "apk-bundled"
             atomic_json(stage / ".workbench-release.json", metadata)
             os.replace(stage, target)
@@ -992,7 +992,7 @@ class Deployment:
         if self.backend.health(journal["source_version"]):
             return True
         proof = read_json(self.root / "health-proof.json", {})
-        binary = self.root / "versions" / source / "bin/agentdock"
+        binary = self.root / "versions" / source / "bin/actovo"
         return proof.get("version_directory") == source and binary.is_file() and proof.get("binary_sha256") == sha256(binary)
 
     def proot_link_store(self) -> Path:
@@ -1075,13 +1075,13 @@ class Deployment:
                     target = fallback.get("version_directory", "")
                     check(target and fallback.get("backup"), "backup_missing", "没有可验证的完整回退点")
                     metadata = self.metadata(target)
-                    check(metadata.get("binary_sha256") == sha256(self.root / "versions" / target / "bin/agentdock"), "verification_failed", "回退二进制改变；未自动降级")
+                    check(metadata.get("binary_sha256") == sha256(self.root / "versions" / target / "bin/actovo"), "verification_failed", "回退二进制改变；未自动降级")
                     self.backup_path(fallback["backup"])
                     self.save(journal, "prepared", target=target, target_version=metadata["version"], restore_backup=fallback["backup"])
                 else:
                     self.prepare_install(journal)
             if journal["phase"] == "prepared":
-                check(self.metadata(journal["target"]).get("binary_sha256") == sha256(self.root / "versions" / journal["target"] / "bin/agentdock"), "verification_failed", "暂存二进制已改变，未切换")
+                check(self.metadata(journal["target"]).get("binary_sha256") == sha256(self.root / "versions" / journal["target"] / "bin/actovo"), "verification_failed", "暂存二进制已改变，未切换")
                 if operation in {"install", "update"} and journal["source"] == journal["target"]:
                     # A new request ID does not make an identical signed artifact
                     # a version transition. Preserve the distinct fallback.

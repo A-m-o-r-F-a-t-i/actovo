@@ -57,12 +57,12 @@ class ReleaseGate(unittest.TestCase):
 
     def test_public_release_includes_all_built_in_update_payloads(self):
         update_assets = [
-            'agentdock_linux_amd64.tar.gz','agentdock_linux_amd64.tar.gz.sha256',
-            'agentdock_linux_arm64.tar.gz','agentdock_linux_arm64.tar.gz.sha256',
-            'agentdock_darwin_amd64.tar.gz','agentdock_darwin_amd64.tar.gz.sha256',
-            'agentdock_darwin_arm64.tar.gz','agentdock_darwin_arm64.tar.gz.sha256',
-            'agentdock_windows_amd64.zip','agentdock_windows_amd64.zip.sha256',
-            'agentdock_windows_arm64.zip','agentdock_windows_arm64.zip.sha256',
+            'actovo_linux_amd64.tar.gz','actovo_linux_amd64.tar.gz.sha256',
+            'actovo_linux_arm64.tar.gz','actovo_linux_arm64.tar.gz.sha256',
+            'actovo_darwin_amd64.tar.gz','actovo_darwin_amd64.tar.gz.sha256',
+            'actovo_darwin_arm64.tar.gz','actovo_darwin_arm64.tar.gz.sha256',
+            'actovo_windows_amd64.zip','actovo_windows_amd64.zip.sha256',
+            'actovo_windows_arm64.zip','actovo_windows_arm64.zip.sha256',
             'ACTOVO-macos-universal.zip','ACTOVO-macos-universal.zip.sha256',
         ]
         self.assertEqual(release.public_update_assets(), update_assets)
@@ -93,7 +93,7 @@ class ReleaseGate(unittest.TestCase):
         self.assertIn('License: {LICENSE_ID}',builder)
         self.assertNotIn('License: MIT',builder)
         self.assertIn("%{ARCH} %{LICENSE}",builder)
-        self.assertIn("stage/'share/agentdock/LICENSE'",builder)
+        self.assertIn("stage/'share/actovo/LICENSE'",builder)
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
@@ -128,7 +128,7 @@ class ReleaseGate(unittest.TestCase):
         (self.inputs/release.windows_setup_names(self.version)[1]).unlink()
         with self.assertRaisesRegex(RuntimeError,'Missing verified build input'):self.assemble()
     def test_modified_payload(self):
-        (self.inputs/'agentdock_linux_arm64.tar.gz').write_text('changed')
+        (self.inputs/'actovo_linux_arm64.tar.gz').write_text('changed')
         with self.assertRaisesRegex(RuntimeError,'checksum|verified Linux ARM64 Core'):self.assemble()
     def test_mixed_source(self):
         self.reports['verification-darwin-amd64.json']['commit']='b'*40;self.flush()
@@ -137,7 +137,7 @@ class ReleaseGate(unittest.TestCase):
         other=self.inputs/'other';other.mkdir();(other/release.windows_setup_names(self.version)[0]).write_text('different')
         with self.assertRaisesRegex(RuntimeError,'Conflicting artifact'):self.assemble()
     def test_report_hash_is_authoritative(self):
-        self.reports['verification-linux-amd64.json']['assets']={'agentdock_linux_amd64.tar.gz':'f'*64};self.flush()
+        self.reports['verification-linux-amd64.json']['assets']={'actovo_linux_amd64.tar.gz':'f'*64};self.flush()
         with self.assertRaisesRegex(RuntimeError,'differs from target'):self.assemble()
     def test_missing_windows_architecture(self):
         self.reports['windows/verification.json'].pop();self.flush()
@@ -242,7 +242,7 @@ class AndroidReleaseGate(EnhancedReleaseGate):
     target_version='1.1.9'
     def setUp(self):
         super().setUp()
-        raw_name='agentdock_linux_arm64.tar.gz'
+        raw_name='actovo_linux_arm64.tar.gz'
         raw_bytes=(self.inputs/raw_name).read_bytes()
         raw_checksum=release.digest(self.inputs/raw_name)
         bundled_asset='assets/actovo-core-arm64.tgz'
@@ -387,8 +387,8 @@ class AndroidReleaseGate(EnhancedReleaseGate):
         for name in names:(original/name).unlink()
         original.rmdir()
         conflicting=self.inputs/'other';conflicting.mkdir()
-        (conflicting/'agentdock_linux_arm64.tar.gz').write_bytes(b'conflicting Core')
-        with self.assertRaisesRegex(RuntimeError,'Conflicting artifact copies: agentdock_linux_arm64.tar.gz'):self.assemble()
+        (conflicting/'actovo_linux_arm64.tar.gz').write_bytes(b'conflicting Core')
+        with self.assertRaisesRegex(RuntimeError,'Conflicting artifact copies: actovo_linux_arm64.tar.gz'):self.assemble()
 
 class PublicationGate(unittest.TestCase):
     def setUp(self):

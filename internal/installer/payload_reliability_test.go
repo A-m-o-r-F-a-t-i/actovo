@@ -89,17 +89,17 @@ func TestUnixSameVersionStageRollbackRestoresGeneration(t *testing.T) {
 	request := unixInstallRequest(filepath.Join(root, "app"), filepath.Join(root, "state"),
 		writeUnixPayload(t, root, "payload", "replacement-core"), "v1.2.3")
 	generation := filepath.Join(request.InstallRoot, "versions", request.Version)
-	writePayloadFixture(t, filepath.Join(generation, "agentdock"), "known-good-core")
+	writePayloadFixture(t, filepath.Join(generation, "actovo"), "known-good-core")
 	writePayloadFixture(t, filepath.Join(generation, "core-skills", "old.txt"), "known-good-skill")
 	journal := newJournal(request.RuntimeRoot, "same-version-rollback")
 	if _, err := stageUnixPayload(request, journal); err != nil {
 		t.Fatal(err)
 	}
-	requirePayloadFixture(t, filepath.Join(generation, "agentdock"), "replacement-core")
+	requirePayloadFixture(t, filepath.Join(generation, "actovo"), "replacement-core")
 	if err := journal.Restore(context.Background(), request); err != nil {
 		t.Fatal(err)
 	}
-	requirePayloadFixture(t, filepath.Join(generation, "agentdock"), "known-good-core")
+	requirePayloadFixture(t, filepath.Join(generation, "actovo"), "known-good-core")
 	requirePayloadFixture(t, filepath.Join(generation, "core-skills", "old.txt"), "known-good-skill")
 }
 
@@ -109,16 +109,16 @@ func TestUnixStageFailureLeavesExistingGenerationUntouched(t *testing.T) {
 		writeUnixPayload(t, root, "payload", "replacement-core"), "v1.2.3")
 	request.SkillBundle = filepath.Join(root, "missing-bundle")
 	generation := filepath.Join(request.InstallRoot, "versions", request.Version)
-	writePayloadFixture(t, filepath.Join(generation, "agentdock"), "known-good-core")
+	writePayloadFixture(t, filepath.Join(generation, "actovo"), "known-good-core")
 	journal := newJournal(request.RuntimeRoot, "partial-stage")
 	if _, err := stageUnixPayload(request, journal); err == nil {
 		t.Fatal("missing bundle was accepted")
 	}
-	requirePayloadFixture(t, filepath.Join(generation, "agentdock"), "known-good-core")
+	requirePayloadFixture(t, filepath.Join(generation, "actovo"), "known-good-core")
 	if err := journal.Restore(context.Background(), request); err != nil {
 		t.Fatal(err)
 	}
-	requirePayloadFixture(t, filepath.Join(generation, "agentdock"), "known-good-core")
+	requirePayloadFixture(t, filepath.Join(generation, "actovo"), "known-good-core")
 }
 
 func TestUnixNoPayloadRepairKeepsInstalledBundle(t *testing.T) {
@@ -126,7 +126,7 @@ func TestUnixNoPayloadRepairKeepsInstalledBundle(t *testing.T) {
 	request := unixInstallRequest(filepath.Join(root, "app"), filepath.Join(root, "state"), "", "v1.2.3")
 	request.Action = ActionRepair
 	generation := filepath.Join(request.InstallRoot, "versions", request.Version)
-	request.BinaryPath = filepath.Join(generation, "agentdock")
+	request.BinaryPath = filepath.Join(generation, "actovo")
 	writePayloadFixture(t, request.BinaryPath, "installed-core")
 	writePayloadFixture(t, filepath.Join(generation, "core-skills", "installed.txt"), "installed-skill")
 	staged, err := stageUnixPayload(request, newJournal(request.RuntimeRoot, "no-payload"))

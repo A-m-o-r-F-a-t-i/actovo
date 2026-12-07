@@ -136,7 +136,7 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $releaseRoot = Join-Path $env:RUNNER_TEMP 'agentdock-current-release'
           $distRoot = Join-Path $releaseRoot 'dist'
-          $bundleRoot = Join-Path $distRoot 'share\agentdock\core-skills'
+          $bundleRoot = Join-Path $distRoot 'share\actovo\core-skills'
           New-Item -ItemType Directory -Path $distRoot -Force | Out-Null
 
           $env:CGO_ENABLED = '0'
@@ -159,7 +159,7 @@ jobs:
           python .\packaging\build-core-skill-bundle.py --output $bundleRoot
           & .\packaging\windows\build-wsl-helper-payload.ps1 -OutputDirectory (Join-Path $distRoot 'wsl-helper')
 
-          $assetName = 'agentdock_windows_amd64.zip'
+          $assetName = 'actovo_windows_amd64.zip'
           $archivePath = Join-Path $releaseRoot $assetName
           Compress-Archive `
             -Path (Join-Path $distRoot 'actovo.exe'), (Join-Path $distRoot 'actovo-migrate.exe'), (Join-Path $distRoot 'ACTOVO.Workbench.exe'), (Join-Path $distRoot 'actovo-arbiter.exe'), (Join-Path $distRoot 'actovo-shim.exe'), (Join-Path $distRoot 'actovo-tray-shim.exe'), (Join-Path $distRoot 'actovo.ico'), (Join-Path $distRoot 'manage-windows.ps1'), (Join-Path $distRoot 'share'), (Join-Path $distRoot 'wsl-helper') `
@@ -231,17 +231,17 @@ jobs:
           Remove-Item -LiteralPath $payloadRoot -Recurse -Force -ErrorAction SilentlyContinue
           New-Item -ItemType Directory -Path $payloadRoot -Force | Out-Null
 
-          python .\packaging\build-core-skill-bundle.py --output .\dist\share\agentdock\core-skills
+          python .\packaging\build-core-skill-bundle.py --output .\dist\share\actovo\core-skills
           Copy-Item .\packaging\windows\assets\actovo.ico .\dist\actovo.ico -Force
           Copy-Item .\packaging\windows\compat\manage-windows.ps1 .\dist\manage-windows.ps1 -Force
-          $archivePath = Join-Path $payloadRoot 'agentdock_windows_amd64.zip'
+          $archivePath = Join-Path $payloadRoot 'actovo_windows_amd64.zip'
           Compress-Archive `
             -Path .\dist\actovo.exe, .\dist\actovo-migrate.exe, .\dist\ACTOVO.Workbench.exe, .\dist\actovo-arbiter.exe, .\dist\actovo-shim.exe, .\dist\actovo-tray-shim.exe, .\dist\actovo.ico, .\dist\manage-windows.ps1, .\dist\share, .\dist\wsl-helper `
             -DestinationPath $archivePath `
             -Force
           $hash = (Get-FileHash -LiteralPath $archivePath -Algorithm SHA256).Hash.ToLowerInvariant()
           $checksumPath = "$archivePath.sha256"
-          [IO.File]::WriteAllText($checksumPath, "$hash  agentdock_windows_amd64.zip`n", [Text.UTF8Encoding]::new($false))
+          [IO.File]::WriteAllText($checksumPath, "$hash  actovo_windows_amd64.zip`n", [Text.UTF8Encoding]::new($false))
 
           "AMD64_ARCHIVE=$archivePath" | Out-File -FilePath $env:GITHUB_ENV -Encoding ascii -Append
           "AMD64_CHECKSUM=$checksumPath" | Out-File -FilePath $env:GITHUB_ENV -Encoding ascii -Append
@@ -521,7 +521,7 @@ jobs:
           $root = 'dist/windows-arm64'
           $version = (Get-Content -Raw "$root/build-report.json" | ConvertFrom-Json).version
           $fixture = Join-Path $env:RUNNER_TEMP 'actovo-arm64-workbench-fixture'
-          Expand-Archive "$root/release/agentdock_windows_arm64.zip" -DestinationPath $fixture
+          Expand-Archive "$root/release/actovo_windows_arm64.zip" -DestinationPath $fixture
           & ./scripts/test/test-windows-setup-e2e.ps1 `
             -SetupPath "$root/release/ACTOVO-Setup-windows-arm64-v$version.exe" `
             -LegacyCorePath (Join-Path $fixture 'actovo.exe') `

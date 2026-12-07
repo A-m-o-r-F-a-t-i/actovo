@@ -46,11 +46,11 @@ func repairBinary(request Request) string {
 	if fileExists(live) {
 		return live
 	}
-	nested := filepath.Join(request.InstallRoot, "bin", "agentdock")
+	nested := filepath.Join(request.InstallRoot, "bin", "actovo")
 	if fileExists(nested) {
 		return nested
 	}
-	direct := filepath.Join(request.InstallRoot, "agentdock")
+	direct := filepath.Join(request.InstallRoot, "actovo")
 	if fileExists(direct) {
 		return direct
 	}

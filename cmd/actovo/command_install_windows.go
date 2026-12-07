@@ -85,11 +85,11 @@ func runInstallDetachEngine(ctx context.Context, args []string, stdout, stderr i
 		_ = os.Remove(destination)
 		return fmt.Errorf("验证 detached Installer Engine：%w", err)
 	}
-	if strings.TrimSpace(ready.String()) != "agentdock-installer-engine" {
+	if strings.TrimSpace(ready.String()) != installerReadyMarker {
 		_ = os.Remove(destination)
 		return fmt.Errorf("detached Installer Engine 握手无效")
 	}
-	fmt.Fprintln(stdout, "agentdock-installer-engine-helper")
+	fmt.Fprintln(stdout, installerReadyMarker+"-helper")
 	return nil
 }
 

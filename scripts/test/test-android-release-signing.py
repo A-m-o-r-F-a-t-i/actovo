@@ -33,7 +33,7 @@ class AndroidReleaseSigningTest(unittest.TestCase):
         self.inputs.mkdir()
         self.version = "1.1.9"
         self.commit = "b" * 40
-        self.core_name = "agentdock_linux_arm64.tar.gz"
+        self.core_name = "actovo_linux_arm64.tar.gz"
         self.core = self.inputs / self.core_name
         self.core.write_bytes(b"verified-linux-arm64-core")
         self.core_checksum = module.digest(self.core)

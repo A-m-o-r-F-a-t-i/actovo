@@ -36,7 +36,7 @@ func writeUnixPayload(t *testing.T, root, name, body string) string {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "agentdock"), []byte(body), 0o755); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "actovo"), []byte(body), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	return filepath.Dir(dir)

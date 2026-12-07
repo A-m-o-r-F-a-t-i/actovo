@@ -39,7 +39,7 @@ class FakeBackend(m.NodeBackend):
     def health(self, expected_version=''):
         return self.state.get('running', False) and self.state.get('version') not in self.state.get('fail_versions', set()) and (not expected_version or self.state.get('version') == expected_version)
     def binary_version(self, directory):
-        return (directory / 'bin/agentdock').read_text().strip()
+        return (directory / 'bin/actovo').read_text().strip()
     def stop(self):
         self.owned_pid()
         self.state['stops'] = self.state.get('stops', 0) + 1
@@ -79,7 +79,7 @@ class DeploymentTest(unittest.TestCase):
         content = io.BytesIO()
         with tarfile.open(fileobj=content, mode='w:gz') as archive:
             data = version.encode()
-            entry = tarfile.TarInfo('bin/agentdock'); entry.size = len(data); entry.mode = 0o755
+            entry = tarfile.TarInfo('bin/actovo'); entry.size = len(data); entry.mode = 0o755
             archive.addfile(entry, io.BytesIO(data))
             if build_marker:
                 marker = build_marker.encode()
@@ -92,9 +92,9 @@ class DeploymentTest(unittest.TestCase):
     def seed(self, version='1.1.7', name='old'):
         path = self.manager.root / 'versions' / name
         (path / 'bin').mkdir(parents=True)
-        (path / 'bin/agentdock').write_text(version); (path / 'bin/agentdock').chmod(0o755)
+        (path / 'bin/actovo').write_text(version); (path / 'bin/actovo').chmod(0o755)
         metadata = {'version': version, 'platform': 'linux', 'arch': 'arm64', 'sha256': '2' * 64,
-                    'binary_sha256': m.sha256(path / 'bin/agentdock'), 'data_schema': 'fixture-' + version}
+                    'binary_sha256': m.sha256(path / 'bin/actovo'), 'data_schema': 'fixture-' + version}
         m.atomic_json(path / '.workbench-release.json', metadata)
         self.manager.set_pointer('current', name)
         self.manager.set_desired('running')

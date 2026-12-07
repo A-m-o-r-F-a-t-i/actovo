@@ -80,7 +80,7 @@ try {
         'wsl-helper/manifest.json',
         'wsl-helper/actovo-wsl-helper-linux-amd64',
         'wsl-helper/actovo-wsl-helper-linux-arm64',
-        'share/agentdock/core-skills/manifest.json'
+        'share/actovo/core-skills/manifest.json'
     )) {
         if ($entryNames -notcontains $requiredEntry) {
             throw "AgentDock archive does not contain required entry: $requiredEntry"
@@ -103,7 +103,7 @@ $payloadRoot = Join-Path ([IO.Path]::GetTempPath()) ('agentdock-offline-payload-
 New-Item -ItemType Directory -Path $payloadRoot -Force | Out-Null
 
 try {
-    $assetName = "agentdock_windows_$Architecture.zip"
+    $assetName = "actovo_windows_$Architecture.zip"
     Copy-Item -LiteralPath $archivePath -Destination (Join-Path $payloadRoot $assetName) -Force
     Copy-Item -LiteralPath $checksumPath -Destination (Join-Path $payloadRoot "$assetName.sha256") -Force
     # cloudflared is an independent compatibility payload. Keep its internal name architecture-neutral.

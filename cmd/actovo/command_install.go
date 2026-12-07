@@ -10,13 +10,16 @@ import (
 	"os"
 	"strings"
 
+	"github.com/A-m-o-r-F-a-t-i/actovo/internal/config"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/installer"
 )
+
+const installerReadyMarker = "actovo-installer-engine"
 
 func runInstallCommand(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 	if len(args) > 0 && args[0] == "--engine-ready" {
 		// 脚本用这段固定输出判断“这是真正的 Go Engine”，避免测试替身或旧 binary 的 `exit 0` 误触发。
-		fmt.Fprintln(stdout, "agentdock-installer-engine")
+		fmt.Fprintln(stdout, installerReadyMarker)
 		return nil
 	}
 	if len(args) > 0 && args[0] == "inspect" {
@@ -72,9 +75,9 @@ func runInstallCommand(ctx context.Context, args []string, stdout, stderr io.Wri
 	flags.StringVar(&request.ServerURL, "server-url", "", "Named Tunnel HTTPS Origin")
 	flags.StringVar(&request.TunnelToken, "tunnel-token", "", "Cloudflare Tunnel Token")
 	flags.StringVar(&request.TunnelTokenFile, "token-file", "", "Tunnel Token 文件")
-	flags.StringVar(&request.LiveBinary, "live-binary", "", "生产二进制最终路径；macOS CLI 为 ~/.local/bin/agentdock")
+	flags.StringVar(&request.LiveBinary, "live-binary", "", "生产二进制最终路径；macOS CLI 为 ~/.local/bin/actovo")
 	flags.StringVar(&request.CloudflaredPath, "cloudflared", "", "cloudflared 路径")
-	flags.StringVar(&request.ServiceName, "service-name", "agentdock", "服务名")
+	flags.StringVar(&request.ServiceName, "service-name", config.DefaultServiceName, "服务名")
 	flags.StringVar(&request.ServiceUser, "service-user", "", "服务用户")
 	flags.StringVar(&request.ServiceGroup, "service-group", "", "服务组")
 	flags.StringVar(&request.ServiceManager, "service-manager", "auto", "systemd、openrc、none 或 auto")
@@ -87,8 +90,8 @@ func runInstallCommand(ctx context.Context, args []string, stdout, stderr io.Wri
 	oauthSecret := flags.String("oauth-token-secret", "", "OAuth 签名密钥；省略则保留已有值")
 	rotateOAuth := flags.Bool("rotate-oauth", false, "强制轮换 OAuth 密码和签名密钥")
 	flags.StringVar(&request.PrivilegeMode, "privilege-mode", "", "Windows privilege mode")
-	flags.StringVar(&request.AgentDockHome, "agentdock-home", "", "ACTOVO_HOME")
-	flags.StringVar(&request.AgentDockDefaultDir, "agentdock-default-dir", "", "ACTOVO_DEFAULT_DIR")
+	flags.StringVar(&request.AgentDockHome, "actovo-home", "", "ACTOVO_HOME")
+	flags.StringVar(&request.AgentDockDefaultDir, "actovo-default-dir", "", "ACTOVO_DEFAULT_DIR")
 	flags.StringVar(&request.TaskName, "task-name", "", "Windows Scheduled Task 名称")
 	flags.StringVar(&request.StartupValueName, "startup-value-name", "", "Windows Core Run 名称")
 	flags.StringVar(&request.TrayStartupValueName, "tray-startup-value-name", "", "Windows Tray Run 名称")
@@ -170,13 +173,13 @@ func runUninstallCommand(ctx context.Context, args []string, stdout, stderr io.W
 	request.Action = installer.ActionUninstall
 	flags.StringVar(&request.InstallRoot, "install-root", "", "安装根目录")
 	flags.StringVar(&request.RuntimeRoot, "runtime-root", "", "运行配置目录")
-	flags.StringVar(&request.ServiceName, "service-name", "agentdock", "服务名")
+	flags.StringVar(&request.ServiceName, "service-name", config.DefaultServiceName, "服务名")
 	flags.StringVar(&request.ServiceManager, "service-manager", "auto", "服务管理器")
 	flags.StringVar(&request.SystemdDir, "systemd-dir", "", "systemd unit 目录")
 	flags.StringVar(&request.OpenRCDir, "openrc-dir", "", "OpenRC 脚本目录")
 	flags.StringVar(&request.LaunchAgentsDir, "launch-agents-dir", "", "LaunchAgents 目录")
-	flags.StringVar(&request.AgentDockHome, "agentdock-home", "", "purge-data 时删除的 ACTOVO_HOME；必须显式传入")
-	flags.StringVar(&request.AgentDockDefaultDir, "agentdock-default-dir", "", "purge-data 时删除的默认工作目录；必须显式传入")
+	flags.StringVar(&request.AgentDockHome, "actovo-home", "", "purge-data 时删除的 ACTOVO_HOME；必须显式传入")
+	flags.StringVar(&request.AgentDockDefaultDir, "actovo-default-dir", "", "purge-data 时删除的默认工作目录；必须显式传入")
 	flags.StringVar(&request.TaskName, "task-name", "", "Windows Scheduled Task 名称")
 	purgeConfig := flags.Bool("purge-config", false, "同时删除配置")
 	purgeData := flags.Bool("purge-data", false, "删除程序、配置和数据")
@@ -185,7 +188,7 @@ func runUninstallCommand(ctx context.Context, args []string, stdout, stderr io.W
 		return err
 	}
 	if flags.NArg() != 0 || strings.TrimSpace(request.InstallRoot) == "" {
-		return errors.New("用法：actovo uninstall --install-root <目录> [--purge-config|--purge-data] [--agentdock-home <目录>] [--agentdock-default-dir <目录>] [--defer-commit]")
+		return errors.New("用法：actovo uninstall --install-root <目录> [--purge-config|--purge-data] [--actovo-home <目录>] [--actovo-default-dir <目录>] [--defer-commit]")
 	}
 	request.PurgeConfig = *purgeConfig
 	request.PurgeData = *purgeData

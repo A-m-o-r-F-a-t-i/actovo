@@ -6,7 +6,9 @@ version_code=$((101090000 + GITHUB_RUN_NUMBER))
 mkdir -p evidence/build
 set +e
 gradle -p mobile/android --no-daemon --stacktrace --warning-mode all \
+  --init-script "$PWD/scripts/ci/parallel-android/emulator-dependencies.gradle" \
   lintDebug testDebugUnitTest assembleDebug assembleRelease assembleDebugAndroidTest :release-check:assembleRelease \
+  :app:resolveEmulatorDependencies :release-check:resolveEmulatorDependencies \
   -PagentdockAndroidVersionCode="$version_code" \
   -PagentdockCandidateSha="$SOURCE_SHA" \
   -PagentdockCandidateRunId="$GITHUB_RUN_ID" \

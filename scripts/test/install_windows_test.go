@@ -30,7 +30,7 @@ func TestInstallWindowsUsesChecksumsDPAPIAndCurrentUserStartup(t *testing.T) {
 	}
 
 	for _, want := range []string{
-		"agentdock_windows_$architecture.zip",
+		"actovo_windows_$architecture.zip",
 		"[string] $OfflineArchive = ''",
 		"[string] $OfflineChecksumFile = ''",
 		"[string] $OfflineCloudflaredBinary = ''",
@@ -727,7 +727,7 @@ func TestWindowsSetupKeepsPublicAccessExplicitAndSecretsOffCommandLine(t *testin
 		"Bearer Token：",
 		`"ACTOVO-Setup-windows-amd64-v" + AppVersion`,
 		`"ACTOVO-Setup-windows-arm64-v" + AppVersion`,
-		"agentdock_windows_{#PayloadArchitecture}.zip",
+		"actovo_windows_{#PayloadArchitecture}.zip",
 		"Source: \"{#OfflinePayloadDir}\\cloudflared.exe\"",
 		"-OfflineArchive ",
 		"-OfflineChecksumFile ",
@@ -1154,7 +1154,7 @@ func TestWindowsSetupE2EStagesCompleteLegacyFixture(t *testing.T) {
 	}
 }
 
-func TestWindowsReleaseKeepsPublishedUpdaterCompatibilityAsset(t *testing.T) {
+func TestWindowsReleaseKeepsPublishedUpdateArchive(t *testing.T) {
 	compatPath := filepath.Join("..", "..", "packaging", "windows", "compat", "manage-windows.ps1")
 	compatData, err := os.ReadFile(compatPath)
 	if err != nil {

@@ -172,7 +172,7 @@ def sign_candidate(
     sidecar = locate_unique(inputs, candidate_name + ".sha256").read_text(encoding="utf-8-sig").strip()
     if sidecar != f"{candidate_checksum}  {candidate_name}":
         raise RuntimeError("Android candidate checksum sidecar is invalid")
-    core_name = "agentdock_linux_arm64.tar.gz"
+    core_name = "actovo_linux_arm64.tar.gz"
     core = locate_unique(inputs, core_name)
     core_checksum = digest(core)
     core_report = read_json(locate_unique(inputs, "verification-linux-arm64.json"))

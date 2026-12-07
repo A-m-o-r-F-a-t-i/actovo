@@ -190,7 +190,7 @@ helper_arbiter_binaries=()
 helper_migrate_binaries=()
 CORE_SKILL_BUNDLE="$RESOURCES_DIR/core-skills"
 for release_architecture in "${release_architectures[@]}"; do
-  agentdock_archive="agentdock_darwin_${release_architecture}.tar.gz"
+  agentdock_archive="actovo_darwin_${release_architecture}.tar.gz"
   agentdock_checksum="$agentdock_archive.sha256"
   cloudflared_binary="cloudflared_darwin_${release_architecture}"
   cloudflared_checksum="$cloudflared_binary.sha256"
@@ -209,8 +209,8 @@ for release_architecture in "${release_architectures[@]}"; do
   payload_check_dir="$TMP_DIR/payload-check-$release_architecture"
   mkdir -p "$payload_check_dir"
   tar -xzf "$OFFLINE_PAYLOAD_DIR/$agentdock_archive" -C "$payload_check_dir"
-  [[ -f "$payload_check_dir/bin/agentdock" && ! -L "$payload_check_dir/bin/agentdock" ]] || die "$agentdock_archive 缺少 bin/agentdock"
-  [[ -f "$payload_check_dir/share/agentdock/core-skills/manifest.json" && ! -L "$payload_check_dir/share/agentdock/core-skills/manifest.json" ]] || \
+  [[ -f "$payload_check_dir/bin/actovo" && ! -L "$payload_check_dir/bin/actovo" ]] || die "$agentdock_archive 缺少 bin/actovo"
+  [[ -f "$payload_check_dir/share/actovo/core-skills/manifest.json" && ! -L "$payload_check_dir/share/actovo/core-skills/manifest.json" ]] || \
     die "$agentdock_archive 缺少核心 Skill Bundle"
 
   case "$release_architecture" in
@@ -218,14 +218,14 @@ for release_architecture in "${release_architectures[@]}"; do
     amd64) expected_file_architecture="x86_64" ;;
   esac
   # pipefail 下避免让早退的匹配命令截断 file 输出，否则上游可能收到 SIGPIPE(141)。
-  agentdock_file_output="$(file "$payload_check_dir/bin/agentdock")"
+  agentdock_file_output="$(file "$payload_check_dir/bin/actovo")"
   [[ "$agentdock_file_output" == *"$expected_file_architecture"* ]] || \
     die "$agentdock_archive 架构不匹配，期望 $expected_file_architecture"
   cloudflared_file_output="$(file "$OFFLINE_PAYLOAD_DIR/$cloudflared_binary")"
   [[ "$cloudflared_file_output" == *"$expected_file_architecture"* ]] || \
     die "$cloudflared_binary 架构不匹配，期望 $expected_file_architecture"
 
-  helper_core_binaries+=("$payload_check_dir/bin/agentdock")
+  helper_core_binaries+=("$payload_check_dir/bin/actovo")
   helper_cloudflared_binaries+=("$OFFLINE_PAYLOAD_DIR/$cloudflared_binary")
   arbiter_binary="$TMP_DIR/actovo-arbiter-$release_architecture"
   migrate_binary="$TMP_DIR/actovo-migrate-$release_architecture"
@@ -242,8 +242,8 @@ for release_architecture in "${release_architectures[@]}"; do
   helper_arbiter_binaries+=("$arbiter_binary")
   helper_migrate_binaries+=("$migrate_binary")
   if [[ ! -d "$CORE_SKILL_BUNDLE" ]]; then
-    ditto "$payload_check_dir/share/agentdock/core-skills" "$CORE_SKILL_BUNDLE"
-  elif ! diff -qr "$payload_check_dir/share/agentdock/core-skills" "$CORE_SKILL_BUNDLE" >/dev/null; then
+    ditto "$payload_check_dir/share/actovo/core-skills" "$CORE_SKILL_BUNDLE"
+  elif ! diff -qr "$payload_check_dir/share/actovo/core-skills" "$CORE_SKILL_BUNDLE" >/dev/null; then
     die "不同架构 Release 中的核心 Skill Bundle 不一致"
   fi
 done

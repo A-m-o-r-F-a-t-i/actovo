@@ -11,7 +11,7 @@ import (
 
 func writeSystemdUnit(path, serviceName, serviceUser, serviceGroup, installRoot, envFile, runtimeRoot string) error {
 	content := fmt.Sprintf(`[Unit]
-Description=AgentDock MCP server
+Description=ACTOVO MCP server
 After=network-online.target
 Wants=network-online.target
 
@@ -27,7 +27,7 @@ RestartSec=3
 
 [Install]
 WantedBy=multi-user.target
-`, serviceUser, serviceGroup, installRoot, envFile, filepath.Join(installRoot, "bin", "agentdock"), runtimeRoot)
+`, serviceUser, serviceGroup, installRoot, envFile, filepath.Join(installRoot, "bin", "actovo"), runtimeRoot)
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
@@ -36,7 +36,7 @@ WantedBy=multi-user.target
 
 func writeSystemdTunnelUnit(path, serviceUser, serviceGroup, dataDir, envFile, binary, runtimeRoot string) error {
 	content := fmt.Sprintf(`[Unit]
-Description=AgentDock Cloudflare Tunnel
+Description=ACTOVO Cloudflare Tunnel
 After=network-online.target
 Wants=network-online.target
 
@@ -60,10 +60,10 @@ WantedBy=multi-user.target
 }
 
 func writeOpenRCService(path, serviceName, serviceUser, serviceGroup, installRoot, envFile, runtimeRoot string) error {
-	binary := filepath.Join(installRoot, "bin", "agentdock")
+	binary := filepath.Join(installRoot, "bin", "actovo")
 	content := fmt.Sprintf(`#!/sbin/openrc-run
-name="AgentDock MCP server"
-description="AgentDock MCP server"
+name="ACTOVO MCP server"
+description="ACTOVO MCP server"
 command="%s"
 command_args="service launch-core --runtime-root %s"
 command_user="%s:%s"
@@ -74,16 +74,16 @@ log_dir="/var/log/%s"
 output_log="/dev/null"
 error_log="/dev/null"
 
-agentdock_env_file="%s"
+actovo_env_file="%s"
 
 start_pre() {
   checkpath -d -m 0750 -o "%s:%s" "$log_dir"
-  if [ -r "$agentdock_env_file" ]; then
+  if [ -r "$actovo_env_file" ]; then
     set -a
-    . "$agentdock_env_file"
+    . "$actovo_env_file"
     set +a
   else
-    eerror "env file not readable: $agentdock_env_file"
+    eerror "env file not readable: $actovo_env_file"
     return 1
   fi
 }
@@ -101,8 +101,8 @@ depend() {
 
 func writeOpenRCTunnelService(path, serviceName, serviceUser, serviceGroup, dataDir, envFile, binary, runtimeRoot string) error {
 	content := fmt.Sprintf(`#!/sbin/openrc-run
-name="AgentDock Cloudflare Tunnel"
-description="AgentDock Cloudflare Tunnel"
+name="ACTOVO Cloudflare Tunnel"
+description="ACTOVO Cloudflare Tunnel"
 command="%s"
 command_args="tunnel launch --runtime-root %s"
 command_user="%s:%s"
@@ -113,16 +113,16 @@ log_dir="/var/log/%s"
 output_log="/dev/null"
 error_log="/dev/null"
 
-agentdock_env_file="%s"
+actovo_env_file="%s"
 
 start_pre() {
   checkpath -d -m 0750 -o "%s:%s" "$log_dir"
-  if [ -r "$agentdock_env_file" ]; then
+  if [ -r "$actovo_env_file" ]; then
     set -a
-    . "$agentdock_env_file"
+    . "$actovo_env_file"
     set +a
   else
-    eerror "env file not readable: $agentdock_env_file"
+    eerror "env file not readable: $actovo_env_file"
     return 1
   fi
 }

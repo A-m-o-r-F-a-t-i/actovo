@@ -75,7 +75,7 @@ MCP 服务创建时，把全局规则和默认工作区规则加入初始化 ins
 ```text
 go test ./internal/agentinstructions ./internal/config ./internal/app ./internal/mcp
 go vet ./...
-go build -o ./bin/agentdock-context.exe ./cmd/agentdock
+go build -o ./bin/actovo-context.exe ./cmd/agentdock
 ```
 
 内存受限环境为命令进程设置 `GOMAXPROCS=2` 并给 Go 命令添加 `-p 1`，不要为运行测试关闭用户应用或更改系统配置。全局和工作区测试均使用临时目录，不读取测试机真实全局规则。
