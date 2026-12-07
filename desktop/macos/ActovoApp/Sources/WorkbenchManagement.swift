@@ -1,16 +1,18 @@
 import Foundation
 
 enum WorkbenchResource: String, CaseIterable {
-    case tasks, conversations, calls, approvals, skills, plugins, mcp, workspaces, display
+    case tasks, conversations, calls, approvals, skills, plugins, mcp, cua, workspaces, display
+    static let computerUsePlugin = "computer-use"
     var title: String {
         switch self {
         case .calls: return L10n.text("Calls and child calls")
         case .tasks: return L10n.text("Task center")
         case .conversations: return L10n.text("Complete conversation history")
         case .approvals: return L10n.text("Approvals and history")
-        case .skills: return "Skill"
+        case .skills: return L10n.text("Skills")
         case .plugins: return L10n.text("Plugins")
-        case .mcp: return "MCP"
+        case .mcp: return L10n.text("MCP Servers")
+        case .cua: return "CUA"
         case .workspaces: return L10n.text("Workspaces")
         case .display: return L10n.text("Display settings")
         }
@@ -19,10 +21,17 @@ enum WorkbenchResource: String, CaseIterable {
         switch self {
         case .tasks: return "/internal/runtime/execution/tasks"
         case .display: return "/internal/runtime/execution/display"
+        case .cua: return "/internal/runtime/plugins"
         default: return "/internal/runtime/" + rawValue
         }
     }
-    var arrayKey: String { self == .mcp ? "servers" : rawValue }
+    var arrayKey: String {
+        switch self {
+        case .mcp: return "servers"
+        case .cua: return "plugins"
+        default: return rawValue
+        }
+    }
     var pageable: Bool { self == .tasks || self == .conversations || self == .approvals || self == .calls }
     func identity(_ item: WorkbenchJSON) -> String {
         switch self {
@@ -47,7 +56,7 @@ struct WorkbenchManagementPage {
             items = [json]; hasMore = false; nextOffset = 0; total = 1
             return
         }
-        guard let values = json[resource.arrayKey].arrayValue else {
+        guard var values = json[resource.arrayKey].arrayValue else {
             throw WorkbenchClientError.invalidResponse(L10n.text("Invalid resource-list format; the previous page was retained."))
         }
         guard values.count <= (resource.pageable ? 200 : 10000) else {
@@ -61,6 +70,9 @@ struct WorkbenchManagementPage {
                 throw WorkbenchClientError.invalidResponse(L10n.text("Missing or duplicate resource identifiers; the previous page was retained."))
             }
         }
+        if resource == .plugins || resource == .cua {
+            values = values.filter { (resource.identity($0) == WorkbenchResource.computerUsePlugin) == (resource == .cua) }
+        }
         hasMore = json.flag("has_more")
         nextOffset = Int(json.integer(resource == .calls ? "next_before" : "next_offset", fallback: Int64(offset + values.count)))
         let advances = resource == .calls ? (nextOffset > 0 && (offset == 0 || nextOffset < offset)) : nextOffset > offset
@@ -68,7 +80,8 @@ struct WorkbenchManagementPage {
             throw WorkbenchClientError.invalidResponse(L10n.text("The pagination cursor did not advance."))
         }
         items = values
-        total = json["total"].int64Value.map(Int.init) ?? json["count"].int64Value.map(Int.init)
+        total = resource == .plugins || resource == .cua
+            ? values.count : json["total"].int64Value.map(Int.init) ?? json["count"].int64Value.map(Int.init)
     }
 }
 
@@ -132,16 +145,21 @@ extension WorkbenchAPIClient {
     }
 
     @MainActor
-    func installLocalPlugin(source: String,
+    func installLocalPlugin(source: String, expectedName: String? = nil,
                             confirmCandidate: (WorkbenchJSON) -> Bool) async throws -> WorkbenchJSON {
         let (candidate, reviewToken) = try await validatedLocalPluginCandidate(source: source)
+        if let expectedName, candidate["plugin"].text("name") != expectedName {
+            throw WorkbenchClientError.invalidResponse(L10n.text("Choose a valid computer-use package."))
+        }
         guard confirmCandidate(candidate) else { throw WorkbenchClientError.cancelled }
         try Task.checkCancellation()
-        return try await post(WorkbenchResource.plugins.endpoint, body: .object([
+        var fields: [String: WorkbenchJSON] = [
             "action": .string("install"),
             "source": .string(source),
             "review_token": .string(reviewToken),
-        ]))
+        ]
+        if expectedName == WorkbenchResource.computerUsePlugin { fields["enabled"] = .bool(false) }
+        return try await post(WorkbenchResource.plugins.endpoint, body: .object(fields))
     }
 
     @MainActor

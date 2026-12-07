@@ -36,7 +36,7 @@ func TestComputerUsePluginIsExplicitAndLaunchAppRequiresIntent(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	contextResult, err := rt.Call(context.Background(), "agentdock_context", map[string]any{})
+	contextResult, err := rt.Call(context.Background(), "workspace_context", map[string]any{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -58,13 +58,13 @@ func TestComputerUsePluginIsExplicitAndLaunchAppRequiresIntent(t *testing.T) {
 		t.Fatalf("Computer Use explicit-load summary missing: %#v", contextView.Plugins)
 	}
 	rules := strings.Join(contextView.Rules, "\n")
-	for _, want := range []string{"plugin_load(\"computer-use\")", "interaction_intent=desktop_gui", "cua-driver:launch_app", "代码、文件、Git、终端、PCB"} {
+	for _, want := range []string{"load_plugin", "plugin=computer-use", "interaction_intent=desktop_gui", "cua-driver:launch_app", "代码、文件、Git、终端、PCB"} {
 		if !strings.Contains(rules, want) {
 			t.Fatalf("Computer Use context rule missing %q: %s", want, rules)
 		}
 	}
 
-	loaded, err := rt.Call(context.Background(), "plugin_load", map[string]any{"name": "computer-use"})
+	loaded, err := rt.Call(context.Background(), loadPluginTool, map[string]any{"plugin": "computer-use"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -78,45 +78,52 @@ func TestComputerUsePluginIsExplicitAndLaunchAppRequiresIntent(t *testing.T) {
 	}
 	for _, want := range []string{"current-browser-control", "cua-driver:launch_app", "不得用于能力探测", "interaction_intent=desktop_gui"} {
 		if !strings.Contains(string(encodedLoaded), want) {
-			t.Fatalf("plugin_load response missing %q: %s", want, encodedLoaded)
+			t.Fatalf("load_plugin response missing %q: %s", want, encodedLoaded)
 		}
 	}
 
-	broad, err := rt.Call(context.Background(), "mcp_tool_search", map[string]any{"query": "launch Windows app", "limit": 10})
+	broad, err := rt.Call(context.Background(), deviceMCPSearch, map[string]any{"query": "launch Windows app", "limit": 10})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if broad["count"] != 0 {
-		t.Fatalf("Computer Use leaked into unscoped search: %#v", broad)
-	}
 	broadJSON, _ := json.Marshal(broad)
-	if strings.Contains(string(broadJSON), "cua-driver:launch_app") {
+	if strings.Contains(string(broadJSON), "cua-driver") {
 		t.Fatalf("unscoped search exposed launch_app: %s", broadJSON)
 	}
 
-	inspect, err := rt.Call(context.Background(), "mcp_tool_inspect", map[string]any{"name": "cua-driver:launch_app"})
+	inspect, err := rt.Call(context.Background(), deviceMCPDescribe, map[string]any{
+		"tools": []map[string]any{{"server": "cua-driver", "tool": "launch_app"}},
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	description, _ := inspect["description"].(string)
+	var described []struct {
+		Description string `json:"description"`
+		Digest      string `json:"schema_digest"`
+	}
+	if err := remarshal(inspect["tools"], &described); err != nil || len(described) != 1 || described[0].Digest == "" {
+		t.Fatalf("invalid CUA tool description: %#v, %v", inspect, err)
+	}
 	for _, want := range []string{"尚未运行", "interaction_intent=desktop_gui", "不得用于能力探测"} {
-		if !strings.Contains(description, want) {
-			t.Fatalf("launch_app inspect description missing %q: %s", want, description)
+		if !strings.Contains(described[0].Description, want) {
+			t.Fatalf("launch_app inspect description missing %q: %s", want, described[0].Description)
 		}
 	}
 
-	_, err = rt.Call(context.Background(), "mcp_tool_call", map[string]any{
-		"name": "cua-driver:launch_app", "arguments": map[string]any{"name": "notepad"},
+	_, err = rt.Call(context.Background(), deviceMCPCall, map[string]any{
+		"server": "cua-driver", "tool": "launch_app", "arguments": map[string]any{"name": "notepad"},
 	})
 	assertToolErrorCode(t, err, "MCP_EXPLICIT_INTENT_REQUIRED")
 	if businessCalls.Load() != 0 {
 		t.Fatalf("launch_app reached upstream without explicit intent: %d", businessCalls.Load())
 	}
 
-	called, err := rt.Call(context.Background(), "mcp_tool_call", map[string]any{
-		"name":               "cua-driver:launch_app",
-		"arguments":          map[string]any{"name": "notepad"},
-		"interaction_intent": "desktop_gui",
+	called, err := rt.Call(context.Background(), deviceMCPCall, map[string]any{
+		"server":                 "cua-driver",
+		"tool":                   "launch_app",
+		"arguments":              map[string]any{"name": "notepad"},
+		"expected_schema_digest": described[0].Digest,
+		"interaction_intent":     "desktop_gui",
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -124,16 +131,15 @@ func TestComputerUsePluginIsExplicitAndLaunchAppRequiresIntent(t *testing.T) {
 	if businessCalls.Load() != 1 {
 		t.Fatalf("explicit launch_app call count = %d", businessCalls.Load())
 	}
-	remote, _ := called["result"].(map[string]any)
+	remote, _ := called["canonical_mcp_result"].(map[string]any)
 	structured, _ := remote["structuredContent"].(map[string]any)
 	if structured["launched"] != true {
 		t.Fatalf("explicit launch_app result = %#v", called)
 	}
-	summary, _ := called["mcp_catalog"].(map[string]any)
-	if summary["catalog_delivery"] != "summary" || summary["tools"] != nil {
-		t.Fatalf("business result duplicated its tool catalog: %#v", summary)
+	if called["mcp_catalog"] != nil {
+		t.Fatalf("business result duplicated its tool catalog: %#v", called["mcp_catalog"])
 	}
-	catalog, err := rt.Call(context.Background(), "mcp_tool_list", map[string]any{"server": "cua-driver"})
+	catalog, err := rt.Call(context.Background(), deviceMCPList, map[string]any{"server": "cua-driver"})
 	if err != nil {
 		t.Fatal(err)
 	}

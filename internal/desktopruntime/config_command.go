@@ -17,6 +17,7 @@ import (
 type ConfigUpdateRequest struct {
 	RuntimeOptions      *RuntimeOptions
 	RuntimeRoot         string
+	Section             string
 	Port                int
 	LogLevel            string
 	OAuthAccessTokenTTL string
@@ -37,6 +38,7 @@ func RunConfigCommand(ctx context.Context, args []string, stdout, stderr io.Writ
 		flags := flag.NewFlagSet("actovo config update", flag.ContinueOnError)
 		flags.SetOutput(stderr)
 		runtimeRoot := flags.String("runtime-root", "", "桌面运行目录")
+		section := flags.String("section", "", "可选的配置范围：runtime 或 agents")
 		port := flags.Int("port", 0, "本地监听端口")
 		logLevel := flags.String("log-level", "info", "日志级别")
 		oauthAccessTokenTTL := flags.String("oauth-access-token-ttl", "", "OAuth Access Token 有效期；留空表示继承环境变量或使用默认值")
@@ -58,7 +60,7 @@ func RunConfigCommand(ctx context.Context, args []string, stdout, stderr io.Writ
 			if err := json.Unmarshal([]byte(raw), &acpProfiles); err != nil {
 				return fmt.Errorf("解析 ACP Profiles 失败: %w", err)
 			}
-		} else {
+		} else if *section != "runtime" {
 			// 旧 CLI 参数只在命令入口兼容，立即转换成 Profile，后续不再保留单 ACP 字段。
 			var legacyArgs []string
 			if err := json.Unmarshal([]byte(*acpArgsJSON), &legacyArgs); err != nil {
@@ -74,6 +76,7 @@ func RunConfigCommand(ctx context.Context, args []string, stdout, stderr io.Writ
 		}
 		request := ConfigUpdateRequest{
 			RuntimeRoot:         strings.TrimSpace(*runtimeRoot),
+			Section:             *section,
 			Port:                *port,
 			LogLevel:            strings.ToLower(strings.TrimSpace(*logLevel)),
 			OAuthAccessTokenTTL: strings.TrimSpace(*oauthAccessTokenTTL),
@@ -99,18 +102,28 @@ func validateConfigUpdate(request ConfigUpdateRequest) error {
 	if request.RuntimeRoot == "" {
 		return errors.New("runtime-root 不能为空")
 	}
-	if request.Port < 1 || request.Port > 65535 {
-		return errors.New("端口必须是 1 到 65535 之间的整数")
-	}
-	switch request.LogLevel {
-	case "debug", "info", "warn", "error":
+	switch request.Section {
+	case "", "runtime", "agents":
 	default:
-		return fmt.Errorf("不支持的日志级别: %s", request.LogLevel)
+		return errors.New("配置范围必须为 runtime 或 agents")
 	}
-	if request.OAuthAccessTokenTTL != "" {
-		if err := agentconfig.ValidateOAuthAccessTokenTTL(request.OAuthAccessTokenTTL); err != nil {
-			return fmt.Errorf("OAuth Access Token 有效期无效: %w", err)
+	if request.Section != "agents" {
+		if request.Port < 1 || request.Port > 65535 {
+			return errors.New("端口必须是 1 到 65535 之间的整数")
 		}
+		switch request.LogLevel {
+		case "debug", "info", "warn", "error":
+		default:
+			return fmt.Errorf("不支持的日志级别: %s", request.LogLevel)
+		}
+		if request.OAuthAccessTokenTTL != "" {
+			if err := agentconfig.ValidateOAuthAccessTokenTTL(request.OAuthAccessTokenTTL); err != nil {
+				return fmt.Errorf("OAuth Access Token 有效期无效: %w", err)
+			}
+		}
+	}
+	if request.Section == "runtime" {
+		return nil
 	}
 	if len(request.ACPProfiles) == 0 {
 		if request.ACPEnabled {

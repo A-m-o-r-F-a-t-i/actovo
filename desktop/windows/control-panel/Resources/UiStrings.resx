@@ -693,10 +693,7 @@ Update now?</value>
     <value>Changing the interface language reloads this window. Any unsaved changes will be lost. Continue?</value>
   </data>
   <data name="Capabilities" xml:space="preserve">
-    <value>Capabilities</value>
-  </data>
-  <data name="CapabilitiesDescription" xml:space="preserve">
-    <value>Manage installed plugins, Skills, and MCP servers. Normal plugins expose members directly; Heavy plugins disclose them on demand. Switches and credentials stay outside packages.</value>
+    <value>Extensions</value>
   </data>
   <data name="PluginPackageMetadata" xml:space="preserve">
     <value>Version {0} · {1}</value>
@@ -962,4 +959,16 @@ Update now?</value>
   <data name="ExternalAgentAuthPromptOAuth" xml:space="preserve"><value>Use the server OAuth discovery flow and complete interactive authorization when requested.</value></data>
   <data name="ExternalAgentAuthPromptBearer" xml:space="preserve"><value>Read the existing AgentDock bearer credential from a secret store or the ACTOVO_MCP_BEARER environment variable; never embed it in prompts or source files.</value></data>
   <data name="ExternalAgentAuthPromptNone" xml:space="preserve"><value>No authentication is required for this loopback endpoint.</value></data>
+  <data name="ExtensionSkills" xml:space="preserve"><value>Skills</value></data>
+  <data name="ExtensionMcp" xml:space="preserve"><value>MCP Servers</value></data>
+  <data name="ExtensionAgents" xml:space="preserve"><value>Agents</value></data>
+  <data name="CuaPurpose" xml:space="preserve"><value>Computer and browser control</value></data>
+  <data name="CuaNotInstalled" xml:space="preserve"><value>Install a computer-use package for this device.</value></data>
+  <data name="CuaChoosePackage" xml:space="preserve"><value>Choose package</value></data>
+  <data name="CuaInstallPackage" xml:space="preserve"><value>Install package</value></data>
+  <data name="CuaReviewingPackage" xml:space="preserve"><value>Checking package</value></data>
+  <data name="CuaReviewedPackage" xml:space="preserve"><value>Computer Use {0}&#x0A;{1}&#x0A;Enable it after installation to use it for a task.</value></data>
+  <data name="CuaInvalidPackage" xml:space="preserve"><value>Choose a valid computer-use package.</value></data>
+  <data name="CuaHelpTitle" xml:space="preserve"><value>How to use</value></data>
+  <data name="CuaHelp" xml:space="preserve"><value>Enable Computer Use and explicitly describe the desktop or browser action in the task. The agent loads computer-use through load_plugin and sends desktop_gui intent with each tool call. Grant system permissions to the installed extension when it requests them.</value></data>
 </root>

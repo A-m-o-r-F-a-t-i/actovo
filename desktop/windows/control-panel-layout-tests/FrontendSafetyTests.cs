@@ -359,12 +359,21 @@ internal static class FrontendSafetyTests
         {
             var inventory = new CapabilityInventory
             {
-                Plugins = [new PluginCapabilityInfo { Name = "A", Enabled = true }, new PluginCapabilityInfo { Name = "B", Enabled = false }]
+                Plugins = [new PluginCapabilityInfo { Name = "A", Enabled = true },
+                    new PluginCapabilityInfo { Name = "B", Enabled = false },
+                    new PluginCapabilityInfo { Name = "computer-use", Version = "1.0.0", Enabled = false }]
             };
             Set(panel, "_capabilityInventory", inventory);
             Invoke(panel, "RenderCapabilityInventory");
             var pages = Named<TabControl>(panel, "MainPages");
             pages.SelectedItem = pages.Items.OfType<TabItem>().Single(tab => Equals(tab.Tag, "capabilities"));
+            var categories = Named<ListBox>(panel, "ExtensionCategories");
+            categories.SelectedItem = categories.Items.OfType<ListBoxItem>().Single(item => Equals(item.Tag, "cua"));
+            check(Named<StackPanel>(panel, "ExtensionCua").Visibility == Visibility.Visible &&
+                Named<GroupBox>(panel, "ExtensionPlugins").Visibility == Visibility.Collapsed &&
+                Named<Button>(panel, "CuaChoosePackage").Visibility == Visibility.Collapsed,
+                "Extensions must display installed Computer Use separately from the general plugin list.");
+            categories.SelectedIndex = 0;
             Layout(panel);
             var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             var writes = 0; var reads = 0;

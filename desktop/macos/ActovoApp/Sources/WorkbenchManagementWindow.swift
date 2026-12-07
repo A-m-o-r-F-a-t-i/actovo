@@ -6,6 +6,8 @@ import AppKit
 final class WorkbenchManagementWindow: NSWindowController, NSWindowDelegate, NSTableViewDataSource, NSTableViewDelegate {
     private let client: WorkbenchAPIClient
     private let resourceControl = NSPopUpButton()
+    private let extensionNavigation = WorkbenchUI.stack(.vertical, spacing: 6)
+    private let extensionResources: [WorkbenchResource] = [.plugins, .skills, .mcp, .cua]
     private let filter = WorkbenchForms.popup(["active", "all", "archived", "trash"], selected: "active")
     private let search = NSSearchField()
     private let workspaceFilter = NSTextField(string: "")
@@ -23,6 +25,7 @@ final class WorkbenchManagementWindow: NSWindowController, NSWindowDelegate, NST
     private var request: Task<Void, Never>?, detailRequest: Task<Void, Never>?, writeRequest: Task<Void, Never>?
     private var busy = false, stale = true
     var onConversation: ((String) -> Void)?
+    var onAgentProfiles: (() -> Void)?
 
     init(client: WorkbenchAPIClient) {
         self.client = client
@@ -48,8 +51,8 @@ final class WorkbenchManagementWindow: NSWindowController, NSWindowDelegate, NST
         let scroll = NSScrollView(); scroll.documentView = table; scroll.hasVerticalScroller = true
         let split = NSSplitView(); split.isVertical = true; split.dividerStyle = .thin
         split.addArrangedSubview(scroll); split.addArrangedSubview(text.0)
-        scroll.widthAnchor.constraint(greaterThanOrEqualToConstant: 320).isActive = true
-        text.0.widthAnchor.constraint(greaterThanOrEqualToConstant: 350).isActive = true
+        scroll.widthAnchor.constraint(greaterThanOrEqualToConstant: 280).isActive = true
+        text.0.widthAnchor.constraint(greaterThanOrEqualToConstant: 320).isActive = true
         actions.target = self; actions.action = #selector(performAction)
         previous.title = L10n.text("Previous page"); previous.target = self; previous.action = #selector(previousPage)
         next.title = L10n.text("Next page"); next.target = self; next.action = #selector(nextPage)
@@ -59,8 +62,26 @@ final class WorkbenchManagementWindow: NSWindowController, NSWindowDelegate, NST
         footer.addArrangedSubview(WorkbenchUI.button(L10n.text("Export current page"), target: self, action: #selector(exportPage)))
         let stack = WorkbenchUI.stack(.vertical, spacing: 10)
         for control in [controls, status, split, footer] { stack.addArrangedSubview(control) }
-        window.contentView?.addSubview(stack)
-        stack.pinEdges(to: window.contentView!, insets: NSEdgeInsets(top: 16, left: 16, bottom: 16, right: 16))
+        for resource in extensionResources {
+            let button = WorkbenchUI.button(resource.title, target: self, action: #selector(selectExtension))
+            button.identifier = NSUserInterfaceItemIdentifier(resource.rawValue)
+            button.setButtonType(.pushOnPushOff)
+            button.alignment = .left
+            extensionNavigation.addArrangedSubview(button)
+            button.widthAnchor.constraint(equalToConstant: 146).isActive = true
+        }
+        let agentProfiles = WorkbenchUI.button(L10n.text("Agents"), target: self, action: #selector(openAgentProfiles))
+        agentProfiles.alignment = .left
+        extensionNavigation.insertArrangedSubview(agentProfiles, at: 3)
+        agentProfiles.widthAnchor.constraint(equalToConstant: 146).isActive = true
+        extensionNavigation.isHidden = true
+        let columns = WorkbenchUI.stack(.horizontal, spacing: 18)
+        columns.alignment = .top
+        columns.addArrangedSubview(extensionNavigation)
+        columns.addArrangedSubview(stack)
+        window.contentView?.addSubview(columns)
+        columns.pinEdges(to: window.contentView!, insets: NSEdgeInsets(top: 16, left: 16, bottom: 16, right: 16))
+        stack.heightAnchor.constraint(equalTo: columns.heightAnchor).isActive = true
         for control in [controls, status, split, footer] { control.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true }
         split.heightAnchor.constraint(greaterThanOrEqualToConstant: 340).isActive = true
         split.setContentHuggingPriority(.defaultLow, for: .vertical)
@@ -68,10 +89,32 @@ final class WorkbenchManagementWindow: NSWindowController, NSWindowDelegate, NST
     }
     required init?(coder: NSCoder) { nil }
     deinit { request?.cancel(); detailRequest?.cancel(); writeRequest?.cancel() }
+    @objc private func openAgentProfiles() { onAgentProfiles?() }
     func present(_ value: WorkbenchResource = .tasks, parentCallID: String = "") {
+        if !busy {
+            extensionNavigation.isHidden = true
+            resourceControl.isHidden = false
+        }
+        show(value, parentCallID: parentCallID)
+    }
+    func presentExtensions() {
+        if !busy {
+            extensionNavigation.isHidden = false
+            resourceControl.isHidden = true
+        }
+        show(extensionResources.contains(resource) ? resource : .plugins, parentCallID: "")
+    }
+    private func show(_ value: WorkbenchResource, parentCallID: String) {
         self.parentCallID = parentCallID
+        window?.title = L10n.text(extensionNavigation.isHidden ? "Workbench management center" : "Extensions")
         if !busy { resourceControl.selectItem(at: WorkbenchResource.allCases.firstIndex(of: value) ?? 0); changeResource() }
         showWindow(nil); window?.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true)
+    }
+    @objc private func selectExtension(_ sender: NSButton) {
+        guard !busy, let id = sender.identifier?.rawValue,
+              let index = WorkbenchResource.allCases.firstIndex(where: { $0.rawValue == id }) else { return }
+        resourceControl.selectItem(at: index)
+        changeResource()
     }
     func presentTask(_ id: String) {
         present(.tasks)
@@ -97,6 +140,9 @@ final class WorkbenchManagementWindow: NSWindowController, NSWindowDelegate, NST
     @objc private func changeResource() {
         guard !busy else { return }
         resource = WorkbenchResource.allCases[resourceControl.indexOfSelectedItem]
+        for case let button as NSButton in extensionNavigation.arrangedSubviews {
+            button.state = button.identifier?.rawValue == resource.rawValue ? .on : .off
+        }
         if resource != .calls { parentCallID = "" }
         let previousFilter = filter.titleOfSelectedItem ?? "active"
         filter.removeAllItems()
@@ -122,6 +168,14 @@ final class WorkbenchManagementWindow: NSWindowController, NSWindowDelegate, NST
         case .plugins: choices = [(L10n.text("Details"), "detail"), (L10n.text("Verify candidate package"), "validate"), (L10n.text("Install local package"), "install"), (L10n.text("Update local package"), "update"),
             (L10n.text("Enable"), "enable"), (L10n.text("Disable"), "disable"), (L10n.text("Load on demand"), "heavy_enable"), (L10n.text("Normal loading"), "heavy_disable"),
             (L10n.text("Enable member"), "member_enable"), (L10n.text("Disable member"), "member_disable"), (L10n.text("Remove"), "remove")]
+        case .cua:
+            if let plugin = page?.items.first {
+                let enabled = plugin.flag("enabled")
+                choices = [(L10n.text("Details"), "detail"), (L10n.text(enabled ? "Disable" : "Enable"), enabled ? "disable" : "enable"),
+                    (L10n.text("Update local package"), "update"), (L10n.text("How to use"), "cua_help")]
+            } else {
+                choices = [(L10n.text("Install local package"), "install"), (L10n.text("How to use"), "cua_help")]
+            }
         case .mcp: choices = [(L10n.text("Details"), "detail"), (L10n.text("Enable"), "enable"), (L10n.text("Disable"), "disable"),
             (L10n.text("Refresh catalog"), "refresh"), (L10n.text("Add HTTP MCP"), "add"), (L10n.text("Remove"), "remove")]
         case .workspaces: choices = [(L10n.text("View"), "detail"), (L10n.text("Register workspace"), "register")]
@@ -131,12 +185,13 @@ final class WorkbenchManagementWindow: NSWindowController, NSWindowDelegate, NST
             actions.addItem(withTitle: title); actions.lastItem?.representedObject = key
         }
         filter.isHidden = !resource.pageable; workspaceFilter.isHidden = resource != .tasks && resource != .conversations
+        search.isHidden = resource == .cua
     }
     @objc private func reload() { guard !busy else { return }; offset = 0; offsets.removeAll(); load() }
     private func load() {
         request?.cancel(); detailRequest?.cancel(); generation += 1; selectionGeneration += 1
         let current = generation, type = resource
-        let requestedOffset = offset, query = search.stringValue, view = filter.titleOfSelectedItem ?? "active"
+        let requestedOffset = offset, query = type == .cua ? "" : search.stringValue, view = filter.titleOfSelectedItem ?? "active"
         let workspace = workspaceFilter.stringValue, parent = parentCallID
         stale = true; actions.isEnabled = false
         status.stringValue = L10n.format("Reading %@…", String(describing: type.title))
@@ -150,6 +205,14 @@ final class WorkbenchManagementWindow: NSWindowController, NSWindowDelegate, NST
                 if !parent.isEmpty { status.stringValue += " · parent_call_id=" + parent }
                 actions.isEnabled = true; previous.isEnabled = !offsets.isEmpty; next.isEnabled = loaded.hasMore
                 if type == .display { detail = loaded.items.first ?? .null; text.1.string = detail.prettyPrinted }
+                if type == .cua {
+                    configureActions()
+                    if loaded.items.isEmpty {
+                        status.stringValue = L10n.text("Install a computer-use package for this device.")
+                    } else {
+                        table.selectRowIndexes(IndexSet(integer: 0), byExtendingSelection: false)
+                    }
+                }
             } catch {
                 guard current == generation, !Task.isCancelled else { return }
                 status.stringValue = L10n.format("Read failed; the previous snapshot was retained: %@", String(describing: error.localizedDescription))
@@ -167,7 +230,10 @@ final class WorkbenchManagementWindow: NSWindowController, NSWindowDelegate, NST
     func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
         guard let items = page?.items, items.indices.contains(row) else { return nil }
         let item = items[row], id = resource.identity(item)
-        let label = WorkbenchUI.label(item.firstText("title", "name", "tool_name") + "  " + WorkbenchFormatting.state(item.text("status")) + "\n" + id,
+        let title = resource == .cua ? L10n.text("Computer and browser control") : item.firstText("title", "name", "tool_name")
+        let state = resource == .cua ? L10n.text(item.flag("enabled") ? "Enabled" : "Disabled") : WorkbenchFormatting.state(item.text("status"))
+        let summary = resource == .cua ? item.text("version") : id
+        let label = WorkbenchUI.label(title + "  " + state + "\n" + summary,
             font: .systemFont(ofSize: 12), lines: 2)
         label.setAccessibilityValue(id); return label
     }
@@ -205,6 +271,11 @@ final class WorkbenchManagementWindow: NSWindowController, NSWindowDelegate, NST
         guard !busy, !stale, let action = actions.selectedItem?.representedObject as? String else { return }
         let selected = selectedItems(), type = resource
         let ids = selected.map(type.identity).filter { !$0.isEmpty }
+        if action == "cua_help" {
+            detailRequest?.cancel()
+            text.1.string = L10n.text("Enable Computer Use and describe the desktop or browser action in the task. The agent loads computer-use through load_plugin and sends desktop_gui intent with each tool call. Grant system permissions when the installed extension requests them.")
+            return
+        }
         if action == "detail" { showDetail(); return }
         if action == "children" || action == "all_calls" {
             guard action == "all_calls" || ids.count == 1 else { return }
@@ -255,19 +326,25 @@ final class WorkbenchManagementWindow: NSWindowController, NSWindowDelegate, NST
             guard let values = WorkbenchForms.fields(title: L10n.text("Register workspace"), message: L10n.text("Absolute directory"), fields: [(L10n.text("Name"), ""), (L10n.text("Absolute directory"), "")]), values[1].hasPrefix("/") else { return }
             fields["name"] = .string(values[0]); fields["root"] = .string(values[1]); fields["kind"] = .string("repository"); fields["runtime"] = .string("unix")
         }
-        if type == .plugins, action == "install" {
+        if (type == .plugins || type == .cua), action == "install" {
             let source = fields["source"]?.stringValue ?? ""
             mutate { [weak self, client] in
                 guard let self else { throw WorkbenchClientError.cancelled }
-                return try await client.installLocalPlugin(source: source, confirmCandidate: { [weak self] candidate in
+                let expectedName = type == .cua ? WorkbenchResource.computerUsePlugin : nil
+                return try await client.installLocalPlugin(source: source, expectedName: expectedName, confirmCandidate: { [weak self] candidate in
                     guard self?.window?.isVisible == true, !Task.isCancelled else { return false }
+                    var review = candidate.objectValue ?? [:]
+                    if var details = candidate["review"].objectValue {
+                        details.removeValue(forKey: "review_token")
+                        review["review"] = .object(details)
+                    }
                     return WorkbenchForms.confirm(L10n.text("Install local package"),
-                        source + "\n" + String(candidate.prettyPrinted.prefix(8192)))
+                        source + "\n" + String(WorkbenchJSON.object(review).prettyPrinted.prefix(8192)))
                 })
             }
             return
         }
-        if type == .plugins, action == "update" {
+        if (type == .plugins || type == .cua), action == "update" {
             let name = fields["name"]?.stringValue ?? ""
             let source = fields["source"]?.stringValue ?? ""
             mutate { [weak self, client] in
@@ -285,7 +362,9 @@ final class WorkbenchManagementWindow: NSWindowController, NSWindowDelegate, NST
             }
             return
         }
-        guard WorkbenchForms.confirm(L10n.text("Confirm resource operation?"), type.title + " · " + action + "\n" + WorkbenchJSON.object(fields).prettyPrinted) else { return }
+        if type != .cua || !["enable", "disable"].contains(action) {
+            guard WorkbenchForms.confirm(L10n.text("Confirm resource operation?"), type.title + " · " + action + "\n" + WorkbenchJSON.object(fields).prettyPrinted) else { return }
+        }
         mutate { [client] in try await client.post(type.endpoint, body: .object(fields)) }
     }
     private func editDisplay() {
@@ -303,11 +382,15 @@ final class WorkbenchManagementWindow: NSWindowController, NSWindowDelegate, NST
     private func mutate(_ operation: @escaping @MainActor () async throws -> WorkbenchJSON) {
         guard !busy, !stale else { return }
         busy = true; actions.isEnabled = false; resourceControl.isEnabled = false; table.isEnabled = false
+        extensionNavigation.arrangedSubviews.compactMap { $0 as? NSButton }.forEach { $0.isEnabled = false }
         request?.cancel(); detailRequest?.cancel(); generation += 1
         let current = generation
         writeRequest = Task { [weak self] in
             guard let self else { return }
-            defer { busy = false; resourceControl.isEnabled = true; table.isEnabled = true }
+            defer {
+                busy = false; resourceControl.isEnabled = true; table.isEnabled = true
+                extensionNavigation.arrangedSubviews.compactMap { $0 as? NSButton }.forEach { $0.isEnabled = true }
+            }
             do {
                 let result = try await operation()
                 guard current == generation, !Task.isCancelled else { return }

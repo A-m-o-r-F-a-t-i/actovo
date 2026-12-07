@@ -777,6 +777,15 @@
 "Read-only archive" = "只读归档";
 "Storage" = "存储";
 "Near storage limit" = "接近容量上限";
+"Skills" = "技能";
+"Agents" = "Agent";
+"Agent Profiles" = "Agent 配置";
+"MCP Servers" = "MCP 服务";
+"Choose a valid computer-use package." = "请选择有效的 computer-use 插件包。";
+"Install a computer-use package for this device." = "为此设备安装适用的 computer-use 插件包。";
+"Computer and browser control" = "电脑与浏览器操作";
+"How to use" = "如何使用";
+"Enable Computer Use and describe the desktop or browser action in the task. The agent loads computer-use through load_plugin and sends desktop_gui intent with each tool call. Grant system permissions when the installed extension requests them." = "启用 Computer Use，并在任务中明确要完成的桌面或浏览器操作。Agent 通过 load_plugin 加载 computer-use，每次调用传入 desktop_gui 意图。扩展请求系统权限时，按操作系统提示授权。";
 "Capture Inbox" = "待审收件箱";
 "Accept capture" = "接受";
 "Discard capture" = "丢弃";

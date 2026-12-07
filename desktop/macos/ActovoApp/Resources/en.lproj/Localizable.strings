@@ -777,6 +777,15 @@
 "Read-only archive" = "Read-only archive";
 "Storage" = "Storage";
 "Near storage limit" = "Near storage limit";
+"Skills" = "Skills";
+"Agents" = "Agents";
+"Agent Profiles" = "Agent Profiles";
+"MCP Servers" = "MCP Servers";
+"Choose a valid computer-use package." = "Choose a valid computer-use package.";
+"Install a computer-use package for this device." = "Install a computer-use package for this device.";
+"Computer and browser control" = "Computer and browser control";
+"How to use" = "How to use";
+"Enable Computer Use and describe the desktop or browser action in the task. The agent loads computer-use through load_plugin and sends desktop_gui intent with each tool call. Grant system permissions when the installed extension requests them." = "Enable Computer Use and describe the desktop or browser action in the task. The agent loads computer-use through load_plugin and sends desktop_gui intent with each tool call. Grant system permissions when the installed extension requests them.";
 "Capture Inbox" = "Capture Inbox";
 "Accept capture" = "Accept";
 "Discard capture" = "Discard";

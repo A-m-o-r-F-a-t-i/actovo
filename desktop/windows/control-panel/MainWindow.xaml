@@ -312,12 +312,20 @@
       </TabItem>
 
       <TabItem Tag="capabilities" Header="{local:Loc Capabilities}">
-        <ScrollViewer VerticalScrollBarVisibility="Auto">
-          <StackPanel Margin="18">
-            <TextBlock Text="{local:Loc CapabilitiesDescription}"
-                       Foreground="{DynamicResource SecondaryText}"
-                       TextWrapping="Wrap"
-                       Margin="0,0,0,14" />
+        <Grid Margin="12">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="156" />
+            <ColumnDefinition Width="*" />
+          </Grid.ColumnDefinitions>
+          <ListBox x:Name="ExtensionCategories" SelectedIndex="0" SelectionChanged="ExtensionCategory_Changed">
+            <ListBoxItem Content="{local:Loc Plugins}" Tag="plugins" />
+            <ListBoxItem Content="{local:Loc ExtensionSkills}" Tag="skills" />
+            <ListBoxItem Content="{local:Loc ExtensionMcp}" Tag="mcp" />
+            <ListBoxItem Content="{local:Loc ExtensionAgents}" Tag="agents" />
+            <ListBoxItem Content="CUA" Tag="cua" />
+          </ListBox>
+          <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
+          <StackPanel Margin="18,0,12,12">
             <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
               <Button Content="{local:Loc RefreshCapabilities}" Click="RefreshCapabilitiesButton_Click" />
             </StackPanel>
@@ -327,19 +335,55 @@
                        MinHeight="22"
                        Margin="0,0,0,8" />
 
-            <GroupBox Header="{local:Loc Plugins}">
+            <GroupBox x:Name="ExtensionPlugins" Header="{local:Loc Plugins}">
               <StackPanel x:Name="PluginListPanel" />
             </GroupBox>
 
-            <GroupBox Header="{local:Loc StandaloneSkills}">
+            <GroupBox x:Name="ExtensionSkills" Header="{local:Loc StandaloneSkills}" Visibility="Collapsed">
               <StackPanel x:Name="StandaloneSkillListPanel" />
             </GroupBox>
 
-            <GroupBox Header="{local:Loc StandaloneMcpServers}">
+            <GroupBox x:Name="ExtensionMcp" Header="{local:Loc StandaloneMcpServers}" Visibility="Collapsed">
               <StackPanel x:Name="StandaloneMcpListPanel" />
             </GroupBox>
+            <GroupBox x:Name="ExtensionAgents" Header="{local:Loc CodingAgentAcp}" Visibility="Collapsed">
+              <StackPanel>
+                <CheckBox x:Name="AcpEnabledCheckBox" Content="{local:Loc EnableCodingAgent}" Margin="0,4,0,14" />
+                <Grid Margin="0,0,0,12">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                  </Grid.ColumnDefinitions>
+                  <TextBlock Text="{local:Loc DefaultAcp}" VerticalAlignment="Center" Margin="0,0,12,0" />
+                  <ComboBox x:Name="AcpDefaultProfileComboBox" Grid.Column="1" Width="240"
+                            SelectionChanged="AcpDefaultProfile_SelectionChanged" />
+                </Grid>
+                <StackPanel x:Name="AcpProfileListPanel" />
+                <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                  <Button x:Name="AcpAddCustomProfileButton" Content="{local:Loc AddCustomAcp}"
+                          Click="AcpAddCustomProfile_Click" />
+                  <Button x:Name="SaveAgentsButton" Content="{local:Loc SaveAndRestart}" IsEnabled="False"
+                          Click="SaveAgents_Click" />
+                </StackPanel>
+                <TextBlock x:Name="AgentsStatusText" Foreground="{DynamicResource SecondaryText}" TextWrapping="Wrap" />
+              </StackPanel>
+            </GroupBox>
+            <StackPanel x:Name="ExtensionCua" Visibility="Collapsed">
+              <TextBlock Text="{local:Loc CuaPurpose}" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,12" />
+              <StackPanel x:Name="CuaPluginPanel" />
+              <StackPanel Orientation="Horizontal" Margin="0,10,0,8">
+                <Button x:Name="CuaChoosePackage" Content="{local:Loc CuaChoosePackage}" Click="CuaChoosePackage_Click" />
+                <Button x:Name="CuaInstallPackage" Content="{local:Loc CuaInstallPackage}" Click="CuaInstallPackage_Click"
+                        Visibility="Collapsed" Margin="8,0,0,0" />
+              </StackPanel>
+              <TextBlock x:Name="CuaPackageStatus" Foreground="{DynamicResource SecondaryText}" TextWrapping="Wrap" />
+              <Expander Header="{local:Loc CuaHelpTitle}" Margin="0,12,0,0">
+                <TextBlock Text="{local:Loc CuaHelp}" TextWrapping="Wrap" Margin="0,8,0,0" />
+              </Expander>
+            </StackPanel>
           </StackPanel>
-        </ScrollViewer>
+          </ScrollViewer>
+        </Grid>
       </TabItem>
 
       <TabItem Tag="runtime" Header="{local:Loc RuntimeConfiguration}">
@@ -446,30 +490,6 @@
                   <ComboBoxItem Content="{local:Loc EnglishLanguage}" Tag="en" />
                 </ComboBox>
               </Grid>
-            </GroupBox>
-
-            <GroupBox Header="{local:Loc CodingAgentAcp}">
-              <StackPanel>
-                <CheckBox x:Name="AcpEnabledCheckBox" Content="{local:Loc EnableCodingAgent}" Margin="0,4,0,14" />
-                <Grid Margin="0,0,0,12">
-                  <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="Auto" />
-                  </Grid.ColumnDefinitions>
-                  <TextBlock Text="{local:Loc DefaultAcp}" VerticalAlignment="Center" Margin="0,0,12,0" />
-                  <ComboBox x:Name="AcpDefaultProfileComboBox"
-                            Grid.Column="1"
-                            Width="240"
-                            SelectionChanged="AcpDefaultProfile_SelectionChanged" />
-                </Grid>
-                <StackPanel x:Name="AcpProfileListPanel" />
-                <Button x:Name="AcpAddCustomProfileButton"
-                        Content="{local:Loc AddCustomAcp}"
-                        HorizontalAlignment="Left"
-                        Margin="0,10,0,0"
-                        Padding="10,4"
-                        Click="AcpAddCustomProfile_Click" />
-              </StackPanel>
             </GroupBox>
 
             <GroupBox Header="{local:Loc RuntimePermissions}">

@@ -92,7 +92,7 @@
             </Canvas>
           </Viewbox>
           <Button Style="{StaticResource RailButton}" Content="&#xE8A5;" Click="LocalTasks_Click" ToolTip="任务" AutomationProperties.Name="任务"/>
-          <Button Style="{StaticResource RailButton}" Content="&#xE74C;" Click="ControlPanel_Click" ToolTip="扩展与管理" AutomationProperties.Name="扩展与管理"/>
+          <Button Style="{StaticResource RailButton}" Content="&#xE74C;" Click="ControlPanel_Click" ToolTip="{local:Loc Capabilities}" AutomationProperties.Name="{local:Loc Capabilities}"/>
           <Button Style="{StaticResource RailButton}" Content="&#xE968;" Click="Devices_Click" ToolTip="设备互联与 Recall" AutomationProperties.Name="设备互联与 Recall"/>
         </StackPanel>
       </DockPanel>

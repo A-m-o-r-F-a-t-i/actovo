@@ -461,17 +461,20 @@ public sealed partial class RuntimeService : IDisposable
     {
         var arguments = new List<string>
         {
-            "update",
+            "update", "--section", "runtime",
             "--port", settings.Port.ToString(),
             "--log-level", settings.LogLevel,
             "--oauth-access-token-ttl", settings.OAuthAccessTokenTtl ?? "",
-            $"--mcp-apps-enabled={settings.McpAppsEnabled.ToString().ToLowerInvariant()}",
-            $"--acp-enabled={settings.AcpEnabled.ToString().ToLowerInvariant()}",
-            "--acp-profiles-json", JsonSerializer.Serialize(settings.AcpProfiles ?? []),
-            "--acp-default-profile", settings.AcpDefaultProfile ?? ""
+            $"--mcp-apps-enabled={settings.McpAppsEnabled.ToString().ToLowerInvariant()}"
         };
         await RunNativeAgentDockAsync("config", arguments, cancellationToken);
     }
+
+    public Task SaveAgentProfilesAsync(ControlPanelSettings settings, CancellationToken cancellationToken = default) =>
+        RunNativeAgentDockAsync("config",
+            ["update", "--section", "agents", $"--acp-enabled={settings.AcpEnabled.ToString().ToLowerInvariant()}",
+                "--acp-profiles-json", JsonSerializer.Serialize(settings.AcpProfiles ?? []),
+                "--acp-default-profile", settings.AcpDefaultProfile ?? ""], cancellationToken);
 
     public Task SetStartupAsync(string component, bool enabled, CancellationToken cancellationToken = default)
     {

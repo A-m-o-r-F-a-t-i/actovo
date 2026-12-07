@@ -2,8 +2,10 @@ package mcp
 
 import (
 	"context"
+	"maps"
 	"strings"
 
+	"github.com/A-m-o-r-F-a-t-i/actovo/internal/capabilityrouting"
 	mcpclient "github.com/A-m-o-r-F-a-t-i/actovo/internal/mcp/client"
 )
 
@@ -21,7 +23,18 @@ func (s *Service) DeviceCatalog(ctx context.Context, server string) (mcpclient.C
 		return mcpclient.Catalog{}, err
 	}
 	catalog, err := s.mcpClients.Catalog(ctx, server)
-	return catalog, dynamicMCPToolError(err)
+	if err != nil {
+		return catalog, dynamicMCPToolError(err)
+	}
+	plugin := s.pluginName(server)
+	if capabilityrouting.IsComputerUseServer(plugin, server) {
+		catalog.Tools = maps.Clone(catalog.Tools)
+		for name, tool := range catalog.Tools {
+			tool.Description = capabilityrouting.ToolDescription(plugin, server+":"+name, tool.Description)
+			catalog.Tools[name] = tool
+		}
+	}
+	return catalog, nil
 }
 
 func (s *Service) SearchDeviceTools(ctx context.Context, query, server string, limit int) (Result, error) {
@@ -34,14 +47,16 @@ func (s *Service) SearchDeviceTools(ctx context.Context, query, server string, l
 		}
 	}
 	found, err := s.mcpClients.SearchCatalogsFiltered(ctx, query, server, limit, func(name string) bool {
-		return s.ensureAvailable(name) == nil
+		return s.ensureAvailable(name) == nil &&
+			(server != "" || !capabilityrouting.RequiresExplicitMCPSelection(s.pluginName(name), name))
 	})
 	if err != nil {
 		return nil, dynamicMCPToolError(err)
 	}
 	tools := make([]map[string]any, 0, len(found.Tools))
 	for _, tool := range found.Tools {
-		tools = append(tools, deviceToolSummary(tool.Server, tool.Name, tool.Description, tool.SchemaDigest, tool.Annotations))
+		description := capabilityrouting.ToolDescription(s.pluginName(tool.Server), tool.Server+":"+tool.Name, tool.Description)
+		tools = append(tools, deviceToolSummary(tool.Server, tool.Name, description, tool.SchemaDigest, tool.Annotations))
 	}
 	return Result{"domain": "actovo_device_mcp", "tools": tools, "complete": found.Complete}, nil
 }

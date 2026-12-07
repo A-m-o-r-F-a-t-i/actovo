@@ -711,6 +711,13 @@ final class SetupWindowController: NSWindowController, NSWindowDelegate {
 
     @objc private func openPermissionsPressed() { permissionsWindow.present() }
     @objc private func openAdvancedPressed() {
+        showAdvancedSettings(agentProfiles: false)
+    }
+    func presentAgentProfiles(status: ServiceStatus) {
+        currentStatus = status
+        showAdvancedSettings(agentProfiles: true)
+    }
+    private func showAdvancedSettings(agentProfiles: Bool) {
         guard !isUpdateInProgress else { return }
         if advancedSettings == nil {
             advancedSettings = AdvancedSettingsWindowController(
@@ -719,7 +726,7 @@ final class SetupWindowController: NSWindowController, NSWindowDelegate {
                 onChanged: onChanged
             )
         }
-        advancedSettings?.present(status: currentStatus)
+        advancedSettings?.present(status: currentStatus, agentProfiles: agentProfiles)
     }
 
     @objc private func openExternalAgentsPressed() {

@@ -10,6 +10,14 @@ public sealed partial class RuntimeService
 {
     private readonly object _capabilityLogGate = new();
 
+    public Task<JsonElement> ReviewLocalPluginAsync(string source, CancellationToken cancellationToken = default) =>
+        SendRuntimeApiAsync<JsonElement>(HttpMethod.Post, "/internal/runtime/plugins",
+            new { action = "validate", source }, cancellationToken);
+
+    public Task<JsonElement> InstallLocalPluginAsync(string source, string reviewToken, CancellationToken cancellationToken = default) =>
+        SendRuntimeApiAsync<JsonElement>(HttpMethod.Post, "/internal/runtime/plugins",
+            new { action = "install", source, review_token = reviewToken, enabled = false }, cancellationToken);
+
     public Task<CapabilityInventory> GetCapabilityInventoryAsync(
         IProgress<CapabilityInventoryUpdate>? progress,
         CancellationToken cancellationToken = default) => Task.Run(async () =>

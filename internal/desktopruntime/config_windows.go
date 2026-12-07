@@ -82,6 +82,17 @@ func platformUpdateConfig(ctx context.Context, request ConfigUpdateRequest) erro
 	if err != nil {
 		return err
 	}
+	switch request.Section {
+	case "runtime":
+		request.ACPEnabled = runtime.settings.ACPEnabled
+		request.ACPProfiles = runtime.settings.ACPProfiles
+		request.ACPDefaultProfile = runtime.settings.ACPDefaultProfile
+	case "agents":
+		request.Port = runtime.settings.Port
+		request.LogLevel = runtime.settings.LogLevel
+		request.OAuthAccessTokenTTL = runtime.settings.OAuthAccessTokenTTL
+		request.MCPAppsEnabled = runtime.settings.MCPAppsEnabled
+	}
 	options := effectiveRuntimeOptions(runtime.manifest, runtime.settings)
 	if request.RuntimeOptions != nil {
 		options = *request.RuntimeOptions
@@ -91,7 +102,7 @@ func platformUpdateConfig(ctx context.Context, request ConfigUpdateRequest) erro
 		return err
 	}
 	acpProfiles := append([]agentconfig.ACPProfile(nil), request.ACPProfiles...)
-	if request.ACPEnabled {
+	if request.ACPEnabled && request.Section != "runtime" {
 		for index := range acpProfiles {
 			profile := &acpProfiles[index]
 			if !profile.Enabled {
@@ -129,6 +140,15 @@ func platformUpdateConfig(ctx context.Context, request ConfigUpdateRequest) erro
 			coreSettings, err = coreFile.Load()
 			if err != nil {
 				return err
+			}
+			if request.Section == "runtime" {
+				request.ACPEnabled = coreSettings.ACP.Enabled
+				acpProfiles = coreSettings.ACP.Profiles
+				acpDefaultProfile = coreSettings.ACP.DefaultProfile
+			} else if request.Section == "agents" {
+				request.Port = coreSettings.Server.Port
+				request.LogLevel = coreSettings.Runtime.LogLevel
+				request.MCPAppsEnabled = coreSettings.Server.MCPAppsEnabled
 			}
 		}
 	}
@@ -207,18 +227,25 @@ func platformUpdateConfig(ctx context.Context, request ConfigUpdateRequest) erro
 		return rollback(fmt.Errorf("保存控制面板设置失败: %w", err))
 	}
 	if coreBefore.exists {
-		coreSettings.Server.Port = settings.Port
-		coreSettings.Server.MCPAppsEnabled = settings.MCPAppsEnabled
-		coreSettings.Server.TrustedProxyCIDRs = options.TrustedProxyCIDRs
-		coreSettings.Runtime.LogLevel = settings.LogLevel
-		coreSettings.Runtime.WorkspaceRoot = options.DefaultDir
-		coreSettings.Execution.Shell = options.WindowsCommandShell
-		coreSettings.Execution.InstructionsFile = options.InstructionsFile
-		coreSettings.Execution.LoadProjectRules = options.AgentsAutoLoad
-		coreSettings.Execution.CommandEnvironment = options.CommandEnvFromEnv
-		coreSettings.ACP = agentconfig.ACPSettings{
-			Enabled: settings.ACPEnabled, DefaultProfile: settings.ACPDefaultProfile, Profiles: settings.ACPProfiles,
-			MaxConcurrentPrompts: options.ACPMaxPrompts, InteractionTimeoutMS: options.ACPInteractionMS,
+		if request.Section != "agents" {
+			coreSettings.Server.Port = settings.Port
+			coreSettings.Server.MCPAppsEnabled = settings.MCPAppsEnabled
+			coreSettings.Server.TrustedProxyCIDRs = options.TrustedProxyCIDRs
+			coreSettings.Runtime.LogLevel = settings.LogLevel
+			coreSettings.Runtime.WorkspaceRoot = options.DefaultDir
+			coreSettings.Execution.Shell = options.WindowsCommandShell
+			coreSettings.Execution.InstructionsFile = options.InstructionsFile
+			coreSettings.Execution.LoadProjectRules = options.AgentsAutoLoad
+			coreSettings.Execution.CommandEnvironment = options.CommandEnvFromEnv
+		}
+		if request.Section != "runtime" {
+			coreSettings.ACP.Enabled = settings.ACPEnabled
+			coreSettings.ACP.DefaultProfile = settings.ACPDefaultProfile
+			coreSettings.ACP.Profiles = settings.ACPProfiles
+			if request.Section == "" {
+				coreSettings.ACP.MaxConcurrentPrompts = options.ACPMaxPrompts
+				coreSettings.ACP.InteractionTimeoutMS = options.ACPInteractionMS
+			}
 		}
 		if _, err := coreFile.Save(ctx, coreSettings, coreSettings.Revision); err != nil {
 			return rollback(err)

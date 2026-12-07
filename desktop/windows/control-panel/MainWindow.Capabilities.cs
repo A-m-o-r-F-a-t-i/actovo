@@ -10,6 +10,10 @@ namespace Actovo.Workbench;
 
 public partial class MainWindow
 {
+    private const string CuaPluginName = "computer-use";
+    private sealed record CuaPackage(string Source, string ReviewToken);
+    private CuaPackage? _reviewedCuaPackage;
+    private bool _reviewingCuaPackage;
     private readonly SemaphoreSlim _capabilityGate = new(1, 1);
     private CapabilityInventory _capabilityInventory = new();
     private bool _updatingCapabilities;
@@ -170,18 +174,22 @@ public partial class MainWindow
             PluginListPanel.Children.Clear();
             StandaloneSkillListPanel.Children.Clear();
             StandaloneMcpListPanel.Children.Clear();
+            CuaPluginPanel.Children.Clear();
 
             var plugins = _capabilityInventory.Plugins
                 .OrderBy(plugin => plugin.Name, StringComparer.OrdinalIgnoreCase)
                 .ToList();
-            foreach (var plugin in plugins)
+            foreach (var plugin in plugins.Where(plugin => plugin.Name != CuaPluginName))
             {
                 PluginListPanel.Children.Add(BuildPluginCard(plugin));
             }
-            if (plugins.Count == 0)
+            if (PluginListPanel.Children.Count == 0)
             {
                 PluginListPanel.Children.Add(BuildEmptyCapabilityText("NoPlugins"));
             }
+            var cua = plugins.FirstOrDefault(plugin => plugin.Name == CuaPluginName);
+            CuaPluginPanel.Children.Add(cua is not null ? BuildPluginCard(cua) : BuildEmptyCapabilityText("CuaNotInstalled"));
+            UpdateCuaPackageControls(cua is not null);
 
             var ownedSkills = plugins.SelectMany(plugin => plugin.Skills ?? []).ToHashSet(StringComparer.Ordinal);
             var ownedMcpServers = plugins.SelectMany(plugin => plugin.McpServers ?? []).ToHashSet(StringComparer.Ordinal);
@@ -496,6 +504,79 @@ public partial class MainWindow
 
     private async void RefreshCapabilitiesButton_Click(object sender, RoutedEventArgs e) =>
         await RefreshCapabilitiesAsync(_snapshot?.Healthy == true);
+
+    private void ExtensionCategory_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (ExtensionCua is null || ExtensionCategories.SelectedItem is not ListBoxItem item) return;
+        var category = item.Tag as string;
+        ExtensionPlugins.Visibility = category == "plugins" ? Visibility.Visible : Visibility.Collapsed;
+        ExtensionSkills.Visibility = category == "skills" ? Visibility.Visible : Visibility.Collapsed;
+        ExtensionMcp.Visibility = category == "mcp" ? Visibility.Visible : Visibility.Collapsed;
+        ExtensionAgents.Visibility = category == "agents" ? Visibility.Visible : Visibility.Collapsed;
+        ExtensionCua.Visibility = category == "cua" ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void UpdateCuaPackageControls(bool installed)
+    {
+        CuaChoosePackage.Visibility = installed ? Visibility.Collapsed : Visibility.Visible;
+        CuaChoosePackage.IsEnabled = _capabilityControlsEnabled && !_reviewingCuaPackage;
+        CuaInstallPackage.Visibility = !installed && _reviewedCuaPackage is not null ? Visibility.Visible : Visibility.Collapsed;
+        CuaInstallPackage.IsEnabled = CuaChoosePackage.IsEnabled;
+    }
+
+    private async void CuaChoosePackage_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new Microsoft.Win32.OpenFileDialog { Filter = "ZIP (*.zip)|*.zip", CheckFileExists = true };
+        if (dialog.ShowDialog(this) != true) return;
+        _reviewedCuaPackage = null;
+        _reviewingCuaPackage = true;
+        UpdateCuaPackageControls(false);
+        CuaPackageStatus.Text = UiText.Get("CuaReviewingPackage");
+        try
+        {
+            var candidate = await _runtime.ReviewLocalPluginAsync(dialog.FileName);
+            var plugin = candidate.GetProperty("plugin");
+            var review = candidate.GetProperty("review");
+            var token = review.GetProperty("review_token").GetString();
+            if (!candidate.GetProperty("valid").GetBoolean() || string.IsNullOrWhiteSpace(token) ||
+                plugin.GetProperty("name").GetString() != CuaPluginName)
+                throw new InvalidOperationException(UiText.Get("CuaInvalidPackage"));
+            _reviewedCuaPackage = new CuaPackage(dialog.FileName, token);
+            CuaPackageStatus.Text = UiText.Format("CuaReviewedPackage", plugin.GetProperty("version").GetString() ?? "", dialog.FileName);
+            if (review.TryGetProperty("mcp", out var mcp) && mcp.ValueKind == System.Text.Json.JsonValueKind.Array)
+            {
+                foreach (var entry in mcp.EnumerateArray().Take(12))
+                    CuaPackageStatus.Text += "\n" + entry.GetProperty("name").GetString() + " · " + entry.GetProperty("transport").GetString();
+            }
+        }
+        catch (Exception error)
+        {
+            CuaPackageStatus.Text = error.Message;
+        }
+        finally
+        {
+            _reviewingCuaPackage = false;
+            UpdateCuaPackageControls(_capabilityInventory.Plugins.Any(plugin => plugin.Name == CuaPluginName));
+        }
+    }
+
+    private async void CuaInstallPackage_Click(object sender, RoutedEventArgs e)
+    {
+        if (_reviewedCuaPackage is not { } package) return;
+        try
+        {
+            await RunCapabilityMutationAsync(async () =>
+            {
+                await _runtime.InstallLocalPluginAsync(package.Source, package.ReviewToken);
+                _reviewedCuaPackage = null;
+                CuaPackageStatus.Text = "";
+            }, LoadCapabilityInventoryCoreAsync);
+        }
+        catch (Exception error)
+        {
+            CuaPackageStatus.Text = error.Message;
+        }
+    }
 
     private async void PluginToggle_Changed(object sender, RoutedEventArgs e)
     {

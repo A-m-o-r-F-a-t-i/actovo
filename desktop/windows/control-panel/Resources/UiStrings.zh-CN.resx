@@ -693,10 +693,7 @@
     <value>切换界面语言会重新加载此窗口，未保存的更改将会丢失。是否继续？</value>
   </data>
   <data name="Capabilities" xml:space="preserve">
-    <value>功能与插件</value>
-  </data>
-  <data name="CapabilitiesDescription" xml:space="preserve">
-    <value>管理已安装的插件、Skill 和 MCP 服务。普通插件直接展示成员，Heavy 插件按需展开。开关与凭据保存在插件包之外。</value>
+    <value>扩展</value>
   </data>
   <data name="PluginPackageMetadata" xml:space="preserve">
     <value>版本 {0} · {1}</value>
@@ -962,4 +959,16 @@
   <data name="ExternalAgentAuthPromptOAuth" xml:space="preserve"><value>使用服务端 OAuth 发现流程，并在客户端要求时完成交互式授权。</value></data>
   <data name="ExternalAgentAuthPromptBearer" xml:space="preserve"><value>从密钥存储或 ACTOVO_MCP_BEARER 环境变量读取现有 AgentDock Bearer 凭据，不要把凭据写入提示词或源码。</value></data>
   <data name="ExternalAgentAuthPromptNone" xml:space="preserve"><value>此回环地址不要求认证。</value></data>
+  <data name="ExtensionSkills" xml:space="preserve"><value>技能</value></data>
+  <data name="ExtensionMcp" xml:space="preserve"><value>MCP 服务</value></data>
+  <data name="ExtensionAgents" xml:space="preserve"><value>Agent</value></data>
+  <data name="CuaPurpose" xml:space="preserve"><value>电脑与浏览器操作</value></data>
+  <data name="CuaNotInstalled" xml:space="preserve"><value>为此设备安装适用的 computer-use 插件包。</value></data>
+  <data name="CuaChoosePackage" xml:space="preserve"><value>选择安装包</value></data>
+  <data name="CuaInstallPackage" xml:space="preserve"><value>安装插件包</value></data>
+  <data name="CuaReviewingPackage" xml:space="preserve"><value>正在检查插件包</value></data>
+  <data name="CuaReviewedPackage" xml:space="preserve"><value>Computer Use {0}&#x0A;{1}&#x0A;安装后启用插件，即可在需要时使用。</value></data>
+  <data name="CuaInvalidPackage" xml:space="preserve"><value>请选择有效的 computer-use 插件包。</value></data>
+  <data name="CuaHelpTitle" xml:space="preserve"><value>如何使用</value></data>
+  <data name="CuaHelp" xml:space="preserve"><value>启用 Computer Use，并在任务中明确要完成的桌面或浏览器操作。Agent 通过 load_plugin 加载 computer-use，每次调用传入 desktop_gui 意图。扩展请求系统权限时，按操作系统提示授权。</value></data>
 </root>

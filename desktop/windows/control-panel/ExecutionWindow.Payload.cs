@@ -133,5 +133,5 @@ public partial class ExecutionWindow
         var split = tag.Split(':', 2);
         await LoadPayloadPageAsync(row, split[0], split.Length > 1 && split[1] == "previous");
     }
-    private void ControlPanel_Click(object sender, RoutedEventArgs e) => (System.Windows.Application.Current as App)?.ShowControlPanel();
+    private void ControlPanel_Click(object sender, RoutedEventArgs e) => (System.Windows.Application.Current as App)?.ShowExtensions();
 }

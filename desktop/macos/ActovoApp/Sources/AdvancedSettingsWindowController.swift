@@ -38,6 +38,8 @@ final class AdvancedSettingsWindowController: NSWindowController, NSTextFieldDel
     private var acpDefaultProfile = ""
     private var isBusy = false
     private var isUpdateInProgress = false
+    private let runtimeSection = NSStackView()
+    private let agentSection = NSStackView()
 
     private struct CustomACPProfileDialogResult {
         let name: String
@@ -81,8 +83,11 @@ final class AdvancedSettingsWindowController: NSWindowController, NSTextFieldDel
         fatalError("init(coder:) has not been implemented")
     }
 
-    func present(status: ServiceStatus) {
-        guard let configuration = status.configuration else { return }
+    func present(status: ServiceStatus, agentProfiles: Bool = false) {
+        guard !controlsLocked, let configuration = status.configuration else { return }
+        window?.title = agentProfiles ? L10n.text("Agent Profiles") : L10n.text("AgentDock Advanced Settings")
+        runtimeSection.isHidden = agentProfiles
+        agentSection.isHidden = !agentProfiles
         currentConfiguration = configuration
         initialServiceAutostart = status.autostartEnabled
         initialMenuAutostart = menuLoginAgent.isEnabled
@@ -238,29 +243,33 @@ final class AdvancedSettingsWindowController: NSWindowController, NSTextFieldDel
         statusLabel.setContentHuggingPriority(.defaultLow, for: .horizontal)
         statusLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
 
-        let root = NSStackView(views: [
+        let runtimeViews: [NSView] = [
             sectionTitle(L10n.text("Startup")),
             startupStack,
             separator(),
             sectionTitle(L10n.text("Service")),
             serviceForm,
             separator(),
-            sectionTitle("Coding Agent（ACP）"),
-            acpStack,
-            separator(),
             utilityRow,
-            actionRow,
-        ])
+        ]
+        runtimeViews.forEach { runtimeSection.addArrangedSubview($0) }
+        agentSection.addArrangedSubview(acpStack)
+        for section in [runtimeSection, agentSection] {
+            section.orientation = .vertical
+            section.alignment = .leading
+            section.spacing = 12
+            for child in section.arrangedSubviews where child is NSBox || child is NSStackView {
+                child.widthAnchor.constraint(equalTo: section.widthAnchor).isActive = true
+            }
+        }
+        let root = NSStackView(views: [runtimeSection, agentSection, actionRow])
         root.orientation = .vertical
         root.alignment = .leading
         root.spacing = 12
         root.translatesAutoresizingMaskIntoConstraints = false
         scrollDocumentView.addSubview(root)
 
-        for separator in root.arrangedSubviews.compactMap({ $0 as? NSBox }) {
-            separator.widthAnchor.constraint(equalTo: root.widthAnchor).isActive = true
-        }
-        for section in [startupStack, serviceForm, acpStack, utilityRow, actionRow] {
+        for section in [runtimeSection, agentSection, actionRow] {
             section.widthAnchor.constraint(equalTo: root.widthAnchor).isActive = true
         }
 

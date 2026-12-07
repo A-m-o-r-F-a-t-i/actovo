@@ -185,7 +185,11 @@ public partial class App : System.Windows.Application
         }
     }
 
-    public void ShowControlPanel()
+    public void ShowControlPanel() => ShowControlPanel(null);
+
+    internal void ShowExtensions() => ShowControlPanel("capabilities");
+
+    private void ShowControlPanel(string? page)
     {
         Dispatcher.Invoke(() =>
         {
@@ -210,6 +214,7 @@ public partial class App : System.Windows.Application
                 ControlPanelWindow.WindowState = WindowState.Normal;
             }
 
+            if (page is not null) ControlPanelWindow.SelectPage(page);
             ControlPanelWindow.Activate();
             ControlPanelWindow.Topmost = true;
             ControlPanelWindow.Topmost = false;

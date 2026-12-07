@@ -137,6 +137,14 @@ final class ContractTests: XCTestCase {
         XCTAssertEqual(decoded["large"].int64Value, Int64.max)
         XCTAssertEqual(try WorkbenchJSON.decode(decoded.encodedData()), decoded)
     }
+    func testExtensionsKeepComputerUseInItsOwnCategory() throws {
+        let plugins = try WorkbenchJSON.decode(Data(#"{"plugins":[{"name":"computer-use","enabled":false},{"name":"git"}],"count":2}"#.utf8))
+        let computerUse = try WorkbenchManagementPage(plugins, resource: .cua, offset: 0)
+        let general = try WorkbenchManagementPage(plugins, resource: .plugins, offset: 0)
+        XCTAssertEqual(computerUse.items.map { $0.text("name") }, ["computer-use"])
+        XCTAssertEqual(general.items.map { $0.text("name") }, ["git"])
+        XCTAssertEqual(computerUse.items.first?["enabled"].boolValue, false)
+    }
     func testPagingAndPartialFailuresAreVisible() throws {
         let json: WorkbenchJSON = .object(["tasks": .array([.object(["task_id": .string("task_1")])]), "has_more": .bool(true), "next_offset": .integer(1)])
         XCTAssertTrue(try WorkbenchManagementPage(json, resource: .tasks, offset: 0).hasMore)

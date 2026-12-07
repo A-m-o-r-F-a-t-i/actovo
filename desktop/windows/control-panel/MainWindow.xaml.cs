@@ -55,6 +55,12 @@ public partial class MainWindow : Window
         Close();
     }
 
+    internal void SelectPage(string page)
+    {
+        if (MainPages.Items.OfType<TabItem>().FirstOrDefault(tab => Equals(tab.Tag, page)) is { } item)
+            MainPages.SelectedItem = item;
+    }
+
     public async Task RefreshAsync()
     {
         if (!await _refreshGate.WaitAsync(0))
@@ -143,6 +149,7 @@ public partial class MainWindow : Window
                 RefreshAcpProfileOverview();
                 _settingsLoaded = true;
                 SaveSettingsButton.IsEnabled = !_settingsSaving;
+                SaveAgentsButton.IsEnabled = !_settingsSaving;
             }
 
             UpdateTunnelModeUi();
@@ -775,62 +782,12 @@ public partial class MainWindow : Window
             return;
         }
 
-        var acpEnabled = AcpEnabledCheckBox.IsChecked == true;
-        if (acpEnabled && !_acpProfiles.Any(profile => profile.Enabled))
-        {
-            MessageBox.Show(this, "Enable at least one Coding Agent profile.", "ACTOVO Workbench", MessageBoxButton.OK, MessageBoxImage.Warning);
-            return;
-        }
-        foreach (var profile in _acpProfiles)
-        {
-            if (!IsValidAcpProfileId(profile.Id))
-            {
-                MessageBox.Show(this, $"Invalid Coding Agent profile ID: {profile.Id}", "ACTOVO Workbench", MessageBoxButton.OK, MessageBoxImage.Warning);
-                return;
-            }
-            if ((profile.Kind is "codex" or "claude" or "grok") && profile.Id != profile.Kind)
-            {
-                MessageBox.Show(this, $"Built-in Coding Agent {profile.Kind} must use profile ID {profile.Kind}.", "ACTOVO Workbench", MessageBoxButton.OK, MessageBoxImage.Warning);
-                return;
-            }
-            if (profile.Kind == "custom" && (profile.Id is "codex" or "claude" or "grok"))
-            {
-                MessageBox.Show(this, $"Custom Coding Agent profile ID {profile.Id} is reserved.", "ACTOVO Workbench", MessageBoxButton.OK, MessageBoxImage.Warning);
-                return;
-            }
-            if (!string.IsNullOrWhiteSpace(profile.Command) && !Path.IsPathFullyQualified(profile.Command))
-            {
-                MessageBox.Show(this, $"Coding Agent profile {profile.Id} command must be an absolute path.", "ACTOVO Workbench", MessageBoxButton.OK, MessageBoxImage.Warning);
-                return;
-            }
-            if (!acpEnabled || !profile.Enabled)
-            {
-                continue;
-            }
-            var resolution = _runtime.ResolveAcpAdapter(profile.Kind, profile.Command, profile.Args);
-            if (!resolution.Available)
-            {
-                MessageBox.Show(this, resolution.Message, "ACTOVO Workbench", MessageBoxButton.OK, MessageBoxImage.Warning);
-                return;
-            }
-            profile.Command = resolution.Command;
-            profile.Args = resolution.Arguments.ToList();
-        }
-        var defaultProfile = _acpProfiles.FirstOrDefault(profile => profile.Id == _acpDefaultProfile);
-        if (acpEnabled && (defaultProfile is null || !defaultProfile.Enabled))
-        {
-            MessageBox.Show(this, "The default Coding Agent profile must reference an enabled profile.", "ACTOVO Workbench", MessageBoxButton.OK, MessageBoxImage.Warning);
-            return;
-        }
-
-
         var settings = new ControlPanelSettings
         {
             Port = port,
             LogLevel = SelectedLogLevel(),
             OAuthAccessTokenTtl = _snapshot?.Settings.OAuthAccessTokenTtl ?? "",
             McpAppsEnabled = McpAppsEnabledCheckBox.IsChecked == true,
-            AcpEnabled = acpEnabled,
             AcpProfiles = _acpProfiles.Select(CloneAcpProfile).ToList(),
             AcpDefaultProfile = _acpDefaultProfile
         };
@@ -840,12 +797,57 @@ public partial class MainWindow : Window
             SettingsStatusText);
     }
 
+    private async void SaveAgents_Click(object sender, RoutedEventArgs e)
+    {
+        if (_settingsSaving || !_settingsLoaded) return;
+        var settings = new ControlPanelSettings
+        {
+            AcpEnabled = AcpEnabledCheckBox.IsChecked == true,
+            AcpProfiles = _acpProfiles.Select(CloneAcpProfile).ToList(),
+            AcpDefaultProfile = _acpDefaultProfile,
+        };
+        var error = ValidateAgentProfiles(settings);
+        if (error is not null)
+        {
+            AgentsStatusText.Text = error;
+            return;
+        }
+        await ExecuteActionAsync(UiText.Get("SavingAndRestarting"),
+            () => SaveSettingsSnapshotAsync(settings, () => _runtime.SaveAgentProfilesAsync(settings)),
+            AgentsStatusText);
+    }
+
+    private string? ValidateAgentProfiles(ControlPanelSettings settings)
+    {
+        if (settings.AcpEnabled && !settings.AcpProfiles.Any(profile => profile.Enabled))
+            return "Enable at least one Coding Agent profile.";
+        foreach (var profile in settings.AcpProfiles)
+        {
+            if (!IsValidAcpProfileId(profile.Id)) return $"Invalid Coding Agent profile ID: {profile.Id}";
+            if ((profile.Kind is "codex" or "claude" or "grok") && profile.Id != profile.Kind)
+                return $"Built-in Coding Agent {profile.Kind} must use profile ID {profile.Kind}.";
+            if (profile.Kind == "custom" && (profile.Id is "codex" or "claude" or "grok"))
+                return $"Custom Coding Agent profile ID {profile.Id} is reserved.";
+            if (!string.IsNullOrWhiteSpace(profile.Command) && !Path.IsPathFullyQualified(profile.Command))
+                return $"Coding Agent profile {profile.Id} command must be an absolute path.";
+            if (!settings.AcpEnabled || !profile.Enabled) continue;
+            var resolution = _runtime.ResolveAcpAdapter(profile.Kind, profile.Command, profile.Args);
+            if (!resolution.Available) return resolution.Message;
+            profile.Command = resolution.Command;
+            profile.Args = resolution.Arguments.ToList();
+        }
+        return settings.AcpEnabled && !settings.AcpProfiles.Any(profile => profile.Id == settings.AcpDefaultProfile && profile.Enabled)
+            ? "The default Coding Agent profile must reference an enabled profile." : null;
+    }
+
     internal async Task SaveSettingsSnapshotAsync(ControlPanelSettings settings, Func<Task> persist)
     {
         if (_settingsSaving) throw new InvalidOperationException("设置正在保存，请勿重复提交。");
         _settingsSaving = true;
         SettingsEditorPanel.IsEnabled = false;
+        ExtensionAgents.IsEnabled = false;
         SaveSettingsButton.IsEnabled = false;
+        SaveAgentsButton.IsEnabled = false;
         try
         {
             await persist();
@@ -863,7 +865,9 @@ public partial class MainWindow : Window
         {
             _settingsSaving = false;
             SettingsEditorPanel.IsEnabled = true;
+            ExtensionAgents.IsEnabled = true;
             SaveSettingsButton.IsEnabled = _settingsLoaded;
+            SaveAgentsButton.IsEnabled = _settingsLoaded;
         }
     }
 

@@ -4,6 +4,7 @@ import AppKit
 final class WorkbenchWindowController: NSWindowController, NSWindowDelegate, NSToolbarDelegate {
     var onOpenSettings: (() -> Void)?
     var onOpenPermissions: (() -> Void)?
+    var onOpenAgentProfiles: (() -> Void)?
 
     private let model: WorkbenchViewModel
     private let sidebar = WorkbenchSidebarViewController()
@@ -419,7 +420,10 @@ final class WorkbenchWindowController: NSWindowController, NSWindowDelegate, NST
     }
 
     @objc private func openCoreSettings() { settingsEditor.present() }
-    @objc private func openManager() { manager.present() }
+    @objc private func openManager() {
+        manager.onAgentProfiles = onOpenAgentProfiles
+        manager.presentExtensions()
+    }
     @objc private func openPolicy() {
         policyEditor.present(workspaceID: model.snapshot.selectedConversation?.workspaceID ?? "")
     }

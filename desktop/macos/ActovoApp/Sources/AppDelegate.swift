@@ -39,6 +39,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         controller.onOpenPermissions = { [weak self] in
             self?.setupWindow.presentPermissions()
         }
+        controller.onOpenAgentProfiles = { [weak self] in
+            guard let self else { return }
+            if currentStatus.configuration != nil {
+                setupWindow.presentAgentProfiles(status: currentStatus)
+            } else {
+                setupWindow.present(status: currentStatus)
+            }
+        }
         return controller
     }()
 

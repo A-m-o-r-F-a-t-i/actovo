@@ -20,6 +20,11 @@ func TestValidateConfigUpdate(t *testing.T) {
 	if err := validateConfigUpdate(validBuiltinACP); err != nil {
 		t.Fatalf("valid builtin ACP config rejected: %v", err)
 	}
+	agentUpdate := validBuiltinACP
+	agentUpdate.Section, agentUpdate.Port, agentUpdate.LogLevel = "agents", 0, ""
+	if err := validateConfigUpdate(agentUpdate); err != nil {
+		t.Fatalf("agents update rejected without duplicate runtime settings: %v", err)
+	}
 
 	executable, err := os.Executable()
 	if err != nil {
