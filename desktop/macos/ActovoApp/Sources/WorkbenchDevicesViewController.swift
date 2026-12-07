@@ -81,6 +81,7 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
     private var insertionTarget: InsertionTarget?
     private var drafts: [InsertionTarget: Draft] = [:]
     private var receipts: [InsertionTarget: String] = [:]
+    private var submissions: [InsertionTarget: Draft] = [:]
     private var sending: Set<InsertionTarget> = []
     private var peerConversation: (path: String, title: String, device: String)?
     private var peerCalls: [WorkbenchCall] = []
@@ -176,6 +177,8 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
         addChild(timeline)
         stack.addArrangedSubview(timeline.view)
         timeline.onSendInsertion = { [weak self] text in self?.sendInsertion(text) }
+        timeline.onCheckInsertion = { [weak self] in self?.checkInsertion() }
+        timeline.onDraftChanged = { [weak self] text in self?.saveInsertionDraft(text) }
         timeline.onLoadOlder = { [weak self] in self?.loadOlderPeerCalls() }
         detailHeader.isHidden = true
 
@@ -641,12 +644,9 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
         }
         peerCallCursor = value["has_more"].boolValue == true ? value.unsigned("next_before") : 0
         let target = insertionTarget
-        let available = target.map { !sending.contains($0) } ?? false
         timeline.renderPeer(title: context.title, device: context.device, calls: peerCalls,
-                            hasOlder: peerCallCursor > 0, canInsert: available)
-        if let target, let receipt = receipts[target] {
-            timeline.updatePeerInsertion(message: receipt, canInsert: available)
-        }
+                            hasOlder: peerCallCursor > 0, canInsert: target != nil)
+        if let target { renderInsertion(target) }
     }
 
     private func loadOlderPeerCalls() {
@@ -662,45 +662,91 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
 
     private func showComposer(for target: InsertionTarget?) {
         guard target != insertionTarget else { return }
-        if let previous = insertionTarget {
-            let text = timeline.draftText.trimmingCharacters(in: .whitespacesAndNewlines)
-            if text.isEmpty {
-                drafts.removeValue(forKey: previous)
-            } else if drafts[previous]?.text != text {
-                drafts[previous] = Draft(text: text, submission: UUID().uuidString)
-            }
-        }
+        saveInsertionDraft(timeline.draftText)
         insertionTarget = target
         timeline.draftText = target.flatMap { drafts[$0]?.text } ?? ""
     }
 
+    private func saveInsertionDraft(_ text: String) {
+        guard let target = insertionTarget else { return }
+        if text.isEmpty {
+            drafts.removeValue(forKey: target)
+        } else if drafts[target]?.text != text {
+            drafts[target] = Draft(text: text, submission: UUID().uuidString)
+        }
+    }
+
     private func sendInsertion(_ text: String) {
-        guard let target = insertionTarget, sending.insert(target).inserted else { return }
-        let draft = drafts[target].flatMap { $0.text == text ? $0 : nil } ?? Draft(text: text, submission: UUID().uuidString)
-        drafts[target] = draft
+        saveInsertionDraft(timeline.draftText)
+        guard let target = insertionTarget, let draft = drafts[target], sending.insert(target).inserted else { return }
+        submissions[target] = draft
         receipts[target] = L10n.text("Sending")
-        timeline.updatePeerInsertion(message: L10n.text("Sending"), canInsert: false)
+        renderInsertion(target)
         Task { [weak self] in
             guard let self else { return }
-            let path = "/v1/peers/\(segment(target.device))/tasks/\(segment(target.task))/insertions"
             do {
-                let result = try await client.post(path, body: .object([
+                let result = try await client.post(insertionPath(target), body: .object([
                     "submission_id": .string(draft.submission), "conversation_id": .string(target.conversation),
-                    "thread_id": .string(target.thread), "text": .string(draft.text)
+                    "thread_id": .string(target.thread), "text": .string(text)
                 ]))
-                if drafts[target]?.submission == draft.submission { drafts.removeValue(forKey: target) }
-                if insertionTarget == target && timeline.draftText.trimmingCharacters(in: .whitespacesAndNewlines) == draft.text {
-                    timeline.draftText = ""
-                }
-                receipts[target] = L10n.format("Submitted · %@", result.text("status"))
+                applyInsertionReceipt(result, target: target, draft: draft)
+            } catch let WorkbenchClientError.http(status, _, message) where [400, 403, 404, 409].contains(status) {
+                receipts[target] = message
             } catch {
                 receipts[target] = L10n.text("Send outcome unknown")
             }
             sending.remove(target)
-            if insertionTarget == target {
-                timeline.updatePeerInsertion(message: receipts[target] ?? "", canInsert: true)
+            renderInsertion(target)
+        }
+    }
+
+    private func checkInsertion() {
+        guard let target = insertionTarget, let draft = submissions[target], sending.insert(target).inserted else { return }
+        renderInsertion(target)
+        Task { [weak self] in
+            guard let self else { return }
+            let query = "?conversation_id=\(segment(target.conversation))&submission_id=\(segment(draft.submission))"
+            do {
+                let result = try await client.get(insertionPath(target) + query)
+                applyInsertionReceipt(result, target: target, draft: draft)
+            } catch {
+                receipts[target] = L10n.text("Insertion status unavailable")
+            }
+            sending.remove(target)
+            renderInsertion(target)
+        }
+    }
+
+    private func insertionPath(_ target: InsertionTarget) -> String {
+        "/v1/peers/\(segment(target.device))/tasks/\(segment(target.task))/insertions"
+    }
+
+    private func applyInsertionReceipt(_ result: WorkbenchJSON, target: InsertionTarget, draft: Draft) {
+        if !result.text("insertion_id").isEmpty, drafts[target]?.submission == draft.submission {
+            drafts.removeValue(forKey: target)
+            if insertionTarget == target && timeline.draftText == draft.text {
+                timeline.draftText = ""
             }
         }
+        let message: String
+        switch result.text("status") {
+        case "pending", "queued", "reserved": message = "Insertion queued"
+        case "inner_appended": message = "Insertion awaiting receipt"
+        case "outer_forwarded", "delivered": message = "Insertion delivered"
+        case "acknowledged": message = "Insertion acknowledged"
+        case "expired": message = "Insertion expired"
+        case "cancelled": message = "Cancelled"
+        case "target_changed": message = "Insertion target changed"
+        case "delivery_unknown": message = "Insertion delivery unknown"
+        case "not_found": message = "Insertion record not found"
+        default: message = "Send outcome unknown"
+        }
+        receipts[target] = L10n.text(message)
+    }
+
+    private func renderInsertion(_ target: InsertionTarget) {
+        guard insertionTarget == target else { return }
+        timeline.updatePeerInsertion(message: receipts[target] ?? "", busy: sending.contains(target), hasSubmission: submissions[target] != nil)
     }
 
     private func loadAuthority() {

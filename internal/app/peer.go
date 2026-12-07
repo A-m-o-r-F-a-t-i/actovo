@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/activity"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/peer"
@@ -78,24 +79,46 @@ func (r *Runtime) PeerConversationCalls(ctx context.Context, id string, before u
 	return result, nil
 }
 
+func (r *Runtime) PeerInsertionEligible(ctx context.Context, conversation string) (bool, error) {
+	_, statistics, err := r.activity.CallStatistics(ctx)
+	if err != nil {
+		return false, err
+	}
+	return insertionEligible(statistics[conversation].LastToolCallAt, time.Now().UTC()), nil
+}
+
 func (r *Runtime) PeerInsert(ctx context.Context, subject, taskID string, request wire.Insertion) (wire.InsertionReceipt, error) {
-	identity := sha256.Sum256([]byte(subject + "\x00" + request.SubmissionID))
-	submissionID := fmt.Sprintf("peer-%x", identity[:16])
 	out, err := r.enqueueConversationInsertion(activity.WithLocalManagement(ctx), request.ConversationID,
-		InsertionRequest{Text: request.Text, SubmissionID: submissionID}, taskID, request.ThreadID)
+		InsertionRequest{Text: request.Text, SubmissionID: peerSubmissionID(subject, request.SubmissionID)}, taskID, request.ThreadID)
 	if err != nil {
 		return wire.InsertionReceipt{}, err
 	}
-	var receipt struct {
-		ID     string `json:"id"`
-		Status string `json:"status"`
-		State  string `json:"state"`
-	}
+	var receipt wire.InsertionReceipt
 	if err := remarshal(out["insertion"], &receipt); err != nil {
 		return wire.InsertionReceipt{}, err
 	}
-	if receipt.Status == "" {
-		receipt.Status = receipt.State
+	return receipt, nil
+}
+
+func (r *Runtime) PeerInsertionStatus(ctx context.Context, subject, taskID, conversation, submission string) (wire.InsertionReceipt, error) {
+	record, owner, err := r.conversations.LocalTarget(activity.WithLocalManagement(ctx), conversation)
+	if err != nil || !peer.AllowsWorkspace(ctx, record.State.WorkspaceID) {
+		return wire.InsertionReceipt{}, activity.ErrConversationOwner
 	}
-	return wire.InsertionReceipt{ID: receipt.ID, Status: receipt.Status}, nil
+	items, err := r.insertions.List(ctx, owner, conversation)
+	if err != nil {
+		return wire.InsertionReceipt{}, err
+	}
+	submissionID := peerSubmissionID(subject, submission)
+	for _, item := range items {
+		if item.SubmissionID == submissionID && item.Task == taskID && peer.AllowsWorkspace(ctx, item.Workspace) {
+			return wire.InsertionReceipt{ID: item.ID, Status: item.Status}, nil
+		}
+	}
+	return wire.InsertionReceipt{Status: "not_found"}, nil
+}
+
+func peerSubmissionID(subject, submission string) string {
+	identity := sha256.Sum256([]byte(subject + "\x00" + submission))
+	return fmt.Sprintf("peer-%x", identity[:16])
 }

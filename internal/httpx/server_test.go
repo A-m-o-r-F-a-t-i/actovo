@@ -703,6 +703,7 @@ func TestPeerAndRecallCredentialsAndRecallRevisions(t *testing.T) {
 	}
 	check(http.StatusOK, request(http.MethodGet, "/api/peer/v1/summary", "peer-secret", "", "1"))
 	check(http.StatusForbidden, request(http.MethodGet, "/api/peer/v1/conversations/private", "peer-secret", "", "1"))
+	check(http.StatusForbidden, request(http.MethodGet, "/api/peer/v1/tasks/tsk_fixture/insertions?conversation_id=conv_fixture&submission_id=fixture", "peer-secret", "", "1"))
 	check(http.StatusUnauthorized, request(http.MethodGet, "/api/peer/v1/summary", "recall-secret", "", "1"))
 	check(http.StatusUnauthorized, request(http.MethodGet, "/api/recall/v1/status", "peer-secret", "", "1"))
 	check(http.StatusUnauthorized, request(http.MethodGet, "/api/recall/v1/status", "mcp-secret", "", "1"))

@@ -124,4 +124,8 @@ func registerLocalPeerRoutes(mux *http.ServeMux, monitor *peer.Service, cfg conf
 		result, err := monitor.SubmitInsertion(r.Context(), r.PathValue("id"), r.PathValue("task"), input)
 		reply(w, result, err)
 	}))
+	mux.HandleFunc("GET /v1/peers/{id}/tasks/{task}/insertions", localControl(cfg, func(w http.ResponseWriter, r *http.Request) {
+		result, err := monitor.FetchInsertionStatus(r.Context(), r.PathValue("id"), r.PathValue("task"), r.URL.Query())
+		reply(w, result, err)
+	}))
 }

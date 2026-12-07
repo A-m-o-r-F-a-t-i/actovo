@@ -809,6 +809,16 @@
 "Insertion unavailable" = "Insertion unavailable";
 "Sending" = "Sending";
 "Send outcome unknown" = "Send outcome unknown";
+"Check insertion status" = "Check status";
+"Insertion status unavailable" = "Insertion status unavailable";
+"Insertion queued" = "Queued";
+"Insertion awaiting receipt" = "Awaiting receipt";
+"Insertion delivered" = "Delivered";
+"Insertion acknowledged" = "Receipt confirmed";
+"Insertion expired" = "Expired";
+"Insertion target changed" = "Target changed";
+"Insertion delivery unknown" = "Delivery outcome unknown";
+"Insertion record not found" = "Submission record not found";
 
 "Set up ACTOVO" = "Set up ACTOVO";
 "Store ACTOVO data in %@." = "Store ACTOVO data in %@.";

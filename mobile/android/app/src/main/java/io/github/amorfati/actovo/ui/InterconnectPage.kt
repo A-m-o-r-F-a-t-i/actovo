@@ -298,12 +298,18 @@ private fun RemoteConversationPage(
             }
             val target = conversation.insertionTarget
             if (target != null) {
-                val draft = viewModel.peerDrafts[target].orEmpty()
+                val draft = viewModel.peerDraftText(target)
                 InsertionTextField(draft) {
-                    if (it.toByteArray(Charsets.UTF_8).size <= 8192) viewModel.peerDrafts[target] = it
+                    if (it.toByteArray(Charsets.UTF_8).size <= 8192) viewModel.updatePeerDraft(target, it)
                 }
-                Button(onClick = { viewModel.sendPeerInsertion(target) },
-                    enabled = draft.isNotBlank() && viewModel.peerSending[target] != true) { Text("发送插入") }
+                val busy = viewModel.peerSending[target] == true
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = { viewModel.sendPeerInsertion(target) },
+                        enabled = draft.isNotBlank() && !busy) { Text("发送插入") }
+                    if (viewModel.hasPeerSubmission(target)) {
+                        TextButton(onClick = { viewModel.checkPeerInsertion(target) }, enabled = !busy) { Text("查询状态") }
+                    }
+                }
                 viewModel.peerReceipts[target]?.let { Text(it) }
             }
         }

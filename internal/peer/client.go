@@ -83,6 +83,12 @@ func (s *Service) SubmitInsertion(ctx context.Context, id, taskID string, input 
 	return result, err
 }
 
+func (s *Service) FetchInsertionStatus(ctx context.Context, id, taskID string, query url.Values) (wire.InsertionReceipt, error) {
+	var result wire.InsertionReceipt
+	err := s.fetch(ctx, id, http.MethodGet, "/api/peer/v1/tasks/"+url.PathEscape(taskID)+"/insertions", query, nil, &result)
+	return result, err
+}
+
 func (s *Service) fetch(ctx context.Context, id, method, route string, query url.Values, body, output any) error {
 	endpoints := s.Peers()
 	var endpoint *config.PeerEndpoint

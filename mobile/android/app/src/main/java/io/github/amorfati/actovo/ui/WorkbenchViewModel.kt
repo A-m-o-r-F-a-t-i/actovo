@@ -124,32 +124,34 @@ class WorkbenchViewModel(
 
     internal suspend fun readInterconnect(path: String) = graph.repository.managementClient().get(path)
 
-    internal val peerDrafts = androidx.compose.runtime.mutableStateMapOf<PeerInsertionTarget, String>()
+    private data class PeerDraft(val submission: String, val text: String)
+
+    private val peerDrafts = androidx.compose.runtime.mutableStateMapOf<PeerInsertionTarget, PeerDraft>()
     internal val peerReceipts = androidx.compose.runtime.mutableStateMapOf<PeerInsertionTarget, String>()
     internal val peerSending = androidx.compose.runtime.mutableStateMapOf<PeerInsertionTarget, Boolean>()
-    private val peerSubmissions = mutableMapOf<PeerInsertionTarget, Pair<String, String>>()
+    private val peerSubmissions = androidx.compose.runtime.mutableStateMapOf<PeerInsertionTarget, PeerDraft>()
+
+    internal fun peerDraftText(target: PeerInsertionTarget) = peerDrafts[target]?.text.orEmpty()
+
+    internal fun updatePeerDraft(target: PeerInsertionTarget, text: String) {
+        if (text.isEmpty()) peerDrafts.remove(target)
+        else if (peerDrafts[target]?.text != text) peerDrafts[target] = PeerDraft(UUID.randomUUID().toString(), text)
+    }
+
+    internal fun hasPeerSubmission(target: PeerInsertionTarget) = peerSubmissions.containsKey(target)
 
     internal fun sendPeerInsertion(target: PeerInsertionTarget) {
-        val text = peerDrafts[target].orEmpty()
-        if (text.isBlank() || text.toByteArray(Charsets.UTF_8).size > 8192 || peerSending[target] == true) return
-        val submission = peerSubmissions[target]?.takeIf { it.second == text }
-            ?: (UUID.randomUUID().toString().replace("-", "") to text).also { peerSubmissions[target] = it }
+        val draft = peerDrafts[target] ?: return
+        if (draft.text.isBlank() || draft.text.toByteArray(Charsets.UTF_8).size > 8192 || peerSending[target] == true) return
+        peerSubmissions[target] = draft
         peerSending[target] = true
         peerReceipts[target] = "正在发送"
         viewModelScope.launch {
             try {
-                val path = "/v1/peers/${Uri.encode(target.device)}/tasks/${Uri.encode(target.task)}/insertions"
-                val response = graph.repository.managementClient().post(path, JSONObject()
-                    .put("submission_id", submission.first).put("text", submission.second)
+                val response = graph.repository.managementClient().post(peerInsertionPath(target), JSONObject()
+                    .put("submission_id", draft.submission).put("text", draft.text)
                     .put("conversation_id", target.conversation).put("thread_id", target.thread))
-                peerSubmissions.remove(target)
-                if (peerDrafts[target] == text) peerDrafts.remove(target)
-                peerReceipts[target] = when (response.optString("status")) {
-                    "queued", "pending" -> "已排队"
-                    "delivered" -> "已送达"
-                    "acknowledged" -> "已确认接收"
-                    else -> "已提交"
-                }
+                applyPeerReceipt(target, draft, response)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: io.github.amorfati.actovo.data.CoreRequestException) {
@@ -163,6 +165,43 @@ class WorkbenchViewModel(
             } finally {
                 peerSending.remove(target)
             }
+        }
+    }
+
+    internal fun checkPeerInsertion(target: PeerInsertionTarget) {
+        val draft = peerSubmissions[target] ?: return
+        if (peerSending[target] == true) return
+        peerSending[target] = true
+        viewModelScope.launch {
+            try {
+                val query = "?conversation_id=${Uri.encode(target.conversation)}&submission_id=${Uri.encode(draft.submission)}"
+                applyPeerReceipt(target, draft, readInterconnect(peerInsertionPath(target) + query))
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                peerReceipts[target] = "暂时无法查询状态"
+            } finally {
+                peerSending.remove(target)
+            }
+        }
+    }
+
+    private fun peerInsertionPath(target: PeerInsertionTarget) =
+        "/v1/peers/${Uri.encode(target.device)}/tasks/${Uri.encode(target.task)}/insertions"
+
+    private fun applyPeerReceipt(target: PeerInsertionTarget, draft: PeerDraft, response: JSONObject) {
+        if (response.optString("insertion_id").isNotEmpty() && peerDrafts[target] == draft) peerDrafts.remove(target)
+        peerReceipts[target] = when (response.optString("status")) {
+            "queued", "pending", "reserved" -> "已排队"
+            "inner_appended" -> "已附送，等待接收回执"
+            "outer_forwarded", "delivered" -> "已送达"
+            "acknowledged" -> "已确认接收"
+            "expired" -> "已过期"
+            "cancelled" -> "已撤回"
+            "target_changed" -> "目标已变化"
+            "delivery_unknown" -> "送达结果未知"
+            "not_found" -> "未找到发送记录"
+            else -> "发送结果未知"
         }
     }
 

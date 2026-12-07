@@ -11,6 +11,7 @@ import (
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/activity"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/insertion"
 	mcpclient "github.com/A-m-o-r-F-a-t-i/actovo/internal/mcp/client"
+	wire "github.com/A-m-o-r-F-a-t-i/actovo/protocol/peer"
 )
 
 func TestInsertionRuntimeOnlyNextExternalRootAndOwnConversation(t *testing.T) {
@@ -111,6 +112,38 @@ func TestInsertionRuntimeTaskSwitchAndTermination(t *testing.T) {
 	}
 	if queue["insertions"].([]insertion.PublicItem)[0].Status != "cancelled" {
 		t.Fatal("termination left input queued")
+	}
+}
+
+func TestPeerInsertionStatusIsBoundToSubmissionAndCredential(t *testing.T) {
+	r := executionTestRuntime(t)
+	host := scopeHost("peer-insertion-status")
+	scopeTask(t, r, host, "Peer task")
+	first := scopeRead(t, r, host)
+	conversation := stringArg(first, "conversation_id")
+	target, err := r.PeerConversation(t.Context(), conversation)
+	if err != nil || target.TaskID == "" || target.ThreadID == "" {
+		t.Fatalf("no peer target: %#v, %v", target, err)
+	}
+	const submission = "submission-1"
+	queued, err := r.PeerInsert(t.Context(), "device-a", target.TaskID, wire.Insertion{
+		SubmissionID: submission, ConversationID: conversation, ThreadID: target.ThreadID, Text: "Peer supplement",
+	})
+	if err != nil || queued.ID == "" || queued.Status != "pending" {
+		t.Fatalf("invalid peer receipt: %#v, %v", queued, err)
+	}
+	for _, check := range []struct {
+		subject, task string
+		want          wire.InsertionReceipt
+	}{
+		{"device-a", target.TaskID, queued},
+		{"device-b", target.TaskID, wire.InsertionReceipt{Status: "not_found"}},
+		{"device-a", "tsk_other", wire.InsertionReceipt{Status: "not_found"}},
+	} {
+		receipt, err := r.PeerInsertionStatus(t.Context(), check.subject, check.task, conversation, submission)
+		if err != nil || receipt != check.want {
+			t.Fatalf("invalid peer lookup for %s/%s: %#v, %v", check.subject, check.task, receipt, err)
+		}
 	}
 }
 func TestInsertionEligibilityExactBoundary(t *testing.T) {

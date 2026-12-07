@@ -116,6 +116,6 @@ type Insertion struct {
 }
 
 type InsertionReceipt struct {
-	ID     string `json:"insertion_id"`
+	ID     string `json:"insertion_id,omitempty"`
 	Status string `json:"status"`
 }

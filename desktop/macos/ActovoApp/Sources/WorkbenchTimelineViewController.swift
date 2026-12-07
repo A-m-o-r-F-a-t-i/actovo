@@ -5,6 +5,8 @@ final class WorkbenchTimelineViewController: NSViewController, NSTableViewDataSo
     var onCallSelected: ((String) -> Void)?
     var onInsertionSelected: ((WorkbenchInsertion) -> Void)?
     var onSendInsertion: ((String) -> Void)?
+    var onCheckInsertion: (() -> Void)?
+    var onDraftChanged: ((String) -> Void)?
     var onLoadOlder: (() -> Void)?
 
     private let titleLabel = WorkbenchUI.label(L10n.text("Select a conversation"), font: .systemFont(ofSize: 20, weight: .semibold), lines: 2)
@@ -18,10 +20,12 @@ final class WorkbenchTimelineViewController: NSViewController, NSTableViewDataSo
     private let composer: NSTextView
     private let composerHint = WorkbenchUI.label(L10n.text("Select an active conversation to insert a supplement."), font: .systemFont(ofSize: 10.5), color: WorkbenchPalette.secondaryText, lines: 2)
     private let sendButton = NSButton()
+    private let checkInsertionButton = NSButton()
     private var entries = [WorkbenchTimelineEntry]()
     private var selectedEntryID = ""
     private var suppressSelection = false
     private var eligibilityHint = ""
+    private var insertionBusy = false
 
     init() {
         let composerPair = WorkbenchUI.scrollableText(editable: true)
@@ -86,10 +90,16 @@ final class WorkbenchTimelineViewController: NSViewController, NSTableViewDataSo
         sendButton.target = self
         sendButton.action = #selector(sendInsertion(_:))
         sendButton.setAccessibilityIdentifier("workbench.insertion.send")
+        checkInsertionButton.title = L10n.text("Check insertion status")
+        checkInsertionButton.bezelStyle = .inline
+        checkInsertionButton.target = self
+        checkInsertionButton.action = #selector(checkInsertion(_:))
+        checkInsertionButton.isHidden = true
 
         let composerFooter = WorkbenchUI.stack(.horizontal, spacing: 10)
         composerFooter.addArrangedSubview(composerHint)
         composerFooter.addArrangedSubview(NSView())
+        composerFooter.addArrangedSubview(checkInsertionButton)
         composerFooter.addArrangedSubview(sendButton)
         composerHint.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
 
@@ -120,6 +130,8 @@ final class WorkbenchTimelineViewController: NSViewController, NSTableViewDataSo
     }
 
     func render(_ model: WorkbenchViewModel, selectedInsertionID: String?) {
+        checkInsertionButton.isHidden = true
+        insertionBusy = false
         let snapshot = model.snapshot
         let conversation = snapshot.selectedConversation
         titleLabel.stringValue = conversation?.title ?? L10n.text("Select a conversation")
@@ -176,6 +188,7 @@ final class WorkbenchTimelineViewController: NSViewController, NSTableViewDataSo
     }
 
     func renderPeer(title: String, device: String, calls: [WorkbenchCall], hasOlder: Bool, canInsert: Bool) {
+        checkInsertionButton.isHidden = true
         titleLabel.stringValue = title
         metadataLabel.stringValue = device
         taskBadge.isHidden = true
@@ -187,11 +200,15 @@ final class WorkbenchTimelineViewController: NSViewController, NSTableViewDataSo
         updateComposerValidation()
     }
 
-    func updatePeerInsertion(message: String, canInsert: Bool) {
-        composer.isEditable = canInsert
+    func updatePeerInsertion(message: String, busy: Bool, hasSubmission: Bool) {
+        insertionBusy = busy
+        checkInsertionButton.isHidden = !hasSubmission
+        checkInsertionButton.isEnabled = !busy
         eligibilityHint = message
         updateComposerValidation()
     }
+
+    @objc private func checkInsertion(_ sender: Any?) { onCheckInsertion?() }
 
     private func renderEntries(calls: [WorkbenchCall], insertions: [WorkbenchInsertion], selection nextSelection: String) {
         let nextEntries = Self.timeline(calls: calls, insertions: insertions)
@@ -227,13 +244,16 @@ final class WorkbenchTimelineViewController: NSViewController, NSTableViewDataSo
         }
     }
 
-    func textDidChange(_ notification: Notification) { updateComposerValidation() }
+    func textDidChange(_ notification: Notification) {
+        onDraftChanged?(composer.string)
+        updateComposerValidation()
+    }
 
     private func updateComposerValidation() {
         let text = composer.string.trimmingCharacters(in: .whitespacesAndNewlines)
         let count = text.utf8.count
         let valid = count <= WorkbenchInsertionInput.maximumBytes
-        sendButton.isEnabled = composer.isEditable && !text.isEmpty && valid
+        sendButton.isEnabled = composer.isEditable && !insertionBusy && !text.isEmpty && valid
         let countText = L10n.format("%@ / %@ UTF-8 bytes", String(count), String(WorkbenchInsertionInput.maximumBytes))
         let hint = valid ? eligibilityHint : L10n.text("A supplement must contain 1–8192 UTF-8 bytes.")
         composerHint.stringValue = hint.isEmpty ? countText : hint + "\n" + countText

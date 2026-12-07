@@ -170,6 +170,11 @@ public partial class ExecutionWindow
     }
     private async void WithdrawInsertion_Click(object sender, RoutedEventArgs e)
     {
+        if (_peerInsertionTarget is { } peer)
+        {
+            await GuardAsync(() => ReadPeerInsertionStatusAsync(peer));
+            return;
+        }
         if (_selected is not { } selected) return;
         var conversation = selected.Id;
         var ids = _insertionStates.GetValueOrDefault(conversation, []).Where(item => item.Text("status") is "pending" or "target_changed").Select(item => item.Text("insertion_id")).ToArray();

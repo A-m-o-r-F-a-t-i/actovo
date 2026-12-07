@@ -37,7 +37,9 @@ type Provider interface {
 	PeerTasks(context.Context) ([]wire.Task, error)
 	PeerConversation(context.Context, string) (wire.Conversation, error)
 	PeerConversationCalls(context.Context, string, uint64) (wire.ConversationCalls, error)
+	PeerInsertionEligible(context.Context, string) (bool, error)
 	PeerInsert(context.Context, string, string, wire.Insertion) (wire.InsertionReceipt, error)
+	PeerInsertionStatus(context.Context, string, string, string, string) (wire.InsertionReceipt, error)
 }
 
 type Service struct {
@@ -129,6 +131,7 @@ func (s *Service) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/peer/v1/conversations/{id}", s.protected(wire.ScopeDetail, s.conversation))
 	mux.HandleFunc("GET /api/peer/v1/conversations/{id}/calls", s.protected(wire.ScopeDetail, s.calls))
 	mux.HandleFunc("POST /api/peer/v1/tasks/{id}/insertions", s.protected(wire.ScopeInsert, s.insert))
+	mux.HandleFunc("GET /api/peer/v1/tasks/{id}/insertions", s.protected(wire.ScopeInsert, s.insertionStatus))
 	mux.HandleFunc("GET /api/peer/v1/stream", s.protected(wire.ScopeDetail, s.stream))
 }
 
@@ -314,7 +317,9 @@ func (s *Service) conversation(w http.ResponseWriter, r *http.Request, _ string)
 	}
 	if view.TaskID != "" && view.ThreadID != "" {
 		access, _ := r.Context().Value(authorizationKey{}).(authorization)
-		view.CanInsert = slices.Contains(access.credential.Scopes, wire.ScopeInsert)
+		if slices.Contains(access.credential.Scopes, wire.ScopeInsert) {
+			view.CanInsert, _ = s.provider.PeerInsertionEligible(r.Context(), view.ID)
+		}
 	}
 	write(w, view)
 }
@@ -347,7 +352,8 @@ func (s *Service) insert(w http.ResponseWriter, r *http.Request, subject string)
 	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxPeerRequestBytes))
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(&request); err != nil || decoder.Decode(&struct{}{}) != io.EOF ||
-		request.SubmissionID == "" || request.ConversationID == "" || request.ThreadID == "" || strings.TrimSpace(request.Text) == "" {
+		request.SubmissionID == "" || len(request.SubmissionID) > 80 || request.ConversationID == "" ||
+		request.ThreadID == "" || strings.TrimSpace(request.Text) == "" {
 		http.Error(w, "Invalid insertion request", http.StatusBadRequest)
 		return
 	}
@@ -359,6 +365,21 @@ func (s *Service) insert(w http.ResponseWriter, r *http.Request, subject string)
 	result, err := s.provider.PeerInsert(r.Context(), subject, r.PathValue("id"), request)
 	if err != nil {
 		http.Error(w, "The target rejected the insertion", http.StatusConflict)
+		return
+	}
+	write(w, result)
+}
+
+func (s *Service) insertionStatus(w http.ResponseWriter, r *http.Request, subject string) {
+	params := r.URL.Query()
+	conversation, submission := params.Get("conversation_id"), params.Get("submission_id")
+	if conversation == "" || submission == "" || len(submission) > 80 {
+		http.Error(w, "Invalid insertion status request", http.StatusBadRequest)
+		return
+	}
+	result, err := s.provider.PeerInsertionStatus(r.Context(), subject, r.PathValue("id"), conversation, submission)
+	if err != nil {
+		http.Error(w, "Insertion status unavailable", http.StatusNotFound)
 		return
 	}
 	write(w, result)
