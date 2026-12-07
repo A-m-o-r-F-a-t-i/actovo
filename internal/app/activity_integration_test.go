@@ -146,6 +146,10 @@ func TestActivityAsyncSessionKeepsOriginalThread(t *testing.T) {
 	if strings.Contains(string(encoded), `"cancel_reason":"isolated cancellation reason"`) {
 		t.Fatal("protected cancellation changed task state")
 	}
+	_, err = r.RuntimeActivityTask(context.Background(), map[string]any{
+		"action": "thread_create", "task_id": id, "title": "Read API must reject mutation",
+	})
+	assertToolErrorCode(t, err, "INVALID_ACTION")
 	stopped, err := r.RuntimeActivityControl(context.Background(), ActivityControlRequest{Action: "stop", TaskID: id, ThreadID: "main", SessionID: sessionID})
 	if err != nil || stopped["thread_id"] != "main" {
 		t.Fatalf("stop lost session binding: %+v %v", stopped, err)

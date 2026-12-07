@@ -13,6 +13,8 @@ import (
 // The HTTP adapter exposes it only to authenticated direct loopback clients.
 func (r *Runtime) ActivityJournal() *activity.Store { return r.activity }
 
+// RuntimeActivityTask reads task and thread state for the local activity API.
+// RuntimeActivityControl handles the mutations exposed to local clients.
 func (r *Runtime) RuntimeActivityTask(ctx context.Context, arguments map[string]any) (Result, error) {
 	switch stringArg(arguments, "action") {
 	case "list", "get", "thread_list", "thread_get":
@@ -21,8 +23,9 @@ func (r *Runtime) RuntimeActivityTask(ctx context.Context, arguments map[string]
 			return nil, err
 		}
 		return r.taskTools.Manage(ctx, request)
+	default:
+		return nil, toolError("INVALID_ACTION", "activity task queries require a read action", "validation")
 	}
-	return r.Call(ctx, "task_manage", arguments)
 }
 
 type ActivityControlRequest struct {
