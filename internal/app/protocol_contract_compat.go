@@ -2,25 +2,11 @@ package app
 
 import "github.com/A-m-o-r-F-a-t-i/actovo/protocol/mcpcontract"
 
-// workbenchCanonicalOutputSchema keeps the Workbench tool contract stable while
-// newer protocol packages provide Bridge pairing and capability negotiation.
 func workbenchCanonicalOutputSchema(name string) (map[string]any, bool) {
-	switch name {
-	case mcpcontract.ToolAgentDockContext:
+	if name == mcpcontract.ToolAgentDockContext {
 		return workbenchAgentDockContextOutputSchema(), true
-	case mcpcontract.ToolWorkspaceContext:
-		return workbenchWorkspaceContextOutputSchema(), true
 	}
-	schema, ok := mcpcontract.OutputSchema(name)
-	if !ok {
-		return nil, false
-	}
-	if name == mcpcontract.ToolRecallWrite {
-		schema = cloneJSONSchemaMap(schema)
-		properties, _ := schema["properties"].(map[string]any)
-		properties["warnings"] = workbenchArrayObjects("Review warnings before writing.")
-	}
-	return schema, true
+	return mcpcontract.OutputSchema(name)
 }
 
 func workbenchStringProperty(description string) map[string]any {
@@ -45,46 +31,6 @@ func workbenchStrictObject(properties map[string]any, required ...string) map[st
 		schema["required"] = append([]string(nil), required...)
 	}
 	return schema
-}
-
-func workbenchArrayObjects(description string) map[string]any {
-	return map[string]any{
-		"type":        "array",
-		"description": description,
-		"items":       map[string]any{"type": "object", "additionalProperties": true},
-	}
-}
-
-func workbenchWorkspaceContextOutputSchema() map[string]any {
-	instruction := workbenchStrictObject(map[string]any{
-		"scope":        workbenchEnumProperty("Instruction scope.", "global", "workspace"),
-		"path":         workbenchStringProperty("Host path to the AGENTS.md candidate."),
-		"status":       workbenchEnumProperty("Load status.", "loaded", "not_found", "empty", "duplicate", "skipped", "error"),
-		"content":      workbenchStringProperty("Complete instruction text when status=loaded."),
-		"sha256":       workbenchStringProperty("SHA-256 of the complete source bytes when status=loaded."),
-		"size_bytes":   workbenchIntegerProperty("Source size in bytes when known."),
-		"reason":       workbenchStringProperty("Machine-readable reason when the file was skipped or could not be loaded."),
-		"duplicate_of": workbenchStringProperty("Earlier physical file path when status=duplicate."),
-	}, "scope", "path", "status")
-	skill := workbenchStrictObject(map[string]any{
-		"name":        workbenchStringProperty("Workspace Skill name."),
-		"description": workbenchStringProperty("Short workspace Skill capability description."),
-		"file":        workbenchStringProperty("Exact skill:// resource URI for the workspace-local SKILL.md."),
-		"skill_ref":   workbenchStringProperty("Exact host-issued Skill reference for runtime binding."),
-		"source_type": workbenchEnumProperty("Skill source type.", "workspace"),
-		"source_id":   workbenchStringProperty("Opaque workspace source identity issued by the host."),
-	}, "name", "description", "file", "skill_ref", "source_type", "source_id")
-	warning := workbenchStrictObject(map[string]any{
-		"source":  workbenchStringProperty("Workspace context section identifier."),
-		"message": workbenchStringProperty("Safe warning message."),
-	}, "source", "message")
-	return workbenchStrictObject(map[string]any{
-		"workdir":          workbenchStringProperty("Resolved workspace directory inspected for this request."),
-		"workspace_root":   workbenchStringProperty("Workspace inheritance root used for AGENTS.md and .agents/skills discovery."),
-		"instructions":     map[string]any{"type": "array", "items": instruction},
-		"workspace_skills": map[string]any{"type": "array", "items": skill},
-		"warnings":         map[string]any{"type": "array", "items": warning},
-	}, "workdir", "workspace_root", "instructions", "workspace_skills", "warnings")
 }
 
 func workbenchAgentDockContextOutputSchema() map[string]any {

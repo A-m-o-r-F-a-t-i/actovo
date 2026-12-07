@@ -1,118 +1,31 @@
 package mcpcontract
 
-// OutputSchema returns a fresh canonical output schema for tools whose result shape
-// is shared by direct AgentDock and central NexusDock entrypoints.
+// OutputSchema returns the shared response schema for the protocol tool.
 func OutputSchema(name string) (map[string]any, bool) {
-	props := map[string]any{}
 	switch name {
+	case ToolAgentDockContext:
+		return LocalAgentDockContextOutputSchema(), true
 	case ToolWorkspaceContext:
 		return WorkspaceContextOutputSchema(), true
-	case ToolRecallSearch:
-		props["recall_endpoint"] = stringProperty("Recall endpoint.")
-		props["recall_kind"] = stringProperty("Search kind used.")
-		props["query"] = stringProperty("Search query.")
-		props["recall_store"] = stringProperty("Recall store name.")
-		props["results"] = map[string]any{
-			"type": "array", "description": "Recall search results with source identity fields.",
-			"items": map[string]any{
-				"type": "object",
-				"properties": map[string]any{
-					"frontmatter":    objectProperty("Recall frontmatter metadata."),
-					"matched_fields": arrayStrings("Matched fields."),
-					"matched_terms":  arrayStrings("Matched terms."),
-					"path":           stringProperty("Recall-relative document path."),
-					"snippet":        stringProperty("Matched content snippet."),
-					"id":             stringProperty("Stable Recall document id."),
-					"title":          stringProperty("Human-readable document title."),
-					"url":            stringProperty("Absolute source URL."),
-				},
-				"required": []string{"id", "title", "url"}, "additionalProperties": true,
-			},
-		}
-		props["count"] = integerProperty("Search result count.")
-	case ToolRecallRead:
-		props["recall_endpoint"] = stringProperty("Recall endpoint.")
-		props["recall"] = objectProperty("Recall document. Raw Markdown is returned only when include_raw=true.")
-	case ToolRecallWrite:
-		props["recall_endpoint"] = stringProperty("Recall endpoint.")
-		props["recall_target"] = stringProperty("Recall target used.")
-		props["recall_action"] = stringProperty("Recall action used.")
-		props["recall"] = objectProperty("Recall document returned when a write occurs.")
-		props["card"] = objectProperty("Normalized card candidate or written card when target=card.")
-		props["warnings"] = arrayStrings("Review warnings before writing.")
-		props["capture_plan"] = objectProperty("Reviewable write plan for card captures.")
-		props["similar_results"] = arrayObjects("Similar existing card search results.")
-		props["path"] = stringProperty("Recall-relative path.")
-		props["changed"] = booleanProperty("Whether the proposed edit changes content.")
-		props["dry_run"] = booleanProperty("Whether the operation only previewed changes.")
-		props["confirmed"] = booleanProperty("Whether write confirmation was supplied.")
-		props["written"] = booleanProperty("Whether the entry was written.")
-		props["diff"] = stringProperty("Unified diff preview.")
-		props["updates"] = arrayObjects("Fact update results.")
-	case ToolRecallMaintain:
-		props["recall_endpoint"] = stringProperty("Recall endpoint.")
-		props["recall_action"] = stringProperty("Maintenance action performed.")
-		props["entries"] = arrayObjects("Recall entries for action=list.")
-		props["count"] = integerProperty("Entry count where applicable.")
-		props["terms"] = arrayStrings("Terms used for action=lint.")
-		props["files_scanned"] = integerProperty("Files scanned for action=lint.")
-		props["finding_count"] = integerProperty("Finding count for action=lint.")
-		props["findings"] = arrayObjects("Lint findings.")
-	case ToolPrivateNoteManage:
-		props["root"] = stringProperty("Recall private notes root path.")
-		props["private_note_store"] = stringProperty("Private note store name, fixed to NexusDock Private Notes.")
-		props["action"] = stringProperty("Action performed.")
-		props["query"] = stringProperty("Metadata-only query for action=search.")
-		props["results"] = arrayObjects("Metadata-only private-note search results; never plaintext snippets.")
-		props["metadata_only"] = booleanProperty("Whether search was restricted to safe metadata.")
-		props["path"] = stringProperty("Plain note path for read/write/delete results.")
-		props["encrypted_path"] = stringProperty("Age encrypted backup path.")
-		props["content"] = stringProperty("Plaintext content returned only by explicit action=read.")
-		props["truncated"] = booleanProperty("Whether returned content was truncated.")
-		props["contains_secret"] = booleanProperty("Whether the note content is marked as containing secrets.")
-		props["written"] = booleanProperty("Whether plaintext was written.")
-		props["encrypted"] = booleanProperty("Whether encrypted backup was written.")
-		props["deleted_plaintext"] = booleanProperty("Whether plaintext was deleted.")
-		props["deleted_encrypted"] = booleanProperty("Whether encrypted backup was deleted.")
-		props["notes"] = arrayObjects("Metadata-only private note summaries for status/list.")
-		props["count"] = integerProperty("Result or note count.")
-		props["notes_count"] = integerProperty("Private note count for status checks.")
-		props["encrypted_count"] = integerProperty("Encrypted backup count for maintenance actions.")
-		props["recipient"] = stringProperty("Age public recipient generated or used.")
-		props["identity_created"] = booleanProperty("Whether a new local age identity was created.")
-		props["algorithm"] = stringProperty("Encryption algorithm.")
-		props["missing_encrypted"] = arrayStrings("Missing encrypted backup paths.")
-		props["encrypted_backup_ok"] = booleanProperty("Whether every private note has its required encrypted backup.")
-		props["plaintext_git_ignored"] = booleanProperty("Whether private note plaintext is Git-ignored.")
-		props["keys_git_ignored"] = booleanProperty("Whether private note keys are Git-ignored.")
-	case ToolWorkflowTemplateManage:
-		props["action"] = stringProperty("Completed workflow template action.")
-		props["template"] = objectProperty("Full workflow template returned by get.")
-		props["templates"] = arrayObjects("Compact summaries from list or full active templates from get_many.")
-		props["composition_required"] = booleanProperty("Whether the returned templates must be combined by the model before task creation.")
-		props["next_required_action"] = stringProperty("Required model action after get_many.")
-		props["template_id"] = stringProperty("Workflow template id returned by publish or retire.")
-		props["template_summary"] = objectProperty("Compact workflow template summary returned by publish, retire, and list items.")
-		props["count"] = integerProperty("Returned item count.")
-		props["workflow_dir"] = stringProperty("Workflow template registry directory.")
-		props["candidates"] = arrayObjects("Matched workflow template candidates with scores and reasons.")
-		props["vector_search_enabled"] = booleanProperty("Whether optional embedding-backed template vector search is enabled for match.")
-		props["vector_index_status"] = stringProperty("Template vector index status: disabled, ready, or degraded.")
-		props["vector_index_items"] = integerProperty("Number of persisted template vectors for the current embedding model.")
-		props["vector_index_available"] = booleanProperty("Whether workflow vector index content is available for export.")
-		props["content"] = stringProperty("Raw workflow vector index JSON returned by vector_index.")
-		props["embedding_model"] = stringProperty("Embedding model configured for template vector search.")
-		props["recommended"] = stringProperty("Template recommendation: use_template, consider_template, or plain_task.")
-		props["recommendation_reason"] = stringProperty("Reason for recommendation.")
-		props["best_candidate_score"] = integerProperty("Highest template match score.")
-		props["score_thresholds"] = objectProperty("Template match score thresholds.")
+	case ToolRecallSearch, ToolRecallRead, ToolRecallWrite, ToolRecallMaintain, ToolPrivateNoteManage, ToolRecallQueryTasks:
 	default:
 		return nil, false
 	}
-	return map[string]any{"type": "object", "properties": props, "required": []string{}, "additionalProperties": true}, true
+	output := openObject("Recall authority response.")
+	if name == ToolRecallSearch {
+		field := map[string]any{"type": "string"}
+		entry := openObject("Indexed entry and its revision-specific citation.")
+		entry["properties"] = map[string]any{
+			"id": field, "path": field, "title": field,
+			"kind": field, "scope": field, "citation": field,
+			"revision": map[string]any{"type": "integer", "minimum": 1}, "snippet": field,
+		}
+		entry["required"] = []string{"id", "path", "title", "revision", "citation"}
+		output["properties"] = map[string]any{"entries": map[string]any{"type": "array", "items": entry}}
+	}
+	return output, true
 }
 
-// WorkspaceContextOutputSchema describes workspace rule and Skill discovery.
 func WorkspaceContextOutputSchema() map[string]any {
 	instruction := strictObject(map[string]any{
 		"scope":        enumProperty("Instruction scope.", "global", "workspace"),

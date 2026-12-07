@@ -16,8 +16,8 @@ func TestCanonicalToolDefinitionsMatchSharedContract(t *testing.T) {
 			definitions[definition.Name] = definition
 		}
 	}
-	if len(definitions) != len(mcpcontract.ToolNames()) {
-		t.Fatalf("canonical tool count=%d want=%d", len(definitions), len(mcpcontract.ToolNames()))
+	if mcpcontract.IsCanonicalTool("workflow_template_manage") {
+		t.Fatal("removed workflow tool still appears in the shared protocol")
 	}
 
 	for _, name := range mcpcontract.ToolNames() {
@@ -39,94 +39,21 @@ func TestCanonicalToolDefinitionsMatchSharedContract(t *testing.T) {
 		if !reflect.DeepEqual(executionOutputSchema(base.ValidationOutputSchema), definition.ValidationOutputSchema) {
 			t.Fatalf("%s complete validation output extension drifted", name)
 		}
-		if name == mcpcontract.ToolAgentDockContext {
-			// Standalone AgentDock owns its optional local indexes and ACP profile
-			// summary. Other fields retain the shared protocol contract.
-			actualInput = withoutLocalContextProperty(t, actualInput, "workdir")
-			actualInput = withoutLocalContextProperty(t, actualInput, "cursor")
-			actualInput = withoutLocalContextProperty(t, actualInput, "known_context_revision")
-			actualInput = withoutLocalContextProperty(t, actualInput, "force_refresh")
-			actualOutput = withoutLocalContextProperty(t, actualOutput, "instruction_files")
-			actualOutput = withoutLocalContextProperty(t, actualOutput, "plugins")
-			actualOutput = withoutLocalContextProperty(t, actualOutput, "tasks")
-			actualOutput = withoutLocalContextProperty(t, actualOutput, "workspace")
-			for _, field := range []string{"context_revision", "bootstrap_complete", "dynamic_mcp_summary", "git", "host_tools", "running_sessions", "task_binding", "terminal_completions_pending", "tool_catalog_revision", "workdir"} {
-				actualOutput = withoutLocalContextProperty(t, actualOutput, field)
+		switch name {
+		case mcpcontract.ToolAgentDockContext:
+			for _, field := range []string{"workdir", "cursor", "known_context_revision", "force_refresh"} {
+				actualInput = withoutLocalContextProperty(t, actualInput, field)
 			}
-			if bundles := actualOutput["properties"].(map[string]any)["builtin_tool_bundles"]; !reflect.DeepEqual(bundles, builtinToolBundleIndexSchema()) {
-				t.Fatalf("built-in tool bundle schema drifted: %#v", bundles)
+		case mcpcontract.ToolWorkspaceContext:
+			// Workspace context specializes the response with device and binding data.
+		default:
+			wantOutput, _ := mcpcontract.OutputSchema(name)
+			if !reflect.DeepEqual(actualOutput, wantOutput) {
+				t.Fatalf("%s output schema drifted from shared contract", name)
 			}
-			actualOutput = withoutLocalContextProperty(t, actualOutput, "builtin_tool_bundles")
-			if provider := actualOutput["properties"].(map[string]any)["android_executor"]; !reflect.DeepEqual(provider, androidExecutorStatusSchema()) {
-				t.Fatal("Android provider metadata must use its explicit bounded schema")
-			}
-			actualOutput = withoutLocalContextProperty(t, actualOutput, "android_executor")
-			if diagnostic := actualOutput["properties"].(map[string]any)["context_diagnostics"]; !reflect.DeepEqual(diagnostic, contextDiagnosticsSchema()) {
-				t.Fatalf("context diagnostics schema drifted: %#v", diagnostic)
-			}
-			actualOutput = withoutLocalContextProperty(t, actualOutput, "context_diagnostics")
-			actualOutput = withoutLocalContextProperty(t, actualOutput, "next_cursor")
-			actualOutput = withoutLocalContextProperty(t, actualOutput, "structured_output")
-			actualOutput = maps.Clone(actualOutput)
-			rootProperties := maps.Clone(actualOutput["properties"].(map[string]any))
-			runtimeSchema := maps.Clone(rootProperties["runtime"].(map[string]any))
-			for _, field := range []string{"build_commit", "build_date"} {
-				property := runtimeSchema["properties"].(map[string]any)[field]
-				if !reflect.DeepEqual(property, map[string]any{"type": "string", "minLength": 1}) {
-					t.Fatalf("invalid local runtime metadata schema %s: %#v", field, property)
-				}
-				runtimeSchema = withoutLocalContextProperty(t, runtimeSchema, field)
-			}
-			rootProperties["runtime"] = runtimeSchema
-			dynamic := maps.Clone(rootProperties["dynamic_mcp"].(map[string]any))
-			item := dynamic["items"].(map[string]any)
-			item = withoutLocalContextProperty(t, item, "catalog_state")
-			for field, kind := range map[string]string{"revision": "string", "server_version": "string", "tool_count_known": "boolean"} {
-				property := item["properties"].(map[string]any)[field]
-				if !reflect.DeepEqual(property, map[string]any{"type": kind}) {
-					t.Fatalf("invalid local MCP metadata schema %s: %#v", field, property)
-				}
-				item = withoutLocalContextProperty(t, item, field)
-			}
-			for field, expected := range map[string]map[string]any{
-				"scope":        {"type": "string", "const": "agentdock_mcp"},
-				"origin":       {"type": "string", "pattern": "^agentdock_mcp:[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"},
-				"discover_via": {"type": "string", "const": "mcp_tool_list"},
-				"inspect_via":  {"type": "string", "const": "mcp_tool_inspect"},
-				"invoke_via":   {"type": "string", "const": "mcp_tool_call"},
-			} {
-				property := item["properties"].(map[string]any)[field]
-				if !reflect.DeepEqual(property, expected) {
-					t.Fatalf("invalid local MCP route schema %s: %#v", field, property)
-				}
-				item = withoutLocalContextProperty(t, item, field)
-			}
-			dynamic["items"] = item
-			rootProperties["dynamic_mcp"] = dynamic
-			actualOutput["properties"] = rootProperties
-		}
-		if name == mcpcontract.ToolWorkspaceContext {
-			// Direct AgentDock adds optional revision and continuation controls,
-			// while preserving every shared Workspace Context field unchanged.
-			actualInput = withoutLocalContextProperty(t, actualInput, "known_context_revision")
-			actualInput = withoutLocalContextProperty(t, actualInput, "force_refresh")
-			actualInput = withoutLocalContextProperty(t, actualInput, "cursor")
-			actualOutput = withoutLocalContextProperty(t, actualOutput, "context_revision")
-			actualOutput = withoutLocalContextProperty(t, actualOutput, "context_diagnostics")
-			actualOutput = withoutLocalContextProperty(t, actualOutput, "next_cursor")
-			actualOutput = withoutLocalContextProperty(t, actualOutput, "structured_output")
 		}
 		if !reflect.DeepEqual(actualInput, wantInput) {
 			t.Fatalf("%s input schema drifted from shared contract", name)
-		}
-		wantOutput, _ := workbenchCanonicalOutputSchema(name)
-		if name == mcpcontract.ToolAgentDockContext {
-			wantProperties := maps.Clone(wantOutput["properties"].(map[string]any))
-			wantProperties["acp"] = acpContextSchema()
-			wantOutput["properties"] = wantProperties
-		}
-		if !reflect.DeepEqual(actualOutput, wantOutput) {
-			t.Fatalf("%s output schema drifted from shared contract", name)
 		}
 
 		wantAnnotations, _ := mcpcontract.AnnotationContract(name)

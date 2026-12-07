@@ -1,14 +1,14 @@
 package mcpcontract
 
 const (
-	ToolAgentDockContext       = "agentdock_context"
-	ToolWorkspaceContext       = "workspace_context"
-	ToolRecallSearch           = "recall_search"
-	ToolRecallRead             = "recall_read"
-	ToolRecallWrite            = "recall_write"
-	ToolRecallMaintain         = "recall_maintain"
-	ToolPrivateNoteManage      = "private_note_manage"
-	ToolWorkflowTemplateManage = "workflow_template_manage"
+	ToolAgentDockContext  = "agentdock_context"
+	ToolWorkspaceContext  = "workspace_context"
+	ToolRecallSearch      = "recall_search"
+	ToolRecallRead        = "recall_read"
+	ToolRecallWrite       = "recall_write"
+	ToolRecallMaintain    = "recall_maintain"
+	ToolPrivateNoteManage = "private_note_manage"
+	ToolRecallQueryTasks  = "recall_query_tasks"
 )
 
 var toolNames = []string{
@@ -19,10 +19,10 @@ var toolNames = []string{
 	ToolRecallWrite,
 	ToolRecallMaintain,
 	ToolPrivateNoteManage,
-	ToolWorkflowTemplateManage,
+	ToolRecallQueryTasks,
 }
 
-// ToolNames returns the canonical model-facing tools used by ACTOVO.
+// ToolNames returns the tools with shared ACTOVO protocol contracts.
 func ToolNames() []string { return append([]string(nil), toolNames...) }
 
 func IsCanonicalTool(name string) bool {
@@ -45,10 +45,10 @@ func AnnotationContract(name string) (Annotations, bool) {
 	readOnly := false
 	destructive := true
 	switch name {
-	case ToolAgentDockContext, ToolWorkspaceContext, ToolRecallSearch, ToolRecallRead:
+	case ToolAgentDockContext, ToolWorkspaceContext, ToolRecallSearch, ToolRecallRead, ToolRecallQueryTasks:
 		readOnly = true
 		destructive = false
-	case ToolRecallWrite, ToolRecallMaintain, ToolPrivateNoteManage, ToolWorkflowTemplateManage:
+	case ToolRecallWrite, ToolRecallMaintain, ToolPrivateNoteManage:
 	default:
 		return Annotations{}, false
 	}

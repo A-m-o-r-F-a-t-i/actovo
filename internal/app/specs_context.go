@@ -8,6 +8,7 @@ import (
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/contextguide"
 	toolcapability "github.com/A-m-o-r-F-a-t-i/actovo/internal/tool/capability"
 	toolcontract "github.com/A-m-o-r-F-a-t-i/actovo/internal/tool/contract"
+	"github.com/A-m-o-r-F-a-t-i/actovo/protocol/mcpcontract"
 )
 
 type contextRequest struct {
@@ -133,15 +134,6 @@ func workspaceContextToolContract(name string, cfg config.Config) (ToolContract,
 	if !ok {
 		return ToolContract{}, false
 	}
-	properties := map[string]any{
-		"workspace_id":              toolcontract.String("Registered workspace identifier."),
-		"path":                      toolcontract.String("Authorized native directory to select."),
-		"workdir":                   toolcontract.String("Optional directory relative to the selected workspace."),
-		"target_kind":               map[string]any{"type": "string", "enum": []string{"source", "artifact", "scratch", "cache", "external"}},
-		"known_context_revision":    map[string]any{"type": "string", "pattern": "^ctxrev_[0-9a-f]{64}$"},
-		"expected_binding_revision": map[string]any{"type": "integer", "minimum": 0},
-		"refresh":                   toolcontract.Boolean("Reload the selected workspace rules and related indexes."),
-	}
 	output := contract.ValidationOutputSchema
 	fields := output["properties"].(map[string]any)
 	fields["binding"] = toolcontract.OpenObject("Current workspace binding.")
@@ -162,7 +154,8 @@ func workspaceContextToolContract(name string, cfg config.Config) (ToolContract,
 			"content_digest": toolcontract.String("Digest of the current Skill document."),
 		}, "name", "description", "skill_ref", "file", "source_type", "source_id"),
 	}
-	result := newToolContract(name, toolcontract.InputObject(properties), output)
+	input, _ := mcpcontract.InputSchema(name)
+	result := newToolContract(name, input, output)
 	result.PublicOutputSchema = contextDeliveryPublicOutputSchema(result.PublicOutputSchema)
 	return result, true
 }

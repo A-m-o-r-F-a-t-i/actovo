@@ -7,10 +7,10 @@ import (
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/activity"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/config"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/recall"
-	toolcontract "github.com/A-m-o-r-F-a-t-i/actovo/internal/tool/contract"
+	"github.com/A-m-o-r-F-a-t-i/actovo/protocol/mcpcontract"
 )
 
-const recallQueryTasksTool = "recall_query_tasks"
+const recallQueryTasksTool = mcpcontract.ToolRecallQueryTasks
 
 type recallEntryRequest struct {
 	Path string `json:"path"`
@@ -55,55 +55,7 @@ func recallToolSpecs() []ToolSpec {
 }
 
 func recallAuthorityContract(name string, _ config.Config) (ToolContract, bool) {
-	stringProperty := map[string]any{"type": "string"}
-	booleanProperty := map[string]any{"type": "boolean"}
-	fields := map[string]any{}
-	var required []string
-	switch name {
-	case recallQueryTasksTool:
-		fields = map[string]any{
-			"query": stringProperty, "status": stringProperty, "cursor": stringProperty, "refresh": booleanProperty,
-			"limit":      toolcontract.BoundedInteger("Maximum task summaries in this directory page.", 1, 100),
-			"device_ids": map[string]any{"type": "array", "items": stringProperty},
-		}
-	case "recall_search":
-		fields = map[string]any{"query": stringProperty, "scope": stringProperty, "kind": stringProperty, "max_results": map[string]any{"type": "integer", "minimum": 1, "maximum": 100}, "include_snippet": booleanProperty}
-		required = []string{"query"}
-	case "recall_read":
-		fields["path"] = stringProperty
-		required = []string{"path"}
-	case "private_note_manage":
-		fields = map[string]any{"path": stringProperty, "query": stringProperty, "title": stringProperty, "content": stringProperty}
-		fields["action"] = map[string]any{"type": "string", "enum": []string{"status", "search", "read", "write", "delete"}}
-		fields["offset"] = map[string]any{"type": "integer", "minimum": 0}
-		fields["expected_revision"] = map[string]any{"type": "integer", "minimum": 0}
-		required = []string{"action"}
-	case "recall_maintain":
-		fields["action"] = map[string]any{"type": "string", "enum": []string{"status", "versions", "restore", "reindex", "snapshot"}}
-		fields["path"] = stringProperty
-		fields["revision"] = map[string]any{"type": "integer", "minimum": 1}
-		fields["expected_revision"] = map[string]any{"type": "integer", "minimum": 0}
-	case "recall_write":
-		for _, field := range []string{"path", "kind", "scope", "title", "content", "old", "new"} {
-			fields[field] = stringProperty
-		}
-		fields["action"] = map[string]any{"type": "string", "enum": []string{"create", "replace", "append", "patch", "delete", "capture"}}
-		fields["expected_revision"] = map[string]any{"type": "integer", "minimum": 0}
-		fields["preview"] = booleanProperty
-		required = []string{"path", "action"}
-	}
-	output := toolcontract.OpenObject("Recall authority response.")
-	if name == "recall_search" {
-		entry := toolcontract.OpenObject("Indexed entry and its revision-specific citation.")
-		entry["properties"] = map[string]any{
-			"id": stringProperty, "path": stringProperty, "title": stringProperty,
-			"kind": stringProperty, "scope": stringProperty, "citation": stringProperty,
-			"revision": map[string]any{"type": "integer", "minimum": 1}, "snippet": stringProperty,
-		}
-		entry["required"] = []string{"id", "path", "title", "revision", "citation"}
-		output["properties"] = map[string]any{"entries": map[string]any{"type": "array", "items": entry}}
-	}
-	return newToolContract(name, toolcontract.InputObject(fields, required...), output), true
+	return staticToolContract(name, mcpcontract.InputSchema, mcpcontract.OutputSchema)
 }
 
 func recallAuthorityResult(response recall.Response, err error) (Result, error) {
