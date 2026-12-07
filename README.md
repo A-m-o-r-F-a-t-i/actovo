@@ -32,6 +32,8 @@ Recall indexes cards, documents, facts, workflows, and evolution records. A sear
 
 To move a Recall authority, run `actovo recall freeze` on the old host and copy the complete snapshot directory. Use its `manifest_sha256` with `actovo recall import --snapshot <directory> --manifest-sha256 <value>` on a new host with an empty Recall location. Configure the original encryption key on the new host when the store includes private notes. After import, update the endpoint, certificate fingerprint, epoch, and credentials on every client. The old host remains readable.
 
+To back up an active authority, run `actovo recall backup --directory <directory> --recipient <age-public-key>` and retain the reported manifest digest. Use `actovo recall restore --backup <file> --identity-file <key-file> --manifest-sha256 <digest> --preview` to verify the backup. Omit `--preview` to restore to an empty Recall location. With `--new-authority`, the restored store receives a distinct identity.
+
 ## Import selected data
 
 Run `actovo-migrate inspect` with `--source` pointing to the stopped AgentDock Workbench state directory and `--destination` pointing to an empty ACTOVO state directory. Then run `actovo-migrate import` with the same directories and `--selection` pointing to a JSON file containing the chosen categories. The following selection adds one artifact by its path relative to the source artifacts directory.

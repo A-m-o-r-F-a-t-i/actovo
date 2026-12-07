@@ -18,24 +18,39 @@ func runRecallCommand(ctx context.Context, args []string, stdout, stderr io.Writ
 	if buildinfo.EmbeddedAndroid {
 		return errors.New("Android is a Recall client")
 	}
-	if len(args) == 0 || args[0] != "freeze" && args[0] != "import" {
-		return errors.New("usage: actovo recall freeze [--config FILE] | import --snapshot DIR --manifest-sha256 DIGEST [--recovery] [--config FILE]")
+	if len(args) == 0 {
+		return errors.New("usage: actovo recall freeze | import | backup | restore")
 	}
 	flags := flag.NewFlagSet("actovo recall "+args[0], flag.ContinueOnError)
 	flags.SetOutput(stderr)
 	filename := flags.String("config", "", "Path to config.toml")
-	var snapshot, digest string
-	var recovery bool
-	if args[0] == "import" {
+	var snapshot, digest, directory, recipient, archive, identity string
+	var recovery, preview bool
+	switch args[0] {
+	case "freeze":
+	case "import":
 		flags.StringVar(&snapshot, "snapshot", "", "Directory containing the transferred Recall snapshot")
 		flags.StringVar(&digest, "manifest-sha256", "", "Digest reported by the old authority")
 		flags.BoolVar(&recovery, "recovery", false, "Recover from a snapshot into a new authority identity")
+	case "backup":
+		flags.StringVar(&directory, "directory", "", "Destination directory for the encrypted snapshot")
+		flags.StringVar(&recipient, "recipient", "", "age X25519 public recipient")
+	case "restore":
+		flags.StringVar(&archive, "backup", "", "Encrypted Recall backup file")
+		flags.StringVar(&digest, "manifest-sha256", "", "Digest reported when creating the backup")
+		flags.StringVar(&identity, "identity-file", "", "File containing the age X25519 backup identity")
+		flags.BoolVar(&preview, "preview", false, "Verify the backup without installing it")
+		flags.BoolVar(&recovery, "new-authority", false, "Restore into a distinct authority identity")
+	default:
+		return errors.New("usage: actovo recall freeze | import | backup | restore")
 	}
 	if err := flags.Parse(args[1:]); err != nil {
 		return err
 	}
-	if flags.NArg() != 0 || args[0] == "import" && (snapshot == "" || digest == "") {
-		return errors.New("Recall import requires a snapshot directory and its manifest digest")
+	if flags.NArg() != 0 || args[0] == "import" && (snapshot == "" || digest == "") ||
+		args[0] == "backup" && (directory == "" || recipient == "") ||
+		args[0] == "restore" && (archive == "" || digest == "" || identity == "") {
+		return errors.New("required Recall options are missing or an extra argument was provided")
 	}
 	path, err := config.ResolveSettingsFile(*filename)
 	if err != nil {
@@ -51,16 +66,24 @@ func runRecallCommand(ctx context.Context, args []string, stdout, stderr io.Writ
 		return err
 	}
 	if runtime.Recall.Mode != "host" {
-		return errors.New("configure recall.mode as host for authority migration")
+		return errors.New("configure recall.mode as host for authority management")
 	}
-	if args[0] == "import" {
+	if args[0] == "import" || args[0] == "restore" {
 		keyFile := ""
 		if runtime.Recall.PrivateKeyFile != "" {
 			keyFile = service.ResolveReference(runtime.Recall.PrivateKeyFile)
 		}
-		result, err := recall.ImportSnapshot(ctx, runtime.AgentDockHome, snapshot, recall.ImportOptions{
+		options := recall.ImportOptions{
 			ManifestDigest: digest, PrivateKeyFile: keyFile, Recovery: recovery,
-		})
+		}
+		var result recall.Snapshot
+		if args[0] == "restore" {
+			result, err = recall.RestoreBackup(ctx, runtime.AgentDockHome, archive, recall.BackupRestoreOptions{
+				ImportOptions: options, IdentityFile: identity, Preview: preview,
+			})
+		} else {
+			result, err = recall.ImportSnapshot(ctx, runtime.AgentDockHome, snapshot, options)
+		}
 		if err != nil {
 			return err
 		}
@@ -74,6 +97,13 @@ func runRecallCommand(ctx context.Context, args []string, stdout, stderr io.Writ
 		return err
 	}
 	defer store.Close()
+	if args[0] == "backup" {
+		result, err := store.ExportBackup(ctx, directory, recipient)
+		if err != nil {
+			return err
+		}
+		return json.NewEncoder(stdout).Encode(result)
+	}
 	result, err := store.FreezeForTransfer(ctx)
 	if err != nil {
 		return err

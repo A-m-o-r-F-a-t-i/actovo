@@ -1105,6 +1105,44 @@ func TestRecallMaintainsHistoryAndPrivateCiphertext(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = store.Close() })
+	backupKey, err := age.GenerateX25519Identity()
+	if err != nil {
+		t.Fatal(err)
+	}
+	backupIdentity := filepath.Join(t.TempDir(), "backup.key")
+	if err := os.WriteFile(backupIdentity, []byte(backupKey.String()), 0600); err != nil {
+		t.Fatal(err)
+	}
+	backup, err := store.ExportBackup(ctx, t.TempDir(), backupKey.Recipient().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	ciphertext, err := os.ReadFile(backup.Path)
+	if err != nil || !strings.HasPrefix(string(ciphertext), "age-encryption.org/v1") || strings.Contains(string(ciphertext), "First revision") {
+		t.Fatalf("backup did not encrypt public Recall content: %v", err)
+	}
+	backupDestination := t.TempDir()
+	backupOptions := recall.BackupRestoreOptions{
+		ImportOptions: recall.ImportOptions{ManifestDigest: backup.ManifestDigest, PrivateKeyFile: cfg.Recall.PrivateKeyFile},
+		IdentityFile:  backupIdentity, Preview: true,
+	}
+	preview, err := recall.RestoreBackup(ctx, backupDestination, backup.Path, backupOptions)
+	if err != nil || preview.Authority != backup.Authority || preview.StoreRevision != backup.StoreRevision {
+		t.Fatalf("backup preview = %+v, err = %v", preview, err)
+	}
+	if _, err := os.Stat(filepath.Join(backupDestination, "recall")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("preview changed the destination: %v", err)
+	}
+	backupOptions.Preview = false
+	backupOptions.ManifestDigest = "unexpected"
+	if _, err := recall.RestoreBackup(ctx, backupDestination, backup.Path, backupOptions); err == nil {
+		t.Fatal("restore accepted the wrong backup digest")
+	}
+	backupOptions.ManifestDigest = backup.ManifestDigest
+	recoveredBackup, err := recall.RestoreBackup(ctx, backupDestination, backup.Path, backupOptions)
+	if err != nil || recoveredBackup.Authority.ID != backup.Authority.ID || recoveredBackup.Epoch != backup.Epoch+1 {
+		t.Fatalf("backup restore = %+v, err = %v", recoveredBackup, err)
+	}
 	transfer, err := store.FreezeForTransfer(ctx)
 	if err != nil || transfer.StoreRevision != 4 {
 		t.Fatalf("transfer = %+v, err = %v", transfer, err)

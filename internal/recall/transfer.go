@@ -138,6 +138,10 @@ func snapshotContents(ctx context.Context, root string) ([]snapshotFile, error) 
 
 // ImportSnapshot publishes a validated new authority only after content and index verification.
 func ImportSnapshot(ctx context.Context, stateRoot, snapshotPath string, options ImportOptions) (Snapshot, error) {
+	return importSnapshot(ctx, stateRoot, snapshotPath, options, false, false)
+}
+
+func importSnapshot(ctx context.Context, stateRoot, snapshotPath string, options ImportOptions, backup, preview bool) (Snapshot, error) {
 	source, err := os.OpenRoot(snapshotPath)
 	if err != nil {
 		return Snapshot{}, err
@@ -159,27 +163,35 @@ func ImportSnapshot(ctx context.Context, stateRoot, snapshotPath string, options
 	if err := json.Unmarshal(data, &manifest); err != nil {
 		return Snapshot{}, err
 	}
-	if !validRecallID(manifest.ID) || !validRecallID(manifest.Authority.ID) || manifest.Epoch == 0 || manifest.Epoch == math.MaxUint64 || !options.Recovery && !manifest.Transfer {
+	if !validRecallID(manifest.ID) || !validRecallID(manifest.Authority.ID) || manifest.Epoch == 0 || manifest.Epoch == math.MaxUint64 || !backup && !options.Recovery && !manifest.Transfer {
 		return Snapshot{}, errors.New("invalid Recall migration snapshot")
 	}
-	unlock, err := filelock.Acquire(ctx, filepath.Join(stateRoot, "recall-initialize.lock"))
-	if err != nil {
-		return Snapshot{}, err
-	}
-	defer unlock()
 	destination := filepath.Join(stateRoot, "recall")
-	if _, err := os.Lstat(destination); err == nil {
-		return Snapshot{}, errors.New("destination already contains a Recall store")
-	} else if !errors.Is(err, os.ErrNotExist) {
-		return Snapshot{}, err
+	stageRoot := ""
+	if !preview {
+		unlock, err := filelock.Acquire(ctx, filepath.Join(stateRoot, "recall-initialize.lock"))
+		if err != nil {
+			return Snapshot{}, err
+		}
+		defer unlock()
+		if _, err := os.Lstat(destination); err == nil {
+			return Snapshot{}, errors.New("destination already contains a Recall store")
+		} else if !errors.Is(err, os.ErrNotExist) {
+			return Snapshot{}, err
+		}
+		stageRoot = stateRoot
 	}
-	stage, err := os.MkdirTemp(stateRoot, ".recall-import-")
+	stage, err := os.MkdirTemp(stageRoot, ".recall-import-")
 	if err != nil {
 		return Snapshot{}, err
 	}
 	defer os.RemoveAll(stage)
 	if err := stageSnapshot(ctx, source, stage, manifest); err != nil {
 		return Snapshot{}, err
+	}
+	if preview {
+		err := verifyImportedStore(ctx, stage, manifest.Snapshot, options.PrivateKeyFile)
+		return manifest.Snapshot, err
 	}
 	name, _ := os.Hostname()
 	result := manifest.Snapshot
@@ -206,10 +218,7 @@ func stageSnapshot(ctx context.Context, source *os.Root, destination string, man
 			return err
 		}
 		name, err := filepath.Localize(file.Path)
-		folder, _, nested := strings.Cut(file.Path, "/")
-		allowed := file.Path == "authority.json" || file.Path == "index/recall.db" || nested &&
-			(folder == "documents" || folder == "cards" || folder == "journal" && file.Path != "journal/pending.json" || folder == "private-notes" && filepath.Ext(file.Path) == ".age")
-		if err != nil || !allowed {
+		if err != nil || !allowedSnapshotFile(file.Path) {
 			return errors.New("invalid Recall snapshot path")
 		}
 		if err := copySnapshotEntry(source, name, filepath.Join(destination, name), file.Digest); err != nil {
@@ -225,6 +234,13 @@ func stageSnapshot(ctx context.Context, source *os.Root, destination string, man
 		return errors.New("Recall snapshot authority differs from its manifest")
 	}
 	return nil
+}
+
+func allowedSnapshotFile(name string) bool {
+	folder, _, nested := strings.Cut(name, "/")
+	return name == "authority.json" || name == "index/recall.db" || nested &&
+		(folder == "documents" || folder == "cards" || folder == "journal" && name != "journal/pending.json" ||
+			folder == "private-notes" && filepath.Ext(name) == ".age")
 }
 
 func copySnapshotEntry(source *os.Root, name, destination, expected string) error {
