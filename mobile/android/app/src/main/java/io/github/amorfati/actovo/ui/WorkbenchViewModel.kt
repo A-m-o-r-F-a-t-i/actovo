@@ -14,7 +14,6 @@ import io.github.amorfati.actovo.BuildConfig
 import io.github.amorfati.actovo.WorkbenchApplication
 import io.github.amorfati.actovo.data.ListQuery
 import io.github.amorfati.actovo.data.ManagementContract
-import io.github.amorfati.actovo.data.SafEntry
 import io.github.amorfati.actovo.lifecycle.GuardianScheduler
 import io.github.amorfati.actovo.model.*
 import kotlinx.coroutines.CancellationException
@@ -55,12 +54,6 @@ data class WorkbenchUiState(
     val liveStatus: String = "尚未连接活动流",
     val fixture: Boolean = false,
     val operations: List<BridgeOperation> = emptyList(),
-    val projectRoots: List<SafEntry> = emptyList(),
-    val projectFiles: List<SafEntry> = emptyList(),
-    val selectedProjectName: String = "",
-    val projectPreview: String = "",
-    val projectMessage: String = "",
-    val projectBusy: Boolean = false,
     val credentialAvailable: Boolean = false,
     val oauthConfigured: Boolean = false,
     val oauthValid: Boolean = false,
@@ -96,6 +89,10 @@ class WorkbenchViewModel(
     val state: StateFlow<WorkbenchUiState> = _state.asStateFlow()
     val resources = CoreResourceController(viewModelScope, { graph.repository.managementClient() },
         { _state.value.fixture }, { _state.value.snapshot }, ::showNotice, ::refresh)
+
+    val projectFiles = ProjectFilesController(
+        viewModelScope, graph.settings, graph.projects, { _state.value.fixture }, ::fixtureBlocked
+    )
 
     private val activityStream = RestartableCoreStream(viewModelScope)
     private val callStream = RestartableCoreStream(viewModelScope)
@@ -468,121 +465,10 @@ class WorkbenchViewModel(
                         else -> error("未知目录类型")
                     }
                 }
-                if (kind == "project") refreshProjectRoots()
+                if (kind == "project") projectFiles.refreshProjectRoots()
                 showNotice("已保存用户明确选择的 ${if (kind == "project") "项目" else "产物"}目录授权。")
             } catch (error: CancellationException) { throw error
             } catch (error: Exception) { showError(error) }
-        }
-    }
-
-    fun refreshProjectRoots() {
-        if (_state.value.fixture) {
-            _state.update { it.copy(
-                projectRoots = listOf(SafEntry("Android Demo", "Android Demo", "fixture://project", true, -1, "vnd.android.document/directory")),
-                projectMessage = "Fixture 工程目录；不读取真实 SAF。"
-            ) }
-            return
-        }
-        if (_state.value.projectBusy) return
-        viewModelScope.launch {
-            _state.update { it.copy(projectBusy = true, projectMessage = "正在读取项目目录…") }
-            try {
-                val settings = graph.settings.current()
-                val projects = withContext(Dispatchers.IO) { graph.projects.listProjects(settings.projectTreeUri) }
-                _state.update { it.copy(
-                    projectBusy = false,
-                    projectRoots = projects,
-                    projectFiles = if (it.selectedProjectName in projects.map(SafEntry::name)) it.projectFiles else emptyList(),
-                    selectedProjectName = it.selectedProjectName.takeIf { selected -> selected in projects.map(SafEntry::name) }.orEmpty(),
-                    projectPreview = "",
-                    projectMessage = "读取到 ${projects.size} 个工程目录。"
-                ) }
-            } catch (error: CancellationException) { throw error
-            } catch (error: Exception) {
-                _state.update { it.copy(projectBusy = false, projectMessage = ManagementContract.failure(error)) }
-            }
-        }
-    }
-
-    fun selectProject(name: String) {
-        if (_state.value.fixture) {
-            _state.update { it.copy(
-                selectedProjectName = name,
-                projectFiles = listOf(
-                    SafEntry("README.md", "README.md", "fixture://readme", false, 128, "text/markdown"),
-                    SafEntry("src", "src", "fixture://src", true, -1, "vnd.android.document/directory"),
-                    SafEntry("main.c", "src/main.c", "fixture://main", false, 256, "text/x-csrc")
-                ),
-                projectPreview = "",
-                projectMessage = "Fixture 文件树；不读取真实 SAF。"
-            ) }
-            return
-        }
-        if (_state.value.projectBusy) return
-        viewModelScope.launch {
-            _state.update { it.copy(projectBusy = true, selectedProjectName = name, projectPreview = "", projectMessage = "正在读取工程…") }
-            try {
-                val settings = graph.settings.current()
-                val files = withContext(Dispatchers.IO) { graph.projects.listProject(settings.projectTreeUri, name) }
-                _state.update { it.copy(projectBusy = false, projectFiles = files, projectMessage = "工程包含 ${files.size} 个有界展示项。") }
-            } catch (error: CancellationException) { throw error
-            } catch (error: Exception) {
-                _state.update { it.copy(projectBusy = false, projectFiles = emptyList(), projectMessage = ManagementContract.failure(error)) }
-            }
-        }
-    }
-
-    fun previewProjectFile(relativePath: String) {
-        if (_state.value.fixture) {
-            _state.update { it.copy(projectPreview = "# Fixture preview\n\n$relativePath\nNo real file was read.") }
-            return
-        }
-        val project = _state.value.selectedProjectName
-        if (project.isBlank() || _state.value.projectBusy) return
-        viewModelScope.launch {
-            _state.update { it.copy(projectBusy = true, projectPreview = "", projectMessage = "正在读取文本预览…") }
-            try {
-                val settings = graph.settings.current()
-                val text = withContext(Dispatchers.IO) { graph.projects.readText(settings.projectTreeUri, project, relativePath) }
-                _state.update { it.copy(projectBusy = false, projectPreview = text, projectMessage = "已读取最多 100,000 字节的文本预览。") }
-            } catch (error: CancellationException) { throw error
-            } catch (error: Exception) {
-                _state.update { it.copy(projectBusy = false, projectMessage = ManagementContract.failure(error)) }
-            }
-        }
-    }
-
-    fun importProject(uri: Uri, name: String, conflict: String) {
-        if (_state.value.fixture) { fixtureBlocked(); return }
-        if (_state.value.projectBusy) return
-        viewModelScope.launch {
-            _state.update { it.copy(projectBusy = true, projectMessage = "正在校验 ZIP 并写入临时工程…") }
-            try {
-                val settings = graph.settings.current()
-                val result = withContext(Dispatchers.IO) { graph.projects.importZip(settings.projectTreeUri, uri, name, conflict) }
-                val suffix = if (result.backupRetained) "；旧工程备份未能自动删除，已保留供人工核对" else ""
-                _state.update { it.copy(projectBusy = false, projectMessage = "${result.message}：${result.itemCount} 项，${result.bytes} 字节$suffix") }
-                refreshProjectRoots()
-            } catch (error: CancellationException) { throw error
-            } catch (error: Exception) {
-                _state.update { it.copy(projectBusy = false, projectMessage = ManagementContract.failure(error)) }
-            }
-        }
-    }
-
-    fun exportProject(uri: Uri, name: String) {
-        if (_state.value.fixture) { fixtureBlocked(); return }
-        if (_state.value.projectBusy) return
-        viewModelScope.launch {
-            _state.update { it.copy(projectBusy = true, projectMessage = "正在导出工程 ZIP…") }
-            try {
-                val settings = graph.settings.current()
-                val result = withContext(Dispatchers.IO) { graph.projects.exportZip(settings.projectTreeUri, name, uri) }
-                _state.update { it.copy(projectBusy = false, projectMessage = "${result.message}：${result.itemCount} 项，${result.bytes} 字节") }
-            } catch (error: CancellationException) { throw error
-            } catch (error: Exception) {
-                _state.update { it.copy(projectBusy = false, projectMessage = ManagementContract.failure(error)) }
-            }
         }
     }
 

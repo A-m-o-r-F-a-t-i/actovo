@@ -166,15 +166,15 @@ class WorkbenchNavigationTest {
 
     @Test fun fixtureProjectTreeIsInspectableWithoutStorageWrites() {
         navigate(WorkbenchScreen.ProjectsFiles)
-        compose.waitUntil(10000) { model.state.value.projectRoots.isNotEmpty() }
+        compose.waitUntil(10000) { model.projectFiles.state.value.projectRoots.isNotEmpty() }
         compose.onNodeWithTag("screen-projects").performScrollToIndex(3)
         waitForText("Android Demo")
         compose.onNodeWithText("Android Demo").performScrollTo().performClick()
-        compose.waitUntil(10000) { model.state.value.projectFiles.any { it.relativePath == "README.md" } }
+        compose.waitUntil(10000) { model.projectFiles.state.value.projectFiles.any { it.relativePath == "README.md" } }
         compose.onNodeWithTag("screen-projects").performScrollToIndex(4)
         waitForText("README.md · 128 B")
         compose.onNodeWithText("README.md · 128 B").performScrollTo().performClick()
-        compose.waitUntil(10000) { model.state.value.projectPreview.contains("No real file was read") }
+        compose.waitUntil(10000) { model.projectFiles.state.value.projectPreview.contains("No real file was read") }
     }
 
     @Test fun adaptiveConfigurationsRemainNavigableAndProduceEvidence() {
@@ -215,7 +215,7 @@ class WorkbenchNavigationTest {
         scenario.onActivity { smallestWidth = it.resources.configuration.smallestScreenWidthDp }
         assertTrue("smallestScreenWidthDp=$smallestWidth", smallestWidth >= 600)
         navigate(WorkbenchScreen.ProjectsFiles)
-        compose.waitUntil(10000) { model.state.value.projectRoots.isNotEmpty() }
+        compose.waitUntil(10000) { model.projectFiles.state.value.projectRoots.isNotEmpty() }
         capture(directory, WorkbenchScreen.ProjectsFiles, "projects-expanded")
 
         model.updateSettings { it.copy(density = "compact") }

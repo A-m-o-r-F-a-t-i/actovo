@@ -19,6 +19,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -30,6 +31,8 @@ import org.json.JSONObject
 
 @Composable
 fun ProjectFilesManagementPage(state: WorkbenchUiState, model: WorkbenchViewModel, modifier: Modifier) {
+    val projects = model.projectFiles
+    val projectState by projects.state.collectAsStateWithLifecycle()
     var importName by rememberSaveable { mutableStateOf("") }
     var conflict by rememberSaveable { mutableStateOf("fail") }
     var replaceConfirmed by rememberSaveable { mutableStateOf(false) }
@@ -48,18 +51,18 @@ fun ProjectFilesManagementPage(state: WorkbenchUiState, model: WorkbenchViewMode
     val importPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             if (conflict == "replace" && !replaceConfirmed) model.showNotice("替换同名工程必须再次勾选确认。")
-            else model.importProject(uri, importName, conflict)
+            else projects.importProject(uri, importName, conflict)
         }
     }
     val exportPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
-        if (uri != null && exportName.isNotBlank()) model.exportProject(uri, exportName)
+        if (uri != null && exportName.isNotBlank()) projects.exportProject(uri, exportName)
     }
 
     LaunchedEffect(state.settings.projectTreeUri, state.fixture) {
-        if (state.fixture || state.settings.projectTreeUri.isNotBlank()) model.refreshProjectRoots()
+        if (state.fixture || state.settings.projectTreeUri.isNotBlank()) projects.refreshProjectRoots()
     }
-    LaunchedEffect(state.selectedProjectName) {
-        if (exportName.isBlank() && state.selectedProjectName.isNotBlank()) exportName = state.selectedProjectName
+    LaunchedEffect(projectState.selectedProjectName) {
+        if (exportName.isBlank() && projectState.selectedProjectName.isNotBlank()) exportName = projectState.selectedProjectName
     }
 
     LazyColumn(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -72,12 +75,12 @@ fun ProjectFilesManagementPage(state: WorkbenchUiState, model: WorkbenchViewMode
                 Text("项目目录：${state.settings.projectTreeUri.ifBlank { "尚未选择" }}")
                 Text("产物目录：${state.settings.artifactTreeUri.ifBlank { "尚未选择" }}")
                 ResourceActions {
-                    Button(onClick = { projectPicker.launch(null) }, enabled = !state.projectBusy && !state.fixture) { Text("选择项目目录") }
-                    OutlinedButton(onClick = { artifactPicker.launch(null) }, enabled = !state.projectBusy && !state.fixture) { Text("选择产物目录") }
-                    TextButton(onClick = model::refreshProjectRoots, enabled = !state.projectBusy) { Text("刷新工程") }
+                    Button(onClick = { projectPicker.launch(null) }, enabled = !projectState.projectBusy && !state.fixture) { Text("选择项目目录") }
+                    OutlinedButton(onClick = { artifactPicker.launch(null) }, enabled = !projectState.projectBusy && !state.fixture) { Text("选择产物目录") }
+                    TextButton(onClick = projects::refreshProjectRoots, enabled = !projectState.projectBusy) { Text("刷新工程") }
                 }
                 if (state.fixture) Text("Fixture 模式只显示固定目录，不申请或修改真实 SAF 权限。")
-                if (state.projectMessage.isNotBlank()) Text(state.projectMessage)
+                if (projectState.projectMessage.isNotBlank()) Text(projectState.projectMessage)
             }
         }
         item {
@@ -93,34 +96,34 @@ fun ProjectFilesManagementPage(state: WorkbenchUiState, model: WorkbenchViewMode
                 }
                 Button(
                     onClick = { importPicker.launch(arrayOf("application/zip", "application/octet-stream")) },
-                    enabled = !state.projectBusy && !state.fixture && state.settings.projectTreeUri.isNotBlank() && importName.isNotBlank() && (conflict != "replace" || replaceConfirmed)
+                    enabled = !projectState.projectBusy && !state.fixture && state.settings.projectTreeUri.isNotBlank() && importName.isNotBlank() && (conflict != "replace" || replaceConfirmed)
                 ) { Text("选择 ZIP 并导入") }
                 Text("先在应用缓存校验路径、重复项、成员类型、文件数量和大小，再写入 SAF 临时目录。发布前不会覆盖同名工程。")
             }
         }
         item {
             ResourceSection("工程目录") {
-                if (state.projectRoots.isEmpty()) Text("当前没有工程目录，或尚未读取。")
-                state.projectRoots.forEach { project ->
-                    TextButton(onClick = { model.selectProject(project.name); exportName = project.name }) {
-                        Text(if (state.selectedProjectName == project.name) "● ${project.name}" else project.name)
+                if (projectState.projectRoots.isEmpty()) Text("当前没有工程目录，或尚未读取。")
+                projectState.projectRoots.forEach { project ->
+                    TextButton(onClick = { projects.selectProject(project.name); exportName = project.name }) {
+                        Text(if (projectState.selectedProjectName == project.name) "● ${project.name}" else project.name)
                     }
                 }
             }
         }
-        if (state.selectedProjectName.isNotBlank()) item {
-            ResourceSection("文件树 · ${state.selectedProjectName}") {
+        if (projectState.selectedProjectName.isNotBlank()) item {
+            ResourceSection("文件树 · ${projectState.selectedProjectName}") {
                 Text("页面最多展示 500 项；大工程应直接导出后在受控环境检查。")
-                if (state.projectFiles.isEmpty()) Text("工程为空，或文件树尚未读取。")
-                state.projectFiles.forEach { entry ->
+                if (projectState.projectFiles.isEmpty()) Text("工程为空，或文件树尚未读取。")
+                projectState.projectFiles.forEach { entry ->
                     if (entry.directory) Text("📁 ${entry.relativePath}")
-                    else TextButton(onClick = { model.previewProjectFile(entry.relativePath) }) {
+                    else TextButton(onClick = { projects.previewProjectFile(entry.relativePath) }) {
                         Text("${entry.relativePath} · ${if (entry.sizeBytes >= 0) entry.sizeBytes else "?"} B")
                     }
                 }
-                if (state.projectPreview.isNotBlank()) {
+                if (projectState.projectPreview.isNotBlank()) {
                     Text("有界文本预览", style = MaterialTheme.typography.titleSmall)
-                    Text(state.projectPreview)
+                    Text(projectState.projectPreview)
                 }
             }
         }
@@ -128,8 +131,8 @@ fun ProjectFilesManagementPage(state: WorkbenchUiState, model: WorkbenchViewMode
             ResourceSection("ZIP 导出") {
                 ResourceField("工程名称", exportName, { exportName = it.take(128) })
                 Button(
-                    onClick = { exportPicker.launch("${exportName.ifBlank { "AgentDock-Project" }}.zip") },
-                    enabled = !state.projectBusy && !state.fixture && state.settings.projectTreeUri.isNotBlank() && exportName.isNotBlank()
+                    onClick = { exportPicker.launch("${exportName.ifBlank { "ACTOVO-Project" }}.zip") },
+                    enabled = !projectState.projectBusy && !state.fixture && state.settings.projectTreeUri.isNotBlank() && exportName.isNotBlank()
                 ) { Text("导出工程 ZIP") }
                 Text("导出只遍历所选工程，限制为 10,000 项和 512 MiB；失败时尝试删除未完成目标。")
             }
