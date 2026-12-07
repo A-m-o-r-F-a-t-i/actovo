@@ -42,7 +42,7 @@ begin
     Exit;
   end;
 
-  Result := ExpandConstant('{localappdata}\ACTOVO');
+  Result := ExpandConstant('{#AppInstallRoot}');
 end;
 
 function ExistingInstallRoot(): String;
@@ -60,7 +60,7 @@ begin
   UninstallKey := 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{{#AppIdGuid}}_is1';
   if not RegQueryStringValue(HKCU, UninstallKey, 'InstallLocation', RegisteredRoot) or
     (Trim(RegisteredRoot) = '') then
-    RegisteredRoot := ExpandConstant('{localappdata}\ACTOVO');
+    RegisteredRoot := ExpandConstant('{#AppInstallRoot}');
   RegisteredRoot := RemoveBackslashUnlessRoot(ExpandFileName(Trim(RegisteredRoot)));
   SelectedRoot := RemoveBackslashUnlessRoot(ExpandFileName(WizardDirValue()));
   { One current-user installation owns the startup entries and listening port. }
@@ -202,8 +202,8 @@ begin
   ManagedTask := ManagedCoreTaskExists();
   RunKey := 'Software\Microsoft\Windows\CurrentVersion\Run';
   StartupPage.Values[0] :=
-    RegValueExists(HKCU, RunKey, 'AgentDock') or
-    RegValueExists(HKCU, RunKey, 'AgentDockTray') or
+    RegValueExists(HKCU, RunKey, 'ACTOVO') or
+    RegValueExists(HKCU, RunKey, 'ACTOVOTray') or
     (CompareText(PrivilegeMode, 'elevated') = 0) or
     ManagedTask;
   StartupPage.Values[1] :=
@@ -634,7 +634,7 @@ function PersistentSetupLogRoot(): String;
 begin
   Result := Trim(ResolvedInstallRoot);
   if Result = '' then
-    Result := ExpandConstant('{localappdata}\ACTOVO');
+    Result := ExpandConstant('{#AppInstallRoot}');
 end;
 
 // Inno 保留 TEMP 原生日志；这里额外复制到固定目录，方便用户长期查找和反馈安装问题。

@@ -814,6 +814,16 @@ func TestActivateWindowsWritesDesktopVersionFile(t *testing.T) {
 	if strings.TrimSpace(string(data)) != "v1.0.0" {
 		t.Fatalf("desktop-version.txt=%q, want v1.0.0", string(data))
 	}
+	manifest, err := desktopruntime.Load(filepath.Join(request.RuntimeRoot, "runtime.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if manifest.StartupValueName != "ACTOVO" ||
+		manifest.TrayStartupValueName != "ACTOVOTray" ||
+		manifest.CloudflaredStartupValueName != "ACTOVOCloudflared" {
+		t.Fatalf("unexpected Windows startup identities: %q, %q, %q", manifest.StartupValueName,
+			manifest.TrayStartupValueName, manifest.CloudflaredStartupValueName)
+	}
 }
 
 func TestWindowsRepairWithoutPayloadUsesExistingGeneration(t *testing.T) {

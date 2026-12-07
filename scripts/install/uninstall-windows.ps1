@@ -1,11 +1,11 @@
 [CmdletBinding()]
 param(
-    [string] $InstallDir = (Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'AgentDock\bin'),
+    [string] $InstallDir = (Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'Programs\ACTOVO\bin'),
     [switch] $PurgeState,
     [switch] $KeepInstallDir,
-    [string] $StartupValueName = 'AgentDock',
-    [string] $CloudflaredStartupValueName = 'AgentDockCloudflared',
-    [string] $TrayStartupValueName = 'AgentDockTray'
+    [string] $StartupValueName = 'ACTOVO',
+    [string] $CloudflaredStartupValueName = 'ACTOVOCloudflared',
+    [string] $TrayStartupValueName = 'ACTOVOTray'
 )
 
 Set-StrictMode -Version Latest
@@ -364,7 +364,6 @@ if ($PurgeState) {
         throw 'Unable to resolve the current user profile directory.'
     }
     Remove-DirectoryWithRetry -Path (Join-Path $userHome '.actovo')
-    Remove-DirectoryWithRetry -Path (Join-Path $userHome 'AgentDock')
 }
 # committed means all requested adapter removal is complete.
 if ($engineUninstallPrepared) {

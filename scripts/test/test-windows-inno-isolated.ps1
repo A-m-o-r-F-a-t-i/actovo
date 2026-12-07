@@ -16,7 +16,7 @@ $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 $root = [IO.Path]::GetFullPath($TestRoot)
 if (Test-Path $root) { throw 'Inno regression requires a fresh test root.' }
-if (Get-ScheduledTask -TaskName 'AgentDock' -TaskPath '\' -ErrorAction SilentlyContinue) { throw 'A fixed production elevated task exists; use another Windows profile.' }
+if (Get-ScheduledTask -TaskName 'ACTOVO' -TaskPath '\' -ErrorAction SilentlyContinue) { throw 'A fixed production elevated task exists; use another Windows profile.' }
 $repository = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $id = [Guid]::NewGuid().ToString().ToUpperInvariant()
 $prefix = 'AgentDockTest-' + $id
@@ -43,7 +43,7 @@ $listener.Start(); $port = $listener.LocalEndpoint.Port; $listener.Stop()
 $setupPath = Join-Path $normalOutput "ACTOVO-Setup-windows-amd64-v$ExpectedVersion.exe"
 $faultSetup = Join-Path $faultOutput "ACTOVO-Setup-windows-amd64-v$ExpectedVersion.exe"
 $coreFailureOutput = Join-Path $root 'core-failure-setup'
-$productionRoot = Join-Path $env:LOCALAPPDATA 'AgentDock'
+$productionRoot = Join-Path $env:LOCALAPPDATA 'Programs\ACTOVO'
 $productionPointer = Join-Path $productionRoot 'active-version.json'
 $productionPointerHash = if (Test-Path $productionPointer) { (Get-FileHash $productionPointer).Hash } else { '' }
 $compiler = Join-Path $env:LOCALAPPDATA 'Programs\Inno Setup 6\ISCC.exe'
@@ -191,7 +191,7 @@ function Get-ProductionStartupFingerprint {
     $snapshot = [ordered]@{}
     $values = Get-ItemProperty $runKey -ErrorAction SilentlyContinue
     if ($null -ne $values) {
-        foreach ($name in @('AgentDock','AgentDockTray','AgentDockTunnel','AgentDockCloudflared')) {
+        foreach ($name in @('ACTOVO','ACTOVOTray','ACTOVOCloudflared','AgentDock','AgentDockTray','AgentDockTunnel','AgentDockCloudflared')) {
             if ($values.PSObject.Properties[$name]) { $snapshot[$name] = [string]$values.$name }
         }
     }
@@ -223,7 +223,7 @@ try {
     $code = [IO.File]::ReadAllText($codePath)
     # A different Windows profile would have its own LOCALAPPDATA fallback.
     # Redirect only that test-build fallback; never read/write production root.
-    $code = $code.Replace("ExpandConstant('{localappdata}\ACTOVO')", "'" + $runtimeRoot.Replace("'", "''") + "'")
+    $code = $code.Replace("ExpandConstant('{#AppInstallRoot}')", "'" + $runtimeRoot.Replace("'", "''") + "'")
     $code = Replace-Once $code "    if StartupPage.Values[0] or (TunnelMode = 'quick') or (TunnelMode = 'named') then" ("    Parameters := Parameters + ' -StartupValueName " + $names[0] + ' -TrayStartupValueName ' + $names[1] + ' -CloudflaredStartupValueName ' + $names[2] + "';`r`n    if StartupPage.Values[0] or (TunnelMode = 'quick') or (TunnelMode = 'named') then")
     # Never create or remove the real desktop shortcut in the test build.
     $code = Replace-Once $code "ShortcutPath := AddBackslash(ExpandConstant('{userdesktop}')) +" "ShortcutPath := AddBackslash(ExpandConstant('{app}')) +"

@@ -163,7 +163,7 @@ public sealed partial class RuntimeService : IDisposable
             savedNamedOrigin,
             tunnelMode,
             IsCoreStartupEnabled(manifest),
-            IsRunValuePresent(manifest.TrayStartupValueName, "AgentDockTray"),
+            IsRunValuePresent(manifest.TrayStartupValueName, RuntimeManifest.DefaultTrayStartupValueName),
             File.Exists(Path.Combine(RuntimeRoot, "cloudflared-token.dpapi")),
             DateTimeOffset.Now,
             tailscale,
@@ -1333,7 +1333,7 @@ public sealed partial class RuntimeService : IDisposable
     {
         if (!string.Equals(manifest.PrivilegeMode, "elevated", StringComparison.OrdinalIgnoreCase))
         {
-            return IsRunValuePresent(manifest.StartupValueName, "ACTOVO");
+            return IsRunValuePresent(manifest.StartupValueName, RuntimeManifest.DefaultCoreStartupValueName);
         }
 
         try

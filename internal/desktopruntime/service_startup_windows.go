@@ -41,13 +41,13 @@ func platformSetAutostart(ctx context.Context, runtimeRoot, component string, en
 			}
 			return runScheduledTaskCommand(ctx, "/Change", "/TN", scheduledTaskPath(manifest.AgentDockTaskName), action)
 		}
-		name := defaultString(manifest.StartupValueName, "ACTOVO")
+		name := defaultString(manifest.StartupValueName, DefaultCoreStartupValueName)
 		if !enabled {
 			return removeRunValue(name)
 		}
 		return setRunValue(name, coreStartupCommand(manifest, root))
 	case "tray":
-		name := defaultString(manifest.TrayStartupValueName, "AgentDockTray")
+		name := defaultString(manifest.TrayStartupValueName, DefaultTrayStartupValueName)
 		if !enabled {
 			return removeRunValue(name)
 		}
@@ -79,7 +79,7 @@ func coreAutostartEnabled(ctx context.Context, manifest Manifest) (bool, error) 
 		// Task Scheduler 省略 Enabled 时使用 schema 默认值 true。
 		return task.Settings.Enabled == nil || *task.Settings.Enabled, nil
 	}
-	return runValuePresent(defaultString(manifest.StartupValueName, "ACTOVO"))
+	return runValuePresent(defaultString(manifest.StartupValueName, DefaultCoreStartupValueName))
 }
 
 func parseScheduledTaskXML(output []byte) (scheduledTaskXML, error) {

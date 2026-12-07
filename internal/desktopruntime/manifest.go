@@ -15,6 +15,12 @@ import (
 
 const SchemaVersion = 1
 
+const (
+	DefaultCoreStartupValueName        = "ACTOVO"
+	DefaultTrayStartupValueName        = "ACTOVOTray"
+	DefaultCloudflaredStartupValueName = "ACTOVOCloudflared"
+)
+
 type Manifest struct {
 	SchemaVersion               int    `json:"schema_version"`
 	InstallRoot                 string `json:"install_root,omitempty"`

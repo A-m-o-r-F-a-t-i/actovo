@@ -6,7 +6,7 @@ param(
     [string] $OfflineCloudflaredBinary = '',
     [string] $ImportSource = '',
     [string] $ImportSelection = '',
-    [string] $InstallDir = (Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'ACTOVO\bin'),
+    [string] $InstallDir = (Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'Programs\ACTOVO\bin'),
     [switch] $RegisterStartup,
     [switch] $ConfigurePublicAccess,
     [int] $Port = 8765,
@@ -22,9 +22,9 @@ param(
     [string] $InstallChannel = 'script',
     [string] $OAuthPassword = '',
     [string] $OAuthTokenSecret = '',
-    [string] $StartupValueName = 'AgentDock',
-    [string] $CloudflaredStartupValueName = 'AgentDockCloudflared',
-    [string] $TrayStartupValueName = 'AgentDockTray',
+    [string] $StartupValueName = 'ACTOVO',
+    [string] $CloudflaredStartupValueName = 'ACTOVOCloudflared',
+    [string] $TrayStartupValueName = 'ACTOVOTray',
     [ValidateSet('standard', 'elevated')]
     [string] $CorePrivilegeMode = 'standard',
     [switch] $LibraryOnly
@@ -631,9 +631,9 @@ function Test-AgentDockTaskEligible {
         [string] $TrayValueName
     )
 
-    return $AgentDockValueName -eq 'AgentDock' -and
-        $CloudflaredValueName -eq 'AgentDockCloudflared' -and
-        $TrayValueName -eq 'AgentDockTray'
+    return $AgentDockValueName -eq 'ACTOVO' -and
+        $CloudflaredValueName -eq 'ACTOVOCloudflared' -and
+        $TrayValueName -eq 'ACTOVOTray'
 }
 
 function Get-AgentDockTaskState {
@@ -1633,7 +1633,7 @@ if ([string]::IsNullOrWhiteSpace($runtimeAgentDockHome)) {
     $runtimeAgentDockHome = Join-Path $userHome '.actovo'
 }
 if ([string]::IsNullOrWhiteSpace($runtimeAgentDockDefaultDir)) {
-    $runtimeAgentDockDefaultDir = Join-Path $userHome 'AgentDock'
+    $runtimeAgentDockDefaultDir = Join-Path $userHome 'ACTOVO'
 }
 if (-not [IO.Path]::IsPathRooted($runtimeAgentDockHome) -or -not [IO.Path]::IsPathRooted($runtimeAgentDockDefaultDir)) {
     throw 'ACTOVO_HOME and ACTOVO_DEFAULT_DIR must resolve to absolute paths.'

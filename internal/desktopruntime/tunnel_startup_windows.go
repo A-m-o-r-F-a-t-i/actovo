@@ -13,7 +13,7 @@ func platformSetTunnelAutostart(_ context.Context, runtimeRoot string, enabled b
 	if err != nil {
 		return err
 	}
-	name := defaultString(runtime.manifest.CloudflaredStartupValueName, "AgentDockCloudflared")
+	name := defaultString(runtime.manifest.CloudflaredStartupValueName, DefaultCloudflaredStartupValueName)
 	if !enabled {
 		return removeRunValue(name)
 	}
@@ -28,7 +28,7 @@ func platformSetTunnelAutostart(_ context.Context, runtimeRoot string, enabled b
 }
 
 func tunnelAutostartEnabled(manifest Manifest) (bool, error) {
-	return runValuePresent(defaultString(manifest.CloudflaredStartupValueName, "AgentDockCloudflared"))
+	return runValuePresent(defaultString(manifest.CloudflaredStartupValueName, DefaultCloudflaredStartupValueName))
 }
 
 func tunnelStartupCommand(manifest Manifest, runtimeRoot string) (string, error) {

@@ -3,6 +3,7 @@
 #endif
 
 #define AppIdGuid "D6788C7A-4104-48D4-B5C3-F4858B5606EA"
+#define AppInstallRoot "{localappdata}\Programs\ACTOVO"
 
 #ifndef OutputDir
 #define OutputDir "..\..\dist"
@@ -28,7 +29,7 @@ AppPublisher=ACTOVO Workbench
 AppPublisherURL=https://github.com/A-m-o-r-F-a-t-i/AgentDock-Workbench
 AppSupportURL=https://github.com/A-m-o-r-F-a-t-i/AgentDock-Workbench/issues
 AppUpdatesURL=https://github.com/A-m-o-r-F-a-t-i/actovo/releases
-DefaultDirName={localappdata}\ACTOVO
+DefaultDirName={#AppInstallRoot}
 DefaultGroupName=ACTOVO Workbench
 DisableProgramGroupPage=yes
 DisableDirPage=no

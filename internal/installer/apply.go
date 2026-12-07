@@ -504,9 +504,9 @@ func activateWindows(ctx context.Context, request Request, staged stagedInstall)
 		// standard 模式由 HKCU Run 管理生命周期，不能留下一个看似有效的默认 Task 名称。
 		taskName = ""
 	}
-	startupValueName = defaultString(startupValueName, "ACTOVO")
-	trayStartupValueName = defaultString(trayStartupValueName, "AgentDockTray")
-	cloudflaredStartupValueName = defaultString(cloudflaredStartupValueName, "AgentDockCloudflared")
+	startupValueName = defaultString(startupValueName, desktopruntime.DefaultCoreStartupValueName)
+	trayStartupValueName = defaultString(trayStartupValueName, desktopruntime.DefaultTrayStartupValueName)
+	cloudflaredStartupValueName = defaultString(cloudflaredStartupValueName, desktopruntime.DefaultCloudflaredStartupValueName)
 	if host == "" {
 		host = "127.0.0.1"
 	}

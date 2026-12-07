@@ -112,7 +112,7 @@ public sealed partial class RuntimeService
             if (backupDirectory is null) TaskAdminService.VerifyCurrentTask(taskName, elevated, startupEnabled);
             else TaskAdminService.VerifyRestoredBackup(taskName, backupDirectory);
         }, token);
-        if (!elevated && IsRunValuePresent(current.StartupValueName, "ACTOVO") != startupEnabled)
+        if (!elevated && IsRunValuePresent(current.StartupValueName, RuntimeManifest.DefaultCoreStartupValueName) != startupEnabled)
             throw new IOException("普通权限启动项未达到预期。");
         var binary = await ResolveCoreBinaryAsync(token);
         using var verification = CancellationTokenSource.CreateLinkedTokenSource(token);

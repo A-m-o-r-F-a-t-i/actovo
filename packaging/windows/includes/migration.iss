@@ -105,8 +105,8 @@ end;
 
 procedure ShowMigrationError(const Reason: String);
 begin
-  MsgBox(FmtMessage(GetLocalizedMessage('MigrationFailed'),
-    [MigrationSource, MigrationDestination, Reason]), mbError, MB_OK);
+  MsgBox(FmtMessage(GetLocalizedMessage('MigrationFailed'), [MigrationSource,
+    MigrationDestination, Reason]), mbError, MB_OK);
 end;
 
 function InspectMigrationSource(): Boolean;
@@ -143,8 +143,8 @@ begin
     FileCount := GetIniString(Category, 'files', '0', Summary);
     ByteCount := GetIniString(Category, 'bytes', '0', Summary);
     MigrationCategoriesPage.CheckListBox.ItemCaption[I] :=
-      FmtMessage(GetLocalizedMessage('MigrationCategorySize'),
-        [GetLocalizedMessage('MigrationCategory_' + Category), FileCount, ByteCount]);
+      FmtMessage(GetLocalizedMessage('MigrationCategorySize'), [
+        GetLocalizedMessage('MigrationCategory_' + Category), FileCount, ByteCount]);
     MigrationCategoriesPage.Values[I] := (FileCount <> '0') and
       (GetIniString(Category, 'selected', 'false', Summary) = 'true');
     MigrationCategoriesPage.CheckListBox.ItemEnabled[I] := FileCount <> '0';

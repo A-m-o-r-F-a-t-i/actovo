@@ -471,10 +471,10 @@ try {
     if ($health.StatusCode -ne 200) {
         throw "Unexpected health status: $($health.StatusCode)"
     }
-    if ($null -ne (Get-RunValue -Name 'AgentDock')) {
+    if ($null -ne (Get-RunValue -Name 'ACTOVO')) {
         throw 'Elevated core must not also be registered in HKCU Run.'
     }
-    if ([string]::IsNullOrWhiteSpace((Get-RunValue -Name 'AgentDockTray'))) {
+    if ([string]::IsNullOrWhiteSpace((Get-RunValue -Name 'ACTOVOTray'))) {
         throw 'Setup did not register the normal user tray in HKCU Run.'
     }
     Assert-ElevatedAgentDockTask
@@ -489,7 +489,7 @@ try {
     Stop-ProcessByPath -ProcessName 'actovo-core' -BinaryPath $generation.Core
     Stop-ProcessByPath -ProcessName 'agentdock' -BinaryPath $binaryPath
     Start-Sleep -Milliseconds 500
-    foreach ($name in @('AgentDock', 'AgentDockTray')) {
+    foreach ($name in @('ACTOVO', 'ACTOVOTray')) {
         Remove-ItemProperty -LiteralPath $runKey -Name $name -ErrorAction SilentlyContinue
     }
     $legacyTaskAction = New-ScheduledTaskAction `
@@ -547,10 +547,10 @@ try {
     }
     Assert-ElevatedAgentDockTask
     Assert-CoreRunsWithoutConsole
-    if ($null -ne (Get-RunValue -Name 'AgentDock')) {
+    if ($null -ne (Get-RunValue -Name 'ACTOVO')) {
         throw 'Setup repair incorrectly registered the elevated core in HKCU Run.'
     }
-    if ([string]::IsNullOrWhiteSpace((Get-RunValue -Name 'AgentDockTray'))) {
+    if ([string]::IsNullOrWhiteSpace((Get-RunValue -Name 'ACTOVOTray'))) {
         throw 'Setup repair did not preserve the normal user tray startup.'
     }
     if ((Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json).tunnel_mode -ne 'none') {
@@ -643,7 +643,7 @@ try {
     if (-not (Test-Path -LiteralPath $stateMarker -PathType Leaf)) {
         throw 'Silent Setup uninstall unexpectedly deleted user state.'
     }
-    foreach ($name in @('AgentDock', 'AgentDockTray', 'AgentDockCloudflared')) {
+    foreach ($name in @('ACTOVO', 'ACTOVOTray', 'ACTOVOCloudflared')) {
         if ($null -ne (Get-RunValue -Name $name)) {
             throw "HKCU startup value remained after Setup uninstall: $name"
         }
@@ -681,7 +681,7 @@ try {
     }
     Stop-ProcessByPath -ProcessName 'ACTOVO.Workbench' -BinaryPath $trayPath
     Stop-ProcessByPath -ProcessName 'agentdock' -BinaryPath $binaryPath
-    foreach ($name in @('AgentDock', 'AgentDockTray', 'AgentDockCloudflared')) {
+    foreach ($name in @('ACTOVO', 'ACTOVOTray', 'ACTOVOCloudflared')) {
         Remove-ItemProperty -LiteralPath $runKey -Name $name -ErrorAction SilentlyContinue
     }
     Remove-Item -LiteralPath $InstallRoot -Recurse -Force -ErrorAction SilentlyContinue

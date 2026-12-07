@@ -494,9 +494,9 @@ function Get-ScheduledTask {
 '@
 $taskStateProbeAssertions = @'
 $state = Get-AgentDockTaskState `
-    -AgentDockValueName 'AgentDock' `
-    -CloudflaredValueName 'AgentDockCloudflared' `
-    -TrayValueName 'AgentDockTray'
+    -AgentDockValueName 'ACTOVO' `
+    -CloudflaredValueName 'ACTOVOCloudflared' `
+    -TrayValueName 'ACTOVOTray'
 if ($state.SchedulerAvailable -ne $false -or $state.Exists -ne $false) {
     throw "Task Scheduler failure must be represented as unavailable state: $($state | Out-String)"
 }

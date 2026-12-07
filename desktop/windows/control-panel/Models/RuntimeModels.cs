@@ -4,6 +4,10 @@ namespace Actovo.Workbench;
 
 public sealed class RuntimeManifest
 {
+    internal const string DefaultCoreStartupValueName = "ACTOVO";
+    internal const string DefaultTrayStartupValueName = "ACTOVOTray";
+    internal const string DefaultCloudflaredStartupValueName = "ACTOVOCloudflared";
+
     [JsonPropertyName("install_root")]
     public string InstallRoot { get; set; } = "";
 
@@ -32,13 +36,13 @@ public sealed class RuntimeManifest
     public string AgentDockTaskName { get; set; } = "ACTOVO";
 
     [JsonPropertyName("startup_value_name")]
-    public string StartupValueName { get; set; } = "ACTOVO";
+    public string StartupValueName { get; set; } = DefaultCoreStartupValueName;
 
     [JsonPropertyName("tray_binary")]
     public string TrayBinaryPath { get; set; } = "";
 
     [JsonPropertyName("tray_startup_value_name")]
-    public string TrayStartupValueName { get; set; } = "AgentDockTray";
+    public string TrayStartupValueName { get; set; } = DefaultTrayStartupValueName;
 
     [JsonPropertyName("tunnel_mode")]
     public string TunnelMode { get; set; } = "none";
@@ -62,7 +66,7 @@ public sealed class RuntimeManifest
     public string CloudflaredLauncher { get; set; } = "";
 
     [JsonPropertyName("cloudflared_startup_value_name")]
-    public string CloudflaredStartupValueName { get; set; } = "AgentDockCloudflared";
+    public string CloudflaredStartupValueName { get; set; } = DefaultCloudflaredStartupValueName;
 }
 
 public sealed class AcpProfileSettings

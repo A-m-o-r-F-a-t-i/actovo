@@ -1248,18 +1248,28 @@ func TestWindowsSigningPinsConfiguredSelfSignedCertificate(t *testing.T) {
 	}
 }
 
-func TestWindowsSetupDirectorySelectionUsesAgentDockIdentity(t *testing.T) {
+func TestWindowsSetupDirectorySelectionUsesActovoIdentity(t *testing.T) {
 	root := filepath.Join("..", "..", "packaging", "windows")
 	data, err := os.ReadFile(filepath.Join(root, "Actovo.iss"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, want := range []string{
-		"AppName=ACTOVO Workbench", "DefaultDirName={localappdata}\\ACTOVO",
+		"AppName=ACTOVO Workbench", "DefaultDirName={#AppInstallRoot}",
+		"#define AppInstallRoot \"{localappdata}\\Programs\\ACTOVO\"",
 		"DisableDirPage=no", "UsePreviousAppDir=yes", `"ACTOVO-Setup-windows-amd64-v" + AppVersion`, `"ACTOVO-Setup-windows-arm64-v" + AppVersion`,
 	} {
 		if !strings.Contains(string(data), want) {
 			t.Errorf("Setup missing %q", want)
+		}
+	}
+	for _, file := range []string{"install.ps1", "uninstall-windows.ps1"} {
+		script, err := os.ReadFile(filepath.Join("..", "install", file))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(string(script), "GetFolderPath('LocalApplicationData')) 'Programs\\ACTOVO\\bin'") {
+			t.Errorf("%s must use the Workbench installation root", file)
 		}
 	}
 	if strings.Contains(string(data), "AgentDock-heavy-plugin") {
