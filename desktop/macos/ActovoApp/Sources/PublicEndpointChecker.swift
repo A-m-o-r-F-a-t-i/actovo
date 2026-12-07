@@ -109,3 +109,51 @@ final class PublicEndpointChecker: @unchecked Sendable {
 private struct PublicHealthPayload: Decodable {
     let ok: Bool
 }
+
+@MainActor
+final class PublicEndpointCheckSession {
+    private let checker = PublicEndpointChecker()
+    private var pending: Task<Void, Never>?
+    private(set) var activeURL: URL?
+    private(set) var lastCheckedURL: URL?
+
+    deinit { pending?.cancel() }
+
+    func start(
+        _ url: URL,
+        automatic: Bool,
+        onProgress: @escaping (Int, Int) -> Void,
+        onResult: @escaping (PublicEndpointCheckResult) -> Void
+    ) -> Bool {
+        if automatic, lastCheckedURL == url { return false }
+        cancel(clearLastResult: !automatic)
+        activeURL = url
+
+        let attempts = automatic ? 3 : 1
+        pending = Task { [weak self, checker] in
+            for attempt in 1...attempts {
+                guard !Task.isCancelled else { return }
+                if attempts > 1 { onProgress(attempt, attempts) }
+                let result = await checker.check(publicMCPURL: url)
+                guard !Task.isCancelled else { return }
+                if result.isReachable || attempt == attempts {
+                    guard let self, activeURL == url else { return }
+                    activeURL = nil
+                    pending = nil
+                    lastCheckedURL = url
+                    onResult(result)
+                    return
+                }
+                try? await Task.sleep(nanoseconds: 1_000_000_000)
+            }
+        }
+        return true
+    }
+
+    func cancel(clearLastResult: Bool) {
+        pending?.cancel()
+        pending = nil
+        activeURL = nil
+        if clearLastResult { lastCheckedURL = nil }
+    }
+}

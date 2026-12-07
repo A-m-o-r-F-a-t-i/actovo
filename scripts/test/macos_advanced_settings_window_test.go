@@ -14,6 +14,11 @@ func TestMacOSAdvancedSettingsUsesResponsiveScrollableLayout(t *testing.T) {
 		t.Fatalf("read AdvancedSettingsWindowController.swift: %v", err)
 	}
 	content := strings.ReplaceAll(string(data), "\r\n", "\n")
+	dialogData, err := os.ReadFile(filepath.Join(filepath.Dir(path), "CustomACPProfileDialog.swift"))
+	if err != nil {
+		t.Fatalf("read CustomACPProfileDialog.swift: %v", err)
+	}
+	dialog := strings.ReplaceAll(string(dialogData), "\r\n", "\n")
 
 	for _, want := range []string{
 		`contentRect: NSRect(x: 0, y: 0, width: 700, height: 760)`,
@@ -38,23 +43,6 @@ func TestMacOSAdvancedSettingsUsesResponsiveScrollableLayout(t *testing.T) {
 		`acpOverviewContainer.edgeInsets = NSEdgeInsets(top: 0, left: acpChildIndent, bottom: 0, right: 0)`,
 		`acpProfileList.widthAnchor.constraint(equalToConstant: acpListWidth).isActive = true`,
 		`row.heightAnchor.constraint(equalToConstant: 28)`,
-		`let panel = NSPanel(`,
-		`confirmButton.target = self`,
-		`confirmButton.action = #selector(confirmCustomACPDialog(_:))`,
-		`dialogCancelButton.action = #selector(cancelCustomACPDialog(_:))`,
-		`deleteButton.action = #selector(deleteCustomACPDialog(_:))`,
-		`func windowShouldClose(_ sender: NSWindow) -> Bool`,
-		`panel.delegate = self`,
-		`func windowShouldClose(_ sender: NSWindow) -> Bool`,
-		`panel.delegate = self`,
-		`NSApp.stopModal(withCode: .cancel)`,
-		`let form = NSGridView(views: [`,
-		`form.rowSpacing = 10`,
-		`form.columnSpacing = 12`,
-		`form.column(at: 0).xPlacement = .leading`,
-		`form.column(at: 0).width = 72`,
-		`buttons.bottomAnchor.constraint(equalTo: contentView.bottomAnchor, constant: -18)`,
-		`field.widthAnchor.constraint(equalToConstant: 360).isActive = true`,
 		`nameView.addGestureRecognizer(editGesture)`,
 		`showCustomACPProfileDialog(existing:`,
 		`profile.id 是已有 Session 的稳定身份`,
@@ -70,6 +58,28 @@ func TestMacOSAdvancedSettingsUsesResponsiveScrollableLayout(t *testing.T) {
 	} {
 		if !strings.Contains(content, want) {
 			t.Fatalf("macOS advanced settings missing responsive layout contract %q", want)
+		}
+	}
+
+	for _, want := range []string{
+		`let panel = NSPanel(`,
+		`confirmButton.target = self`,
+		`confirmButton.action = #selector(confirmCustomACPDialog(_:))`,
+		`dialogCancelButton.action = #selector(cancelCustomACPDialog(_:))`,
+		`deleteButton.action = #selector(deleteCustomACPDialog(_:))`,
+		`func windowShouldClose(_ sender: NSWindow) -> Bool`,
+		`panel.delegate = self`,
+		`NSApp.stopModal(withCode: .cancel)`,
+		`let form = NSGridView(views: [`,
+		`form.rowSpacing = 10`,
+		`form.columnSpacing = 12`,
+		`form.column(at: 0).xPlacement = .leading`,
+		`form.column(at: 0).width = 72`,
+		`buttons.bottomAnchor.constraint(equalTo: contentView.bottomAnchor, constant: -18)`,
+		`field.widthAnchor.constraint(equalToConstant: 360).isActive = true`,
+	} {
+		if !strings.Contains(dialog, want) {
+			t.Fatalf("macOS custom ACP dialog missing layout or interaction contract %q", want)
 		}
 	}
 
@@ -119,7 +129,7 @@ func TestMacOSAdvancedSettingsUsesResponsiveScrollableLayout(t *testing.T) {
 		`closeButton.target = cancelTarget`,
 		`content.spacing = 18`,
 	} {
-		if strings.Contains(content, forbidden) {
+		if strings.Contains(content, forbidden) || strings.Contains(dialog, forbidden) {
 			t.Fatalf("macOS advanced settings still contains fixed/truncated layout contract %q", forbidden)
 		}
 	}

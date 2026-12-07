@@ -311,7 +311,7 @@ func TestWindowsControlPanelRemovesPluginPackageActionsOnly(t *testing.T) {
 	}
 	for relative, want := range map[string]string{
 		"MainWindow.xaml": `Click="UpdateButton_Click"`,
-		filepath.Join("Services", "RuntimeService.cs"): "RunUpdateAsync",
+		filepath.Join("Services", "RuntimeService.Update.cs"): "RunUpdateAsync",
 	} {
 		data, err := os.ReadFile(filepath.Join(root, relative))
 		if err != nil {

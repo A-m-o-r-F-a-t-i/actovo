@@ -337,9 +337,9 @@ func TestWindowsUpdateProgressUsesCoreByteFields(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read RuntimeModels.cs: %v", err)
 	}
-	runtimeData, err := os.ReadFile(filepath.Join("..", "..", "desktop", "windows", "control-panel", "Services", "RuntimeService.cs"))
+	runtimeData, err := os.ReadFile(filepath.Join("..", "..", "desktop", "windows", "control-panel", "Services", "RuntimeService.Update.cs"))
 	if err != nil {
-		t.Fatalf("read RuntimeService.cs: %v", err)
+		t.Fatalf("read RuntimeService.Update.cs: %v", err)
 	}
 
 	models := string(modelData)
@@ -384,9 +384,9 @@ func TestWindowsUpdateFeedbackUsesUTF8AndImmediateStatus(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read MainWindow.xaml: %v", err)
 	}
-	runtimeData, err := os.ReadFile(filepath.Join("..", "..", "desktop", "windows", "control-panel", "Services", "RuntimeService.cs"))
+	runtimeData, err := os.ReadFile(filepath.Join("..", "..", "desktop", "windows", "control-panel", "Services", "RuntimeService.Update.cs"))
 	if err != nil {
-		t.Fatalf("read RuntimeService.cs: %v", err)
+		t.Fatalf("read RuntimeService.Update.cs: %v", err)
 	}
 	progressXAMLData, err := os.ReadFile(filepath.Join("..", "..", "desktop", "windows", "control-panel", "UpdateProgressWindow.xaml"))
 	if err != nil {
@@ -447,11 +447,19 @@ func TestWindowsUpdateFeedbackUsesUTF8AndImmediateStatus(t *testing.T) {
 		`ReadProcessLinesAsync`,
 		`ParseUpdateProgress`,
 		`JsonSerializer.Deserialize<UpdateProgressEvent>`,
-		`StandardOutputEncoding = utf8`,
-		`StandardErrorEncoding = utf8`,
 	} {
 		if !strings.Contains(runtimeService, want) {
 			t.Fatalf("Windows update process handling missing %q", want)
+		}
+	}
+
+	processSource, err := os.ReadFile(filepath.Join("..", "..", "desktop", "windows", "control-panel", "Services", "RuntimeService.cs"))
+	if err != nil {
+		t.Fatalf("read RuntimeService.cs: %v", err)
+	}
+	for _, want := range []string{`StandardOutputEncoding = utf8`, `StandardErrorEncoding = utf8`} {
+		if !strings.Contains(string(processSource), want) {
+			t.Fatalf("Windows process handling missing %q", want)
 		}
 	}
 

@@ -10,7 +10,7 @@ private enum QuickTunnelRefreshState {
 @MainActor
 final class SetupWindowController: NSWindowController, NSWindowDelegate {
     private lazy var installer = InstallerRunner(service: service)
-    private let publicEndpointChecker = PublicEndpointChecker()
+    private let publicCheck = PublicEndpointCheckSession()
     private let service: ServiceController
     private let menuLoginAgent: MenuLoginAgentController
     private let onChanged: () -> Void
@@ -79,9 +79,6 @@ final class SetupWindowController: NSWindowController, NSWindowDelegate {
         isBusy || (advancedSettings?.hasActiveServiceOperation ?? false)
     }
     private var displayedPublicMCPURL: URL?
-    private var lastCheckedPublicMCPURL: URL?
-    private var activePublicCheckURL: URL?
-    private var publicCheckTask: Task<Void, Never>?
 
     private var advancedSettings: AdvancedSettingsWindowController?
     private var externalAgentAccessWindow: ExternalAgentAccessWindowController?
@@ -129,7 +126,7 @@ final class SetupWindowController: NSWindowController, NSWindowDelegate {
         oauthVisible = false
         statusLabel.isHidden = true
         quickTunnelRefreshState = .idle
-        cancelPublicCheck(clearLastResult: true)
+        publicCheck.cancel(clearLastResult: true)
         setBusy(false)
 
         if status.installed {
@@ -417,7 +414,7 @@ final class SetupWindowController: NSWindowController, NSWindowDelegate {
     private func renderPublicAddress(_ publicMCPURL: URL?, automaticallyCheck: Bool) {
         switch quickTunnelRefreshState {
         case .refreshing:
-            cancelPublicCheck(clearLastResult: true)
+            publicCheck.cancel(clearLastResult: true)
             displayedPublicMCPURL = nil
             publicAddress.stringValue = L10n.text("Generating a new address…")
             publicCheckStatus.stringValue = L10n.text("The old address is hidden; waiting for a new temporary public address")
@@ -425,7 +422,7 @@ final class SetupWindowController: NSWindowController, NSWindowDelegate {
             publicCheckStatus.isHidden = false
             refreshPublicActions()
         case .failed:
-            cancelPublicCheck(clearLastResult: true)
+            publicCheck.cancel(clearLastResult: true)
             displayedPublicMCPURL = nil
             publicAddress.stringValue = L10n.text("No new address generated")
             publicCheckStatus.stringValue = L10n.text("Refresh failed; the old address is not shown as the new address")
@@ -440,7 +437,7 @@ final class SetupWindowController: NSWindowController, NSWindowDelegate {
     private func setDisplayedPublicMCPURL(_ publicMCPURL: URL?, automaticallyCheck: Bool) {
         let addressChanged = displayedPublicMCPURL != publicMCPURL
         if addressChanged {
-            cancelPublicCheck(clearLastResult: true)
+            publicCheck.cancel(clearLastResult: true)
         }
         displayedPublicMCPURL = publicMCPURL
         publicAddress.stringValue = publicMCPURL?.absoluteString ?? L10n.text("Disabled")
@@ -454,8 +451,8 @@ final class SetupWindowController: NSWindowController, NSWindowDelegate {
 
         refreshPublicActions()
         if automaticallyCheck,
-           activePublicCheckURL != publicMCPURL,
-           lastCheckedPublicMCPURL != publicMCPURL {
+           publicCheck.activeURL != publicMCPURL,
+           publicCheck.lastCheckedURL != publicMCPURL {
             beginPublicCheck(publicMCPURL, automatic: true)
         }
     }
@@ -472,50 +469,20 @@ final class SetupWindowController: NSWindowController, NSWindowDelegate {
 
     private func beginPublicCheck(_ publicMCPURL: URL, automatic: Bool) {
         guard quickTunnelRefreshState == .idle else { return }
-        if automatic, lastCheckedPublicMCPURL == publicMCPURL { return }
-
-        cancelPublicCheck(clearLastResult: !automatic)
-        activePublicCheckURL = publicMCPURL
+        let started = publicCheck.start(publicMCPURL, automatic: automatic, onProgress: { [weak self] attempt, total in
+            self?.publicCheckStatus.stringValue = L10n.format("Checking public access (%d/%d)…", attempt, total)
+        }, onResult: { [weak self] result in
+            self?.finishPublicCheck(result, for: publicMCPURL)
+        })
+        guard started else { return }
         publicCheckStatus.stringValue = L10n.text("Checking public access…")
         publicCheckStatus.textColor = .secondaryLabelColor
         publicCheckStatus.isHidden = false
         refreshPublicActions()
-
-        publicCheckTask = Task { [weak self] in
-            guard let self else { return }
-            let maximumAttempts = automatic ? 3 : 1
-            var finalResult: PublicEndpointCheckResult?
-
-            for attempt in 1...maximumAttempts {
-                if Task.isCancelled { return }
-                if maximumAttempts > 1 {
-                    publicCheckStatus.stringValue = L10n.format(
-                        "Checking public access (%d/%d)…",
-                        attempt,
-                        maximumAttempts
-                    )
-                }
-                let result = await publicEndpointChecker.check(publicMCPURL: publicMCPURL)
-                finalResult = result
-                if result.isReachable || attempt == maximumAttempts { break }
-                try? await Task.sleep(nanoseconds: 1_000_000_000)
-            }
-
-            guard !Task.isCancelled, let finalResult else { return }
-            finishPublicCheck(finalResult, for: publicMCPURL)
-        }
     }
 
     private func finishPublicCheck(_ result: PublicEndpointCheckResult, for publicMCPURL: URL) {
-        guard quickTunnelRefreshState == .idle,
-              activePublicCheckURL == publicMCPURL,
-              displayedPublicMCPURL == publicMCPURL else {
-            return
-        }
-
-        activePublicCheckURL = nil
-        publicCheckTask = nil
-        lastCheckedPublicMCPURL = publicMCPURL
+        guard quickTunnelRefreshState == .idle, displayedPublicMCPURL == publicMCPURL else { return }
         let latency = result.latencyMilliseconds.map { " · \($0) ms" } ?? ""
         publicCheckStatus.stringValue = "● \(result.message)\(latency)"
         publicCheckStatus.textColor = result.isReachable ? .systemGreen : .systemRed
@@ -523,20 +490,11 @@ final class SetupWindowController: NSWindowController, NSWindowDelegate {
         refreshPublicActions()
     }
 
-    private func cancelPublicCheck(clearLastResult: Bool) {
-        publicCheckTask?.cancel()
-        publicCheckTask = nil
-        activePublicCheckURL = nil
-        if clearLastResult {
-            lastCheckedPublicMCPURL = nil
-        }
-    }
-
     private func refreshPublicActions() {
         let hasAddress = quickTunnelRefreshState == .idle && displayedPublicMCPURL != nil
         publicCopyButton.isEnabled = hasAddress
-        publicTestButton.title = activePublicCheckURL == nil ? L10n.text("Test") : L10n.text("Checking")
-        publicTestButton.isEnabled = hasAddress && activePublicCheckURL == nil && !controlsLocked
+        publicTestButton.title = publicCheck.activeURL == nil ? L10n.text("Test") : L10n.text("Checking")
+        publicTestButton.isEnabled = hasAddress && publicCheck.activeURL == nil && !controlsLocked
     }
 
     private func selectCurrentMode(configuration: ServiceConfiguration?) {
