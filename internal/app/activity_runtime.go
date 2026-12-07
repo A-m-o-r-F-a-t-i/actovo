@@ -9,7 +9,7 @@ import (
 	tooltask "github.com/A-m-o-r-F-a-t-i/actovo/internal/tool/task"
 )
 
-// ActivityJournal is intentionally outside the shared Nexus Runtime API interface.
+// ActivityJournal provides the journal to local management clients.
 // The HTTP adapter exposes it only to authenticated direct loopback clients.
 func (r *Runtime) ActivityJournal() *activity.Store { return r.activity }
 

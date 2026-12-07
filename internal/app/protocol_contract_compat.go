@@ -67,7 +67,7 @@ func workbenchLocalContextProperties(includeShared bool) map[string]any {
 		"truncated": workbenchBooleanProperty("Whether the common Skill index was truncated."),
 		"items":     map[string]any{"type": "array", "items": commonSkill},
 	}, "root", "total", "truncated", "items")
-	commonSkills["description"] = "Lower-priority common Agent Skill capability index; installed AgentDock Skills take precedence on conflicts."
+	commonSkills["description"] = "Lower-priority common Agent Skill capability index; installed ACTOVO Skills take precedence on conflicts."
 	dynamicItem := workbenchDynamicMCPItemSchema()
 	indexItem := workbenchContextItemSchema(false)
 	warning := map[string]any{
@@ -82,12 +82,12 @@ func workbenchLocalContextProperties(includeShared bool) map[string]any {
 		"acp": workbenchStrictObject(map[string]any{
 			"enabled": workbenchBooleanProperty("Whether ACP is enabled."), "agent": workbenchStringProperty("Configured ACP agent name."), "description": workbenchStringProperty("Short ACP usage orientation."),
 		}, "enabled", "agent", "description"),
-		"rules":    map[string]any{"type": "array", "description": "Operational rules for using this AgentDock runtime.", "items": map[string]any{"type": "string"}},
+		"rules":    map[string]any{"type": "array", "description": "Operational rules for using this ACTOVO runtime.", "items": map[string]any{"type": "string"}},
 		"warnings": map[string]any{"type": "array", "description": "Best-effort context sections that could not be loaded.", "items": warning},
 	}
 	if includeShared {
 		props["recall"] = workbenchStrictObject(map[string]any{
-			"enabled": workbenchBooleanProperty("Whether NexusDock Recall context is configured."),
+			"enabled": workbenchBooleanProperty("Whether ACTOVO Recall is configured on this device."),
 			"items":   map[string]any{"type": "array", "items": indexItem},
 		}, "enabled", "items")
 	}
@@ -96,12 +96,12 @@ func workbenchLocalContextProperties(includeShared bool) map[string]any {
 
 func workbenchAgentDockRuntimeSchema() map[string]any {
 	return workbenchStrictObject(map[string]any{
-		"version":               workbenchStringProperty("AgentDock runtime version."),
+		"version":               workbenchStringProperty("ACTOVO runtime version."),
 		"os":                    workbenchStringProperty("Host operating system."),
 		"arch":                  workbenchStringProperty("Host architecture."),
-		"agentdock_home":        workbenchStringProperty("AgentDock state and configuration directory."),
-		"agentdock_default_dir": workbenchStringProperty("AgentDock default working directory."),
-		"default_cwd":           workbenchStringProperty("Default cwd relative to the AgentDock working directory when applicable."),
+		"agentdock_home":        workbenchStringProperty("ACTOVO state and configuration directory."),
+		"agentdock_default_dir": workbenchStringProperty("ACTOVO default working directory."),
+		"default_cwd":           workbenchStringProperty("Default cwd relative to the ACTOVO working directory when applicable."),
 		"path_model":            workbenchStringProperty("Path resolution model used by host tools."),
 	}, "version", "os", "arch", "agentdock_home", "agentdock_default_dir", "default_cwd", "path_model")
 }

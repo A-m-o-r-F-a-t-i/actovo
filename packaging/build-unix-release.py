@@ -38,9 +38,9 @@ def linux_packages(stage: Path, output: Path, version: str, arch: str) -> list[P
         temp = Path(temporary)
         package = temp/'package'
         (package/'usr/bin').mkdir(parents=True)
-        shutil.copy2(stage/'bin/agentdock', package/'usr/bin/agentdock')
+        shutil.copy2(stage/'bin/agentdock', package/'usr/bin/actovo')
         shutil.copy2(stage/'bin/actovo-migrate', package/'usr/bin/actovo-migrate')
-        shutil.copytree(stage/'share/agentdock', package/'usr/share/agentdock')
+        shutil.copytree(stage/'share/agentdock', package/'usr/share/actovo')
         documentation = package/'usr/share/doc/actovo-workbench'
         documentation.mkdir(parents=True)
         shutil.copy2(ROOT/'LICENSE', documentation/'copyright')
@@ -54,7 +54,7 @@ def linux_packages(stage: Path, output: Path, version: str, arch: str) -> list[P
         (control/'control').write_text(
             f'Package: actovo-workbench\nVersion: {version}\nArchitecture: {arch}\n'
             'Maintainer: ACTOVO Workbench contributors\nSection: devel\nPriority: optional\n'
-            'Homepage: https://github.com/A-m-o-r-F-a-t-i/AgentDock-Workbench\n'
+            'Homepage: https://github.com/A-m-o-r-F-a-t-i/actovo\n'
             'Description: ACTOVO Workbench MCP runtime\n Local tool runtime with tasks, approvals and recoverable execution.\n', encoding='utf-8')
         deb = output/f'actovo-workbench_{version}_{arch}.deb'
         run('dpkg-deb','--build','--root-owner-group',str(package),str(deb))
@@ -62,7 +62,7 @@ def linux_packages(stage: Path, output: Path, version: str, arch: str) -> list[P
             raise RuntimeError('Debian package architecture mismatch')
         extracted = temp/'deb-extracted'
         run('dpkg-deb','--extract',str(deb),str(extracted))
-        if digest(extracted/'usr/bin/agentdock') != digest(stage/'bin/agentdock'):
+        if digest(extracted/'usr/bin/actovo') != digest(stage/'bin/agentdock'):
             raise RuntimeError('Debian package changed the verified runtime')
         rpmarch = 'x86_64' if arch == 'amd64' else 'aarch64'
         rpmtop = temp/'rpm'
@@ -76,7 +76,7 @@ Version: {version}
 Release: 1
 Summary: ACTOVO Workbench MCP runtime
 License: {LICENSE_ID}
-URL: https://github.com/A-m-o-r-F-a-t-i/AgentDock-Workbench
+URL: https://github.com/A-m-o-r-F-a-t-i/actovo
 BuildArch: {rpmarch}
 AutoReqProv: no
 %description
@@ -86,9 +86,9 @@ mkdir -p "%{{buildroot}}/usr"
 cp -a "{package}/usr/." "%{{buildroot}}/usr/"
 %files
 %defattr(-,root,root,-)
-/usr/bin/agentdock
+/usr/bin/actovo
 /usr/bin/actovo-migrate
-/usr/share/agentdock
+/usr/share/actovo
 /usr/share/doc/actovo-workbench
 ''', encoding='utf-8')
         run('rpmbuild','-bb','--define',f'_topdir {rpmtop}','--target',rpmarch,str(spec))

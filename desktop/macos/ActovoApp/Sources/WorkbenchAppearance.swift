@@ -7,7 +7,7 @@ private var workbenchLayerColorKey: UInt8 = 0
 @MainActor
 final class WorkbenchAppearance {
     static let shared = WorkbenchAppearance()
-    static let preferenceKey = "AgentDockWorkbenchTheme"
+    static let preferenceKey = "ActovoWorkbenchTheme"
 
     private(set) var theme: WorkbenchTheme
     var onChange: ((WorkbenchTheme) -> Void)?

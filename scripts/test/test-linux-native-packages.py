@@ -51,11 +51,11 @@ def main() -> None:
         command('sudo','-n','dpkg','--install',str(deb))
         metadata=command('dpkg-query','-W','-f=${Version} ${Architecture}',PACKAGE).stdout.strip()
         if metadata!=args.version+' '+args.arch:raise RuntimeError('Installed Debian metadata mismatch')
-        inspect_core(Path('/usr/bin/agentdock'),args.version,args.commit,args.arch)
-        if sha256(Path('/usr/share/agentdock/LICENSE'))!=sha256(ROOT/'LICENSE'):raise RuntimeError('Installed Debian license missing')
+        inspect_core(Path('/usr/bin/actovo'),args.version,args.commit,args.arch)
+        if sha256(Path('/usr/share/actovo/LICENSE'))!=sha256(ROOT/'LICENSE'):raise RuntimeError('Installed Debian license missing')
         command('sudo','-n','dpkg','--remove',PACKAGE)
         attempted=False
-        if Path('/usr/bin/agentdock').exists():raise RuntimeError('Debian uninstall left its binary behind')
+        if Path('/usr/bin/actovo').exists():raise RuntimeError('Debian uninstall left its binary behind')
     finally:
         if attempted:command('sudo','-n','dpkg','--remove',PACKAGE,check=False)
     # RPM's real transaction engine runs against a disposable root/database on
@@ -71,11 +71,11 @@ def main() -> None:
             installed=command(*prefix,'-q','--queryformat','%{VERSION} %{ARCH}',PACKAGE).stdout.strip()
             expected=args.version+' '+('x86_64' if args.arch=='amd64' else 'aarch64')
             if installed!=expected:raise RuntimeError('Installed RPM metadata mismatch')
-            inspect_core(root/'usr/bin/agentdock',args.version,args.commit,args.arch)
-            if sha256(root/'usr/share/agentdock/LICENSE')!=sha256(ROOT/'LICENSE'):raise RuntimeError('Installed RPM license missing')
+            inspect_core(root/'usr/bin/actovo',args.version,args.commit,args.arch)
+            if sha256(root/'usr/share/actovo/LICENSE')!=sha256(ROOT/'LICENSE'):raise RuntimeError('Installed RPM license missing')
             command(*prefix,'--erase',PACKAGE)
             attempted=False
-            if (root/'usr/bin/agentdock').exists():raise RuntimeError('RPM uninstall left its binary behind')
+            if (root/'usr/bin/actovo').exists():raise RuntimeError('RPM uninstall left its binary behind')
         finally:
             if attempted:command(*prefix,'--erase',PACKAGE,check=False)
             command('sudo','-n','chown','-R',f'{os.getuid()}:{os.getgid()}',temporary)
