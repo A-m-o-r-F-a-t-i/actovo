@@ -117,7 +117,7 @@ func TestTypedToolRequestFieldsMatchPublishedSchemas(t *testing.T) {
 		{name: toolmedia.ToolFilePublish, request: toolmedia.FilePublishRequest{}, exact: true},
 		{name: "recall_search", request: recall.SearchRequest{}, exact: true},
 		{name: recallQueryTasksTool, request: recall.TaskQuery{}, exact: true},
-		{name: "recall_read", request: recallEntryRequest{}},
+		{name: "recall_read", request: recall.ReadRequest{}, exact: true},
 		{name: "recall_write", request: recall.WriteRequest{}},
 		{name: "recall_maintain", request: recall.MaintenanceRequest{}},
 		{name: "private_note_manage", request: recall.PrivateRequest{}},

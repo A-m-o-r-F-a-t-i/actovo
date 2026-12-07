@@ -7,10 +7,12 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
 	"net/url"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/buildinfo"
@@ -96,13 +98,23 @@ func (r *Router) Search(ctx context.Context, input SearchRequest) (Response, err
 	return result, err
 }
 
-func (r *Router) Read(ctx context.Context, path string) (Response, error) {
+func (r *Router) Read(ctx context.Context, input ReadRequest) (Response, error) {
+	if (input.Path == "") == (input.EntryID == "") || input.EntryID != "" && !validRecallID(input.EntryID) {
+		return Response{}, errors.New("select a Recall path or entry ID")
+	}
+	if input.Revision > math.MaxInt64 {
+		return Response{}, errors.New("invalid Recall revision")
+	}
 	if r.store == nil {
+		query := url.Values{"path": {input.Path}, "entry_id": {input.EntryID}}
+		if input.Revision != 0 {
+			query.Set("revision", strconv.FormatUint(input.Revision, 10))
+		}
 		var result Response
-		err := r.remote(ctx, http.MethodGet, "/entries", url.Values{"path": {path}}, nil, "", &result)
+		err := r.remote(ctx, http.MethodGet, "/entries", query, nil, "", &result)
 		return result, err
 	}
-	entry, err := r.store.Read(ctx, path)
+	entry, err := r.store.Read(ctx, input)
 	if err != nil {
 		return Response{}, err
 	}

@@ -9,7 +9,9 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -52,7 +54,12 @@ func (r *Router) Register(mux *http.ServeMux) {
 		writeResponse(w, result, err)
 	}))
 	mux.HandleFunc("GET /api/recall/v1/entries", r.requireScope("read", func(w http.ResponseWriter, q *http.Request, _ string) {
-		result, err := r.Read(q.Context(), q.URL.Query().Get("path"))
+		input, err := ParseReadRequest(q.URL.Query())
+		if err != nil {
+			writeError(w, http.StatusBadRequest, "RECALL_INVALID_ARGUMENTS")
+			return
+		}
+		result, err := r.Read(q.Context(), input)
 		writeResponse(w, result, err)
 	}))
 	mux.HandleFunc("POST /api/recall/v1/inbox/capture", r.requireScope("capture", func(w http.ResponseWriter, q *http.Request, subject string) {
@@ -115,6 +122,18 @@ func (r *Router) Register(mux *http.ServeMux) {
 		result, err := r.Write(q.Context(), request, subject+":"+key)
 		writeResponse(w, result, err)
 	}))
+}
+
+func ParseReadRequest(params url.Values) (ReadRequest, error) {
+	input := ReadRequest{Path: params.Get("path"), EntryID: params.Get("entry_id")}
+	if raw := params.Get("revision"); raw != "" {
+		revision, err := strconv.ParseUint(raw, 10, 63)
+		if err != nil || revision == 0 {
+			return ReadRequest{}, errors.New("invalid Recall revision")
+		}
+		input.Revision = revision
+	}
+	return input, nil
 }
 
 func (r *Router) requireScope(scope string, handler func(http.ResponseWriter, *http.Request, string)) http.HandlerFunc {

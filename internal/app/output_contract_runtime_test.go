@@ -112,7 +112,7 @@ func TestRuntimeOutputContractRecallReadMaintain(t *testing.T) {
 	const content = "# Contract fixture"
 	from := time.Now().UTC()
 	result, err := runtime.Call(t.Context(), "recall_write", map[string]any{
-		"path": path, "action": "create", "content": content, "scope": "project",
+		"path": path, "action": "create", "content": content, "scope": "project", "kind": "fact",
 		"metadata": map[string]any{
 			"summary": "Calibration findings", "tags": []string{" Lab ", "Calibration"},
 			"workspace": "bench", "project": "meter", "task": "calibrate", "agent": "reviewer",
@@ -124,6 +124,7 @@ func TestRuntimeOutputContractRecallReadMaintain(t *testing.T) {
 	}
 	created := assertToolResultMatchestestOutputSchema(t, "recall_write", result)
 	createdRevision := modelObject(created["write"])["store_revision"]
+	entryID := stringArg(modelObject(modelObject(created["write"])["entry"]), "id")
 	taskID := activityTask(t, runtime)
 	calls := []struct {
 		name string
@@ -133,7 +134,7 @@ func TestRuntimeOutputContractRecallReadMaintain(t *testing.T) {
 		{name: "recall_maintain", args: map[string]any{"action": "status"}},
 		{name: "recall_maintain", args: map[string]any{"action": "versions", "path": path}},
 		{name: "recall_search", args: map[string]any{
-			"query": "Contract", "include_snippet": true, "scope": "project", "kind": "markdown",
+			"query": "Contract", "include_snippet": true, "scope": "project", "kind": "fact",
 			"tags": []string{"lab", "CALIBRATION"}, "workspace": "bench", "project": "meter",
 			"task": "calibrate", "agent": "reviewer", "updated_from": from.Format(time.RFC3339Nano),
 		}},
@@ -163,7 +164,7 @@ func TestRuntimeOutputContractRecallReadMaintain(t *testing.T) {
 					t.Fatalf("search returned incomplete entries: %#v", entries)
 				}
 				entry := modelObject(entries[0])
-				if entry["summary"] != "Calibration findings" || entry["snippet"] == nil || entry["facts"] != nil || entry["content"] != nil {
+				if entry["kind"] != "fact" || entry["summary"] != "Calibration findings" || entry["snippet"] == nil || entry["facts"] != nil || entry["content"] != nil {
 					t.Fatalf("unexpected search projection: %#v", entry)
 				}
 			case "recall_maintain":
@@ -188,6 +189,14 @@ func TestRuntimeOutputContractRecallReadMaintain(t *testing.T) {
 	if modelObject(modelObject(updatedResult["entry"])["facts"])["gain"] != "2" {
 		t.Fatalf("fact update did not return the new value: %#v", updatedResult)
 	}
+	historical, err := runtime.Call(t.Context(), "recall_read", map[string]any{"entry_id": entryID, "revision": createdRevision})
+	if err != nil {
+		t.Fatal(err)
+	}
+	historicalEntry := modelObject(assertToolResultMatchestestOutputSchema(t, "recall_read", historical)["entry"])
+	if historicalEntry["id"] != entryID || historicalEntry["content"] != content || modelObject(historicalEntry["facts"])["gain"] != "1" {
+		t.Fatalf("citation did not resolve to the original version: %#v", historicalEntry)
+	}
 	restored, err := runtime.Call(t.Context(), "recall_maintain", map[string]any{
 		"action": "restore", "path": path, "revision": createdRevision, "expected_revision": updatedResult["store_revision"],
 	})
@@ -197,6 +206,17 @@ func TestRuntimeOutputContractRecallReadMaintain(t *testing.T) {
 	restoredEntry := modelObject(modelObject(restored["write"])["entry"])
 	if modelObject(restoredEntry["facts"])["gain"] != "1" || restoredEntry["summary"] != "Calibration findings" {
 		t.Fatalf("restore did not recover the old metadata: %#v", restoredEntry)
+	}
+	if _, err := runtime.Call(t.Context(), "recall_write", map[string]any{
+		"path": path, "action": "delete", "expected_revision": restoredEntry["revision"],
+	}); err != nil {
+		t.Fatal(err)
+	}
+	recovered, err := runtime.Call(t.Context(), "recall_maintain", map[string]any{
+		"action": "restore", "path": path, "revision": createdRevision, "expected_revision": 0,
+	})
+	if err != nil || modelObject(modelObject(recovered["write"])["entry"])["id"] != entryID {
+		t.Fatalf("restoring a deleted record changed its identity: %#v, %v", recovered, err)
 	}
 }
 

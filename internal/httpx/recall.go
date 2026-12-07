@@ -81,7 +81,12 @@ func registerLocalRecallRoutes(mux *http.ServeMux, authority *recall.Router, cfg
 		reply(w, status, err)
 	}))
 	mux.HandleFunc("GET /v1/recall/entry", localControl(cfg, func(w http.ResponseWriter, r *http.Request) {
-		status, err := authority.Read(r.Context(), r.URL.Query().Get("path"))
+		input, err := recall.ParseReadRequest(r.URL.Query())
+		if err != nil {
+			writeRuntimeAPIError(w, http.StatusBadRequest, "RECALL_INVALID_ARGUMENTS", err.Error())
+			return
+		}
+		status, err := authority.Read(r.Context(), input)
 		reply(w, status, err)
 	}))
 }

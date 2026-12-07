@@ -16,6 +16,7 @@ import (
 
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/fs/atomicfile"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/fs/filelock"
+	"github.com/A-m-o-r-F-a-t-i/actovo/protocol/mcpcontract"
 	"github.com/pelletier/go-toml/v2"
 )
 
@@ -322,8 +323,13 @@ func (service FileService) RuntimeConfig(settings FileSettings) (Config, error) 
 			}
 		}
 		for _, kind := range credential.EntryKinds {
-			if kind != "markdown" && kind != "card" {
+			if !slices.Contains(mcpcontract.RecallIndexedKinds(), kind) {
 				return Config{}, fmt.Errorf("recall credential %q has invalid entry kind %q", credential.ID, kind)
+			}
+		}
+		for _, scope := range credential.EntryScopes {
+			if !slices.Contains(mcpcontract.RecallEntryScopes(), scope) {
+				return Config{}, fmt.Errorf("recall credential %q has invalid entry scope %q", credential.ID, scope)
 			}
 		}
 	}

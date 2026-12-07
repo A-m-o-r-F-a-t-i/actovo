@@ -96,7 +96,7 @@ func (s *Store) capture(ctx context.Context, input WriteRequest, requestID strin
 		return nil, err
 	}
 	if access, restricted := restrictedEntries(ctx); restricted {
-		current, err := s.find(ctx, draft.Path)
+		current, err := s.find(ctx, draft.Path, "")
 		if err != nil && !errors.Is(err, ErrEntryNotFound) {
 			return nil, err
 		}

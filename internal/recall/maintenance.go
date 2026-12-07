@@ -2,6 +2,7 @@ package recall
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -103,6 +104,9 @@ func (s *Store) Versions(ctx context.Context, path string) ([]Version, error) {
 func (s *Store) Restore(ctx context.Context, request MaintenanceRequest, requestID string) (*WriteResult, error) {
 	var raw []byte
 	err := s.db.QueryRowContext(ctx, "SELECT version_json FROM versions WHERE path=? AND revision=?", request.Path, request.Revision).Scan(&raw)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrEntryNotFound
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -113,7 +117,7 @@ func (s *Store) Restore(ctx context.Context, request MaintenanceRequest, request
 	if access, restricted := restrictedEntries(ctx); restricted && !access.permits(version.Scope, version.Kind) {
 		return nil, ErrEntryNotFound
 	}
-	if version.Action == "delete" {
+	if version.Action == "delete" || !validRecallID(version.ID) {
 		return nil, errors.New("select a version with content")
 	}
 	content, err := os.ReadFile(s.versionPath(version.Entry))
@@ -127,10 +131,10 @@ func (s *Store) Restore(ctx context.Context, request MaintenanceRequest, request
 	if *request.ExpectedRevision == 0 {
 		action = "create"
 	}
-	result, err := s.Write(ctx, WriteRequest{
+	result, err := s.write(ctx, WriteRequest{
 		Path: request.Path, Kind: version.Kind, Title: version.Title, Scope: version.Scope,
 		Content: string(content), Action: action, ExpectedRevision: request.ExpectedRevision, Metadata: &version.EntryMetadata,
-	}, requestID)
+	}, requestID, version.ID)
 	return &result, err
 }
 

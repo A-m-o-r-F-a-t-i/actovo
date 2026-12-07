@@ -1,5 +1,18 @@
 package mcpcontract
 
+const (
+	RecallDocumentKind = "document"
+	RecallMarkdownKind = "markdown"
+)
+
+func RecallIndexedKinds() []string {
+	return []string{"card", RecallDocumentKind, "fact", "workflow", "evolution", RecallMarkdownKind}
+}
+
+func RecallEntryScopes() []string {
+	return []string{"global", "user", "device", "workspace", "project", "task", "agent"}
+}
+
 // InputSchema returns a fresh canonical model-facing input schema.
 func InputSchema(name string) (map[string]any, bool) {
 	stringField := map[string]any{"type": "string"}
@@ -26,8 +39,8 @@ func InputSchema(name string) (map[string]any, bool) {
 		}
 	case ToolRecallSearch:
 		props = map[string]any{
-			"query": stringField, "scope": stringField,
-			"kind":            enumProperty("Type of indexed Recall entry.", "all", "markdown", "card"),
+			"query": stringField, "scope": enumProperty("Entry scope.", RecallEntryScopes()...),
+			"kind":            enumProperty("Type of indexed Recall entry.", append([]string{"all"}, RecallIndexedKinds()...)...),
 			"max_results":     boundedIntegerProperty("Maximum number of entries.", 1, 100),
 			"include_snippet": booleanField,
 		}
@@ -40,7 +53,8 @@ func InputSchema(name string) (map[string]any, bool) {
 		required = []string{"query"}
 	case ToolRecallRead:
 		props["path"] = stringField
-		required = []string{"path"}
+		props["entry_id"] = map[string]any{"type": "string", "pattern": "^[0-9a-f]{32}$"}
+		props["revision"] = map[string]any{"type": "integer", "minimum": 1}
 	case ToolPrivateNoteManage:
 		props = map[string]any{"path": stringField, "query": stringField, "title": stringField, "content": stringField}
 		props["action"] = map[string]any{"type": "string", "enum": []string{"status", "search", "read", "write", "delete"}}
@@ -53,10 +67,11 @@ func InputSchema(name string) (map[string]any, bool) {
 		props["revision"] = map[string]any{"type": "integer", "minimum": 1}
 		props["expected_revision"] = map[string]any{"type": "integer", "minimum": 0}
 	case ToolRecallWrite:
-		for _, field := range []string{"path", "scope", "title", "content", "old", "new"} {
+		for _, field := range []string{"path", "title", "content", "old", "new"} {
 			props[field] = stringField
 		}
-		props["kind"] = enumProperty("Type of entry when creating a record.", "markdown", "card")
+		props["scope"] = enumProperty("Entry scope.", RecallEntryScopes()...)
+		props["kind"] = enumProperty("Type of entry when creating a record. Documents use Markdown.", RecallIndexedKinds()...)
 		props["action"] = enumProperty("Entry operation.", "create", "replace", "append", "patch", "update_fact", "delete", "capture")
 		props["expected_revision"] = map[string]any{"type": "integer", "minimum": 0}
 		props["preview"] = booleanField
@@ -68,6 +83,9 @@ func InputSchema(name string) (map[string]any, bool) {
 		return nil, false
 	}
 	schema := strictObject(props, required...)
+	if name == ToolRecallRead {
+		schema["oneOf"] = []map[string]any{{"required": []string{"path"}}, {"required": []string{"entry_id"}}}
+	}
 	if name == ToolRecallWrite {
 		schema["if"] = map[string]any{"properties": map[string]any{"action": map[string]any{"const": "update_fact"}}}
 		schema["then"] = map[string]any{"required": []string{"fact_key", "fact_value"}}

@@ -1125,7 +1125,7 @@ func TestRecallMaintainsHistoryAndPrivateCiphertext(t *testing.T) {
 	if _, err := router.PrivateNote(ctx, recall.PrivateRequest{Action: "write", Path: "notes/late"}); !errors.Is(err, recall.ErrAuthorityFrozen) {
 		t.Fatalf("private write to frozen authority = %v", err)
 	}
-	if existing, err := router.Read(ctx, "m.md"); err != nil || existing.Entry.Content != "First revision" {
+	if existing, err := router.Read(ctx, recall.ReadRequest{Path: "m.md"}); err != nil || existing.Entry.Content != "First revision" {
 		t.Fatalf("archive read = %+v, err = %v", existing, err)
 	}
 	path := filepath.Join(cfg.AgentDockHome, "recall", "snapshots", transfer.ID)
@@ -1184,7 +1184,7 @@ func TestRecallInboxRequiresExplicitReview(t *testing.T) {
 	if err != nil || again.Capture == nil || again.Capture.ID != first.Capture.ID {
 		t.Fatalf("retry = %#v err=%v", again, err)
 	}
-	if _, err := router.Read(ctx, proposal.Draft.Path); !errors.Is(err, recall.ErrEntryNotFound) {
+	if _, err := router.Read(ctx, recall.ReadRequest{Path: proposal.Draft.Path}); !errors.Is(err, recall.ErrEntryNotFound) {
 		t.Fatalf("candidate was indexed before being accepted: %v", err)
 	}
 	list, err := router.Inbox(ctx, recall.CaptureRequest{Action: "list"}, "")
@@ -1198,7 +1198,7 @@ func TestRecallInboxRequiresExplicitReview(t *testing.T) {
 			t.Fatalf("accept = %#v err=%v", result, err)
 		}
 	}
-	stored, err := router.Read(ctx, proposal.Draft.Path)
+	stored, err := router.Read(ctx, recall.ReadRequest{Path: proposal.Draft.Path})
 	if err != nil || stored.Entry == nil || stored.Entry.Content != proposal.Draft.Content {
 		t.Fatalf("read=%#v err=%v", stored, err)
 	}

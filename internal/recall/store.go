@@ -21,6 +21,7 @@ import (
 
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/fs/atomicfile"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/fs/filelock"
+	"github.com/A-m-o-r-F-a-t-i/actovo/protocol/mcpcontract"
 	_ "modernc.org/sqlite"
 )
 
@@ -80,6 +81,12 @@ type SearchRequest struct {
 	UpdatedTo      *time.Time `json:"updated_to,omitempty"`
 }
 
+type ReadRequest struct {
+	Path     string `json:"path,omitempty"`
+	EntryID  string `json:"entry_id,omitempty"`
+	Revision uint64 `json:"revision,omitempty"`
+}
+
 type WriteRequest struct {
 	Path             string         `json:"path"`
 	Kind             string         `json:"kind,omitempty"`
@@ -133,7 +140,16 @@ func restrictedEntries(ctx context.Context) (entryAccess, bool) {
 
 func (a entryAccess) permits(scope, kind string) bool {
 	return (len(a.scopes) == 0 || slices.Contains(a.scopes, scope)) &&
-		(len(a.kinds) == 0 || slices.Contains(a.kinds, kind))
+		(len(a.kinds) == 0 || slices.ContainsFunc(a.kinds, func(allowed string) bool {
+			return canonicalEntryKind(allowed) == canonicalEntryKind(kind)
+		}))
+}
+
+func canonicalEntryKind(kind string) string {
+	if kind == mcpcontract.RecallMarkdownKind {
+		return mcpcontract.RecallDocumentKind
+	}
+	return kind
 }
 
 func proposedEntryScope(input WriteRequest, current Entry) (string, string) {
@@ -147,7 +163,7 @@ func proposedEntryScope(input WriteRequest, current Entry) (string, string) {
 	if kind == "" {
 		kind = input.Kind
 		if kind == "" {
-			kind = "markdown"
+			kind = mcpcontract.RecallDocumentKind
 		}
 	}
 	return scope, kind
@@ -223,6 +239,7 @@ func (s *Store) initialize(ctx context.Context) error {
 		"CREATE TABLE IF NOT EXISTS inbox (id TEXT PRIMARY KEY, request_id TEXT NOT NULL UNIQUE, state TEXT NOT NULL, created_at TEXT NOT NULL, draft BLOB NOT NULL)",
 		"CREATE TABLE IF NOT EXISTS private_notes (id TEXT PRIMARY KEY, path TEXT NOT NULL UNIQUE, revision INTEGER NOT NULL, deleted BOOLEAN NOT NULL)",
 		"CREATE TABLE IF NOT EXISTS versions (path TEXT NOT NULL, revision INTEGER NOT NULL, version_json BLOB NOT NULL, PRIMARY KEY(path,revision))",
+		"CREATE INDEX IF NOT EXISTS versions_revision ON versions(revision)",
 		"CREATE VIRTUAL TABLE IF NOT EXISTS entry_search USING fts5(id UNINDEXED, title, body, tokenize='unicode61')",
 		"CREATE TABLE IF NOT EXISTS store_state (id INTEGER PRIMARY KEY CHECK (id=1), revision INTEGER NOT NULL)",
 		"INSERT OR IGNORE INTO store_state VALUES (1, 0)",
@@ -247,6 +264,12 @@ func (s *Store) Revision(ctx context.Context) (uint64, error) {
 }
 
 func (s *Store) Search(ctx context.Context, input SearchRequest) ([]Entry, error) {
+	if input.Kind != "" && input.Kind != "all" && !slices.Contains(mcpcontract.RecallIndexedKinds(), input.Kind) {
+		return nil, errors.New("unsupported Recall entry type")
+	}
+	if input.Scope != "" && !slices.Contains(mcpcontract.RecallEntryScopes(), input.Scope) {
+		return nil, errors.New("unsupported Recall entry scope")
+	}
 	tags, err := normalizeEntryTags(input.Tags)
 	if err != nil {
 		return nil, err
@@ -262,13 +285,19 @@ func (s *Store) Search(ctx context.Context, input SearchRequest) ([]Entry, error
 	}
 	limit = min(limit, maxSearchResults)
 	words := searchWord.FindAllString(input.Query, 24)
-	cond := "WHERE (? = '' OR e.scope=?) AND (? = '' OR ? = 'all' OR e.kind=?)"
-	args := []any{input.Scope, input.Scope, input.Kind, input.Kind, input.Kind}
+	const kindColumn = "CASE e.kind WHEN 'markdown' THEN 'document' ELSE e.kind END"
+	cond := "WHERE (? = '' OR e.scope=?) AND (? = '' OR ? = 'all' OR (" + kindColumn + ")=?)"
+	kind := canonicalEntryKind(input.Kind)
+	args := []any{input.Scope, input.Scope, kind, kind, kind}
 	access, _ := restrictedEntries(ctx)
+	kinds := slices.Clone(access.kinds)
+	for i, allowed := range kinds {
+		kinds[i] = canonicalEntryKind(allowed)
+	}
 	for _, filter := range []struct {
 		column string
 		values []string
-	}{{"e.scope", access.scopes}, {"e.kind", access.kinds}} {
+	}{{"e.scope", access.scopes}, {"(" + kindColumn + ")", kinds}} {
 		if len(filter.values) == 0 {
 			continue
 		}
@@ -341,10 +370,16 @@ func (s *Store) Search(ctx context.Context, input SearchRequest) ([]Entry, error
 	return result, rows.Err()
 }
 
-func (s *Store) Read(ctx context.Context, name string) (Entry, error) {
+func (s *Store) Read(ctx context.Context, input ReadRequest) (Entry, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	entry, err := s.find(ctx, name)
+	var entry Entry
+	var err error
+	if input.Revision == 0 {
+		entry, err = s.find(ctx, input.Path, input.EntryID)
+	} else {
+		entry, err = s.findRevision(ctx, input)
+	}
 	if err != nil {
 		return Entry{}, err
 	}
@@ -359,11 +394,11 @@ func (s *Store) Read(ctx context.Context, name string) (Entry, error) {
 	return entry, nil
 }
 
-func (s *Store) find(ctx context.Context, name string) (Entry, error) {
+func (s *Store) find(ctx context.Context, name, id string) (Entry, error) {
 	var entry Entry
 	var updated string
 	var version []byte
-	err := s.db.QueryRowContext(ctx, "SELECT e.id,e.path,e.kind,e.scope,e.title,e.revision,e.updated_at,v.version_json FROM entries e LEFT JOIN versions v ON v.path=e.path AND v.revision=e.revision WHERE e.path=?", name).
+	err := s.db.QueryRowContext(ctx, "SELECT e.id,e.path,e.kind,e.scope,e.title,e.revision,e.updated_at,v.version_json FROM entries e LEFT JOIN versions v ON v.path=e.path AND v.revision=e.revision WHERE e.path=? OR e.id=?", name, id).
 		Scan(&entry.ID, &entry.Path, &entry.Kind, &entry.Scope, &entry.Title, &entry.Revision, &updated, &version)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Entry{}, ErrEntryNotFound
@@ -381,7 +416,32 @@ func (s *Store) find(ctx context.Context, name string) (Entry, error) {
 	return entry, nil
 }
 
+func (s *Store) findRevision(ctx context.Context, input ReadRequest) (Entry, error) {
+	var raw []byte
+	err := s.db.QueryRowContext(ctx, "SELECT version_json FROM versions WHERE revision=? AND (path=? OR json_extract(CAST(version_json AS TEXT),'$.id')=?)",
+		input.Revision, input.Path, input.EntryID).Scan(&raw)
+	if errors.Is(err, sql.ErrNoRows) {
+		return Entry{}, ErrEntryNotFound
+	}
+	if err != nil {
+		return Entry{}, err
+	}
+	var version Version
+	if err := json.Unmarshal(raw, &version); err != nil {
+		return Entry{}, err
+	}
+	if version.Action == "delete" {
+		return Entry{}, ErrEntryNotFound
+	}
+	version.Citation = s.citation(version.Entry)
+	return version.Entry, nil
+}
+
 func (s *Store) Write(ctx context.Context, input WriteRequest, requestID string) (WriteResult, error) {
+	return s.write(ctx, input, requestID, "")
+}
+
+func (s *Store) write(ctx context.Context, input WriteRequest, requestID, restoreID string) (WriteResult, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	release, err := filelock.Acquire(ctx, filepath.Join(s.root, "write.lock"))
@@ -407,9 +467,13 @@ func (s *Store) Write(ctx context.Context, input WriteRequest, requestID string)
 	if err != nil {
 		return WriteResult{}, err
 	}
+	if restoreID != "" {
+		form = append(form, '\n')
+		form = append(form, restoreID...)
+	}
 	digest := sha256.Sum256(form)
 	fingerprint := hex.EncodeToString(digest[:])
-	entry, lookupErr := s.find(ctx, input.Path)
+	entry, lookupErr := s.find(ctx, input.Path, "")
 	exists := lookupErr == nil
 	if lookupErr != nil && !errors.Is(lookupErr, ErrEntryNotFound) {
 		return WriteResult{}, lookupErr
@@ -434,6 +498,9 @@ func (s *Store) Write(ctx context.Context, input WriteRequest, requestID string)
 	if (input.Action == "create") == exists || input.ExpectedRevision != nil && entry.Revision != *input.ExpectedRevision {
 		return WriteResult{}, ErrRevisionConflict
 	}
+	if exists && restoreID != "" && restoreID != entry.ID {
+		return WriteResult{}, ErrRevisionConflict
+	}
 	revision, err := s.Revision(ctx)
 	if err != nil {
 		return WriteResult{}, err
@@ -446,9 +513,12 @@ func (s *Store) Write(ctx context.Context, input WriteRequest, requestID string)
 		}
 		previous = string(content)
 	} else {
-		id, err := randomID()
-		if err != nil {
-			return WriteResult{}, err
+		id := restoreID
+		if id == "" {
+			id, err = randomID()
+			if err != nil {
+				return WriteResult{}, err
+			}
 		}
 		entry = Entry{ID: id, Path: input.Path, Kind: kind, Title: path.Base(input.Path)}
 	}
@@ -534,8 +604,11 @@ func validateWrite(input WriteRequest) error {
 	default:
 		return errors.New("unsupported Recall write action")
 	}
-	if input.Kind != "" && input.Kind != "markdown" && input.Kind != "card" {
-		return errors.New("Recall kind must be markdown or card")
+	if input.Kind != "" && !slices.Contains(mcpcontract.RecallIndexedKinds(), input.Kind) {
+		return errors.New("unsupported Recall entry type")
+	}
+	if input.Scope != "" && !slices.Contains(mcpcontract.RecallEntryScopes(), input.Scope) {
+		return errors.New("unsupported Recall entry scope")
 	}
 	return nil
 }

@@ -369,13 +369,13 @@ func TestLegacyModelEntrypointsAreRemoved(t *testing.T) {
 
 func TestRecallModelChoiceFieldsUseEnums(t *testing.T) {
 	searchProps := schemaProperties(t, "recall_search")
-	assertSameStrings(t, enumStrings(t, searchProps["kind"]), []string{"all", "markdown", "card"})
+	assertSameStrings(t, enumStrings(t, searchProps["kind"]), []string{"all", "card", "document", "fact", "workflow", "evolution", "markdown"})
 	if _, ok := searchProps["note_scope"]; ok {
 		t.Fatal("recall_search should not expose note_scope")
 	}
 
 	writeProps := schemaProperties(t, "recall_write")
-	assertSameStrings(t, enumStrings(t, writeProps["kind"]), []string{"markdown", "card"})
+	assertSameStrings(t, enumStrings(t, writeProps["kind"]), []string{"card", "document", "fact", "workflow", "evolution", "markdown"})
 	assertSameStrings(t, enumStrings(t, writeProps["action"]), []string{"create", "replace", "append", "patch", "update_fact", "delete", "capture"})
 	if _, ok := writeProps["note_scope"]; ok {
 		t.Fatal("recall_write should not expose note_scope")
