@@ -166,7 +166,10 @@ func (r *Router) credential(filename string) (string, error) {
 }
 
 func (r *Router) remote(ctx context.Context, method, route string, query url.Values, body any, requestID string, result *Response) error {
-	settings := r.runtimeSettings().Recall
+	return r.remoteAt(ctx, r.runtimeSettings().Recall, method, route, query, body, requestID, result)
+}
+
+func (r *Router) remoteAt(ctx context.Context, settings config.RecallSettings, method, route string, query url.Values, body any, requestID string, result *Response) error {
 	if settings.Mode != "client" {
 		return ErrDisabled
 	}

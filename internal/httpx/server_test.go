@@ -1039,6 +1039,53 @@ func TestConfigDocumentRejectsExternalChangesAndPreservesComments(t *testing.T) 
 	}
 }
 
+func TestRecallLocalDraftSurvivesRestartAndRequiresExplicitSubmission(t *testing.T) {
+	cfg := testConfig(t)
+	cfg.Recall.Mode = "host"
+	ctx := t.Context()
+	router, err := recall.NewRouter(ctx, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	request := recall.SaveDraftRequest{Entry: recall.WriteRequest{Path: "offline.md", Content: "consented knowledge"}}
+	draft, saveErr := router.SaveLocalDraft(ctx, request)
+	if err := errors.Join(saveErr, router.Close()); err != nil {
+		t.Fatal(err)
+	}
+	router, err = recall.NewRouter(ctx, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer router.Close()
+	if _, err := router.Read(ctx, recall.ReadRequest{Path: request.Entry.Path}); !errors.Is(err, recall.ErrEntryNotFound) {
+		t.Fatalf("saving a local draft reached the authority: %v", err)
+	}
+	saved, err := router.LocalDraft(ctx, draft.ID)
+	if err != nil || saved.State != "local_draft" || saved.Entry.Content != request.Entry.Content {
+		t.Fatalf("draft after restart: %+v, %v", saved, err)
+	}
+	request.ID, request.ExpectedRevision = draft.ID, draft.LocalRevision
+	unchanged, err := router.SaveLocalDraft(ctx, request)
+	if err != nil || unchanged.LocalRevision != draft.LocalRevision {
+		t.Fatalf("unchanged save advanced the local revision: %+v, %v", unchanged, err)
+	}
+	if _, err := router.SubmitLocalDraft(ctx, draft.ID, draft.LocalRevision+1); !errors.Is(err, recall.ErrDraftConflict) {
+		t.Fatalf("obsolete local revision: %v", err)
+	}
+	sent, err := router.SubmitLocalDraft(ctx, draft.ID, draft.LocalRevision)
+	if err != nil || sent.State != "submitted" || sent.StoreRevision != 1 || sent.Entry.Content != "" {
+		t.Fatalf("submit result: %+v, %v", sent, err)
+	}
+	repeated, err := router.SubmitLocalDraft(ctx, draft.ID, draft.LocalRevision)
+	if err != nil || repeated.StoreRevision != sent.StoreRevision {
+		t.Fatalf("submit retry: %+v, %v", repeated, err)
+	}
+	entry, err := router.Read(ctx, recall.ReadRequest{Path: request.Entry.Path})
+	if err != nil || entry.Entry == nil || entry.Entry.Content != request.Entry.Content || entry.StoreRevision != sent.StoreRevision {
+		t.Fatalf("authority content: %+v, %v", entry, err)
+	}
+}
+
 func TestRecallCapacityRejectsGrowthAndAllowsDeletion(t *testing.T) {
 	cfg := testConfig(t)
 	cfg.Recall.Mode = "host"

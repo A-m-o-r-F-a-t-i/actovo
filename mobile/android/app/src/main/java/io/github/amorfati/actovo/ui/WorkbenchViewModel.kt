@@ -123,6 +123,7 @@ class WorkbenchViewModel(
     }
 
     internal suspend fun readInterconnect(path: String) = graph.repository.managementClient().get(path)
+    internal suspend fun writeInterconnect(path: String, body: JSONObject) = graph.repository.managementClient().post(path, body)
 
     private data class PeerDraft(val submission: String, val text: String)
 

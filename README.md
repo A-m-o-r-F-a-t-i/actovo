@@ -30,6 +30,8 @@ Recall indexes accepted knowledge separately from tasks. A configured Recall aut
 
 Recall indexes cards, documents, facts, workflows, and evolution records. A search result contains the entry ID and revision. Pass those values as `entry_id` and `revision` to `recall_read` to retrieve the cited version.
 
+Save knowledge drafts on your device from the Recall knowledge page. Submit a draft when you are ready to write it to the configured Recall authority.
+
 To move a Recall authority, run `actovo recall freeze` on the old host and copy the complete snapshot directory. Use its `manifest_sha256` with `actovo recall import --snapshot <directory> --manifest-sha256 <value>` on a new host with an empty Recall location. Configure the original encryption key on the new host when the store includes private notes. After import, update the endpoint, certificate fingerprint, epoch, and credentials on every client. The old host remains readable.
 
 To back up an active authority, run `actovo recall backup --directory <directory> --recipient <age-public-key>` and retain the reported manifest digest. Use `actovo recall restore --backup <file> --identity-file <key-file> --manifest-sha256 <digest> --preview` to verify the backup. Omit `--preview` to restore to an empty Recall location. With `--new-authority`, the restored store receives a distinct identity.

@@ -94,6 +94,13 @@ internal sealed partial class ActivityClient : IDisposable
     internal Task<JsonElement> MaintainRecallAsync(string action, CancellationToken token) =>
         SendAsync<JsonElement>(HttpMethod.Post, "/v1/recall/maintain", new { action }, token, TimeSpan.FromMinutes(10));
 
+    internal Task<JsonElement> SaveRecallDraftAsync(object draft, CancellationToken token) =>
+        SendAsync<JsonElement>(HttpMethod.Post, "/v1/recall/drafts", draft, token);
+
+    internal Task<JsonElement> ResolveRecallDraftAsync(string id, string action, ulong version, CancellationToken token) =>
+        SendAsync<JsonElement>(HttpMethod.Post, "/v1/recall/drafts/" + Id(id),
+            new { action, expected_local_revision = version }, token);
+
     private async Task<T> SendAsync<T>(HttpMethod method, string path, object? body, CancellationToken token, TimeSpan? timeout = null)
     {
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);

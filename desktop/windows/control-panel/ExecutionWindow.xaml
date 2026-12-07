@@ -352,13 +352,43 @@
           <TabItem Header="Recall">
             <Grid>
             <DockPanel x:Name="RecallLibrary" Margin="0,12,0,0">
-              <TextBlock x:Name="RecallAuthority" DockPanel.Dock="Top" Margin="0,0,0,12" TextWrapping="Wrap"/>
+              <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+                <ToggleButton x:Name="RecallDraftToggle" DockPanel.Dock="Right" Content="本机草稿" Click="RecallDrafts_Click"/>
+                <TextBlock x:Name="RecallAuthority" TextWrapping="Wrap" VerticalAlignment="Center"/>
+              </DockPanel>
+              <Grid>
+              <DockPanel x:Name="RecallSearchPanel">
               <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8">
                 <TextBox x:Name="RecallQuery" Width="200" Margin="0,0,8,0" AutomationProperties.Name="Recall 查询"/>
                 <Button Content="搜索" Click="RecallSearch_Click"/>
               </WrapPanel>
               <ListBox x:Name="RecallEntries" DisplayMemberPath="Label" SelectionChanged="RecallEntry_Changed" Height="160" DockPanel.Dock="Top" AutomationProperties.Name="Recall 搜索结果"/>
               <TextBox x:Name="RecallContent" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Margin="0,8,0,0" AutomationProperties.Name="Recall 正文"/>
+              </DockPanel>
+              <DockPanel x:Name="RecallDraftPanel" Visibility="Collapsed">
+                <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                  <Button Content="新建草稿" DockPanel.Dock="Right" Click="NewRecallDraft_Click"/>
+                  <ListBox x:Name="RecallDraftList" Height="95" DisplayMemberPath="Label" SelectionChanged="RecallDraft_Changed"
+                           AutomationProperties.Name="本机草稿列表"/>
+                </DockPanel>
+                <StackPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                  <TextBlock Text="条目路径"/>
+                  <TextBox x:Name="RecallDraftPath" AutomationProperties.Name="草稿条目路径" Margin="0,2,0,6"/>
+                  <TextBlock Text="标题"/>
+                  <TextBox x:Name="RecallDraftTitle" AutomationProperties.Name="草稿标题" Margin="0,2,0,0"/>
+                </StackPanel>
+                <StackPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+                  <WrapPanel>
+                    <Button Content="保存草稿" Tag="save" Click="RecallDraftAction_Click"/>
+                    <Button Content="提交到 Recall" Tag="submit" Click="RecallDraftAction_Click"/>
+                    <Button x:Name="DiscardRecallDraftButton" Content="丢弃草稿" Tag="discard" IsEnabled="False" Click="RecallDraftAction_Click"/>
+                  </WrapPanel>
+                  <TextBlock x:Name="RecallDraftStatus" TextWrapping="Wrap" Style="{StaticResource MutedText}"/>
+                </StackPanel>
+                <TextBox x:Name="RecallDraftBody" AcceptsReturn="True" TextWrapping="Wrap"
+                         VerticalScrollBarVisibility="Auto" AutomationProperties.Name="草稿正文"/>
+              </DockPanel>
+              </Grid>
             </DockPanel>
             <ContentControl x:Name="RecallTaskHost" Visibility="Collapsed" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
             <DockPanel x:Name="RecallInboxPanel" Margin="0,12,0,0" Visibility="Collapsed">

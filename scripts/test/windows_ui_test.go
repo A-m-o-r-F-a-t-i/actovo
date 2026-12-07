@@ -277,7 +277,7 @@ func TestWindowsControlPanelManagesHeavyPluginsWithoutDuplicateTopLevelRows(t *t
 		}
 		content := string(data)
 		for _, key := range []string{
-			"Capabilities", "CapabilitiesDescription", "RefreshCapabilities",
+			"Capabilities", "ExtensionSkills", "ExtensionMcp", "ExtensionAgents", "RefreshCapabilities",
 			"HeavyPluginHelp", "PluginMemberSummary", "PluginPackageMetadata",
 		} {
 			if !strings.Contains(content, `name="`+key+`"`) {

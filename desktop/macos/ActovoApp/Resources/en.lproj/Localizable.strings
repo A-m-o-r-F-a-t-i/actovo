@@ -824,6 +824,16 @@
 "Rebuilding index" = "Rebuilding index";
 "Snapshot created" = "Snapshot created";
 "Index rebuilt" = "Index rebuilt";
+"Local drafts" = "Local drafts";
+"Entry path" = "Entry path";
+"Title" = "Title";
+"Draft text" = "Draft text";
+"New draft" = "New draft";
+"Save draft" = "Save draft";
+"Submit to Recall" = "Submit to Recall";
+"Discard draft" = "Discard draft";
+"Local draft saved" = "Local draft saved";
+"Submitted to Recall revision %@" = "Submitted to Recall revision %@";
 "Paused" = "Paused";
 "Insertion unavailable" = "Insertion unavailable";
 "Sending" = "Sending";

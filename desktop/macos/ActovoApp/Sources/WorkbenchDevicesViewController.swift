@@ -99,6 +99,9 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
     private let tabs = NSSegmentedControl(labels: [L10n.text("Tasks"), L10n.text("Connection"), "Recall"], trackingMode: .selectOne, target: nil, action: nil)
     private lazy var search = WorkbenchUI.button(L10n.text("Search"), target: self, action: #selector(searchCurrent))
     private lazy var more = WorkbenchUI.button(L10n.text("More"), target: self, action: #selector(loadMore))
+    private lazy var draftToggle = WorkbenchUI.button(L10n.text("Local drafts"), target: self, action: #selector(toggleDrafts))
+    private lazy var recallDrafts = WorkbenchRecallDraftsViewController(client: client)
+    private var showsDrafts = false
     private lazy var resultsScroll = scroll(for: results)
     private lazy var devicesScroll = scroll(for: devices)
     private lazy var recallSectionsScroll = scroll(for: recallSections)
@@ -193,10 +196,15 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
         input.addArrangedSubview(query)
         input.addArrangedSubview(search)
         input.addArrangedSubview(more)
+        draftToggle.setButtonType(.pushOnPushOff)
+        input.addArrangedSubview(draftToggle)
         stack.addArrangedSubview(input)
         stack.addArrangedSubview(coverage)
         stack.addArrangedSubview(resultsScroll)
         resultsScroll.setContentHuggingPriority(.defaultLow, for: .vertical)
+        addChild(recallDrafts)
+        stack.addArrangedSubview(recallDrafts.view)
+        recallDrafts.view.setContentHuggingPriority(.defaultLow, for: .vertical)
         detailHeader.addArrangedSubview(WorkbenchUI.button(L10n.text("Back to tasks"), target: self, action: #selector(closeConversation)))
         stack.addArrangedSubview(detailHeader)
         addChild(timeline)
@@ -223,7 +231,7 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
         stack.addArrangedSubview(review)
         body.addSubview(stack)
         stack.pinEdges(to: body, insets: NSEdgeInsets(top: 22, left: 28, bottom: 20, right: 28))
-        for arranged in [header as NSView, status, authority, hostMessage, resultsScroll, detailScroll, timeline.view, graphScroll] {
+        for arranged in [header as NSView, status, authority, hostMessage, resultsScroll, recallDrafts.view, detailScroll, timeline.view, graphScroll] {
             arranged.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
         }
         detailScroll.setContentHuggingPriority(.defaultLow, for: .vertical)
@@ -281,13 +289,18 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
     }
 
     func stop() {
+        cancelRequest()
+        if isViewLoaded { recallDrafts.stop() }
+    }
+
+    private func cancelRequest() {
         request?.cancel()
         request = nil
         loadingTaskScope = nil
     }
 
     private func run(_ operation: @escaping @MainActor () async throws -> Void) {
-        stop()
+        cancelRequest()
         status.stringValue = L10n.text("Loading")
         request = Task { [weak self] in
             do {
@@ -365,6 +378,7 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
     @objc private func tabChanged() {
         let segment = currentView
         if [0, 1, 3].contains(segment) {
+            recallDrafts.stop()
             updateControls()
             loadTasks(append: false, reuse: true)
             return
@@ -381,7 +395,10 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
         }
         updateControls()
         if segment == 4 { loadInbox() }
-        else { loadAuthority() }
+        else {
+            loadAuthority()
+            if segment == 2 && showsDrafts { recallDrafts.show() }
+        }
     }
 
     private func clearResults() {
@@ -399,6 +416,7 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
         let connection = currentView == 1
         let inbox = currentView == 4
         let host = currentView == 5
+        let localDrafts = currentView == 2 && showsDrafts && !conversationOpen
         let tasks = [0, 1, 3].contains(currentView)
         scopeHeading.stringValue = scopeIsRecall ? "Recall" : L10n.text("Devices")
         devicesScroll.isHidden = scopeIsRecall
@@ -414,9 +432,21 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
         hostSpace.isHidden = !host || conversationOpen
         coverage.isHidden = !tasks || conversationOpen
         input.isHidden = inbox || host || conversationOpen
-        resultsScroll.isHidden = host || conversationOpen
-        detail.enclosingScrollView?.isHidden = tasks || host || conversationOpen
+        draftToggle.isHidden = currentView != 2 || conversationOpen
+        draftToggle.state = localDrafts ? .on : .off
+        query.isHidden = localDrafts
+        search.isHidden = localDrafts
+        recallDrafts.view.isHidden = !localDrafts
+        resultsScroll.isHidden = host || conversationOpen || localDrafts
+        detail.enclosingScrollView?.isHidden = tasks || host || conversationOpen || localDrafts
         more.isHidden = !tasks || nextCursor.isEmpty
+    }
+
+    @objc private func toggleDrafts() {
+        showsDrafts = draftToggle.state == .on
+        if showsDrafts { recallDrafts.show() }
+        else { recallDrafts.stop() }
+        updateControls()
     }
 
     @objc private func searchCurrent() {

@@ -33,6 +33,7 @@ internal fun InterconnectPage(state: WorkbenchUiState, viewModel: WorkbenchViewM
     var device by rememberSaveable { mutableStateOf("") }
     var text by rememberSaveable { mutableStateOf("") }
     var query by rememberSaveable { mutableStateOf("") }
+    var viewingDrafts by rememberSaveable { mutableStateOf(false) }
     var selection by remember(state.settings, tab, device, query) { mutableStateOf<InterconnectItem?>(null) }
     var recallIsLocal by remember { mutableStateOf(false) }
     var generation by remember { mutableIntStateOf(0) }
@@ -53,8 +54,8 @@ internal fun InterconnectPage(state: WorkbenchUiState, viewModel: WorkbenchViewM
     var reviewing by remember { mutableStateOf(false) }
     val reviewScope = rememberCoroutineScope()
 
-    LaunchedEffect(state.settings, tab, device, query, generation, requestedPage, state.fixture) {
-        if (state.fixture) return@LaunchedEffect
+    LaunchedEffect(state.settings, tab, device, query, generation, requestedPage, state.fixture, viewingDrafts) {
+        if (state.fixture || viewingDrafts) return@LaunchedEffect
         reading = true
         problem = ""
         try {
@@ -173,6 +174,10 @@ internal fun InterconnectPage(state: WorkbenchUiState, viewModel: WorkbenchViewM
         RemoteConversationPage(selectedTask.title, peerConversation, detailProblem, viewModel, modifier) { selection = null }
         return
     }
+    if (tab == 2 && viewingDrafts) {
+        RecallDraftPage(state, viewModel, modifier) { viewingDrafts = false }
+        return
+    }
 
     LazyColumn(modifier, state = listState, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
@@ -196,6 +201,7 @@ internal fun InterconnectPage(state: WorkbenchUiState, viewModel: WorkbenchViewM
             if (connection.isNotBlank()) Text(connection, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (tab == 0 || tab == 2 || tab == 3) item {
+            if (tab == 2) TextButton(onClick = { viewingDrafts = true }) { Text("本机草稿") }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(text, { text = it }, label = { Text(if (tab == 2) "搜索 Recall" else "搜索任务") },
                     singleLine = true, modifier = Modifier.weight(1f))

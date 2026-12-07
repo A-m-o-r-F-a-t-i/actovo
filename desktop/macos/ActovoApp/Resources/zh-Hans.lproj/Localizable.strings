@@ -824,6 +824,16 @@
 "Rebuilding index" = "正在重建索引";
 "Snapshot created" = "快照已创建";
 "Index rebuilt" = "索引已重建";
+"Local drafts" = "本机草稿";
+"Entry path" = "条目路径";
+"Title" = "标题";
+"Draft text" = "草稿正文";
+"New draft" = "新建草稿";
+"Save draft" = "保存草稿";
+"Submit to Recall" = "提交到 Recall";
+"Discard draft" = "丢弃草稿";
+"Local draft saved" = "本机草稿已保存";
+"Submitted to Recall revision %@" = "已提交到 Recall，版本 %@";
 "Paused" = "已暂停";
 "Insertion unavailable" = "当前无法发送插入";
 "Sending" = "正在发送";

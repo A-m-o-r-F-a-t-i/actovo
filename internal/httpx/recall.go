@@ -9,7 +9,7 @@ import (
 )
 
 func registerLocalRecallRoutes(mux *http.ServeMux, authority *recall.Router, cfg config.Config) {
-	reply := func(w http.ResponseWriter, status recall.Response, err error) {
+	reply := func(w http.ResponseWriter, status any, err error) {
 		switch {
 		case errors.Is(err, recall.ErrDisabled):
 			writeJSON(w, map[string]string{"connection": "disabled"})
@@ -27,6 +27,14 @@ func registerLocalRecallRoutes(mux *http.ServeMux, authority *recall.Router, cfg
 			writeRuntimeAPIError(w, http.StatusInsufficientStorage, err.Error(), "Recall storage limit reached")
 		case errors.Is(err, recall.ErrHostRequired):
 			writeRuntimeAPIError(w, http.StatusConflict, err.Error(), "This action requires the local Recall authority")
+		case errors.Is(err, recall.ErrDraftNotFound):
+			writeRuntimeAPIError(w, http.StatusNotFound, err.Error(), "The local draft was not found")
+		case errors.Is(err, recall.ErrDraftConflict):
+			writeRuntimeAPIError(w, http.StatusConflict, err.Error(), "The local draft changed")
+		case errors.Is(err, recall.ErrDraftInvalid):
+			writeRuntimeAPIError(w, http.StatusBadRequest, err.Error(), "The local draft is invalid")
+		case errors.Is(err, recall.ErrDraftLimit):
+			writeRuntimeAPIError(w, http.StatusInsufficientStorage, err.Error(), "The local draft store is full")
 		case errors.Is(err, recall.ErrAuthorityChanged):
 			writeRuntimeAPIError(w, http.StatusConflict, err.Error(), "Recall authority changed")
 		case errors.Is(err, recall.ErrAuthorityFrozen):
@@ -106,5 +114,41 @@ func registerLocalRecallRoutes(mux *http.ServeMux, authority *recall.Router, cfg
 		}
 		status, err := authority.Read(r.Context(), input)
 		reply(w, status, err)
+	}))
+	mux.HandleFunc("GET /v1/recall/drafts", localControl(cfg, func(w http.ResponseWriter, r *http.Request) {
+		drafts, err := authority.LocalDrafts(r.Context())
+		reply(w, map[string]any{"drafts": drafts}, err)
+	}))
+	mux.HandleFunc("GET /v1/recall/drafts/{id}", localControl(cfg, func(w http.ResponseWriter, r *http.Request) {
+		draft, err := authority.LocalDraft(r.Context(), r.PathValue("id"))
+		reply(w, map[string]any{"draft": draft}, err)
+	}))
+	mux.HandleFunc("POST /v1/recall/drafts", localControl(cfg, func(w http.ResponseWriter, r *http.Request) {
+		var input recall.SaveDraftRequest
+		if !decodeExecutionBody(w, r, &input) {
+			return
+		}
+		draft, err := authority.SaveLocalDraft(r.Context(), input)
+		reply(w, map[string]any{"draft": draft}, err)
+	}))
+	mux.HandleFunc("POST /v1/recall/drafts/{id}", localControl(cfg, func(w http.ResponseWriter, r *http.Request) {
+		var input struct {
+			Action           string `json:"action"`
+			ExpectedRevision uint64 `json:"expected_local_revision"`
+		}
+		if !decodeExecutionBody(w, r, &input) {
+			return
+		}
+		id := r.PathValue("id")
+		switch input.Action {
+		case "submit":
+			draft, err := authority.SubmitLocalDraft(r.Context(), id, input.ExpectedRevision)
+			reply(w, map[string]any{"draft": draft}, err)
+		case "discard":
+			err := authority.DiscardLocalDraft(r.Context(), id, input.ExpectedRevision)
+			reply(w, map[string]bool{"ok": err == nil}, err)
+		default:
+			writeRuntimeAPIError(w, http.StatusBadRequest, "RECALL_DRAFT_INVALID", "Choose submit or discard")
+		}
 	}))
 }
