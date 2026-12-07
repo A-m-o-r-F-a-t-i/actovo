@@ -1278,7 +1278,13 @@ func TestRecallSchedulesSnapshotSeparatelyFromManualSnapshots(t *testing.T) {
 		t.Fatalf("local snapshot: %d %s", writer.Code, writer.Body.String())
 	}
 
-	cfg.Recall.Snapshots = config.RecallSnapshotSettings{IntervalHours: 24, Keep: 1}
+	backupKey, err := age.GenerateX25519Identity()
+	if err != nil {
+		t.Fatal(err)
+	}
+	backupDestination := t.TempDir()
+	cfg.Recall.Snapshots = config.RecallSnapshotSettings{IntervalHours: 24, Keep: 1,
+		BackupDirectory: backupDestination, BackupRecipient: backupKey.Recipient().String()}
 	router, err = recall.NewRouter(ctx, cfg)
 	if err != nil {
 		t.Fatal(err)
@@ -1305,7 +1311,7 @@ func TestRecallSchedulesSnapshotSeparatelyFromManualSnapshots(t *testing.T) {
 	if err := json.Unmarshal(manifest, &actual); err != nil {
 		t.Fatalf("scheduled snapshot manifest: %v", err)
 	}
-	if actual.StoreRevision != written.StoreRevision || actual.Authority != written.Authority || actual.ID == manual.Snapshot.ID {
+	if actual.SchemaVersion != 1 || actual.StoreRevision != written.StoreRevision || actual.Authority != written.Authority || actual.ID == manual.Snapshot.ID {
 		t.Fatalf("unexpected scheduled snapshot: %+v", actual)
 	}
 	if _, err := os.Stat(filepath.Join(base, manual.Snapshot.ID, "manifest.json")); err != nil {
@@ -1314,6 +1320,27 @@ func TestRecallSchedulesSnapshotSeparatelyFromManualSnapshots(t *testing.T) {
 	status, err := router.LocalStatus(ctx)
 	if err != nil || status.Storage == nil || status.Storage.LastSnapshot == nil || status.Storage.LastSnapshot.ID != actual.ID {
 		t.Fatalf("latest local snapshot: %+v, %v", status, err)
+	}
+	archive := filepath.Join(backupDestination, "actovo-recall-"+actual.ID+".tar.age")
+	var digest []byte
+	for time.Now().Before(deadline) {
+		digest, err = os.ReadFile(archive + ".manifest-sha256")
+		if err == nil {
+			break
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	if want := sha256.Sum256(manifest); err != nil || strings.TrimSpace(string(digest)) != hex.EncodeToString(want[:]) {
+		t.Fatalf("encrypted backup manifest receipt: %q, %v", digest, err)
+	}
+	identity := filepath.Join(t.TempDir(), "identity")
+	if err := os.WriteFile(identity, []byte(backupKey.String()), 0600); err != nil {
+		t.Fatal(err)
+	}
+	preview, err := recall.RestoreBackup(ctx, t.TempDir(), archive, recall.BackupRestoreOptions{
+		ImportOptions: recall.ImportOptions{ManifestDigest: strings.TrimSpace(string(digest))}, IdentityFile: identity, Preview: true})
+	if err != nil || preview != actual {
+		t.Fatalf("scheduled backup preview: %+v, %v", preview, err)
 	}
 }
 

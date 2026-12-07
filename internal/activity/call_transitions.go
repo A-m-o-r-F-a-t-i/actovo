@@ -72,6 +72,9 @@ func applyCallExecutionFacts(call *ExecutionCall, event Event) {
 	if event.ToolExecution != nil {
 		call.ToolExecution = event.ToolExecution.clone()
 	}
+	if event.Continuation != nil {
+		call.Continuation = copyValue(event.Continuation)
+	}
 	applyCommandObservation(call, event)
 	if event.ParameterSummary != "" {
 		call.ParameterSummary = event.ParameterSummary

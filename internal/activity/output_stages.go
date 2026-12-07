@@ -11,6 +11,14 @@ type OutputStages struct {
 	ActivityPreview *PreviewMeasurement    `json:"activity_preview,omitempty"`
 }
 
+type ContinuationPage struct {
+	ChainID      string `json:"chain_id"`
+	OriginCallID string `json:"origin_call_id"`
+	SourceTool   string `json:"source_tool"`
+	ItemIndex    int    `json:"item_index"`
+	ByteOffset   int    `json:"byte_offset"`
+}
+
 type OutputOperation struct {
 	State     string `json:"state"`
 	OK        *bool  `json:"ok"`

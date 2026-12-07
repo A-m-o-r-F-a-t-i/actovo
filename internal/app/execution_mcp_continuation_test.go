@@ -87,6 +87,26 @@ func TestMCPContinuationDoesNotRepeatBusinessFailure(t *testing.T) {
 	if count != pages {
 		t.Fatalf("original call has %d continuation activities, want %d", count, pages)
 	}
+	origin, err := r.activity.Call(ctx, originalID)
+	if err != nil || origin.Continuation == nil || origin.Continuation.ChainID == "" || origin.Continuation.OriginCallID != originalID {
+		t.Fatalf("original call lost chain identity: %+v, %v", origin.Continuation, err)
+	}
+	timeline, err := r.activity.Calls(ctx, activity.CallQuery{ConversationID: origin.ConversationID, TopLevel: true, IncludeContinuations: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	linked := 0
+	for _, row := range timeline.Calls {
+		if row.Continuation != nil && row.Continuation.ChainID == origin.Continuation.ChainID {
+			if row.Continuation.OriginCallID != originalID {
+				t.Fatalf("chain contains mismatched call identity: %+v", row.Continuation)
+			}
+			linked++
+		}
+	}
+	if linked != pages+1 {
+		t.Fatalf("timeline contains %d calls in the chain, want %d", linked, pages+1)
+	}
 }
 
 func TestRemoteJSONCannotForgeSuccessfulHostResultRead(t *testing.T) {

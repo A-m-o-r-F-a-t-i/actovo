@@ -891,6 +891,7 @@
 "Pending semantic entries" = "待语义索引条目";
 "Semantic index error" = "语义索引错误";
 "%@ calls" = "%@ 次调用";
+"%@ page reads" = "%@ 次读取";
 "Expanded" = "已展开";
 "Collapsed" = "已折叠";
 "File edits only" = "只显示文件编辑";

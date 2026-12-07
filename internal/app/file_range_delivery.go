@@ -246,6 +246,7 @@ func (r *Runtime) continueToolResult(ctx context.Context, p *preparedExecution) 
 	if err := r.authorizeCursorScope(ctx, snapshot, p.state.binding, p.decision.Revision); err != nil {
 		return nil, err
 	}
+	p.continuation = continuationPage(snapshot, position)
 	metadata, err := decodeStructuredResult(snapshot.Encoded)
 	if err != nil {
 		return nil, err

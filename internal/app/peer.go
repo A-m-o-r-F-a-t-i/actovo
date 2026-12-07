@@ -136,7 +136,7 @@ func (r *Runtime) PeerConversationCalls(ctx context.Context, id string, before u
 	if _, err := r.PeerConversation(ctx, id); err != nil {
 		return wire.ConversationCalls{}, err
 	}
-	page, err := r.activity.Calls(ctx, activity.CallQuery{ConversationID: id, Before: before, Limit: 50, TopLevel: true})
+	page, err := r.activity.Calls(ctx, activity.CallQuery{ConversationID: id, Before: before, Limit: 50, TopLevel: true, IncludeContinuations: true})
 	if err != nil {
 		return wire.ConversationCalls{}, err
 	}
@@ -148,6 +148,10 @@ func (r *Runtime) PeerConversationCalls(ctx context.Context, id string, before u
 		view := wire.Call{ID: call.CallID, Tool: call.ToolName, Title: call.ToolName, Status: call.Status,
 			UpdatedAt: call.UpdatedAt, StartedAt: call.StartedAt, Sequence: call.UpdatedSeq, ElapsedMS: call.ElapsedMS,
 			FileMutation: call.FileMutation}
+		if call.Continuation != nil {
+			page := wire.ContinuationPage(*call.Continuation)
+			view.Continuation = &page
+		}
 		if call.ToolExecution != nil {
 			view.Server = call.ToolExecution.Server
 			view.ToolRoute = call.ToolExecution.QualifiedName
@@ -155,7 +159,35 @@ func (r *Runtime) PeerConversationCalls(ctx context.Context, id string, before u
 		}
 		result.Calls = append(result.Calls, view)
 	}
+	if before == 0 {
+		result.Insertions, err = r.peerSupplements(ctx, id)
+		if err != nil {
+			return wire.ConversationCalls{}, err
+		}
+	}
 	return result, nil
+}
+
+func (r *Runtime) peerSupplements(ctx context.Context, conversation string) ([]wire.Supplement, error) {
+	record, owner, err := r.conversations.LocalTarget(activity.WithLocalManagement(ctx), conversation)
+	if err != nil || record.TrashedAt != nil || !peer.AllowsWorkspace(ctx, record.State.WorkspaceID) {
+		return nil, nil
+	}
+	items, err := r.insertions.Views(ctx, owner, conversation)
+	if err != nil {
+		return nil, err
+	}
+	redactor := r.executionRedactor(nil)
+	var messages []wire.Supplement
+	for i := len(items) - 1; i >= 0 && len(messages) < 32; i-- {
+		item := items[i]
+		if !peer.AllowsWorkspace(ctx, item.Workspace) {
+			continue
+		}
+		messages = append(messages, wire.Supplement{ID: item.ID, Text: redactor.Text(item.Text, 2048),
+			Status: item.Status, ReceiptType: item.ReceiptType, CreatedAt: item.CreatedAt, UpdatedAt: item.UpdatedAt})
+	}
+	return messages, nil
 }
 
 func (r *Runtime) PeerInsertionEligible(ctx context.Context, conversation string) (bool, error) {

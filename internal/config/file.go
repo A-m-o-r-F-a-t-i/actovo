@@ -143,8 +143,10 @@ type RecallSettings struct {
 }
 
 type RecallSnapshotSettings struct {
-	IntervalHours uint `toml:"interval_hours"`
-	Keep          uint `toml:"keep"`
+	IntervalHours   uint   `toml:"interval_hours"`
+	Keep            uint   `toml:"keep"`
+	BackupDirectory string `toml:"backup_directory,omitempty"`
+	BackupRecipient string `toml:"backup_recipient,omitempty"`
 }
 
 type RecallCapacitySettings struct {
@@ -336,6 +338,9 @@ func (service FileService) RuntimeConfig(settings FileSettings) (Config, error) 
 	snapshots := settings.Recall.Snapshots
 	if snapshots.IntervalHours > 24*365 || snapshots.Keep > 365 || snapshots.IntervalHours > 0 && snapshots.Keep == 0 {
 		return Config{}, errors.New("recall.snapshots requires interval_hours 0..8760 and keep 1..365 when enabled")
+	}
+	if (snapshots.BackupDirectory == "") != (snapshots.BackupRecipient == "") || snapshots.BackupDirectory != "" && snapshots.IntervalHours == 0 {
+		return Config{}, errors.New("scheduled Recall backups require a directory, age recipient and snapshot interval")
 	}
 	capacity := settings.Recall.Capacity
 	if capacity.MaxStorageBytes < 0 {

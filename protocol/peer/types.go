@@ -105,25 +105,44 @@ type PlanStep struct {
 }
 
 type Call struct {
-	ID           string    `json:"id"`
-	Tool         string    `json:"tool"`
-	Title        string    `json:"title"`
-	Status       string    `json:"status"`
-	UpdatedAt    time.Time `json:"updated_at"`
-	Sequence     uint64    `json:"sequence"`
-	StartedAt    time.Time `json:"started_at,omitzero"`
-	ElapsedMS    int64     `json:"elapsed_ms,omitempty"`
-	Server       string    `json:"server,omitempty"`
-	ToolRoute    string    `json:"tool_route,omitempty"`
-	Outcome      string    `json:"outcome,omitempty"`
-	FileMutation bool      `json:"file_mutation,omitempty"`
+	ID           string            `json:"id"`
+	Tool         string            `json:"tool"`
+	Title        string            `json:"title"`
+	Status       string            `json:"status"`
+	UpdatedAt    time.Time         `json:"updated_at"`
+	Sequence     uint64            `json:"sequence"`
+	StartedAt    time.Time         `json:"started_at,omitzero"`
+	ElapsedMS    int64             `json:"elapsed_ms,omitempty"`
+	Server       string            `json:"server,omitempty"`
+	ToolRoute    string            `json:"tool_route,omitempty"`
+	Outcome      string            `json:"outcome,omitempty"`
+	FileMutation bool              `json:"file_mutation,omitempty"`
+	Continuation *ContinuationPage `json:"continuation_page,omitempty"`
+}
+
+type ContinuationPage struct {
+	ChainID      string `json:"chain_id"`
+	OriginCallID string `json:"origin_call_id"`
+	SourceTool   string `json:"source_tool"`
+	ItemIndex    int    `json:"item_index"`
+	ByteOffset   int    `json:"byte_offset"`
 }
 
 type ConversationCalls struct {
-	Calls      []Call `json:"calls"`
-	NextBefore uint64 `json:"next_before,omitempty"`
-	Latest     uint64 `json:"latest"`
-	HasMore    bool   `json:"has_more"`
+	Calls      []Call       `json:"calls"`
+	Insertions []Supplement `json:"insertions,omitempty"`
+	NextBefore uint64       `json:"next_before,omitempty"`
+	Latest     uint64       `json:"latest"`
+	HasMore    bool         `json:"has_more"`
+}
+
+type Supplement struct {
+	ID          string    `json:"insertion_id"`
+	Text        string    `json:"text"`
+	Status      string    `json:"status"`
+	ReceiptType string    `json:"receipt_type,omitempty"`
+	CreatedAt   time.Time `json:"created_at"`
+	UpdatedAt   time.Time `json:"updated_at"`
 }
 
 type Insertion struct {

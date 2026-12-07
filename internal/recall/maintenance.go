@@ -31,7 +31,8 @@ type Version struct {
 }
 
 type Snapshot struct {
-	ID string `json:"id"`
+	ID            string `json:"id"`
+	SchemaVersion int    `json:"schema_version"`
 	Authority
 	StoreRevision uint64    `json:"store_revision"`
 	CreatedAt     time.Time `json:"created_at"`
@@ -232,7 +233,7 @@ func (s *Store) snapshotLocked(ctx context.Context, base string, transfer bool) 
 	if err != nil {
 		return nil, err
 	}
-	snapshot := Snapshot{ID: id, Authority: s.Authority, StoreRevision: revision, CreatedAt: time.Now().UTC()}
+	snapshot := Snapshot{ID: id, SchemaVersion: 1, Authority: s.Authority, StoreRevision: revision, CreatedAt: time.Now().UTC()}
 	stage, err := os.MkdirTemp(base, ".building-")
 	if err != nil {
 		return nil, err

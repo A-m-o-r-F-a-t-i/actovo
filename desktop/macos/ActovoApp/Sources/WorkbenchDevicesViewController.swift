@@ -94,6 +94,7 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
     private var sending: Set<InsertionTarget> = []
     private var peerConversation: (path: String, title: String, source: String, task: String, plan: [String])?
     private var peerCalls: [WorkbenchCall] = []
+    private var peerInsertions: [WorkbenchInsertion] = []
     private var peerCallCursor: UInt64 = 0
     private var loadingDevices = false
     private let tabs = NSSegmentedControl(labels: [L10n.text("Tasks"), L10n.text("Connection"), "Recall"], trackingMode: .selectOne, target: nil, action: nil)
@@ -724,6 +725,7 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
             } : []
             peerConversation = (path, conversation.text("title", fallback: row.title), source, task, plan)
             peerCalls = []
+            peerInsertions = []
             appendPeerCalls(calls)
             conversationOpen = true
             updateControls()
@@ -732,18 +734,20 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
 
     private func appendPeerCalls(_ value: WorkbenchJSON) {
         guard let context = peerConversation else { return }
+        if let insertions = value["insertions"].arrayValue { peerInsertions = insertions.map(WorkbenchInsertion.init(json:)) }
         for call in value["calls"].arrayValue ?? [] {
             let item = WorkbenchCall(json: .object([
                 "call_id": call["id"], "tool_name": call["tool"], "title": call["title"],
                 "status": call["status"], "updated_seq": call["sequence"], "last_activity_at": call["updated_at"],
                 "started_at": call["started_at"], "elapsed_ms": call["elapsed_ms"], "file_mutation": call["file_mutation"],
+                "continuation_page": call["continuation_page"],
                 "summary": .string([call.text("server"), call.text("tool_route"), call.text("outcome")].filter { !$0.isEmpty }.joined(separator: " · ")),
             ]))
             if !peerCalls.contains(where: { $0.id == item.id }) { peerCalls.append(item) }
         }
         peerCallCursor = value["has_more"].boolValue == true ? value.unsigned("next_before") : 0
         let target = insertionTarget
-        timeline.renderPeer(title: context.title, device: context.source, task: context.task, plan: context.plan, calls: peerCalls,
+        timeline.renderPeer(title: context.title, device: context.source, task: context.task, plan: context.plan, calls: peerCalls, insertions: peerInsertions,
                             hasOlder: peerCallCursor > 0, canInsert: canSendInsertion)
         if let target { renderInsertion(target) }
     }

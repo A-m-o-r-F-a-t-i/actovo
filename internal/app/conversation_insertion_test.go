@@ -133,6 +133,10 @@ func TestPeerInsertionStatusIsBoundToSubmissionAndCredential(t *testing.T) {
 	if err != nil || queued.ID == "" || queued.Status != "pending" {
 		t.Fatalf("invalid peer receipt: %#v, %v", queued, err)
 	}
+	page, err := r.PeerConversationCalls(t.Context(), conversation, 0)
+	if err != nil || len(page.Insertions) != 1 || page.Insertions[0].ID != queued.ID || page.Insertions[0].Text != "Peer supplement" {
+		t.Fatalf("peer conversation supplements: %+v, %v", page.Insertions, err)
+	}
 	local := activity.WithLocalManagement(t.Context())
 	if _, err := r.RuntimeConversationLifecycle(local, conversation, "terminate", ConversationLifecycleRequest{Confirm: true}); err != nil {
 		t.Fatal(err)

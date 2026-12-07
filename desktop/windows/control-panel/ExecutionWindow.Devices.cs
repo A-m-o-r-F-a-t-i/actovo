@@ -522,12 +522,14 @@ public partial class ExecutionWindow
             last_activity_at = Field(row, "updated_at"),
             started_at = Field(row, "started_at"),
             file_mutation = IsTrue(row, "file_mutation"),
+            continuation_page = row.TryGetProperty("continuation_page", out var continuation) ? continuation : default(JsonElement?),
             updated_seq = row.TryGetProperty("sequence", out var sequence) ? sequence : default(JsonElement?),
             elapsed_ms = row.TryGetProperty("elapsed_ms", out var elapsed) ? elapsed : default(JsonElement?),
             summary = string.Join(" · ", new[] { Field(row, "server"), Field(row, "tool_route"), Field(row, "outcome") }.Where(value => value.Length > 0)),
         })));
         var current = append ? _peerCallRows : [];
-        var byId = current.Concat(rows).DistinctBy(row => row.Id).OrderByDescending(row => row.LastActivityAt).ToArray();
+        var supplements = Rows(view, "insertions").Select(row => ExecutionCallRow.FromInsertion(row));
+        var byId = current.Concat(rows).Concat(supplements).DistinctBy(row => row.Id).OrderByDescending(row => row.GroupStart).ToArray();
         ExecutionGroups.Assign(byId);
         _peerCallRows = byId;
         var grouped = new System.Windows.Data.ListCollectionView(byId);

@@ -26,11 +26,12 @@ type ExecutionCall struct {
 	*OutputStages
 	OutputSourceVersions []*Payload `json:"output_source_versions,omitempty"`
 	CommandObservation
-	Request           *Payload   `json:"request,omitempty"`
-	Response          *Payload   `json:"response,omitempty"`
-	OutputSource      *Payload   `json:"output_source,omitempty"`
-	LastActivityAt    *time.Time `json:"last_activity_at,omitempty"`
-	LastInteractionAt *time.Time `json:"last_interaction_at,omitempty"`
+	Continuation      *ContinuationPage `json:"continuation_page,omitempty"`
+	Request           *Payload          `json:"request,omitempty"`
+	Response          *Payload          `json:"response,omitempty"`
+	OutputSource      *Payload          `json:"output_source,omitempty"`
+	LastActivityAt    *time.Time        `json:"last_activity_at,omitempty"`
+	LastInteractionAt *time.Time        `json:"last_interaction_at,omitempty"`
 	CallMeasurements
 	FileEdit     *FileEditDetails `json:"file_edit,omitempty"`
 	FileMutation bool             `json:"file_mutation,omitempty"`
@@ -79,22 +80,23 @@ type ExecutionCall struct {
 	Legacy            bool         `json:"legacy,omitempty"`
 }
 type CallQuery struct {
-	View              string
-	ConversationID    string
-	TaskID            string
-	ThreadID          string
-	ParentCallID      string
-	Status            string
-	Search            string
-	Before            uint64
-	After             uint64
-	Updates           bool
-	Limit             int
-	IncludeDiagnostic bool
-	IncludeOutput     bool
-	IncludeRequest    bool
-	Unattributed      bool
-	TopLevel          bool
+	View                 string
+	ConversationID       string
+	TaskID               string
+	ThreadID             string
+	ParentCallID         string
+	Status               string
+	Search               string
+	Before               uint64
+	After                uint64
+	Updates              bool
+	Limit                int
+	IncludeDiagnostic    bool
+	IncludeOutput        bool
+	IncludeRequest       bool
+	Unattributed         bool
+	TopLevel             bool
+	IncludeContinuations bool
 }
 type CallPage struct {
 	Calls         []ExecutionCall `json:"calls"`
@@ -309,6 +311,7 @@ func cloneCall(call *ExecutionCall, requestPreview, output bool) ExecutionCall {
 	copied := *call
 	copied.ToolExecution = call.ToolExecution.clone()
 	copied.OutputStages = call.OutputStages.clone()
+	copied.Continuation = copyValue(call.Continuation)
 	copied.Request = call.Request.clone(requestPreview || output)
 	copied.Response = call.Response.clone(output)
 	copied.OutputSource = call.OutputSource.clone(output)
@@ -364,7 +367,8 @@ func callMatches(call *ExecutionCall, query CallQuery) bool {
 	if query.ConversationID != "" && call.ConversationID != query.ConversationID || query.TaskID != "" && call.TaskID != query.TaskID || query.ThreadID != "" && call.ThreadID != query.ThreadID {
 		return false
 	}
-	if query.Unattributed && call.ConversationID != "" || query.TopLevel && call.ParentCallID != "" || query.ParentCallID != "" && call.ParentCallID != query.ParentCallID {
+	linkedPage := query.IncludeContinuations && call.Continuation != nil && call.ParentCallID == call.Continuation.OriginCallID
+	if query.Unattributed && call.ConversationID != "" || query.TopLevel && call.ParentCallID != "" && !linkedPage || query.ParentCallID != "" && call.ParentCallID != query.ParentCallID {
 		return false
 	}
 	if query.Status == "attention" {

@@ -73,6 +73,12 @@ internal static class Program
                 DetachRuntimeStartup(window);
                 window.Width = 1180; window.Height = 780;
                 Populate(window);
+                Layout(window);
+                var callGroups = Descendants(Named<ListBox>(window, "CallsList")).OfType<Expander>()
+                    .Where(item => item.DataContext is CollectionViewGroup { Name: ExecutionGroup }).ToArray();
+                Check(callGroups.Length > 0 && callGroups.All(item => !item.IsExpanded), "Execution groups must render collapsed before opening their tool rows.");
+                foreach (var group in window.Calls.Select(row => row.ExecutionGroup).OfType<ExecutionGroup>().Where(group => !group.IsStandalone))
+                    group.IsExpanded = true;
                 foreach (var mode in new[] {"compact","detailed"})
                 {
                     var preferences=typeof(ExecutionWindow).GetField("_preferences",BindingFlags.Instance|BindingFlags.NonPublic)!.GetValue(window)!;
@@ -175,6 +181,8 @@ internal static class Program
         window.Calls.Add(new ExecutionCallRow(Json(new{tool_name="file_edit",display_title="更新 src/example.go",status="succeeded",rpc_elapsed_ms=218,request_received_at=DateTimeOffset.UtcNow,file_edit=new{stats_state="known",insertions=26,deletions=9}})));
         window.Calls.Add(ExecutionCallRow.FromInsertion(Json(new { insertion_id="ins_layout", conversation_id="conversation-0", text="你好，我是帅哥。请先核对新增要求，再继续执行。", status="inner_appended", delivery_attempts=1, automatic_attempts_remaining=2, total_attempts_remaining=5, manual_retry_available=true, next_retry_at=DateTimeOffset.UtcNow.AddSeconds(30), receipt_type="none", created_at=DateTimeOffset.UtcNow, updated_at=DateTimeOffset.UtcNow, expires_at=DateTimeOffset.UtcNow.AddMinutes(5), delivery_reason="awaiting_receiver_receipt", call_id="call-layout-original" }),DateTimeOffset.UtcNow));
         window.Calls.Add(new ExecutionCallRow(Json(new{tool_name="mcp_tool_call",display_title="读取服务状态",status="running",request_received_at=DateTimeOffset.UtcNow})));
+        ExecutionGroups.Assign(window.Calls);
+        CollectionViewSource.GetDefaultView(window.Calls).Refresh();
         Named<TextBlock>(window,"ObjectTitle").Text="修复工具响应与调用记录";
         Named<FrameworkElement>(window,"EmptyPanel").Visibility=Visibility.Collapsed;
         Named<FrameworkElement>(window,"SidebarEmpty").Visibility=Visibility.Collapsed;
@@ -207,7 +215,8 @@ internal static class Program
         var list=Named<ListBox>(window,"CallsList");
         var message=window.Calls.Single(row=>row.IsInsertion);
         list.ScrollIntoView(message);list.UpdateLayout();
-        var container=(ListBoxItem?)list.ItemContainerGenerator.ContainerFromItem(message);
+        var container=(ListBoxItem?)list.ItemContainerGenerator.ContainerFromItem(message)
+            ?? Descendants(list).OfType<ListBoxItem>().FirstOrDefault(item => ReferenceEquals(item.DataContext, message));
         Check(container is not null && Math.Abs(container.ActualHeight-InsertionTimeline.MessageRowHeight)<0.1,"Actual supplement row height is inconsistent with scroll anchoring.");
         var text=Descendants(container!).OfType<TextBlock>().Select(block=>block.Text).ToArray();
         Check(text.Contains("用户补充") && text.Any(value=>value.Contains("你好，我是帅哥")) && text.Contains("已附加，等待接收回执"),"Real timeline template did not render supplement text and evidence state.");

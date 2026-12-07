@@ -76,8 +76,11 @@ func NewRouter(ctx context.Context, config config.Config) (*Router, error) {
 		}
 		r.stopEmbeddings = r.store.scheduleEmbeddings(ctx, model)
 	}
-	if config.Recall.Snapshots.IntervalHours > 0 && config.Recall.Snapshots.Keep > 0 {
-		r.stopSnapshots = r.store.scheduleSnapshots(ctx, config.Recall.Snapshots)
+	if policy := config.Recall.Snapshots; policy.IntervalHours > 0 && policy.Keep > 0 {
+		if policy.BackupDirectory != "" && !filepath.IsAbs(policy.BackupDirectory) {
+			policy.BackupDirectory = filepath.Join(filepath.Dir(config.SettingsFile), policy.BackupDirectory)
+		}
+		r.stopSnapshots = r.store.scheduleSnapshots(ctx, policy)
 	}
 	return r, nil
 }

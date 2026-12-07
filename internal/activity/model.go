@@ -100,21 +100,22 @@ type Event struct {
 	*OutputStages
 	CallMeasurements
 	CommandObservation
-	Request          *Payload         `json:"request,omitempty"`
-	Response         *Payload         `json:"response,omitempty"`
-	OutputSource     *Payload         `json:"output_source,omitempty"`
-	FileEdit         *FileEditDetails `json:"file_edit,omitempty"`
-	OwnerPID         int              `json:"owner_pid,omitempty"`
-	OwnerInstance    string           `json:"owner_instance,omitempty"`
-	ApprovalID       string           `json:"approval_id,omitempty"`
-	RuleID           string           `json:"rule_id,omitempty"`
-	PermissionMode   string           `json:"permission_mode,omitempty"`
-	ErrorCode        string           `json:"error_code,omitempty"`
-	ChangeStatsKnown bool             `json:"change_stats_known,omitempty"`
-	SchemaVersion    int              `json:"schema_version"`
-	Seq              uint64           `json:"seq"`
-	EventID          string           `json:"event_id"`
-	CreatedAt        time.Time        `json:"created_at"`
+	Continuation     *ContinuationPage `json:"continuation_page,omitempty"`
+	Request          *Payload          `json:"request,omitempty"`
+	Response         *Payload          `json:"response,omitempty"`
+	OutputSource     *Payload          `json:"output_source,omitempty"`
+	FileEdit         *FileEditDetails  `json:"file_edit,omitempty"`
+	OwnerPID         int               `json:"owner_pid,omitempty"`
+	OwnerInstance    string            `json:"owner_instance,omitempty"`
+	ApprovalID       string            `json:"approval_id,omitempty"`
+	RuleID           string            `json:"rule_id,omitempty"`
+	PermissionMode   string            `json:"permission_mode,omitempty"`
+	ErrorCode        string            `json:"error_code,omitempty"`
+	ChangeStatsKnown bool              `json:"change_stats_known,omitempty"`
+	SchemaVersion    int               `json:"schema_version"`
+	Seq              uint64            `json:"seq"`
+	EventID          string            `json:"event_id"`
+	CreatedAt        time.Time         `json:"created_at"`
 	Binding
 	Kind             string `json:"kind"`
 	Status           string `json:"status,omitempty"`

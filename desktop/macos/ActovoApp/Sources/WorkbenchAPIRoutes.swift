@@ -231,6 +231,7 @@ extension WorkbenchAPIClient {
         var items = [URLQueryItem(name: "limit", value: String(min(max(limit, 1), 200)))]
         if !unattributed && !conversationID.isEmpty { items.append(URLQueryItem(name: "conversation_id", value: conversationID)) }
         items.append(URLQueryItem(name: "top_level", value: "true"))
+        items.append(URLQueryItem(name: "include_continuations", value: "true"))
         if unattributed { items.append(URLQueryItem(name: "unattributed", value: "true")) }
         if before > 0 { items.append(URLQueryItem(name: "before", value: String(before))) }
         if let after { items.append(URLQueryItem(name: "after", value: String(after))) }

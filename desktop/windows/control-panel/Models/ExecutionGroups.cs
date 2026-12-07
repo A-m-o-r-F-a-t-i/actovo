@@ -8,6 +8,8 @@ public sealed partial class ExecutionCallRow
     public bool IsFileMutation => _value.Flag("file_mutation");
     internal string ExecutionGroupId => _value.Text("execution_group_id");
     internal string GroupThreadId => _value.Text("thread_id", _value.Text("task_thread_id"));
+    internal string ContinuationChain => _value.Field("continuation_page").Text("chain_id");
+    internal string ContinuationTool => _value.Field("continuation_page").Text("source_tool");
     internal DateTimeOffset? GroupStart => RequestReceivedAt ?? _value.Date("created_at") ?? _value.Date("started_at") ?? LastActivityAt;
 }
 
@@ -18,6 +20,7 @@ public sealed class ExecutionGroup : INotifyPropertyChanged
     private bool _isExpanded;
     public event PropertyChangedEventHandler? PropertyChanged;
     public bool IsStandalone { get; init; }
+    internal bool IsContinuation { get; init; }
     public bool IsExpanded
     {
         get => _isExpanded;
@@ -39,7 +42,8 @@ public sealed class ExecutionGroup : INotifyPropertyChanged
         var times = first == last || last.Length == 0 ? first : first + "–" + last;
         var important = calls.LastOrDefault(row => row.NeedsApproval || row.Status == "failed") ?? calls[^1];
         var heading = string.Join(" · ", new[] { "ACTOVO", times, important.State }.Where(value => value.Length > 0));
-        var summary = $"{important.Title}  ·  {calls.Count} 次调用";
+        var summary = IsContinuation ? $"{important.ContinuationTool}  ·  {calls.Count} 次读取 · {important.State}"
+            : $"{important.Title}  ·  {calls.Count} 次调用";
         if (_heading == heading && _summary == summary) return;
         _heading = heading;
         _summary = summary;
@@ -80,14 +84,14 @@ internal static class ExecutionGroups
 
     private static IEnumerable<(string Id, ExecutionGroup? Group, double Height)> VisibleRows(IEnumerable<ExecutionCallRow> rows, double callHeight)
     {
-        ExecutionGroup? prior = null;
-        foreach (var row in rows)
+        foreach (var partition in rows.GroupBy(row => (object?)row.ExecutionGroup ?? row))
         {
-            var group = row.ExecutionGroup;
-            if (group is { IsStandalone: false } && group != prior) yield return ("group:" + row.Id, group, HeaderHeight);
-            if (group is null || group.IsStandalone || group.IsExpanded)
-                yield return (row.Id, group, row.IsInsertion ? InsertionTimeline.MessageRowHeight : callHeight);
-            prior = group;
+            var head = partition.First();
+            var group = head.ExecutionGroup;
+            if (group is { IsStandalone: false }) yield return ("group:" + head.Id, group, HeaderHeight);
+            if (group is not { IsStandalone: false, IsExpanded: false })
+                foreach (var row in partition)
+                    yield return (row.Id, group, row.IsInsertion ? InsertionTimeline.MessageRowHeight : callHeight);
         }
     }
 
@@ -96,16 +100,21 @@ internal static class ExecutionGroups
         var changed = false;
         var current = new List<ExecutionCallRow>();
         var used = new HashSet<ExecutionGroup>();
+        var continuationChains = rows.Where(row => row.ContinuationChain.Length > 0)
+            .ToLookup(row => row.ContinuationChain);
+        var addedChains = new HashSet<string>(StringComparer.Ordinal);
 
         void Finish()
         {
             if (current.Count == 0) return;
             var standalone = current[0].IsInsertion;
+            var continuation = current[0].ContinuationChain.Length > 0;
             var previous = current.Select(row => row.ExecutionGroup).OfType<ExecutionGroup>().Distinct().ToArray();
-            var group = previous.FirstOrDefault(item => !used.Contains(item) && item.IsStandalone == standalone)
-                ?? new ExecutionGroup { IsStandalone = standalone, IsExpanded = previous.Any(item => item.IsExpanded) };
+            var expanded = previous.Any(item => item.IsContinuation == continuation && item.IsExpanded);
+            var group = previous.FirstOrDefault(item => !used.Contains(item) && item.IsStandalone == standalone && item.IsContinuation == continuation)
+                ?? new ExecutionGroup { IsStandalone = standalone, IsContinuation = continuation, IsExpanded = expanded };
             used.Add(group);
-            if (previous.Any(item => item.IsExpanded)) group.IsExpanded = true;
+            if (expanded) group.IsExpanded = true;
             group.Update(current);
             foreach (var row in current)
             {
@@ -118,6 +127,16 @@ internal static class ExecutionGroups
 
         foreach (var row in rows)
         {
+            if (row.ContinuationChain.Length > 0)
+            {
+                Finish();
+                if (addedChains.Add(row.ContinuationChain))
+                {
+                    current.AddRange(continuationChains[row.ContinuationChain]);
+                    Finish();
+                }
+                continue;
+            }
             if (current.Count > 0 && !CanGroup(current[^1], row)) Finish();
             current.Add(row);
         }

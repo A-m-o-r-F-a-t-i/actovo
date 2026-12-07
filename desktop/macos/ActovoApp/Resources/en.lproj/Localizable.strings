@@ -891,6 +891,7 @@
 "Pending semantic entries" = "Pending semantic entries";
 "Semantic index error" = "Semantic index error";
 "%@ calls" = "%@ calls";
+"%@ page reads" = "%@ page reads";
 "Expanded" = "Expanded";
 "Collapsed" = "Collapsed";
 "File edits only" = "File edits only";

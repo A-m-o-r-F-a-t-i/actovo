@@ -117,7 +117,7 @@ public partial class ExecutionWindow : Window
     {
         var scope = _selected is null ? "unattributed=true" : _selected.IsUnknown ? "unattributed=true" : "conversation_id=" + Escape(_selected.Id);
         if (_taskFilter.Length > 0) scope += "&task_id=" + Escape(_taskFilter);
-        return scope + "&top_level=true&view=" + _callView + "&status=" + Escape(ComboValue(CallStatusCombo)) + "&search=" + Escape(CallSearchBox.Text.Trim());
+        return scope + "&top_level=true&include_continuations=true&view=" + _callView + "&status=" + Escape(ComboValue(CallStatusCombo)) + "&search=" + Escape(CallSearchBox.Text.Trim());
     }
     private async Task LoadWorkspacesAsync()
     {

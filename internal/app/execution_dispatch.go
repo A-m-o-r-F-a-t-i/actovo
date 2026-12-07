@@ -44,6 +44,7 @@ type preparedExecution struct {
 	outputPolicy         config.ToolOutputSettings
 	completion           *activity.AppendReservation
 	structuredResume     *structuredOutputResume
+	continuation         *activity.ContinuationPage
 	outputFailure        *ToolError
 	contextShared        bool
 	contextSharedInfo    snapshot.Info
@@ -926,6 +927,7 @@ func (r *Runtime) finishPrepared(p *preparedExecution, result Result, err error,
 	}
 	event := activity.Event{Binding: p.state.binding, Kind: "call.completed", Status: status, ToolName: p.spec.Name, Title: title, ApprovalID: p.approvalID, PermissionMode: p.decision.Mode, RuleID: p.decision.RuleID, ParameterSummary: preparedMCPExecutionSummary(p), ElapsedMS: time.Since(p.state.started).Milliseconds(), Summary: summary}
 	event.ToolExecution = metadata
+	event.Continuation = p.continuation
 	event.ErrorCode = stringArg(result, "error_code")
 	event.OperationElapsedMS = &event.ElapsedMS
 	event.CommandObservation = r.commandObservation(p, result, err)
@@ -988,8 +990,9 @@ func (r *Runtime) decorateExecution(result Result, p *preparedExecution) Result 
 		decorated["agentdock_guidance"] = guidance
 	}
 	if p.modelOutput {
-		return r.finishModelOutput(p, r.applyToolOutputPolicy(p, decorated))
+		decorated = r.finishModelOutput(p, r.applyToolOutputPolicy(p, decorated))
 	}
+	r.recordContinuationOrigin(p, decorated)
 	return decorated
 }
 

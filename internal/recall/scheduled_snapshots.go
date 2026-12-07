@@ -12,6 +12,7 @@ import (
 	"slices"
 	"time"
 
+	"filippo.io/age"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/config"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/fs/filelock"
 )
@@ -27,6 +28,11 @@ func (s *Store) scheduleSnapshots(ctx context.Context, policy config.RecallSnaps
 			if err := s.runScheduledSnapshot(ctx, policy, time.Now().UTC()); err != nil && ctx.Err() == nil {
 				slog.Warn("Recall scheduled snapshot failed", "error", err)
 			}
+			if policy.BackupDirectory != "" && ctx.Err() == nil {
+				if err := s.backUpLatestSnapshot(ctx, policy); err != nil && !errors.Is(err, ErrAuthorityFrozen) && ctx.Err() == nil {
+					slog.Warn("Recall scheduled backup failed", "error", err)
+				}
+			}
 			select {
 			case <-ctx.Done():
 				return
@@ -38,6 +44,42 @@ func (s *Store) scheduleSnapshots(ctx context.Context, policy config.RecallSnaps
 		cancel()
 		<-done
 	}
+}
+
+func (s *Store) backUpLatestSnapshot(ctx context.Context, policy config.RecallSnapshotSettings) error {
+	if err := s.requireWritable(); err != nil {
+		return err
+	}
+	recipient, err := age.ParseX25519Recipient(policy.BackupRecipient)
+	if err != nil {
+		return errors.New("invalid scheduled Recall backup recipient")
+	}
+	lockCtx, cancel := context.WithTimeout(ctx, 100*time.Millisecond)
+	defer cancel()
+	unlock, err := filelock.Acquire(lockCtx, filepath.Join(s.root, "scheduled-backup.lock"))
+	if errors.Is(err, context.DeadlineExceeded) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	base := filepath.Join(s.root, "snapshots", "scheduled")
+	root, err := os.OpenRoot(base)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+	snapshots, err := s.listSnapshots(ctx, root)
+	if err != nil || len(snapshots) == 0 {
+		return err
+	}
+	latest := snapshots[0]
+	_, err = s.encryptSnapshot(ctx, filepath.Join(base, latest.ID), latest, policy.BackupDirectory, recipient, true)
+	return err
 }
 
 func (s *Store) runScheduledSnapshot(ctx context.Context, policy config.RecallSnapshotSettings, now time.Time) error {

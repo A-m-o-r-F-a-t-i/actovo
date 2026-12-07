@@ -192,7 +192,7 @@ final class WorkbenchTimelineViewController: NSViewController, NSTableViewDataSo
         }
     }
 
-    func renderPeer(title: String, device: String, task: String = "", plan: [String] = [], calls: [WorkbenchCall], hasOlder: Bool, canInsert: Bool) {
+    func renderPeer(title: String, device: String, task: String = "", plan: [String] = [], calls: [WorkbenchCall], insertions: [WorkbenchInsertion] = [], hasOlder: Bool, canInsert: Bool) {
         checkInsertionButton.isHidden = true
         titleLabel.stringValue = title
         metadataLabel.stringValue = device
@@ -203,7 +203,7 @@ final class WorkbenchTimelineViewController: NSViewController, NSTableViewDataSo
         statusBanner.textColor = WorkbenchPalette.secondaryText
         statusBanner.isHidden = plan.isEmpty
         loadOlderButton.isHidden = !hasOlder
-        renderEntries(calls: calls, insertions: [], selection: selectedEntryID)
+        renderEntries(calls: calls, insertions: insertions, selection: selectedEntryID)
         composer.isEditable = canInsert
         eligibilityHint = canInsert ? "" : L10n.text("Insertion unavailable")
         updateComposerValidation()
@@ -280,8 +280,10 @@ final class WorkbenchTimelineViewController: NSViewController, NSTableViewDataSo
             let status = WorkbenchFormatting.state(preferred.status)
             let times = [calls.last?.createdAt, calls.first?.createdAt].compactMap { $0?.formatted(date: .omitted, time: .shortened) }
             let time = times.first == times.last ? times.first ?? "" : times.joined(separator: " – ")
-            let stats = L10n.format("%@ calls", String(calls.count))
-            let button = WorkbenchUI.button("\(expanded ? "▾" : "▸")  ACTOVO  ·  \(time)  ·  \(status)\n\(preferred.title)  ·  \(stats)", target: self, action: #selector(toggleExecutionGroup(_:)))
+            let sourceTool = preferred.raw["continuation_page"].text("source_tool")
+            let title = sourceTool.isEmpty ? preferred.title : sourceTool
+            let stats = L10n.format(sourceTool.isEmpty ? "%@ calls" : "%@ page reads", String(calls.count))
+            let button = WorkbenchUI.button("\(expanded ? "▾" : "▸")  ACTOVO  ·  \(time)  ·  \(status)\n\(title)  ·  \(stats)", target: self, action: #selector(toggleExecutionGroup(_:)))
             button.alignment = .left
             button.cell?.wraps = true
             button.identifier = NSUserInterfaceItemIdentifier(entry.identity)
@@ -372,12 +374,25 @@ final class WorkbenchTimelineViewController: NSViewController, NSTableViewDataSo
         }
         var items = [WorkbenchTimelineEntry]()
         var batch = [WorkbenchCall]()
+        let chained = calls.filter { !$0.raw["continuation_page"].text("chain_id").isEmpty }
+        let chains = Dictionary(grouping: chained, by: { $0.raw["continuation_page"].text("chain_id") })
+        var shownChains = Set<String>()
         func flush() {
             if !batch.isEmpty { items.append(WorkbenchTimelineEntry(kind: .group(Array(batch.reversed())))) }
             batch.removeAll(keepingCapacity: true)
         }
         for value in values {
             if case let .call(call) = value.kind, !call.isInsertion {
+                let chain = call.raw["continuation_page"].text("chain_id")
+                if let pages = chains[chain] {
+                    flush()
+                    if shownChains.insert(chain).inserted {
+                        items.append(WorkbenchTimelineEntry(kind: .group(pages.sorted { a, b in
+                            a.sequence == b.sequence ? a.id > b.id : a.sequence > b.sequence
+                        })))
+                    }
+                    continue
+                }
                 if let previous = batch.last, !sharesGroup(previous, call) { flush() }
                 batch.append(call)
             } else {

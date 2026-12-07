@@ -163,7 +163,8 @@ func importSnapshot(ctx context.Context, stateRoot, snapshotPath string, options
 	if err := json.Unmarshal(data, &manifest); err != nil {
 		return Snapshot{}, err
 	}
-	if !validRecallID(manifest.ID) || !validRecallID(manifest.Authority.ID) || manifest.Epoch == 0 || manifest.Epoch == math.MaxUint64 || !backup && !options.Recovery && !manifest.Transfer {
+	if manifest.SchemaVersion < 0 || manifest.SchemaVersion > 1 || !validRecallID(manifest.ID) || !validRecallID(manifest.Authority.ID) ||
+		manifest.Epoch == 0 || manifest.Epoch == math.MaxUint64 || !backup && !options.Recovery && !manifest.Transfer {
 		return Snapshot{}, errors.New("invalid Recall migration snapshot")
 	}
 	destination := filepath.Join(stateRoot, "recall")

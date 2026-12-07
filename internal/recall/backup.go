@@ -14,6 +14,8 @@ import (
 	"strings"
 
 	"filippo.io/age"
+	"github.com/A-m-o-r-F-a-t-i/actovo/internal/fs/atomicfile"
+	"github.com/A-m-o-r-F-a-t-i/actovo/internal/fs/filelock"
 )
 
 type Backup struct {
@@ -45,7 +47,10 @@ func (s *Store) ExportBackup(ctx context.Context, directory, recipientKey string
 	if err != nil {
 		return Backup{}, err
 	}
-	sourcePath := filepath.Join(staging, snapshot.ID)
+	return s.encryptSnapshot(ctx, filepath.Join(staging, snapshot.ID), *snapshot, directory, recipient, false)
+}
+
+func (s *Store) encryptSnapshot(ctx context.Context, sourcePath string, snapshot Snapshot, directory string, recipient *age.X25519Recipient, scheduled bool) (Backup, error) {
 	source, err := os.OpenRoot(sourcePath)
 	if err != nil {
 		return Backup{}, err
@@ -59,7 +64,23 @@ func (s *Store) ExportBackup(ctx context.Context, directory, recipientKey string
 	if err := json.Unmarshal(manifestBytes, &manifest); err != nil {
 		return Backup{}, err
 	}
+	if manifest.Snapshot != snapshot {
+		return Backup{}, errors.New("Recall backup snapshot differs from its manifest")
+	}
 	manifestDigest := fmt.Sprintf("%x", sha256.Sum256(manifestBytes))
+	targetPath := filepath.Join(directory, "actovo-recall-"+snapshot.ID+".tar.age")
+	digestPath := targetPath + ".manifest-sha256"
+	result := Backup{Transfer: Transfer{Snapshot: snapshot, ManifestDigest: manifestDigest}, Path: targetPath}
+	if scheduled {
+		info, err := os.Stat(targetPath)
+		if err == nil && info.Mode().IsRegular() && info.Size() > 0 {
+			if info, err := os.Stat(digestPath); err == nil && info.Mode().IsRegular() && info.Size() == 65 {
+				if digest, err := os.ReadFile(digestPath); err == nil && strings.TrimSpace(string(digest)) == manifestDigest {
+					return result, s.rememberBackup(ctx, snapshot)
+				}
+			}
+		}
+	}
 	target, err := os.CreateTemp(directory, ".actovo-recall-*.age")
 	if err != nil {
 		return Backup{}, err
@@ -79,18 +100,32 @@ func (s *Store) ExportBackup(ctx context.Context, directory, recipientKey string
 	if err := errors.Join(tape.Close(), ciphertext.Close(), target.Sync(), target.Close()); err != nil {
 		return Backup{}, err
 	}
-	targetPath := filepath.Join(directory, "actovo-recall-"+snapshot.ID+".tar.age")
 	if err := os.Rename(target.Name(), targetPath); err != nil {
 		return Backup{}, err
 	}
-	result := Backup{
-		Transfer: Transfer{Snapshot: *snapshot, ManifestDigest: manifestDigest},
-		Path:     targetPath,
+	if err := atomicfile.Write(digestPath, []byte(manifestDigest+"\n"), 0600); err != nil {
+		return result, fmt.Errorf("encrypted backup saved to %s; recording its manifest digest: %w", targetPath, err)
 	}
-	if err := writeJSON(filepath.Join(s.root, "last-backup.json"), snapshot); err != nil {
+	if err := s.rememberBackup(ctx, snapshot); err != nil {
 		return result, fmt.Errorf("encrypted backup saved to %s; recording its status: %w", targetPath, err)
 	}
 	return result, nil
+}
+
+func (s *Store) rememberBackup(ctx context.Context, snapshot Snapshot) error {
+	filename := filepath.Join(s.root, "last-backup.json")
+	unlock, err := filelock.Acquire(ctx, filename+".lock")
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	if raw, err := os.ReadFile(filename); err == nil {
+		var previous Snapshot
+		if json.Unmarshal(raw, &previous) == nil && previous.Authority == snapshot.Authority && !previous.CreatedAt.Before(snapshot.CreatedAt) {
+			return nil
+		}
+	}
+	return writeJSON(filename, snapshot)
 }
 
 func packSnapshotFile(ctx context.Context, source *os.Root, tape *tar.Writer, entry snapshotFile) error {

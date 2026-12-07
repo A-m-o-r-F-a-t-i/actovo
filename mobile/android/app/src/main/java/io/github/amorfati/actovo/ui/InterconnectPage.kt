@@ -289,10 +289,14 @@ private fun taskItems(data: JSONObject, device: String, deviceName: String = "")
 private suspend fun readPeerConversation(viewModel: WorkbenchViewModel, row: InterconnectItem): PeerConversationView {
     val path = "/v1/peers/${Uri.encode(row.source)}/conversations/${Uri.encode(row.id)}"
     val conversation = viewModel.readInterconnect(path)
-    val calls = objects(viewModel.readInterconnect("$path/calls"), "calls").map {
+    val timeline = viewModel.readInterconnect("$path/calls")
+    val calls = objects(timeline, "calls").map {
         val elapsed = it.optLong("elapsed_ms", -1).takeIf { value -> value >= 0 }?.let { value -> "$value ms" }.orEmpty()
-        listOf(it.optString("tool"), it.optString("server"), it.optString("tool_route"), it.optString("status"), elapsed)
+        it.optString("started_at", it.optString("updated_at")) to listOf(it.optString("tool"), it.optString("server"), it.optString("tool_route"), it.optString("status"), elapsed)
             .filter(String::isNotBlank).joinToString(" · ")
+    }
+    val insertions = objects(timeline, "insertions").map {
+        it.optString("created_at") to "用户补充 · ${it.optString("status")}\n${it.optString("text")}"
     }
     val selectedTask = conversation.optString("summary_task_id") == row.taskId
     val context = listOf(conversation.optString("workspace_name"), conversation.optString("task_status").takeIf { selectedTask }.orEmpty())
@@ -304,7 +308,8 @@ private suspend fun readPeerConversation(viewModel: WorkbenchViewModel, row: Int
         PeerInsertionTarget(scope, thread)
     } else null
     val receiptScope = scope.takeIf { conversation.optBoolean("can_check_insertion") }
-    return PeerConversationView(conversation.optString("title", row.title), context, plan, calls, target, receiptScope)
+    val messages = (calls + insertions).sortedByDescending { it.first }.map { it.second }
+    return PeerConversationView(conversation.optString("title", row.title), context, plan, messages, target, receiptScope)
 }
 
 @Composable
