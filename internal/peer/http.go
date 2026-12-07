@@ -76,6 +76,7 @@ func AllowsWorkspace(ctx context.Context, workspaceID string) bool {
 func New(ctx context.Context, cfg config.Config, provider Provider) (*Service, error) {
 	s := &Service{
 		settings: cfg.PeerMonitor, settingsDirectory: filepath.Dir(cfg.SettingsFile), settingsFile: cfg.SettingsFile,
+		identity: wire.Identity{Platform: runtime.GOOS, Architecture: runtime.GOARCH, ProtocolVersion: wire.Version},
 		mcpToken: cfg.AuthToken, provider: provider, snapshots: make(map[string]taskSnapshot), directory: make(map[string]directorySnapshot),
 		directoryCoverage: make(map[string]directorySnapshot),
 	}
@@ -113,10 +114,9 @@ func New(ctx context.Context, cfg config.Config, provider Provider) (*Service, e
 	if name == "" {
 		name, _ = os.Hostname()
 	}
-	s.identity = wire.Identity{
-		DeviceID: hex.EncodeToString(fingerprint[:]), PublicKey: base64.StdEncoding.EncodeToString(public),
-		DisplayName: name, Platform: runtime.GOOS, Architecture: runtime.GOARCH, ProtocolVersion: wire.Version,
-	}
+	s.identity.DeviceID = hex.EncodeToString(fingerprint[:])
+	s.identity.PublicKey = base64.StdEncoding.EncodeToString(public)
+	s.identity.DisplayName = name
 	return s, nil
 }
 
@@ -237,14 +237,7 @@ func (s *Service) tasks(w http.ResponseWriter, r *http.Request, _ string) {
 			http.Error(w, "Task directory unavailable", http.StatusServiceUnavailable)
 			return
 		}
-		rows = make([]wire.Task, 0, len(tasks))
-		for _, task := range tasks {
-			if !AllowsWorkspace(r.Context(), task.WorkspaceID) || status != "" && status != task.Status || query != "" && !strings.Contains(strings.ToLower(task.Title), strings.ToLower(query)) {
-				continue
-			}
-			task.DeviceID = s.identity.DeviceID
-			rows = append(rows, task)
-		}
+		rows = s.filterTasks(r.Context(), tasks, query, status)
 		if len(rows) > limit {
 			id, err = randomSnapshotID()
 			if err != nil {
@@ -271,11 +264,27 @@ func (s *Service) tasks(w http.ResponseWriter, r *http.Request, _ string) {
 		}
 	}
 	end := min(offset+limit, len(rows))
-	result := wire.TaskPage{Tasks: rows[offset:end], Snapshot: id}
+	result := wire.TaskPage{Tasks: rows[offset:end], Snapshot: id, Platform: s.identity.Platform}
 	if end < len(rows) {
 		result.NextCursor = s.pageCursor(id, end)
 	}
 	write(w, result)
+}
+
+func (s *Service) filterTasks(ctx context.Context, tasks []wire.Task, query, status string) []wire.Task {
+	rows := make([]wire.Task, 0, len(tasks))
+	query = strings.ToLower(query)
+	for _, task := range tasks {
+		if !AllowsWorkspace(ctx, task.WorkspaceID) || status != "" && status != task.Status {
+			continue
+		}
+		if !strings.Contains(strings.ToLower(task.Title), query) && !strings.Contains(strings.ToLower(task.Project), query) {
+			continue
+		}
+		task.DeviceID = s.identity.DeviceID
+		rows = append(rows, task)
+	}
+	return rows
 }
 
 func (s *Service) pageCursor(id string, offset int) string {

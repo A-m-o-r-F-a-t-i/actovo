@@ -302,27 +302,41 @@
         <TextBlock x:Name="DeviceStatus" Grid.Row="1" TextWrapping="Wrap" Style="{StaticResource MutedText}" Margin="0,0,0,12"/>
         <TabControl x:Name="DeviceViews" Grid.Row="2" SelectionChanged="DeviceView_Changed">
           <TabItem Header="任务">
-            <DockPanel Margin="0,12,0,0">
+            <ContentControl x:Name="PeerTaskModeHost" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
+            <DockPanel x:Name="PeerTasksPanel" Margin="0,12,0,0">
               <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8">
-                <TextBox x:Name="PeerTaskQuery" Width="200" AutomationProperties.Name="搜索远程任务" Margin="0,0,8,0"/>
+                <TextBox x:Name="PeerTaskQuery" Width="200" AutomationProperties.Name="搜索任务" Margin="0,0,8,0"/>
+                <ComboBox x:Name="PeerTaskStatus" Width="105" Margin="0,0,8,0" SelectedValuePath="Tag" SelectedIndex="0" AutomationProperties.Name="任务状态">
+                  <ComboBoxItem Content="全部" Tag=""/><ComboBoxItem Content="运行中" Tag="active"/>
+                  <ComboBoxItem Content="已暂停" Tag="blocked"/><ComboBoxItem Content="已完成" Tag="completed"/>
+                </ComboBox>
                 <Button Content="搜索" Click="PeerTasksSearch_Click"/>
-                <CheckBox x:Name="RecallTaskDirectory" Content="经 Recall 查询" Checked="PeerTaskSource_Changed"
-                          Unchecked="PeerTaskSource_Changed" VerticalAlignment="Center" Margin="12,0,0,0"/>
                 <Button x:Name="PeerTasksMore" Content="更多" Click="PeerTasksMore_Click" Visibility="Collapsed"/>
               </WrapPanel>
               <TextBlock DockPanel.Dock="Top" x:Name="PeerCoverage" Style="{StaticResource MutedText}" TextWrapping="Wrap"/>
-              <ListBox x:Name="PeerTasksList" DisplayMemberPath="Label" SelectionChanged="PeerTask_Changed" DockPanel.Dock="Top" Height="180" AutomationProperties.Name="远程任务"/>
-              <DockPanel x:Name="PeerComposer" DockPanel.Dock="Bottom" Margin="0,8,0,0" Visibility="Collapsed">
-                <TextBlock x:Name="PeerComposerReceipt" DockPanel.Dock="Bottom" Style="{StaticResource MutedText}"/>
-                <Button x:Name="PeerComposerSend" DockPanel.Dock="Right" Content="发送补充" Click="SendPeerInsertion_Click"/>
-                <TextBox x:Name="PeerComposerText" AcceptsReturn="True" TextWrapping="Wrap" MinLines="2" MaxLines="4"
-                         MaxLength="8192" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="向远程任务发送补充"/>
-              </DockPanel>
-              <TextBox x:Name="PeerTaskDetail" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Margin="0,8,0,0" AutomationProperties.Name="远程任务活动"/>
+              <TextBlock DockPanel.Dock="Top" x:Name="PeerTasksEmpty" Text="暂无任务" Style="{StaticResource MutedText}" Visibility="Collapsed" Margin="0,8"/>
+              <ListBox x:Name="PeerTasksList" DisplayMemberPath="Label" SelectionChanged="PeerTask_Changed" AutomationProperties.Name="设备任务"/>
             </DockPanel>
+            </ContentControl>
           </TabItem>
-          <TabItem Header="连接">
-            <TextBlock x:Name="PeerConnection" TextWrapping="Wrap" Margin="0,12,0,0"/>
+          <TabItem Header="连接图">
+            <DockPanel Margin="0,12,0,0">
+              <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                <Button DockPanel.Dock="Right" Content="适应视图" Click="FitPeerGraph_Click"/>
+                <Slider x:Name="PeerGraphZoom" DockPanel.Dock="Right" Width="100" Minimum="0.05" Maximum="1.75" Value="1" Margin="0,0,10,0"
+                        AutomationProperties.Name="连接图缩放" VerticalAlignment="Center" ValueChanged="PeerGraphZoom_Changed"/>
+              </DockPanel>
+              <Border DockPanel.Dock="Top" Height="220" BorderBrush="{DynamicResource SeparatorBrush}" BorderThickness="1" CornerRadius="6" ClipToBounds="True">
+                <ScrollViewer x:Name="PeerGraphViewport" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"
+                              PreviewMouseDown="PeerGraphMouseDown" PreviewMouseMove="PeerGraphMouseMove" PreviewMouseUp="PeerGraphMouseUp"
+                              AutomationProperties.Name="设备连接图">
+                  <Canvas x:Name="PeerGraphCanvas" Background="{DynamicResource SidebarBackground}" HorizontalAlignment="Left" VerticalAlignment="Top">
+                    <Canvas.LayoutTransform><ScaleTransform x:Name="PeerGraphScale"/></Canvas.LayoutTransform>
+                  </Canvas>
+                </ScrollViewer>
+              </Border>
+              <ContentControl x:Name="PeerGraphTaskHost" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
+            </DockPanel>
           </TabItem>
           <TabItem Header="Recall">
             <DockPanel Margin="0,12,0,0">
@@ -335,6 +349,9 @@
               <TextBox x:Name="RecallContent" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Margin="0,8,0,0" AutomationProperties.Name="Recall 正文"/>
             </DockPanel>
           </TabItem>
+          <TabItem Header="Recall · 全部设备任务">
+            <ContentControl x:Name="RecallTaskHost" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
+          </TabItem>
           <TabItem Header="待审记忆">
             <DockPanel Margin="0,12,0,0">
               <ListBox x:Name="RecallInbox" DisplayMemberPath="Label" SelectionChanged="RecallCapture_Changed" Height="160" DockPanel.Dock="Top" AutomationProperties.Name="待审记忆"/>
@@ -346,6 +363,19 @@
             </DockPanel>
           </TabItem>
         </TabControl>
+        <DockPanel x:Name="PeerConversationView" Grid.Row="2" Visibility="Collapsed" LastChildFill="True">
+          <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+            <Button DockPanel.Dock="Left" Content="返回任务" Click="ClosePeerConversation_Click" Margin="0,0,16,0"/>
+            <TextBlock x:Name="PeerConversationTitle" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+          </DockPanel>
+          <DockPanel x:Name="PeerComposer" DockPanel.Dock="Bottom" Margin="0,8,0,0" Visibility="Collapsed">
+            <TextBlock x:Name="PeerComposerReceipt" DockPanel.Dock="Bottom" Style="{StaticResource MutedText}"/>
+            <Button x:Name="PeerComposerSend" DockPanel.Dock="Right" Content="发送补充" Click="SendPeerInsertion_Click"/>
+            <TextBox x:Name="PeerComposerText" AcceptsReturn="True" TextWrapping="Wrap" MinLines="2" MaxLines="4"
+                     MaxLength="8192" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="向远程任务发送补充"/>
+          </DockPanel>
+          <TextBox x:Name="PeerTaskDetail" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="远程对话活动"/>
+        </DockPanel>
       </Grid>
     </Grid>
   </Grid>

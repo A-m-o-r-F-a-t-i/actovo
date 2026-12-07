@@ -8,6 +8,7 @@ import (
 
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/activity"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/peer"
+	"github.com/A-m-o-r-F-a-t-i/actovo/internal/taskstate"
 	wire "github.com/A-m-o-r-F-a-t-i/actovo/protocol/peer"
 )
 
@@ -30,7 +31,17 @@ func (r *Runtime) PeerTasks(ctx context.Context) ([]wire.Task, error) {
 	}
 	out := make([]wire.Task, 0, len(tasks))
 	for _, task := range tasks {
-		out = append(out, wire.Task{TaskID: task.ID, Title: task.Title, Status: string(task.Status), UpdatedAt: task.UpdatedAt, ConversationID: targets[task.ID], WorkspaceID: task.WorkspaceID})
+		completed := 0
+		for _, step := range task.Steps {
+			if step.Status == taskstate.StepCompleted {
+				completed++
+			}
+		}
+		out = append(out, wire.Task{
+			TaskID: task.ID, Title: task.Title, Status: string(task.Status), UpdatedAt: task.UpdatedAt,
+			ConversationID: targets[task.ID], WorkspaceID: task.WorkspaceID, Project: task.Project,
+			PlanCompleted: completed, PlanTotal: len(task.Steps),
+		})
 	}
 	return out, ctx.Err()
 }

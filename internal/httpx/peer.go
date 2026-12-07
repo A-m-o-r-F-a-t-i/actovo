@@ -3,7 +3,9 @@ package httpx
 import (
 	"errors"
 	"net/http"
+	"runtime"
 	"strconv"
+	"strings"
 
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/auth"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/config"
@@ -36,11 +38,19 @@ func registerLocalPeerRoutes(mux *http.ServeMux, monitor *peer.Service, cfg conf
 		writeJSON(w, value)
 	}
 	mux.HandleFunc("GET /v1/peers", localControl(cfg, func(w http.ResponseWriter, _ *http.Request) {
-		rows := []map[string]string{}
-		for _, configured := range monitor.Peers() {
-			rows = append(rows, map[string]string{"id": configured.ID, "display_name": configured.DisplayName})
+		recallSettings := cfg.Recall
+		if cfg.SettingsFile != "" {
+			if settings, err := (config.FileService{Path: cfg.SettingsFile}).Load(); err == nil {
+				recallSettings = settings.Recall
+			}
 		}
-		writeJSON(w, map[string]any{"enabled": monitor.Enabled(), "peers": rows})
+		rows := []map[string]any{}
+		for _, configured := range monitor.Peers() {
+			isAuthority := recallSettings.Mode == "client" && strings.TrimRight(configured.URL, "/") == strings.TrimRight(recallSettings.AuthorityURL, "/")
+			rows = append(rows, map[string]any{"id": configured.ID, "display_name": configured.DisplayName, "recall_host": isAuthority})
+		}
+		local := map[string]any{"id": peer.LocalTaskSource, "platform": runtime.GOOS, "recall_host": recallSettings.Mode == "host"}
+		writeJSON(w, map[string]any{"enabled": monitor.Enabled(), "local": local, "peers": rows})
 	}))
 	mux.HandleFunc("GET /v1/peer-tasks", localControl(cfg, func(w http.ResponseWriter, r *http.Request) {
 		params := r.URL.Query()
@@ -54,11 +64,19 @@ func registerLocalPeerRoutes(mux *http.ServeMux, monitor *peer.Service, cfg conf
 			limit = parsed
 		}
 		cursor := params.Get("cursor")
-		if cursor != "" && (params.Has("query") || params.Has("status")) {
+		if cursor != "" && (params.Has("query") || params.Has("status") || params.Has("source")) {
 			writeRuntimeAPIError(w, http.StatusBadRequest, "CURSOR_WITH_FILTER", "Continue with the cursor and page size")
 			return
 		}
-		result, err := monitor.BrowseTasks(r.Context(), params.Get("query"), params.Get("status"), cursor, limit)
+		var access peer.DirectoryAccess
+		if params.Has("source") {
+			if params.Get("source") != peer.LocalTaskSource {
+				writeRuntimeAPIError(w, http.StatusBadRequest, "INVALID_SOURCE", "Use a configured peer endpoint for remote tasks")
+				return
+			}
+			access.Selection = []string{peer.LocalTaskSource}
+		}
+		result, err := monitor.BrowseTaskSources(r.Context(), access, params.Get("query"), params.Get("status"), cursor, limit)
 		if errors.Is(err, peer.ErrDirectoryCursor) {
 			writeRuntimeAPIError(w, http.StatusGone, "CURSOR_EXPIRED", "Refresh the task directory")
 			return

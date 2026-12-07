@@ -109,7 +109,7 @@ func (s *Service) BrowseTaskSources(ctx context.Context, access DirectoryAccess,
 		if err != nil {
 			return wire.DirectoryPage{}, err
 		}
-		if access.Requester == "" || slices.Contains(access.Sources, LocalTaskSource) && directorySelected(access, LocalTaskSource) {
+		if (access.Requester == "" || slices.Contains(access.Sources, LocalTaskSource)) && directorySelected(access, LocalTaskSource) {
 			state.sources = append(state.sources, directorySource{coverage: wire.DirectoryCoverage{SourceName: localName}})
 		}
 		for _, endpoint := range peers {
@@ -296,15 +296,10 @@ func (s *Service) loadDirectorySource(ctx context.Context, source *directorySour
 	var page wire.TaskPage
 	var err error
 	if source.coverage.SourceID == "" {
+		page.Platform = s.identity.Platform
 		rows, loadErr := s.provider.PeerTasks(ctx)
 		err = loadErr
-		lowerQuery := strings.ToLower(query)
-		for _, task := range rows {
-			if (status == "" || task.Status == status) && strings.Contains(strings.ToLower(task.Title), lowerQuery) {
-				task.DeviceID = s.identity.DeviceID
-				page.Tasks = append(page.Tasks, task)
-			}
-		}
+		page.Tasks = s.filterTasks(ctx, rows, query, status)
 	} else {
 		params := url.Values{"limit": {directorySourcePage}, "query": {query}, "status": {status}}
 		if source.cursor != "" {
@@ -347,6 +342,7 @@ func (s *Service) loadDirectorySource(ctx context.Context, source *directorySour
 		return
 	}
 	source.rows, source.snapshot, source.cursor = page.Tasks, page.Snapshot, page.NextCursor
+	source.coverage.Platform = page.Platform
 	source.coverage.FetchedAt = time.Now().UTC()
 	source.coverage.State = "completed"
 	if cache := state.access.Cache; cache != nil && source.cacheKey != "" && state.access.Retention > 0 {

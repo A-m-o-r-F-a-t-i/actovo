@@ -415,7 +415,7 @@ final class WorkbenchWindowController: NSWindowController, NSWindowDelegate, NST
     @objc private func openDevices() {
         taskSurface.view.isHidden = true
         devices.view.isHidden = false
-        devices.reload()
+        devices.show()
     }
 
     @objc private func openCoreSettings() { settingsEditor.present() }

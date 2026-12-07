@@ -34,6 +34,9 @@ type Task struct {
 	ConversationID string    `json:"conversation_id,omitempty"`
 	WorkspaceID    string    `json:"workspace_id,omitempty"`
 	Title          string    `json:"title"`
+	Project        string    `json:"project,omitempty"`
+	PlanCompleted  int       `json:"plan_completed,omitempty"`
+	PlanTotal      int       `json:"plan_total,omitempty"`
 	Status         string    `json:"status"`
 	UpdatedAt      time.Time `json:"updated_at"`
 }
@@ -42,6 +45,7 @@ type TaskPage struct {
 	Tasks      []Task `json:"tasks"`
 	Snapshot   string `json:"snapshot"`
 	NextCursor string `json:"next_cursor,omitempty"`
+	Platform   string `json:"platform,omitempty"`
 }
 
 type DirectoryTask struct {
@@ -55,6 +59,7 @@ type DirectoryCoverage struct {
 	SourceID   string    `json:"source_id"`
 	SourceName string    `json:"source_name"`
 	State      string    `json:"state"`
+	Platform   string    `json:"platform,omitempty"`
 	FetchedAt  time.Time `json:"fetched_at,omitzero"`
 	Reason     string    `json:"reason,omitempty"`
 	NextStep   string    `json:"next_step,omitempty"`

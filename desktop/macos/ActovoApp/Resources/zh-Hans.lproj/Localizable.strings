@@ -799,3 +799,10 @@
 "Recall tasks" = "Recall 任务";
 "Connect to the device that owns this task." = "请连接任务所属设备。";
 "Offline cache" = "离线缓存";
+"Device connections" = "设备连接图";
+"Zoom" = "缩放";
+"Fit to view" = "适应视图";
+"Back to tasks" = "返回任务";
+"Remote device" = "远程设备";
+"Recall host" = "Recall 主机";
+"Paused" = "已暂停";

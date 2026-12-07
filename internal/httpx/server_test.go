@@ -14,6 +14,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	goruntime "runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -729,7 +730,7 @@ func TestPeerAndRecallCredentialsAndRecallRevisions(t *testing.T) {
 	pageResponse := request(http.MethodGet, tasksPath+"?limit=1", "project-secret", "", "1")
 	check(http.StatusOK, pageResponse)
 	var page wire.TaskPage
-	if err := json.Unmarshal(pageResponse.Body.Bytes(), &page); err != nil || len(page.Tasks) != 1 || page.Tasks[0].WorkspaceID != "wsp_visible" || page.NextCursor == "" {
+	if err := json.Unmarshal(pageResponse.Body.Bytes(), &page); err != nil || len(page.Tasks) != 1 || page.Tasks[0].WorkspaceID != "wsp_visible" || page.Tasks[0].PlanTotal != 1 || page.Platform != goruntime.GOOS || page.NextCursor == "" {
 		t.Fatalf("project task page = %+v, err = %v", page, err)
 	}
 	continuation := url.Values{"snapshot": {page.Snapshot}, "cursor": {page.NextCursor}}
@@ -892,6 +893,40 @@ func TestLocalPeerTaskDirectoryMergesPagesAndReportsDeniedSource(t *testing.T) {
 	}
 	if cursor != "" {
 		t.Fatalf("unexpected cursor after all tasks: %s", cursor)
+	}
+
+	store, err := taskstate.New(filepath.Join(cfg.AgentDockHome, "tasks"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	localIDs := make(map[string]bool)
+	for _, title := range []string{"Local one", "Local two"} {
+		task, err := store.Create(title, "Check local directory", []string{"Visible locally"},
+			[]taskstate.TaskStepInput{{ID: "check", Title: "Read task"}}, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		localIDs[task.ID] = true
+	}
+	for _, query := range []string{"&source=self&status=active", ""} {
+		if query == "" {
+			query = "&cursor=" + url.QueryEscape(cursor)
+			if got := get(query+"&source=self", "local-secret"); got.Code != http.StatusBadRequest {
+				t.Fatalf("continued cursor with source filter: HTTP %d", got.Code)
+			}
+		}
+		got := get(query, "local-secret")
+		var page wire.DirectoryPage
+		err := json.Unmarshal(got.Body.Bytes(), &page)
+		if got.Code != http.StatusOK || err != nil || len(page.Tasks) != 1 || !localIDs[page.Tasks[0].TaskID] ||
+			page.Tasks[0].SourceID != "" || len(page.Coverage) != 1 || page.Coverage[0].Platform != goruntime.GOOS {
+			t.Fatalf("local-only page = %#v, HTTP %d, error %v", page, got.Code, err)
+		}
+		delete(localIDs, page.Tasks[0].TaskID)
+		cursor = page.NextCursor
+	}
+	if cursor != "" || len(localIDs) != 0 {
+		t.Fatalf("local-only directory did not finish: cursor %q, remaining %v", cursor, localIDs)
 	}
 
 	router := runtime.RecallRouter()

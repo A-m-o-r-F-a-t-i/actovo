@@ -1,22 +1,37 @@
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
+using Point = System.Windows.Point;
 
 namespace Actovo.Workbench;
 
 public partial class ExecutionWindow
 {
-    private sealed record PeerDevice(string Id, string Name);
+    private const int PeerGraphColumns = 3;
+    private const double PeerGraphNodeWidth = 166, PeerGraphNodeHeight = 48, PeerGraphSpacing = 24;
+    private const string LocalPeer = "self";
+    private sealed record PeerDevice(string Id, string Name, string Platform = "", bool RecallHost = false);
     private sealed record PeerTask(string DeviceId, string ConversationId, string TaskId, string Title, string Label, string Identity, bool FromRecall);
     private sealed record PeerInsertionTarget(string Device, string Task, string Conversation, string Thread);
     private sealed record PeerDraft(string Text, string Submission);
+    private sealed record PeerTaskPage(PeerTask[] Tasks, string Query, string Filter, string Snapshot, string Cursor,
+        string Coverage, string CoverageDetails, DateTimeOffset LoadedAt);
     private sealed record RecallItem(string Path, string Label);
 
     private readonly Dictionary<PeerInsertionTarget, PeerDraft> _peerDrafts = [];
     private PeerInsertionTarget? _peerInsertionTarget;
     private CancellationTokenSource? _deviceRequest;
-    private bool _updatingPeerList;
-    private string _peerSnapshot = "", _peerCursor = "", _peerQuery = "";
+    private bool _updatingPeerList, _peerNetworkEnabled;
+    private readonly Dictionary<string, System.Windows.Controls.Button> _peerGraphNodes = [];
+    private readonly Dictionary<string, string> _peerGraphPlatforms = [];
+    private readonly Dictionary<(string Device, bool Recall), PeerTaskPage> _peerTaskPages = [];
+    private (string Device, bool Recall)? _loadingPeerScope;
+    private (string Query, string Filter) _deviceFilter, _recallFilter;
+    private static readonly TimeSpan PeerPageLifetime = TimeSpan.FromSeconds(25);
+    private Point _peerPanStart;
+    private Vector _peerPanOffset;
+    private System.Windows.Input.MouseButton _peerPanButton;
+    private (string Device, bool Recall)? _loadedPeerScope;
 
     private void LocalTasks_Click(object sender, RoutedEventArgs e)
     {
@@ -29,12 +44,17 @@ public partial class ExecutionWindow
     {
         LocalTaskArea.Visibility = Visibility.Collapsed;
         DeviceArea.Visibility = Visibility.Visible;
+        if (PeerDevicesList.Items.Count == 0) await LoadDevicesAsync();
+        else if (PeerConversationView.Visibility != Visibility.Visible) await RefreshDeviceViewAsync();
+    }
+
+    private async void DevicesRefresh_Click(object sender, RoutedEventArgs e)
+    {
+        _peerTaskPages.Clear();
         await LoadDevicesAsync();
     }
 
-    private async void DevicesRefresh_Click(object sender, RoutedEventArgs e) => await LoadDevicesAsync();
-
-    private async Task RunDeviceQueryAsync(Func<CancellationToken, Task> operation)
+    private async Task RunDeviceQueryAsync(Func<CancellationToken, Task> operation, Action? failed = null)
     {
         _deviceRequest?.Cancel();
         using var request = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
@@ -49,7 +69,10 @@ public partial class ExecutionWindow
         catch (Exception error) when (error is System.Net.Http.HttpRequestException or System.IO.IOException or JsonException or InvalidOperationException or OperationCanceledException)
         {
             if (!request.IsCancellationRequested)
+            {
                 DeviceStatus.Text = error is OperationCanceledException ? "连接超时" : error.Message;
+                failed?.Invoke();
+            }
         }
         finally
         {
@@ -59,19 +82,26 @@ public partial class ExecutionWindow
 
     private async Task LoadDevicesAsync()
     {
+        if (PeerConversationView.Visibility == Visibility.Visible)
+            ClosePeerConversation();
         var previous = (PeerDevicesList.SelectedItem as PeerDevice)?.Id ?? "";
         await RunDeviceQueryAsync(async token =>
         {
             var document = await _client.DeviceRequestAsync("/v1/peers", token);
             token.ThrowIfCancellationRequested();
-            var rows = Rows(document, "peers").Select(row => new PeerDevice(Field(row, "id"), Field(row, "display_name", Field(row, "id")))).ToArray();
-            PeerDevice[] choices = [new("", "所有设备"), .. rows];
+            var rows = Rows(document, "peers").Select(row => new PeerDevice(Field(row, "id"),
+                Field(row, "display_name", "远程设备"), "", IsTrue(row, "recall_host"))).ToArray();
+            var local = document.TryGetProperty("local", out var self) ? self : default;
+            PeerDevice[] choices = [new("", "所有设备"), new(LocalPeer, "本机", Field(local, "platform"), IsTrue(local, "recall_host")), .. rows];
             _updatingPeerList = true;
             PeerDevicesList.ItemsSource = choices;
             PeerDevicesList.SelectedItem = choices.FirstOrDefault(row => row.Id == previous) ?? choices[0];
             _updatingPeerList = false;
-            DeviceDirectoryStatus.Text = document.TryGetProperty("enabled", out var enabled) && enabled.ValueKind == JsonValueKind.True
-                ? rows.Length == 0 ? "尚未配置远程设备" : "选择设备以读取任务"
+            _loadedPeerScope = null;
+            _peerNetworkEnabled = IsTrue(document, "enabled");
+            BuildPeerGraph(choices);
+            DeviceDirectoryStatus.Text = _peerNetworkEnabled
+                ? rows.Length == 0 ? "尚未配置远程设备" : ""
                 : "设备互联已关闭";
         });
         if (DeviceArea.Visibility == Visibility.Visible) await RefreshDeviceViewAsync();
@@ -84,13 +114,31 @@ public partial class ExecutionWindow
 
     private async void PeerDevice_Changed(object sender, SelectionChangedEventArgs e)
     {
-        if (!_updatingPeerList && DeviceArea?.Visibility == Visibility.Visible && PeerDevicesList.SelectedItem is PeerDevice) await RefreshDeviceViewAsync();
+        if (_updatingPeerList || DeviceArea?.Visibility != Visibility.Visible || PeerDevicesList.SelectedItem is not PeerDevice) return;
+        if (PeerConversationView.Visibility == Visibility.Visible) ClosePeerConversation();
+        if (DeviceViews.SelectedIndex is 0 or 1) await RefreshDeviceViewAsync();
     }
 
-    private Task RefreshDeviceViewAsync() => DeviceViews.SelectedIndex switch
+    private Task RefreshDeviceViewAsync()
     {
-        1 => LoadPeerSummaryAsync(),
-        2 => RunDeviceQueryAsync(async token =>
+        if (DeviceViews.SelectedIndex is 0 or 1 or 3)
+        {
+            var host = DeviceViews.SelectedIndex switch
+            {
+                1 => PeerGraphTaskHost,
+                3 => RecallTaskHost,
+                _ => PeerTaskModeHost,
+            };
+            MovePeerTasksInto(host);
+            UpdatePeerGraphSelection();
+            if (PeerDevicesList.SelectedItem is not PeerDevice device) return Task.CompletedTask;
+            var scope = CurrentPeerScope(device);
+            if ((_loadedPeerScope == scope && _peerTaskPages.TryGetValue(scope, out var page) && PeerPageIsFresh(page)) ||
+                (_loadingPeerScope == scope && _deviceRequest is { IsCancellationRequested: false }))
+                return Task.CompletedTask;
+            return LoadPeerTasksAsync(false, useCache: true);
+        }
+        return DeviceViews.SelectedIndex == 4 ? ReloadRecallInboxAsync() : RunDeviceQueryAsync(async token =>
         {
             var view = await _client.DeviceRequestAsync("/v1/recall/authority", token);
             token.ThrowIfCancellationRequested();
@@ -98,51 +146,221 @@ public partial class ExecutionWindow
                 : $"{Field(view, "authority_device_name")}   ·   {Field(view, "connection")}   ·   版本 {Field(view, "store_revision")}";
             if (view.TryGetProperty("frozen", out var frozen) && frozen.ValueKind == JsonValueKind.True)
                 RecallAuthority.Text += "   ·   只读归档";
-        }),
-        3 => ReloadRecallInboxAsync(),
-        _ => LoadPeerTasksAsync(false)
-    };
-
-    private async Task LoadPeerSummaryAsync()
-    {
-        PeerConnection.Text = "";
-        if (PeerDevicesList.SelectedItem is not PeerDevice { Id.Length: > 0 } device) return;
-        await RunDeviceQueryAsync(async token =>
-        {
-            var view = await _client.DeviceRequestAsync($"/v1/peers/{Escape(device.Id)}/summary", token);
-            token.ThrowIfCancellationRequested();
-            PeerConnection.Text = $"{Field(view, "display_name", device.Name)}\n{Field(view, "platform")} / {Field(view, "architecture")}\nACTOVO {Field(view, "core_version")}\n任务 {Field(view, "task_count")}，进行中 {Field(view, "active_count")}";
         });
     }
 
-    private async void PeerTaskSource_Changed(object sender, RoutedEventArgs e)
+    private void MovePeerTasksInto(ContentControl host)
     {
-        if (DeviceArea?.Visibility == Visibility.Visible) await LoadPeerTasksAsync(false);
+        if (ReferenceEquals(host.Content, PeerTasksPanel)) return;
+        if (PeerTasksPanel.Parent is ContentControl previous) previous.Content = null;
+        host.Content = PeerTasksPanel;
     }
+
+    private void BuildPeerGraph(IReadOnlyList<PeerDevice> devices)
+    {
+        _peerGraphNodes.Clear();
+        _peerGraphPlatforms.Clear();
+        PeerGraphCanvas.Children.Clear();
+
+        var local = devices[1];
+        var remotes = devices.Skip(2).ToArray();
+        var columns = Math.Clamp(remotes.Length, 1, PeerGraphColumns);
+        var rows = (remotes.Length + columns - 1) / columns;
+        PeerGraphCanvas.Width = columns * (PeerGraphNodeWidth + PeerGraphSpacing) + PeerGraphSpacing;
+        PeerGraphCanvas.Height = (rows + 1) * (PeerGraphNodeHeight + PeerGraphSpacing) + PeerGraphSpacing;
+        var center = new Point(PeerGraphCanvas.Width / 2, PeerGraphSpacing + PeerGraphNodeHeight / 2);
+        for (var index = 0; index < remotes.Length; index++)
+        {
+            var column = index % columns;
+            var row = index / columns;
+            var point = new Point(PeerGraphSpacing + PeerGraphNodeWidth / 2 + column * (PeerGraphNodeWidth + PeerGraphSpacing),
+                center.Y + (row + 1) * (PeerGraphNodeHeight + PeerGraphSpacing));
+            if (_peerNetworkEnabled)
+            {
+                var line = new System.Windows.Shapes.Line
+                {
+                    X1 = center.X, Y1 = center.Y, X2 = point.X, Y2 = point.Y, StrokeThickness = 1,
+                    IsHitTestVisible = false,
+                };
+                line.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, "SeparatorBrush");
+                Canvas.SetZIndex(line, -1);
+                PeerGraphCanvas.Children.Add(line);
+            }
+            AddPeerGraphNode(remotes[index], point);
+        }
+        AddPeerGraphNode(local, center);
+        UpdatePeerGraphSelection();
+    }
+
+    private void AddPeerGraphNode(PeerDevice device, Point position)
+    {
+        var button = new System.Windows.Controls.Button
+        {
+            Width = PeerGraphNodeWidth, Height = PeerGraphNodeHeight, Margin = new Thickness(0),
+            HorizontalContentAlignment = System.Windows.HorizontalAlignment.Left,
+            Content = GraphNodeLabel(device, device.Platform, ""),
+            Tag = device,
+        };
+        System.Windows.Automation.AutomationProperties.SetName(button, device.Name);
+        button.Click += (_, _) => PeerDevicesList.SelectedItem = device;
+        button.KeyDown += (_, e) =>
+        {
+            if (e.Key != System.Windows.Input.Key.Enter) return;
+            PeerDevicesList.SelectedItem = device;
+            e.Handled = true;
+        };
+        Canvas.SetLeft(button, position.X - PeerGraphNodeWidth / 2);
+        Canvas.SetTop(button, position.Y - PeerGraphNodeHeight / 2);
+        _peerGraphNodes.Add(device.Id, button);
+        PeerGraphCanvas.Children.Add(button);
+    }
+
+    private static string GraphNodeLabel(PeerDevice device, string platform, string state)
+    {
+        var system = platform switch
+        {
+            "windows" => "Windows", "darwin" => "macOS", "linux" => "Linux", "android" => "Android",
+            _ => "",
+        };
+        var status = state switch
+        {
+            "completed" or "partial" => "可访问",
+            "cached" => "离线缓存",
+            "denied" => "无访问权限",
+            "unavailable" => "暂不可达",
+            _ => device.Id == LocalPeer ? "本机" : "未获取",
+        };
+        var role = device.RecallHost ? "   Recall 主机" : "";
+        return device.Name + role + "\n" + (system.Length > 0 ? system + "   " : "") + status;
+    }
+
+    private void UpdatePeerGraphSelection()
+    {
+        var selected = (PeerDevicesList.SelectedItem as PeerDevice)?.Id;
+        foreach (var (id, node) in _peerGraphNodes)
+            node.SetResourceReference(System.Windows.Controls.Control.BorderBrushProperty, id == selected ? "AccentBrush" : "ActionBorderBrush");
+    }
+
+    private void UpdatePeerGraphDevice(string id, string platform, string state)
+    {
+        if (!_peerGraphNodes.TryGetValue(id, out var node) || node.Tag is not PeerDevice device) return;
+        if (platform.Length == 0 && _peerGraphPlatforms.TryGetValue(id, out var saved)) platform = saved;
+        if (platform.Length == 0) platform = device.Platform;
+        _peerGraphPlatforms[id] = platform;
+        node.Content = GraphNodeLabel(device, platform, state);
+    }
+
+    private void FitPeerGraph_Click(object sender, RoutedEventArgs e)
+    {
+        var scale = Math.Min(PeerGraphViewport.ViewportWidth / PeerGraphCanvas.Width,
+            PeerGraphViewport.ViewportHeight / PeerGraphCanvas.Height);
+        if (!double.IsFinite(scale) || scale <= 0) return;
+        PeerGraphZoom.Value = Math.Min(1, scale);
+        PeerGraphViewport.ScrollToHorizontalOffset(0);
+        PeerGraphViewport.ScrollToVerticalOffset(0);
+    }
+
+    private void PeerGraphZoom_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (PeerGraphScale is null) return;
+        PeerGraphScale.ScaleX = PeerGraphScale.ScaleY = e.NewValue;
+    }
+
+    private void PeerGraphMouseDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        if (e.ChangedButton != System.Windows.Input.MouseButton.Middle &&
+            (e.ChangedButton != System.Windows.Input.MouseButton.Left || !ReferenceEquals(e.OriginalSource, PeerGraphCanvas)))
+            return;
+        _peerPanStart = e.GetPosition(PeerGraphViewport);
+        _peerPanOffset = new Vector(PeerGraphViewport.HorizontalOffset, PeerGraphViewport.VerticalOffset);
+        _peerPanButton = e.ChangedButton;
+        PeerGraphViewport.CaptureMouse();
+        e.Handled = true;
+    }
+
+    private void PeerGraphMouseMove(object sender, System.Windows.Input.MouseEventArgs e)
+    {
+        if (!PeerGraphViewport.IsMouseCaptured) return;
+        var offset = _peerPanOffset + (_peerPanStart - e.GetPosition(PeerGraphViewport));
+        PeerGraphViewport.ScrollToHorizontalOffset(offset.X);
+        PeerGraphViewport.ScrollToVerticalOffset(offset.Y);
+        e.Handled = true;
+    }
+
+    private void PeerGraphMouseUp(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        if (!PeerGraphViewport.IsMouseCaptured || e.ChangedButton != _peerPanButton) return;
+        PeerGraphViewport.ReleaseMouseCapture();
+        e.Handled = true;
+    }
+
+    private (string Device, bool Recall) CurrentPeerScope(PeerDevice device) =>
+        DeviceViews.SelectedIndex == 3 ? ("", true) : (device.Id, false);
 
     private async void PeerTasksSearch_Click(object sender, RoutedEventArgs e) => await LoadPeerTasksAsync(false);
     private async void PeerTasksMore_Click(object sender, RoutedEventArgs e) => await LoadPeerTasksAsync(true);
 
-    private async Task LoadPeerTasksAsync(bool more)
+    private static bool PeerPageIsFresh(PeerTaskPage page) => DateTimeOffset.UtcNow - page.LoadedAt < PeerPageLifetime;
+
+    private void ShowPeerTaskPage(PeerTaskPage page)
     {
+        if (!ReferenceEquals(PeerTasksList.ItemsSource, page.Tasks)) PeerTasksList.ItemsSource = page.Tasks;
+        PeerTasksEmpty.Visibility = page.Tasks.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+        PeerTasksMore.Visibility = page.Cursor.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+        PeerCoverage.Text = page.Coverage;
+        PeerCoverage.ToolTip = page.CoverageDetails;
+    }
+
+    private async Task LoadPeerTasksAsync(bool more, bool useCache = false)
+    {
+        if (PeerDevicesList.SelectedItem is not PeerDevice device) return;
+        var scope = CurrentPeerScope(device);
+        var filter = scope.Recall ? _recallFilter : _deviceFilter;
+        if (!more && !useCache)
+        {
+            filter = (PeerTaskQuery.Text.Trim(), (PeerTaskStatus.SelectedItem as ComboBoxItem)?.Tag as string ?? "");
+            if (scope.Recall) _recallFilter = filter;
+            else _deviceFilter = filter;
+        }
+        var (queryText, status) = (filter.Query ?? "", filter.Filter ?? "");
+        if (useCache)
+        {
+            PeerTaskQuery.Text = queryText;
+            PeerTaskStatus.SelectedValue = status;
+        }
+        if (_loadedPeerScope != scope)
+        {
+            _deviceRequest?.Cancel();
+            DeviceStatus.Text = "";
+        }
+        _peerTaskPages.TryGetValue(scope, out var cached);
+        if (more && (cached is null || cached.Cursor.Length == 0)) return;
+        if (useCache && cached is not null && cached.Query == queryText && cached.Filter == status && PeerPageIsFresh(cached))
+        {
+            _loadedPeerScope = scope;
+            ShowPeerTaskPage(cached);
+            return;
+        }
         if (!more)
         {
-            _peerSnapshot = _peerCursor = "";
+            _loadedPeerScope = null;
             PeerTasksMore.Visibility = Visibility.Collapsed;
+            PeerTasksEmpty.Visibility = Visibility.Collapsed;
             PeerTasksList.ItemsSource = null;
             PeerTaskDetail.Clear();
             SetPeerComposer(null);
             PeerCoverage.Text = "";
         }
-        if (PeerDevicesList.SelectedItem is not PeerDevice device) return;
-        if (!more) _peerQuery = PeerTaskQuery.Text.Trim();
-        var query = Escape(_peerQuery);
-        var recall = RecallTaskDirectory.IsChecked == true;
-        var all = recall || device.Id.Length == 0;
-        var route = all
-            ? (recall ? "/v1/recall/tasks?limit=50" : "/v1/peer-tasks?limit=50") + (more ? $"&cursor={Escape(_peerCursor)}" : $"&query={query}")
-            : $"/v1/peers/{Escape(device.Id)}/tasks?limit=50&query={query}" +
-              (more ? $"&snapshot={Escape(_peerSnapshot)}&cursor={Escape(_peerCursor)}" : "");
+        var filters = $"&query={Escape(queryText)}&status={Escape(status)}";
+        var recall = scope.Recall;
+        var local = scope.Device == LocalPeer;
+        var all = scope.Device.Length == 0;
+        var directory = all || local;
+        var route = directory
+            ? (recall ? "/v1/recall/tasks?limit=50" : "/v1/peer-tasks?limit=50") + (more ? $"&cursor={Escape(cached!.Cursor)}" : filters + (local ? "&source=self" : ""))
+            : $"/v1/peers/{Escape(device.Id)}/tasks?limit=50" + filters +
+              (more ? $"&snapshot={Escape(cached!.Snapshot)}&cursor={Escape(cached.Cursor)}" : "");
+        _loadingPeerScope = scope;
         await RunDeviceQueryAsync(async token =>
         {
             var response = await _client.DeviceRequestAsync(route, token);
@@ -157,20 +375,36 @@ public partial class ExecutionWindow
             var rows = Rows(view, "tasks").Select(row =>
             {
                 var title = Field(row, "title");
-                var source = Field(row, "source_id", device.Id);
+                var source = Field(row, "source_id", scope.Device);
                 if (localRecall && source == "self") source = "";
                 var name = source.Length == 0 ? "本机" : Field(row, "source_name");
-                var location = all ? $"   ·   {name}" : "";
-                if (Field(row, "freshness") == "cached") location += "   ·   离线缓存";
-                return new PeerTask(source, Field(row, "conversation_id"), Field(row, "task_id"), title,
-                    $"{title}   ·   {Field(row, "status")}{location}", Field(row, "device_id"), recall);
+                var state = Field(row, "status") switch
+                {
+                    "active" => "运行中", "blocked" => "已暂停", "completed" => "已完成", _ => "",
+                };
+                var project = Field(row, "project");
+                var total = Field(row, "plan_total");
+                var progress = total.Length == 0 ? "" : Field(row, "plan_completed", "0") + "/" + total;
+                var updated = DateTimeOffset.TryParse(Field(row, "updated_at"), out var time) ? time.ToLocalTime().ToString("g") : "";
+                var freshness = Field(row, "freshness") == "cached" ? "离线缓存" : "";
+                var label = string.Join("   ·   ", new[] { title, project, all ? name : device.Name, state, progress, updated, freshness }
+                    .Where(part => part.Length > 0));
+                return new PeerTask(source, Field(row, "conversation_id"), Field(row, "task_id"), title, label, Field(row, "device_id"), recall);
             });
-            if (all)
+            var coverageText = "";
+            var coverageDetails = "";
+            if (directory)
             {
                 var coverage = Rows(view, "coverage").ToArray();
+                if (!recall)
+                    foreach (var source in coverage)
+                    {
+                        var sourceId = Field(source, "source_id");
+                        UpdatePeerGraphDevice(sourceId.Length == 0 ? LocalPeer : sourceId, Field(source, "platform"), Field(source, "state"));
+                    }
                 var count = coverage.Count(row => Field(row, "state") == "completed");
-                PeerCoverage.Text = $"{count}/{coverage.Length} 台设备已读完";
-                PeerCoverage.ToolTip = string.Join("\n", coverage.Where(row => Field(row, "state") != "completed")
+                coverageText = $"{count}/{coverage.Length} 台设备已读完";
+                coverageDetails = string.Join("\n", coverage.Where(row => Field(row, "state") != "completed")
                     .Select(row => Field(row, "source_name") + "  ·  " + (Field(row, "state") switch
                     {
                         "denied" => "无访问权限",
@@ -179,12 +413,16 @@ public partial class ExecutionWindow
                         _ => "暂不可达"
                     })));
             }
-            var current = more && PeerTasksList.ItemsSource is IEnumerable<PeerTask> existing ? existing : [];
-            PeerTasksList.ItemsSource = current.Concat(rows).ToArray();
-            _peerSnapshot = Field(view, "snapshot");
-            _peerCursor = Field(view, "next_cursor");
-            PeerTasksMore.Visibility = _peerCursor.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
-        });
+            else UpdatePeerGraphDevice(device.Id, Field(view, "platform"), "completed");
+            var current = more ? cached!.Tasks : [];
+            var page = new PeerTaskPage(current.Concat(rows).ToArray(), queryText, status,
+                Field(view, "snapshot"), Field(view, "next_cursor"), coverageText, coverageDetails,
+                more ? cached!.LoadedAt : DateTimeOffset.UtcNow);
+            _peerTaskPages[scope] = page;
+            _loadedPeerScope = scope;
+            ShowPeerTaskPage(page);
+        }, !directory ? () => UpdatePeerGraphDevice(device.Id, "", "unavailable") : null);
+        if (_deviceRequest is null) _loadingPeerScope = null;
     }
 
     private async void PeerTask_Changed(object sender, SelectionChangedEventArgs e)
@@ -192,9 +430,13 @@ public partial class ExecutionWindow
         PeerTaskDetail.Clear();
         SetPeerComposer(null);
         if (PeerTasksList.SelectedItem is not PeerTask task) return;
+        var scroll = FindVisualChild<System.Windows.Controls.ScrollViewer>(PeerTasksList);
+        var offset = scroll?.VerticalOffset ?? 0;
+        PeerTasksList.UnselectAll();
+        scroll?.ScrollToVerticalOffset(offset);
         if (task.ConversationId.Length == 0)
         {
-            PeerTaskDetail.Text = "该任务没有已关联的对话。";
+            DeviceStatus.Text = "该任务没有已关联的对话。";
             return;
         }
         if (task.DeviceId.Length == 0)
@@ -211,8 +453,7 @@ public partial class ExecutionWindow
                 if (task.DeviceId == "self" || task.Identity.Length == 0 || !registered ||
                     Field(await _client.DeviceRequestAsync($"/v1/peers/{Escape(task.DeviceId)}/summary", token), "device_id") != task.Identity)
                 {
-                    PeerTaskDetail.Text = "请连接任务所属设备。";
-                    return;
+                    throw new InvalidOperationException("请连接任务所属设备。");
                 }
             }
             var path = $"/v1/peers/{Escape(task.DeviceId)}/conversations/{Escape(task.ConversationId)}";
@@ -225,8 +466,25 @@ public partial class ExecutionWindow
                     task.ConversationId, Field(detail, "thread_id")));
             PeerTaskDetail.Text = Field(detail, "title") + "\n\n" +
                 string.Join("\n", Rows(calls, "calls").Select(row => $"{Field(row, "tool")}   ·   {Field(row, "status")}"));
+            PeerConversationTitle.Text = Field(detail, "title", task.Title);
+            DeviceViews.Visibility = Visibility.Collapsed;
+            PeerConversationView.Visibility = Visibility.Visible;
         });
     }
+
+    private void ClosePeerConversation_Click(object sender, RoutedEventArgs e) => ClosePeerConversation();
+
+    private void ClosePeerConversation()
+    {
+        _deviceRequest?.Cancel();
+        SetPeerComposer(null);
+        PeerTasksList.UnselectAll();
+        PeerConversationView.Visibility = Visibility.Collapsed;
+        DeviceViews.Visibility = Visibility.Visible;
+    }
+
+    private static bool IsTrue(JsonElement value, string key) => value.ValueKind == JsonValueKind.Object &&
+        value.TryGetProperty(key, out var field) && field.ValueKind == JsonValueKind.True;
 
     private void SetPeerComposer(PeerInsertionTarget? target)
     {

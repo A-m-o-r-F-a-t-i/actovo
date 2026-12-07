@@ -1,6 +1,32 @@
 import AppKit
 
 @MainActor
+private final class DeviceGraphView: NSView {
+    var links: [(CGPoint, CGPoint)] = [] { didSet { needsDisplay = true } }
+    override var isFlipped: Bool { true }
+
+    override func draw(_ dirtyRect: NSRect) {
+        super.draw(dirtyRect)
+        WorkbenchPalette.separator.setStroke()
+        let path = NSBezierPath()
+        for (start, end) in links {
+            path.move(to: start)
+            path.line(to: end)
+        }
+        path.stroke()
+    }
+
+    override func mouseDragged(with event: NSEvent) {
+        guard let scroll = enclosingScrollView else { return }
+        let clip = scroll.contentView
+        let origin = clip.bounds.origin
+        clip.scroll(to: CGPoint(x: origin.x - event.deltaX / scroll.magnification,
+                                y: origin.y - event.deltaY / scroll.magnification))
+        scroll.reflectScrolledClipView(clip)
+    }
+}
+
+@MainActor
 final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSource, NSTableViewDelegate {
     private struct Row {
         let id: String
@@ -10,6 +36,23 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
         var taskID = ""
         var identity = ""
         var fromRecall = false
+        var platform = ""
+        var recallHost = false
+    }
+
+    private struct TaskScope: Hashable {
+        let device: String
+        let recall: Bool
+    }
+
+    private struct TaskPage {
+        let rows: [Row]
+        let query: String
+        let snapshot: String
+        let cursor: String
+        let coverage: String
+        let coverageDetail: String?
+        let fetchedAt: Date
     }
 
     private struct InsertionTarget: Hashable {
@@ -45,13 +88,29 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
     private lazy var search = WorkbenchUI.button(L10n.text("Search"), target: self, action: #selector(searchCurrent))
     private lazy var more = WorkbenchUI.button(L10n.text("More"), target: self, action: #selector(loadMore))
     private lazy var resultsScroll = scroll(for: results)
+    private let graph = DeviceGraphView()
+    private lazy var graphScroll = scroll(for: graph)
+    private let graphControls = WorkbenchUI.stack(.horizontal, spacing: 8)
+    private lazy var zoom = NSSlider(value: 1, minValue: 0.05, maxValue: 1.75,
+                                     target: self, action: #selector(zoomGraph))
+    private var graphButtons: [String: NSButton] = [:]
+    private var graphStates: [String: String] = [:]
+    private var networkEnabled = false
+    private var taskPages: [TaskScope: TaskPage] = [:]
+    private var shownTaskScope: TaskScope?
+    private var loadingTaskScope: TaskScope?
+    private var taskQuery = ""
+    private var recallTaskQuery = ""
+    private let taskPageLifetime: TimeInterval = 25
+    private let detailHeader = WorkbenchUI.stack(.horizontal, spacing: 12)
+    private let conversationTitle = WorkbenchUI.label("", font: .systemFont(ofSize: 18, weight: .semibold))
+    private let input = WorkbenchUI.stack(.horizontal, spacing: 8)
+    private var conversationOpen = false
     private var endpoints: [Row] = []
     private var rows: [Row] = []
     private var request: Task<Void, Never>?
     private let coverage = WorkbenchUI.label("", font: .systemFont(ofSize: 13), color: WorkbenchPalette.secondaryText, lines: 1)
-    private var snapshot = ""
     private var nextCursor = ""
-    private var activeQuery = ""
 
     init(client: WorkbenchAPIClient) {
         self.client = client
@@ -88,7 +147,18 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
         stack.addArrangedSubview(tabs)
         stack.addArrangedSubview(authority)
 
-        let input = WorkbenchUI.stack(.horizontal, spacing: 8)
+        graphScroll.hasHorizontalScroller = true
+        graphScroll.allowsMagnification = true
+        graphScroll.minMagnification = CGFloat(zoom.minValue)
+        graphScroll.maxMagnification = CGFloat(zoom.maxValue)
+        graphScroll.setAccessibilityLabel(L10n.text("Device connections"))
+        zoom.setAccessibilityLabel(L10n.text("Zoom"))
+        graphControls.addArrangedSubview(zoom)
+        graphControls.addArrangedSubview(WorkbenchUI.button(L10n.text("Fit to view"), target: self, action: #selector(fitGraph)))
+        stack.addArrangedSubview(graphControls)
+        stack.addArrangedSubview(graphScroll)
+        graphScroll.heightAnchor.constraint(equalToConstant: 220).isActive = true
+
         query.placeholderString = L10n.text("Search")
         query.target = self
         query.action = #selector(searchCurrent)
@@ -99,7 +169,11 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
         stack.addArrangedSubview(input)
         stack.addArrangedSubview(coverage)
         stack.addArrangedSubview(resultsScroll)
-        resultsScroll.heightAnchor.constraint(equalToConstant: 170).isActive = true
+        resultsScroll.setContentHuggingPriority(.defaultLow, for: .vertical)
+        detailHeader.addArrangedSubview(WorkbenchUI.button(L10n.text("Back to tasks"), target: self, action: #selector(closeConversation)))
+        detailHeader.addArrangedSubview(conversationTitle)
+        stack.addArrangedSubview(detailHeader)
+        detailHeader.isHidden = true
 
         detail.isEditable = false
         detail.isRichText = false
@@ -125,7 +199,7 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
         stack.addArrangedSubview(review)
         body.addSubview(stack)
         stack.pinEdges(to: body, insets: NSEdgeInsets(top: 22, left: 28, bottom: 20, right: 28))
-        for arranged in [header as NSView, status, authority, resultsScroll, detailScroll, composer] {
+        for arranged in [header as NSView, status, authority, resultsScroll, detailScroll, composer, graphScroll] {
             arranged.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
         }
         detailScroll.setContentHuggingPriority(.defaultLow, for: .vertical)
@@ -144,15 +218,30 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
         updateControls()
     }
 
+    func show() {
+        if endpoints.isEmpty { reload() }
+        else if !conversationOpen { tabChanged() }
+    }
+
     @objc func reload() {
+        closeConversation()
+        taskPages.removeAll()
+        shownTaskScope = nil
         run { [weak self] in
             guard let self else { return }
             let previous = selected(devices, in: endpoints)?.id
             let value = try await client.get("/v1/peers")
             try Task.checkCancellation()
-            endpoints = [Row(id: "", title: L10n.text("All devices"), detail: "")] + (value["peers"].arrayValue ?? []).map {
-                Row(id: $0.text("id"), title: $0.text("display_name", fallback: $0.text("id")), detail: "")
+            networkEnabled = value["enabled"].boolValue == true
+            endpoints = [
+                Row(id: "", title: L10n.text("All devices"), detail: ""),
+                Row(id: "self", title: L10n.text("This device"), detail: "", platform: value["local"].text("platform"),
+                    recallHost: value["local"]["recall_host"].boolValue == true),
+            ] + (value["peers"].arrayValue ?? []).map {
+                Row(id: $0.text("id"), title: $0.text("display_name", fallback: L10n.text("Remote device")),
+                    detail: "", recallHost: $0["recall_host"].boolValue == true)
             }
+            buildGraph()
             loadingDevices = true
             devices.reloadData()
             if let index = endpoints.firstIndex(where: { $0.id == previous }) {
@@ -168,6 +257,7 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
     func stop() {
         request?.cancel()
         request = nil
+        loadingTaskScope = nil
     }
 
     private func run(_ operation: @escaping @MainActor () async throws -> Void) {
@@ -221,12 +311,18 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
     func tableViewSelectionDidChange(_ notification: Notification) {
         guard let table = notification.object as? NSTableView else { return }
         if table === devices {
-            if !loadingDevices { tabChanged() }
+            if !loadingDevices {
+                updateGraphSelection()
+                if conversationOpen { closeConversation() }
+                if tabs.selectedSegment == 0 || tabs.selectedSegment == 1 { tabChanged() }
+            }
         } else if let row = selected(results, in: rows) {
             switch tabs.selectedSegment {
             case 2: openRecall(row)
             case 4: openCapture(row)
-            default: openTask(row)
+            default:
+                results.deselectAll(nil)
+                openTask(row)
             }
         } else {
             review.isHidden = true
@@ -234,24 +330,24 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
     }
 
     @objc private func tabChanged() {
+        let segment = tabs.selectedSegment
+        if [0, 1, 3].contains(segment) {
+            updateControls()
+            loadTasks(append: false, reuse: true)
+            return
+        }
         stop()
-        status.stringValue = ""
-        authority.stringValue = ""
+        shownTaskScope = nil
         detail.string = ""
         query.stringValue = ""
         clearResults()
         updateControls()
-        switch tabs.selectedSegment {
-        case 1: loadConnection()
-        case 2: loadAuthority()
-        case 4: loadInbox()
-        default: loadTasks(append: false)
-        }
+        if segment == 4 { loadInbox() }
+        else { loadAuthority() }
     }
 
     private func clearResults() {
         rows.removeAll()
-        snapshot = ""
         nextCursor = ""
         showComposer(for: nil)
         review.isHidden = true
@@ -263,36 +359,80 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
     private func updateControls() {
         let connection = tabs.selectedSegment == 1
         let inbox = tabs.selectedSegment == 4
-        authority.isHidden = tabs.selectedSegment != 2 && !inbox
-        coverage.isHidden = tabs.selectedSegment != 0 && tabs.selectedSegment != 3
-        query.isHidden = connection || inbox
-        search.isHidden = connection || inbox
-        resultsScroll.isHidden = connection
-        more.isHidden = coverage.isHidden || nextCursor.isEmpty
+        let tasks = [0, 1, 3].contains(tabs.selectedSegment)
+        tabs.isHidden = conversationOpen
+        detailHeader.isHidden = !conversationOpen
+        graphControls.isHidden = !connection || conversationOpen
+        graphScroll.isHidden = graphControls.isHidden
+        authority.isHidden = (tabs.selectedSegment != 2 && !inbox) || conversationOpen
+        coverage.isHidden = !tasks || conversationOpen
+        input.isHidden = inbox || conversationOpen
+        resultsScroll.isHidden = conversationOpen
+        detail.enclosingScrollView?.isHidden = tasks && !conversationOpen
+        more.isHidden = !tasks || nextCursor.isEmpty
     }
 
     @objc private func searchCurrent() {
         detail.string = ""
-        clearResults()
-        if tabs.selectedSegment == 2 { loadRecallResults() } else { loadTasks(append: false) }
+        if tabs.selectedSegment == 2 {
+            clearResults()
+            loadRecallResults()
+        } else { loadTasks(append: false) }
     }
 
     @objc private func loadMore() { loadTasks(append: true) }
 
-    private func loadTasks(append: Bool) {
+    private func showTaskPage(_ page: TaskPage) {
+        rows = page.rows
+        nextCursor = page.cursor
+        coverage.stringValue = page.coverage
+        coverage.toolTip = page.coverageDetail
+        results.reloadData()
+        updateControls()
+    }
+
+    private func loadTasks(append: Bool, reuse: Bool = false) {
         let recall = tabs.selectedSegment == 3
-        let deviceID = selected(devices, in: endpoints)?.id ?? ""
-        if !append { activeQuery = query.stringValue }
-        let all = recall || deviceID.isEmpty
-        let path = recall ? "/v1/recall/tasks" : all ? "/v1/peer-tasks" : "/v1/peers/\(segment(deviceID))/tasks"
-        var items = [URLQueryItem(name: "limit", value: "50")]
-        if append {
-            items.append(URLQueryItem(name: "cursor", value: nextCursor))
-            if !all { items.append(URLQueryItem(name: "snapshot", value: snapshot)) }
+        let device = recall ? "" : selected(devices, in: endpoints)?.id ?? ""
+        let scope = TaskScope(device: device, recall: recall)
+        if reuse && scope == loadingTaskScope && request?.isCancelled == false { return }
+        if !append && !reuse {
+            if recall { recallTaskQuery = query.stringValue }
+            else { taskQuery = query.stringValue }
         }
-        if !all || !append { items.append(URLQueryItem(name: "query", value: activeQuery)) }
+        let filter = recall ? recallTaskQuery : taskQuery
+        if reuse { query.stringValue = filter }
+        let cached = taskPages[scope]
+        if reuse, let cached, cached.query == filter, Date().timeIntervalSince(cached.fetchedAt) < taskPageLifetime {
+            if shownTaskScope != scope {
+                stop()
+                showTaskPage(cached)
+                shownTaskScope = scope
+                status.stringValue = ""
+            }
+            return
+        }
+        if append && (cached?.cursor.isEmpty ?? true) { return }
+        if !append {
+            shownTaskScope = nil
+            clearResults()
+            updateControls()
+        }
+        let all = device.isEmpty
+        let local = device == "self"
+        let directory = all || local
+        let path = recall ? "/v1/recall/tasks" : directory ? "/v1/peer-tasks" : "/v1/peers/\(segment(device))/tasks"
+        var items = [URLQueryItem(name: "limit", value: "50")]
+        if append, let cached {
+            items.append(URLQueryItem(name: "cursor", value: cached.cursor))
+            if !directory { items.append(URLQueryItem(name: "snapshot", value: cached.snapshot)) }
+        }
+        if !directory || !append { items.append(URLQueryItem(name: "query", value: filter)) }
+        if local && !append { items.append(URLQueryItem(name: "source", value: "self")) }
         run { [weak self] in
             guard let self else { return }
+            loadingTaskScope = scope
+            defer { if !Task.isCancelled { loadingTaskScope = nil } }
             let response = try await client.get(route(path, items))
             try Task.checkCancellation()
             let localRecall = recall && response.text("connection") == "host"
@@ -301,56 +441,160 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
                 coverage.stringValue = L10n.text("Recall is disabled.")
                 return
             }
-            rows += (value["tasks"].arrayValue ?? []).map {
-                var sourceID = $0.text("source_id", fallback: deviceID)
-                if localRecall && sourceID == "self" { sourceID = "" }
-                let name = sourceID.isEmpty ? L10n.text("This device") : $0.text("source_name")
-                var location = all ? "   ·   " + name : ""
-                if $0.text("freshness") == "cached" { location += "   ·   " + L10n.text("Offline cache") }
-                return Row(id: $0.text("conversation_id"), title: $0.text("title") + "   ·   " + $0.text("status") + location, detail: "", sourceID: sourceID, taskID: $0.text("task_id"),
-                    identity: $0.text("device_id"), fromRecall: recall)
+            let tasks: [Row] = (value["tasks"].arrayValue ?? []).map { task in
+                var source = task.text("source_id", fallback: device)
+                if local || (localRecall && source == "self") { source = "" }
+                let name = source.isEmpty ? L10n.text("This device") :
+                    task.text("source_name", fallback: endpoints.first(where: { $0.id == source })?.title ?? "")
+                let total = task["plan_total"].int64Value ?? 0
+                let progress = total > 0 ? "\(task["plan_completed"].int64Value ?? 0)/\(total)" : ""
+                let title = [task.text("title"), task.text("project"), name, taskState(task.text("status")), progress,
+                    task.text("freshness") == "cached" ? L10n.text("Offline cache") : ""]
+                    .filter { !$0.isEmpty }.joined(separator: "   ·   ")
+                return Row(id: task.text("conversation_id"), title: title, detail: "", sourceID: source,
+                    taskID: task.text("task_id"), identity: task.text("device_id"), fromRecall: recall)
             }
-            if all {
-                let sources = value["coverage"].arrayValue ?? []
-                let complete = sources.filter { $0.text("state") == "completed" }.count
-                coverage.stringValue = L10n.format("%d of %d devices loaded", complete, sources.count)
-                coverage.toolTip = sources.filter { $0.text("state") != "completed" }.map { source in
-                    let label: String
-                    switch source.text("state") {
-                    case "partial": label = L10n.text("Partial results")
-                    case "cached": label = L10n.text("Offline cache")
-                    case "denied": label = L10n.text("Access denied")
-                    default: label = L10n.text("Unavailable")
+            let sources = value["coverage"].arrayValue ?? []
+            if !recall {
+                if directory {
+                    for source in sources {
+                        updateGraphDevice(source.text("source_id"), platform: source.text("platform"), state: source.text("state"))
                     }
-                    return source.text("source_name") + "   ·   " + label
-                }.joined(separator: "\n")
+                } else {
+                    updateGraphDevice(device, platform: value.text("platform"), state: "completed")
+                }
             }
-            snapshot = value.text("snapshot")
-            nextCursor = value.text("next_cursor")
-            results.reloadData()
-            updateControls()
+            let complete = sources.filter { $0.text("state") == "completed" }.count
+            let summary = directory ? L10n.format("%d of %d devices loaded", complete, sources.count) : ""
+            let details = sources.filter { $0.text("state") != "completed" }.map {
+                $0.text("source_name") + "   ·   " + graphStatus($0.text("state"))
+            }.joined(separator: "\n")
+            let page = TaskPage(rows: (append ? cached?.rows ?? [] : []) + tasks, query: filter,
+                snapshot: value.text("snapshot"), cursor: value.text("next_cursor"), coverage: summary,
+                coverageDetail: details, fetchedAt: (append ? cached?.fetchedAt : nil) ?? Date())
+            taskPages[scope] = page
+            shownTaskScope = scope
+            showTaskPage(page)
         }
     }
 
-    private func loadConnection() {
-        guard let device = selected(devices, in: endpoints), !device.id.isEmpty else { return }
-        run { [weak self] in
-            guard let self else { return }
-            let value = try await client.get("/v1/peers/\(segment(device.id))/summary")
-            try Task.checkCancellation()
-            detail.string = [
-                value.text("display_name", fallback: device.title),
-                value.text("platform") + " / " + value.text("architecture"),
-                "ACTOVO " + value.text("core_version"),
-                "\(L10n.text("Tasks"))  \(value["task_count"].int64Value ?? 0)"
-            ].joined(separator: "\n")
+    private func taskState(_ value: String) -> String {
+        switch value {
+        case "active": return L10n.text("Running")
+        case "blocked": return L10n.text("Paused")
+        case "completed": return L10n.text("Completed")
+        default: return ""
         }
+    }
+
+    private func buildGraph() {
+        let nodeSize = CGSize(width: 166, height: 48)
+        let gap: CGFloat = 24
+        let remoteCount = max(0, endpoints.count - 2)
+        let columns = max(1, min(3, remoteCount))
+        let lines = (remoteCount + columns - 1) / columns
+        let width = CGFloat(columns) * (nodeSize.width + gap) + gap
+        let height = CGFloat(lines + 1) * (nodeSize.height + gap) + gap
+        graph.setFrameSize(CGSize(width: width, height: height))
+        graphButtons.values.forEach { $0.removeFromSuperview() }
+        graphButtons.removeAll()
+        graphStates.removeAll()
+        let center = CGPoint(x: width / 2, y: gap + nodeSize.height / 2)
+        var links: [(CGPoint, CGPoint)] = []
+        for (index, device) in endpoints.dropFirst().enumerated() {
+            let remote = index - 1
+            let point = index == 0 ? center : CGPoint(
+                x: gap + nodeSize.width / 2 + CGFloat(remote % columns) * (nodeSize.width + gap),
+                y: center.y + CGFloat(remote / columns + 1) * (nodeSize.height + gap))
+            if index != 0 && networkEnabled { links.append((center, point)) }
+            let node = NSButton(title: graphTitle(device), target: self, action: #selector(selectGraphDevice(_:)))
+            node.bezelStyle = .regularSquare
+            node.identifier = NSUserInterfaceItemIdentifier(device.id)
+            node.setAccessibilityLabel(device.title)
+            node.cell?.wraps = true
+            node.frame = CGRect(x: point.x - nodeSize.width / 2, y: point.y - nodeSize.height / 2,
+                                width: nodeSize.width, height: nodeSize.height)
+            graph.addSubview(node)
+            graphButtons[device.id] = node
+        }
+        graph.links = links
+        updateGraphSelection()
+    }
+
+    private func graphStatus(_ state: String) -> String {
+        switch state {
+        case "completed": return L10n.text("Reachable")
+        case "partial": return L10n.text("Partial results")
+        case "cached": return L10n.text("Offline cache")
+        case "denied": return L10n.text("Access denied")
+        case "unavailable": return L10n.text("Unavailable")
+        default: return L10n.text("Not checked")
+        }
+    }
+
+    private func graphTitle(_ device: Row) -> String {
+        let platform: String
+        switch device.platform {
+        case "windows": platform = "Windows"
+        case "darwin": platform = "macOS"
+        case "linux": platform = "Linux"
+        case "android": platform = "Android"
+        default: platform = ""
+        }
+        let role = device.recallHost ? "   " + L10n.text("Recall host") : ""
+        let state = device.id == "self" ? L10n.text("This device") : graphStatus(graphStates[device.id] ?? "")
+        return device.title + role + "\n" + [platform, state].filter { !$0.isEmpty }.joined(separator: "   ")
+    }
+
+    private func updateGraphDevice(_ id: String, platform: String, state: String) {
+        let key = id.isEmpty ? "self" : id
+        guard let index = endpoints.firstIndex(where: { $0.id == key }) else { return }
+        if !platform.isEmpty { endpoints[index].platform = platform }
+        graphStates[key] = state
+        graphButtons[key]?.title = graphTitle(endpoints[index])
+    }
+
+    private func updateGraphSelection() {
+        let selectedID = selected(devices, in: endpoints)?.id
+        for (id, button) in graphButtons { button.contentTintColor = id == selectedID ? WorkbenchPalette.accent : nil }
+    }
+
+    @objc private func selectGraphDevice(_ sender: NSButton) {
+        guard let id = sender.identifier?.rawValue, let index = endpoints.firstIndex(where: { $0.id == id }) else { return }
+        devices.selectRowIndexes(IndexSet(integer: index), byExtendingSelection: false)
+        devices.scrollRowToVisible(index)
+    }
+
+    @objc private func zoomGraph() { graphScroll.magnification = CGFloat(zoom.doubleValue) }
+
+    @objc private func fitGraph() {
+        let viewport = graphScroll.contentSize
+        guard graph.bounds.width > 0, graph.bounds.height > 0 else { return }
+        let fit = min(1, viewport.width / graph.bounds.width, viewport.height / graph.bounds.height)
+        graphScroll.magnification = fit
+        zoom.doubleValue = Double(graphScroll.magnification)
+        graphScroll.contentView.scroll(to: .zero)
+        graphScroll.reflectScrolledClipView(graphScroll.contentView)
+    }
+
+    @objc private func closeConversation() {
+        guard conversationOpen else { return }
+        stop()
+        conversationOpen = false
+        showComposer(for: nil)
+        updateControls()
+    }
+
+    private enum DeviceTaskError: LocalizedError {
+        case sourceUnavailable
+
+        var errorDescription: String? { L10n.text("Connect to the device that owns this task.") }
     }
 
     private func openTask(_ row: Row) {
         showComposer(for: nil)
         guard !row.id.isEmpty else {
-            detail.string = L10n.text("This task has no linked conversation.")
+            status.stringValue = L10n.text("This task has no linked conversation.")
             return
         }
         if row.sourceID.isEmpty {
@@ -361,14 +605,12 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
             guard let self else { return }
             if row.fromRecall {
                 guard row.sourceID != "self", !row.identity.isEmpty, endpoints.contains(where: { $0.id == row.sourceID }) else {
-                    detail.string = L10n.text("Connect to the device that owns this task.")
-                    return
+                    throw DeviceTaskError.sourceUnavailable
                 }
                 let target = try await client.get("/v1/peers/\(segment(row.sourceID))/summary")
                 try Task.checkCancellation()
                 guard target.text("device_id") == row.identity else {
-                    detail.string = L10n.text("Connect to the device that owns this task.")
-                    return
+                    throw DeviceTaskError.sourceUnavailable
                 }
             }
             let path = "/v1/peers/\(segment(row.sourceID))/conversations/\(segment(row.id))"
@@ -379,7 +621,10 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
                 showComposer(for: InsertionTarget(device: row.sourceID, conversation: row.id,
                     task: row.taskID, thread: conversation.text("thread_id")))
             }
-            detail.string = conversation.text("title") + "\n\n" + (calls["calls"].arrayValue ?? []).map {
+            conversationTitle.stringValue = conversation.text("title")
+            conversationOpen = true
+            updateControls()
+            detail.string = (calls["calls"].arrayValue ?? []).map {
                 $0.text("tool") + "   ·   " + $0.text("status")
             }.joined(separator: "\n")
         }
