@@ -148,6 +148,7 @@ jobs:
           $env:GOOS = 'windows'
           $env:GOARCH = 'amd64'
           go build -trimpath -o (Join-Path $distRoot 'actovo.exe') .\cmd\actovo
+          go build -trimpath -ldflags '-s -w' -o (Join-Path $distRoot 'actovo-migrate.exe') .\cmd\actovo-migrate
           go build -trimpath -ldflags '-s -w' -o (Join-Path $distRoot 'actovo-arbiter.exe') .\cmd\actovo-arbiter
           go build -trimpath -ldflags '-s -w' -o (Join-Path $distRoot 'actovo-shim.exe') .\cmd\actovo-shim
           go build -trimpath -ldflags '-s -w -H=windowsgui' -o (Join-Path $distRoot 'actovo-tray-shim.exe') .\cmd\actovo-shim
@@ -166,7 +167,7 @@ jobs:
           $assetName = 'agentdock_windows_amd64.zip'
           $archivePath = Join-Path $releaseRoot $assetName
           Compress-Archive `
-            -Path (Join-Path $distRoot 'actovo.exe'), (Join-Path $distRoot 'ACTOVO.Workbench.exe'), (Join-Path $distRoot 'actovo-arbiter.exe'), (Join-Path $distRoot 'actovo-shim.exe'), (Join-Path $distRoot 'actovo-tray-shim.exe'), (Join-Path $distRoot 'actovo.ico'), (Join-Path $distRoot 'manage-windows.ps1'), (Join-Path $distRoot 'share'), (Join-Path $distRoot 'wsl-helper') `
+            -Path (Join-Path $distRoot 'actovo.exe'), (Join-Path $distRoot 'actovo-migrate.exe'), (Join-Path $distRoot 'ACTOVO.Workbench.exe'), (Join-Path $distRoot 'actovo-arbiter.exe'), (Join-Path $distRoot 'actovo-shim.exe'), (Join-Path $distRoot 'actovo-tray-shim.exe'), (Join-Path $distRoot 'actovo.ico'), (Join-Path $distRoot 'manage-windows.ps1'), (Join-Path $distRoot 'share'), (Join-Path $distRoot 'wsl-helper') `
             -DestinationPath $archivePath `
             -Force
           $hash = (Get-FileHash -LiteralPath $archivePath -Algorithm SHA256).Hash.ToLowerInvariant()
@@ -215,6 +216,7 @@ jobs:
           $env:GOOS = 'windows'
           $env:GOARCH = 'amd64'
           go build -trimpath -o dist\actovo.exe .\cmd\actovo
+          go build -trimpath -ldflags '-s -w' -o dist\actovo-migrate.exe .\cmd\actovo-migrate
           go build -trimpath -ldflags '-s -w' -o dist\actovo-arbiter.exe .\cmd\actovo-arbiter
           go build -trimpath -ldflags '-s -w' -o dist\actovo-shim.exe .\cmd\actovo-shim
           go build -trimpath -ldflags '-s -w -H=windowsgui' -o dist\actovo-tray-shim.exe .\cmd\actovo-shim
@@ -244,6 +246,7 @@ jobs:
 
           $paths = @(
             '.\dist\actovo.exe',
+            '.\dist\actovo-migrate.exe',
             '.\dist\ACTOVO.Workbench.exe',
             '.\dist\actovo-arbiter.exe',
             '.\dist\actovo-shim.exe',
@@ -265,7 +268,7 @@ jobs:
           Copy-Item .\packaging\windows\compat\manage-windows.ps1 .\dist\manage-windows.ps1 -Force
           $archivePath = Join-Path $payloadRoot 'agentdock_windows_amd64.zip'
           Compress-Archive `
-            -Path .\dist\actovo.exe, .\dist\ACTOVO.Workbench.exe, .\dist\actovo-arbiter.exe, .\dist\actovo-shim.exe, .\dist\actovo-tray-shim.exe, .\dist\actovo.ico, .\dist\manage-windows.ps1, .\dist\share, .\dist\wsl-helper `
+            -Path .\dist\actovo.exe, .\dist\actovo-migrate.exe, .\dist\ACTOVO.Workbench.exe, .\dist\actovo-arbiter.exe, .\dist\actovo-shim.exe, .\dist\actovo-tray-shim.exe, .\dist\actovo.ico, .\dist\manage-windows.ps1, .\dist\share, .\dist\wsl-helper `
             -DestinationPath $archivePath `
             -Force
           $hash = (Get-FileHash -LiteralPath $archivePath -Algorithm SHA256).Hash.ToLowerInvariant()
@@ -295,6 +298,11 @@ jobs:
           $inspection = & $importer inspect --source $source --destination $destination | ConvertFrom-Json
           if ($LASTEXITCODE -ne 0 -or $inspection.source_product -ne 'AgentDock Workbench' -or (Test-Path $destination)) {
             throw 'Inspection changed the destination or could not recognize the source.'
+          }
+          $setupSummary = (& $importer inspect --source $source --destination $destination --setup-summary) -join "`n"
+          if ($LASTEXITCODE -ne 0 -or $setupSummary -notmatch '(?m)^\[source\]\nproduct=AgentDock Workbench\nactive=false$' -or
+              $setupSummary -notmatch '(?m)^\[artifacts\]\nfiles=2\nbytes=\d+\nselected=false$') {
+            throw 'The Windows Setup summary did not reflect the inspected data and default selections.'
           }
           $receipt = & $importer import --source $source --destination $destination --selection $selection | ConvertFrom-Json
           if ($LASTEXITCODE -ne 0 -or -not $receipt.committed -or $receipt.imported.artifacts -ne 1) {
@@ -501,7 +509,7 @@ jobs:
             $assetPath = Join-Path $releaseDir $assetName
             Copy-Item .\packaging\windows\compat\manage-windows.ps1 (Join-Path $SourceDirectory 'manage-windows.ps1') -Force
             Compress-Archive `
-              -Path (Join-Path $SourceDirectory 'actovo.exe'), (Join-Path $SourceDirectory 'ACTOVO.Workbench.exe'), (Join-Path $SourceDirectory 'actovo-arbiter.exe'), (Join-Path $SourceDirectory 'actovo-shim.exe'), (Join-Path $SourceDirectory 'actovo-tray-shim.exe'), (Join-Path $SourceDirectory 'actovo.ico'), (Join-Path $SourceDirectory 'manage-windows.ps1'), (Join-Path $SourceDirectory 'share'), (Join-Path $SourceDirectory 'wsl-helper') `
+              -Path (Join-Path $SourceDirectory 'actovo.exe'), (Join-Path $SourceDirectory 'actovo-migrate.exe'), (Join-Path $SourceDirectory 'ACTOVO.Workbench.exe'), (Join-Path $SourceDirectory 'actovo-arbiter.exe'), (Join-Path $SourceDirectory 'actovo-shim.exe'), (Join-Path $SourceDirectory 'actovo-tray-shim.exe'), (Join-Path $SourceDirectory 'actovo.ico'), (Join-Path $SourceDirectory 'manage-windows.ps1'), (Join-Path $SourceDirectory 'share'), (Join-Path $SourceDirectory 'wsl-helper') `
               -DestinationPath $assetPath `
               -Force
             $hash = (Get-FileHash -LiteralPath $assetPath -Algorithm SHA256).Hash.ToLowerInvariant()
@@ -514,6 +522,7 @@ jobs:
           $env:GOOS = 'windows'
           $env:GOARCH = 'arm64'
           go build -trimpath -o (Join-Path $arm64Dir 'actovo.exe') .\cmd\actovo
+          go build -trimpath -ldflags '-s -w' -o (Join-Path $arm64Dir 'actovo-migrate.exe') .\cmd\actovo-migrate
           go build -trimpath -ldflags '-s -w' -o (Join-Path $arm64Dir 'actovo-arbiter.exe') .\cmd\actovo-arbiter
           go build -trimpath -ldflags '-s -w' -o (Join-Path $arm64Dir 'actovo-shim.exe') .\cmd\actovo-shim
           go build -trimpath -ldflags '-s -w -H=windowsgui' -o (Join-Path $arm64Dir 'actovo-tray-shim.exe') .\cmd\actovo-shim
@@ -526,6 +535,7 @@ jobs:
           Copy-Item (Join-Path $arm64ControlPanelOutput 'ACTOVO.Workbench.exe') (Join-Path $arm64Dir 'ACTOVO.Workbench.exe') -Force
           .\packaging\windows\sign-windows.ps1 -Path @(
             (Join-Path $arm64Dir 'actovo.exe'),
+            (Join-Path $arm64Dir 'actovo-migrate.exe'),
             (Join-Path $arm64Dir 'ACTOVO.Workbench.exe'),
             (Join-Path $arm64Dir 'actovo-arbiter.exe'),
             (Join-Path $arm64Dir 'actovo-shim.exe'),

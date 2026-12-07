@@ -30,11 +30,14 @@ func run(ctx context.Context, args []string, output, stderr io.Writer) error {
 	flags.SetOutput(stderr)
 	destination := flags.String("destination", "", "New ACTOVO state directory")
 	var source, selection, id *string
+	var setupSummary *bool
 	switch args[0] {
 	case "inspect", "import":
 		source = flags.String("source", "", "AgentDock state directory")
 		if args[0] == "import" {
 			selection = flags.String("selection", "", "JSON file with selected import categories")
+		} else {
+			setupSummary = flags.Bool("setup-summary", false, "Write an INI summary for Windows Setup")
 		}
 	case "resume":
 		id = flags.String("import-id", "", "Import transaction ID")
@@ -51,7 +54,14 @@ func run(ctx context.Context, args []string, output, stderr io.Writer) error {
 	var err error
 	switch args[0] {
 	case "inspect":
-		result, err = migration.Inspect(*source, *destination)
+		inspection, inspectErr := migration.Inspect(*source, *destination)
+		if inspectErr != nil {
+			return inspectErr
+		}
+		if *setupSummary {
+			return writeSetupSummary(output, inspection)
+		}
+		result = inspection
 	case "import":
 		result, err = migration.Import(ctx, *source, *destination, *selection)
 	case "resume":
@@ -63,4 +73,17 @@ func run(ctx context.Context, args []string, output, stderr io.Writer) error {
 	encoder := json.NewEncoder(output)
 	encoder.SetIndent("", "  ")
 	return encoder.Encode(result)
+}
+
+func writeSetupSummary(output io.Writer, inspection migration.Inspection) error {
+	if _, err := fmt.Fprintf(output, "[source]\r\nproduct=%s\r\nactive=%t\r\n", inspection.Product, inspection.ActiveWrites); err != nil {
+		return err
+	}
+	for _, category := range inspection.Categories {
+		if _, err := fmt.Fprintf(output, "\r\n[%s]\r\nfiles=%d\r\nbytes=%d\r\nselected=%t\r\n",
+			category.ID, category.Files, category.Bytes, category.Selected); err != nil {
+			return err
+		}
+	}
+	return nil
 }

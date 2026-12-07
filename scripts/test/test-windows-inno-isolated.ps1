@@ -235,7 +235,10 @@ try {
     Copy-Item $CloudflaredBinary (Join-Path $payload 'cloudflared.exe')
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     $zip = [IO.Compression.ZipFile]::OpenRead($Archive)
-    try { [IO.Compression.ZipFileExtensions]::ExtractToFile($zip.GetEntry('actovo-tray-shim.exe'), (Join-Path $payload 'agentdock-setup-launcher.exe'), $true) } finally { $zip.Dispose() }
+    try {
+        [IO.Compression.ZipFileExtensions]::ExtractToFile($zip.GetEntry('actovo-tray-shim.exe'), (Join-Path $payload 'agentdock-setup-launcher.exe'), $true)
+        [IO.Compression.ZipFileExtensions]::ExtractToFile($zip.GetEntry('actovo-migrate.exe'), (Join-Path $payload 'actovo-migrate.exe'), $true)
+    } finally { $zip.Dispose() }
     Invoke-IsolatedProcess $compiler @("/DAppVersion=$ExpectedVersion", "/DOutputDir=$normalOutput", "/DOfflinePayloadDir=$payload", $definition) 'compile-normal'
     $installScript = Join-Path $copyRoot 'scripts\install\install.ps1'
     $installText = [IO.File]::ReadAllText($installScript)
@@ -253,7 +256,7 @@ try {
         $failingArchive = Join-Path $failingPayload 'agentdock_windows_amd64.zip'
         [IO.Compression.ZipFile]::CreateFromDirectory($failingExtract, $failingArchive)
         ((Get-FileHash $failingArchive).Hash.ToLowerInvariant() + '  agentdock_windows_amd64.zip') | Set-Content ($failingArchive + '.sha256') -Encoding ascii
-        Copy-Item (Join-Path $payload 'cloudflared.exe'), (Join-Path $payload 'agentdock-setup-launcher.exe') $failingPayload
+        Copy-Item (Join-Path $payload 'cloudflared.exe'), (Join-Path $payload 'agentdock-setup-launcher.exe'), (Join-Path $payload 'actovo-migrate.exe') $failingPayload
         Invoke-IsolatedProcess $compiler @("/DAppVersion=$ExpectedVersion", "/DOutputDir=$coreFailureOutput", "/DOfflinePayloadDir=$failingPayload", $definition) 'compile-core-failure'
     }
 

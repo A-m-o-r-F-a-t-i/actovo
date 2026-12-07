@@ -71,6 +71,7 @@ try {
     $entryNames = @($archive.Entries | ForEach-Object { $_.FullName.Replace('\', '/') })
     foreach ($requiredEntry in @(
         'actovo.exe',
+        'actovo-migrate.exe',
         'ACTOVO.Workbench.exe',
         'actovo-arbiter.exe',
         'actovo-shim.exe',
@@ -114,6 +115,7 @@ try {
 		$nativeEntry = $archive.GetEntry('actovo-tray-shim.exe')
 		$nativeTarget = Join-Path $payloadRoot 'agentdock-setup-launcher.exe'
 		[IO.Compression.ZipFileExtensions]::ExtractToFile($nativeEntry, $nativeTarget, $true)
+		[IO.Compression.ZipFileExtensions]::ExtractToFile($archive.GetEntry('actovo-migrate.exe'), (Join-Path $payloadRoot 'actovo-migrate.exe'), $true)
 		$image = [IO.File]::ReadAllBytes($nativeTarget)
 		$pe = [BitConverter]::ToInt32($image, 0x3c)
 		if ([BitConverter]::ToUInt16($image, $pe + 24 + 68) -ne 2) { throw 'Setup native launcher must use the Windows GUI subsystem.' }

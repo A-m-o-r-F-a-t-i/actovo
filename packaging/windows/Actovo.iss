@@ -2,7 +2,7 @@
 #define AppVersion "0.0.0"
 #endif
 
-#define AppIdValue "{A3A51058-D8A7-5F7A-892C-897670CCA5A7}"
+#define AppIdGuid "D6788C7A-4104-48D4-B5C3-F4858B5606EA"
 
 #ifndef OutputDir
 #define OutputDir "..\..\dist"
@@ -21,7 +21,7 @@
 #endif
 
 [Setup]
-AppId={{D6788C7A-4104-48D4-B5C3-F4858B5606EA}
+AppId={{{#AppIdGuid}}
 AppName=ACTOVO Workbench
 AppVersion={#AppVersion}
 AppPublisher=ACTOVO Workbench
@@ -66,13 +66,14 @@ Name: "chinesesimplified"; MessagesFile: "compiler:Default.isl, languages\Chines
 #include "includes\messages.iss"
 
 [Files]
+Source: "{#OfflinePayloadDir}\actovo-migrate.exe"; Flags: dontcopy
+Source: "{#OfflinePayloadDir}\agentdock-setup-launcher.exe"; Flags: dontcopy
 Source: "..\..\scripts\install\install.ps1"; Flags: dontcopy
 Source: "..\..\scripts\install\probe-protected-text.ps1"; Flags: dontcopy
 Source: "..\..\scripts\install\launch-windows-process.ps1"; Flags: dontcopy
 Source: "{#OfflinePayloadDir}\agentdock_windows_{#PayloadArchitecture}.zip"; Flags: dontcopy
 Source: "{#OfflinePayloadDir}\agentdock_windows_{#PayloadArchitecture}.zip.sha256"; Flags: dontcopy
 Source: "{#OfflinePayloadDir}\cloudflared.exe"; Flags: dontcopy
-Source: "{#OfflinePayloadDir}\agentdock-setup-launcher.exe"; Flags: dontcopy
 Source: "{#OfflinePayloadDir}\agentdock-setup-launcher.exe"; DestDir: "{app}\installer"; Flags: ignoreversion
 Source: "..\..\scripts\install\install.ps1"; DestDir: "{app}\installer"; Flags: ignoreversion
 Source: "..\..\scripts\install\uninstall-windows.ps1"; DestDir: "{app}\installer"; Flags: ignoreversion

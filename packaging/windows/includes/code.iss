@@ -34,7 +34,7 @@ begin
   if Result <> '' then
     Exit;
 
-  UninstallKey := 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{#AppIdValue}_is1';
+  UninstallKey := 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{{#AppIdGuid}}_is1';
   if RegQueryStringValue(HKCU, UninstallKey, 'InstallLocation', InstallLocation) and
     (Trim(InstallLocation) <> '') then
   begin
@@ -57,7 +57,7 @@ var
   UninstallKey: String;
 begin
   Result := '';
-  UninstallKey := 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{#AppIdValue}_is1';
+  UninstallKey := 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{{#AppIdGuid}}_is1';
   if not RegQueryStringValue(HKCU, UninstallKey, 'InstallLocation', RegisteredRoot) or
     (Trim(RegisteredRoot) = '') then
     RegisteredRoot := ExpandConstant('{localappdata}\ACTOVO');
@@ -79,7 +79,7 @@ var
 begin
   ExistingInstallVersion := '';
   ExistingInstallSource := '';
-  UninstallKey := 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{#AppIdValue}_is1';
+  UninstallKey := 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{{#AppIdGuid}}_is1';
 
   BinaryPath := AddBackslash(ExistingInstallRoot()) + 'bin\actovo.exe';
   if not FileExists(BinaryPath) and
@@ -236,6 +236,8 @@ begin
   Result := '"' + Value + '"';
 end;
 
+#include "migration.iss"
+
 function LaunchRuntimeProcess(const Filename: String; const Arguments: String): Boolean;
 var
   ExitCode: Integer;
@@ -317,6 +319,7 @@ begin
     StartupPage.Values[1] := True;
 
   ApplyExistingInstallPresentation();
+  InitializeMigrationPages(StartupPage.ID);
 
   InstallProgressPage := CreateOutputProgressPage(
     GetLocalizedMessage('OfflineProgressCaption'),
@@ -340,7 +343,8 @@ begin
   PreserveExisting := ExistingInstallDetected and (UpgradeModePage.SelectedValueIndex = 0);
   Result :=
     ((PageID = UpgradeModePage.ID) and (not ExistingInstallDetected)) or
-    (PreserveExisting and (PageID = StartupPage.ID));
+    (PreserveExisting and (PageID = StartupPage.ID)) or
+    SkipMigrationPage(PageID, ExistingInstallDetected);
 end;
 
 function ApplyDesktopControlPanelShortcut(CreateRequested: Boolean): Boolean;
@@ -410,6 +414,12 @@ begin
   end;
   if (CurPageID = StartupPage.ID) and StartupPage.Values[1] then
     StartupPage.Values[0] := True;
+  if CurPageID = MigrationSourcePage.ID then
+    Result := InspectMigrationSource()
+  else if CurPageID = MigrationCategoriesPage.ID then
+    Result := SaveMigrationSelection()
+  else if (CurPageID = wpReady) and MigrationRequested() and (not ExistingInstallDetected) then
+    Result := CommitMigration();
 end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;
@@ -560,6 +570,9 @@ begin
     if Pos('elevated-mode-fallback', InstallWarningCode) > 0 then
       WizardForm.FinishedLabel.Caption := WizardForm.FinishedLabel.Caption + #13#10#13#10 +
         GetLocalizedMessage('ElevatedModeFallbackNotice');
+    if MigrationCommitted then
+      WizardForm.FinishedLabel.Caption := WizardForm.FinishedLabel.Caption + #13#10#13#10 +
+        FmtMessage(GetLocalizedMessage('MigrationFinished'), [AddBackslash(MigrationDestination) + 'import-report.json']);
   end;
 end;
 

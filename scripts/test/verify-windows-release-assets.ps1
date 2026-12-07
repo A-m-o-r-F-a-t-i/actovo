@@ -146,13 +146,17 @@ try {
     $nativeArchitecture = [Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString()
     $native = ($Architecture -eq 'amd64' -and $nativeArchitecture -eq 'X64') -or ($Architecture -eq 'arm64' -and $nativeArchitecture -eq 'Arm64')
     $expectedMachine = if ($Architecture -eq 'arm64') { 0xaa64 } else { 0x8664 }
-    foreach ($binaryName in @('actovo.exe','ACTOVO.Workbench.exe','actovo-arbiter.exe','actovo-shim.exe','actovo-tray-shim.exe')) {
+    foreach ($binaryName in @('actovo.exe','actovo-migrate.exe','ACTOVO.Workbench.exe','actovo-arbiter.exe','actovo-shim.exe','actovo-tray-shim.exe')) {
         $binaryPath = Resolve-RequiredFile (Join-Path $temporaryRoot $binaryName) 'Required packaged executable'
         $image = [IO.File]::ReadAllBytes($binaryPath)
         if ($image.Length -lt 64) { throw 'Invalid PE header.' }
         $pe = [BitConverter]::ToInt32($image,0x3c)
         if ($pe -lt 0 -or $pe + 26 -gt $image.Length -or [BitConverter]::ToUInt32($image,$pe) -ne 0x4550 -or [BitConverter]::ToUInt16($image,$pe+4) -ne $expectedMachine) { throw "Incorrect PE architecture: $binaryName" }
     }
+    $importerPath = Join-Path $temporaryRoot 'actovo-migrate.exe'
+    $importerMetadata = (& go version -m $importerPath | Out-String)
+    if ($LASTEXITCODE -ne 0 -or -not $importerMetadata.Contains('GOARCH='+$Architecture) -or -not $importerMetadata.Contains($ExpectedCommit)) { throw 'Packaged importer build metadata does not match the verified source/architecture.' }
+    if ($ExpectedAuthenticode -eq 'signed' -and (Get-AuthenticodeSignature -LiteralPath $importerPath).Status -ne 'Valid') { throw 'Packaged importer Authenticode signature is invalid.' }
     $buildMetadata = (& go version -m $corePath | Out-String)
     if ($LASTEXITCODE -ne 0 -or -not $buildMetadata.Contains('GOARCH='+$Architecture) -or -not $buildMetadata.Contains($ExpectedCommit)) { throw 'Packaged Core build metadata does not match the verified source/architecture.' }
     $desktopProduct = (Get-Item (Join-Path $temporaryRoot 'ACTOVO.Workbench.exe')).VersionInfo.ProductName
