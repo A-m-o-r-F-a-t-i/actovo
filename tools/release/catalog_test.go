@@ -12,14 +12,13 @@ import (
 func TestReleaseCatalogPublishesInstallersAndUpdaterPayloads(t *testing.T) {
 	catalog := ReleaseCatalog()
 	expected := map[string]bool{
-		"ACTOVO-Android-arm64-v" + buildinfo.Version + ".apk":            false,
-		"ACTOVO-Workbench-" + buildinfo.Version + "-macos-universal.dmg": false,
-		"actovo-workbench_" + buildinfo.Version + "_amd64.deb":           false,
-		"actovo-workbench_" + buildinfo.Version + "_arm64.deb":           false,
-		"actovo-workbench-" + buildinfo.Version + "-1.x86_64.rpm":        false,
-		"actovo-workbench-" + buildinfo.Version + "-1.aarch64.rpm":       false,
-		"ACTOVO-Workbench-" + buildinfo.Version + "-Setup-amd64.exe":     false,
-		"ACTOVO-Workbench-" + buildinfo.Version + "-Setup-arm64.exe":     false,
+		"ACTOVO-Android-arm64-v" + buildinfo.Version + ".apk":        false,
+		"actovo-workbench_" + buildinfo.Version + "_amd64.deb":       false,
+		"actovo-workbench_" + buildinfo.Version + "_arm64.deb":       false,
+		"actovo-workbench-" + buildinfo.Version + "-1.x86_64.rpm":    false,
+		"actovo-workbench-" + buildinfo.Version + "-1.aarch64.rpm":   false,
+		"ACTOVO-Workbench-" + buildinfo.Version + "-Setup-amd64.exe": false,
+		"ACTOVO-Workbench-" + buildinfo.Version + "-Setup-arm64.exe": false,
 	}
 	updatePayloads := []string{
 		"agentdock_linux_amd64.tar.gz",
@@ -38,6 +37,7 @@ func TestReleaseCatalogPublishesInstallersAndUpdaterPayloads(t *testing.T) {
 	for _, arch := range []string{"amd64", "arm64"} {
 		for _, name := range []string{
 			"ACTOVO-Core-Setup-windows-" + arch + "-" + versionTag + ".exe",
+			"ACTOVO-Workbench-macos-" + arch + "-" + versionTag + ".dmg",
 			"ACTOVO-Core-Setup-macos-" + arch + "-" + versionTag + ".pkg",
 		} {
 			expected[name] = false

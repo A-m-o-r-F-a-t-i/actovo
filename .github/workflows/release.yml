@@ -187,8 +187,8 @@ jobs:
         with:
           name: agentdock-macos-dmg
           path: |
-            dist/macos-app/ACTOVO-Workbench-*-macos-universal.dmg
-            dist/macos-app/ACTOVO-Workbench-*-macos-universal.dmg.sha256
+            dist/macos-app/ACTOVO-Workbench-macos-*.dmg
+            dist/macos-app/ACTOVO-Workbench-macos-*.dmg.sha256
             dist/macos-app/ACTOVO-macos-universal.zip
             dist/macos-app/ACTOVO-macos-universal.zip.sha256
           if-no-files-found: error
@@ -473,11 +473,13 @@ jobs:
         run: |
           set -euo pipefail
           version="$(go run ./tools/release version)"
-          test -f "dist/ACTOVO-Workbench-$version-macos-universal.dmg"
-          test -f "dist/ACTOVO-Workbench-$version-macos-universal.dmg.sha256"
-          test -f dist/ACTOVO-macos-universal.zip
-          test -f dist/ACTOVO-macos-universal.zip.sha256
-          (cd dist && shasum -a 256 -c ACTOVO-macos-universal.zip.sha256)
+          (
+            cd dist
+            for arch in amd64 arm64; do
+              shasum -a 256 -c "ACTOVO-Workbench-macos-$arch-v$version.dmg.sha256"
+            done
+            shasum -a 256 -c ACTOVO-macos-universal.zip.sha256
+          )
 
       - name: Publish release
         uses: softprops/action-gh-release@v2
@@ -635,9 +637,19 @@ jobs:
           test ! -e "$env_file"
 
   verify-macos-release:
-    name: Verify published unified installer on macOS
+    name: Verify published macOS application (${{ matrix.arch }})
     needs: publish
-    runs-on: macos-latest
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            machine: x86_64
+            runner: macos-15-intel
+          - arch: arm64
+            machine: arm64
+            runner: macos-15
     steps:
       - name: Download and run published installer
         shell: zsh {0}
@@ -646,7 +658,7 @@ jobs:
           tag='${{ github.event.inputs.tag || github.ref_name }}'
           release_base="https://github.com/${{ github.repository }}/releases/download/$tag"
           installer="$RUNNER_TEMP/install.sh"
-          dmg_name="ACTOVO-Workbench-${tag#v}-macos-universal.dmg"
+          dmg_name="ACTOVO-Workbench-macos-${{ matrix.arch }}-$tag.dmg"
           dmg="$RUNNER_TEMP/$dmg_name"
           zip="$RUNNER_TEMP/ACTOVO-macos-universal.zip"
           zip_dir="$RUNNER_TEMP/agentdock-zip"
@@ -681,37 +693,23 @@ jobs:
           test -L "$mount_dir/Applications"
           test "$(readlink "$mount_dir/Applications")" = "/Applications"
           codesign --verify --deep --strict --verbose=2 "$mount_dir/ACTOVO.app"
-          app_arches="$(lipo -archs "$mount_dir/ACTOVO.app/Contents/MacOS/AgentDock")"
-          helper_arches="$(lipo -archs "$mount_dir/ACTOVO.app/Contents/Helpers/AgentDockLoginHelper")"
-          core_arches="$(lipo -archs "$mount_dir/ACTOVO.app/Contents/Helpers/agentdock")"
-          cloudflared_arches="$(lipo -archs "$mount_dir/ACTOVO.app/Contents/Helpers/cloudflared")"
-          [[ "$app_arches" == *arm64* && "$app_arches" == *x86_64* ]]
-          [[ "$helper_arches" == *arm64* && "$helper_arches" == *x86_64* ]]
-          [[ "$core_arches" == *arm64* && "$core_arches" == *x86_64* ]]
-          [[ "$cloudflared_arches" == *arm64* && "$cloudflared_arches" == *x86_64* ]]
-          cmp \
-            "$zip_dir/ACTOVO.app/Contents/MacOS/AgentDock" \
-            "$mount_dir/ACTOVO.app/Contents/MacOS/AgentDock"
-          cmp \
-            "$zip_dir/ACTOVO.app/Contents/Helpers/AgentDockLoginHelper" \
-            "$mount_dir/ACTOVO.app/Contents/Helpers/AgentDockLoginHelper"
-          cmp \
-            "$zip_dir/ACTOVO.app/Contents/Helpers/agentdock" \
-            "$mount_dir/ACTOVO.app/Contents/Helpers/agentdock"
-          cmp \
-            "$zip_dir/ACTOVO.app/Contents/Helpers/cloudflared" \
-            "$mount_dir/ACTOVO.app/Contents/Helpers/cloudflared"
+          for binary in MacOS/ACTOVO Helpers/ACTOVOLoginHelper Helpers/actovo Helpers/actovo-migrate Helpers/actovo-arbiter Helpers/cloudflared; do
+            test "$(lipo -archs "$mount_dir/ACTOVO.app/Contents/$binary")" = '${{ matrix.machine }}'
+            arches="$(lipo -archs "$zip_dir/ACTOVO.app/Contents/$binary")"
+            [[ "$arches" == *arm64* && "$arches" == *x86_64* ]]
+          done
+          cmp "$zip_dir/ACTOVO.app/Contents/Info.plist" "$mount_dir/ACTOVO.app/Contents/Info.plist"
           test -f "$mount_dir/ACTOVO.app/Contents/Resources/core-skills/manifest.json"
           core_plist="$mount_dir/ACTOVO.app/Contents/Library/LaunchAgents/io.github.amorfati.actovo.core.plist"
           tunnel_plist="$mount_dir/ACTOVO.app/Contents/Library/LaunchAgents/io.github.amorfati.actovo.tunnel.plist"
           plutil -lint "$core_plist" >/dev/null
           plutil -lint "$tunnel_plist" >/dev/null
-          test "$(plutil -extract BundleProgram raw -o - "$core_plist")" = "Contents/Helpers/agentdock"
-          test "$(plutil -extract BundleProgram raw -o - "$tunnel_plist")" = "Contents/Helpers/agentdock"
-          codesign --verify --strict --verbose=2 "$mount_dir/ACTOVO.app/Contents/Helpers/agentdock"
+          test "$(plutil -extract BundleProgram raw -o - "$core_plist")" = "Contents/Helpers/actovo"
+          test "$(plutil -extract BundleProgram raw -o - "$tunnel_plist")" = "Contents/Helpers/actovo"
+          codesign --verify --strict --verbose=2 "$mount_dir/ACTOVO.app/Contents/Helpers/actovo"
           codesign --verify --strict --verbose=2 "$mount_dir/ACTOVO.app/Contents/Helpers/cloudflared"
-          mounted_core_version="$("$mount_dir/ACTOVO.app/Contents/Helpers/agentdock" --version)"
-          [[ "$mounted_core_version" == *"AgentDock $tag"* ]]
+          mounted_core_version="$("$mount_dir/ACTOVO.app/Contents/Helpers/actovo" --version)"
+          [[ "$mounted_core_version" == *"ACTOVO $tag"* ]]
           "$mount_dir/ACTOVO.app/Contents/Helpers/cloudflared" --version >/dev/null
           hdiutil detach "$mount_dir" >/dev/null
           dmg_mounted=false

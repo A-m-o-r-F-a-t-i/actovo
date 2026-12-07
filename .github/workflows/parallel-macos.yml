@@ -4,6 +4,14 @@ on:
   push:
     branches:
       - parallel/20260925/macos
+  pull_request:
+    paths:
+      - '.github/workflows/parallel-macos.yml'
+      - 'packaging/macos/**'
+      - 'desktop/macos/**'
+      - 'cmd/actovo-migrate/**'
+      - 'scripts/test/test-macos-app.sh'
+      - 'scripts/test/verify-macos-workbench.py'
   workflow_dispatch:
   workflow_call:
 
@@ -12,6 +20,8 @@ permissions:
 
 env:
   WB06_LANE: 06-macos
+  CANDIDATE_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+  CANDIDATE_BRANCH: ${{ github.head_ref || github.ref_name }}
 
 concurrency:
   group: wb06-macos-${{ github.ref }}
@@ -33,7 +43,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          ref: ${{ github.sha }}
+          ref: ${{ env.CANDIDATE_COMMIT }}
           persist-credentials: false
       - uses: actions/setup-go@v6
         with:
@@ -47,8 +57,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          echo "short_sha=${GITHUB_SHA:0:12}" >> "$GITHUB_OUTPUT"
+          test "$(git rev-parse HEAD)" = "$CANDIDATE_COMMIT"
+          echo "short_sha=${CANDIDATE_COMMIT:0:12}" >> "$GITHUB_OUTPUT"
           test "$(uname -m)" = '${{ matrix.arch }}'
       - name: Workbench model, stream, type and existing macOS regression tests
         env:
@@ -83,11 +93,11 @@ jobs:
           out = pathlib.Path('evidence') / arch / 'native-evidence.json'
           payload = {
               'lane': '06-macos',
-              'source_sha': os.environ['GITHUB_SHA'],
+              'source_sha': os.environ['CANDIDATE_COMMIT'],
               'run_id': os.environ['GITHUB_RUN_ID'],
               'attempt': os.environ['GITHUB_RUN_ATTEMPT'],
               'repository': os.environ['GITHUB_REPOSITORY'],
-              'branch': os.environ['GITHUB_REF_NAME'],
+              'branch': os.environ['CANDIDATE_BRANCH'],
               'runner_label': os.environ['MATRIX_RUNNER'],
               'requested_architecture': arch,
               'native_architecture': subprocess.check_output(['uname','-m'], text=True).strip(),
@@ -127,7 +137,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          ref: ${{ github.sha }}
+          ref: ${{ env.CANDIDATE_COMMIT }}
           persist-credentials: false
       - uses: actions/setup-go@v6
         with:
@@ -143,12 +153,12 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          echo "short_sha=${GITHUB_SHA:0:12}" >> "$GITHUB_OUTPUT"
+          test "$(git rev-parse HEAD)" = "$CANDIDATE_COMMIT"
+          echo "short_sha=${CANDIDATE_COMMIT:0:12}" >> "$GITHUB_OUTPUT"
           python3 packaging/build-unix-release.py \
             --os darwin \
             --arch "$TARGET_ARCH" \
-            --commit "$GITHUB_SHA" \
+            --commit "$CANDIDATE_COMMIT" \
             --output dist/payload
       - uses: actions/upload-artifact@v7
         if: always()
@@ -159,14 +169,14 @@ jobs:
           retention-days: 30
 
   candidate:
-    name: Universal macOS candidate · no publish
+    name: macOS Workbench candidate images
     needs: [native-tests, payload]
     runs-on: macos-15
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v5
         with:
-          ref: ${{ github.sha }}
+          ref: ${{ env.CANDIDATE_COMMIT }}
           persist-credentials: false
       - uses: actions/setup-go@v6
         with:
@@ -180,8 +190,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          echo "short_sha=${GITHUB_SHA:0:12}" >> "$GITHUB_OUTPUT"
+          test "$(git rev-parse HEAD)" = "$CANDIDATE_COMMIT"
+          echo "short_sha=${CANDIDATE_COMMIT:0:12}" >> "$GITHUB_OUTPUT"
           echo "version=$(go run ./tools/release version)" >> "$GITHUB_OUTPUT"
       - uses: actions/download-artifact@v8
         with:
@@ -205,7 +215,7 @@ jobs:
             install -m 0755 "$directory/cloudflared" "payload/cloudflared_darwin_$architecture"
             (cd payload && shasum -a 256 "cloudflared_darwin_$architecture" > "cloudflared_darwin_$architecture.sha256")
           done
-      - name: Build ad-hoc signed universal candidate
+      - name: Build ad-hoc signed disk images and update archive
         env:
           ACTOVO_MACOS_ARCHES: arm64,x86_64
           ACTOVO_MACOS_APP_OUTPUT_DIR: dist/macos-app
@@ -213,19 +223,19 @@ jobs:
           ACTOVO_CODESIGN_IDENTITY: '-'
           ACTOVO_CODESIGN_TIMESTAMP: none
         run: zsh packaging/macos/build-app.sh '${{ steps.meta.outputs.version }}'
-      - name: Verify universal source, architecture and bundle contracts
+      - name: Verify mounted disk images and the universal update archive
         run: |
           set -euo pipefail
           python3 scripts/test/verify-macos-workbench.py \
             dist/macos-app \
             '${{ steps.meta.outputs.version }}' \
-            "$GITHUB_SHA"
+            "$CANDIDATE_COMMIT"
       - name: Capture screenshots from packaged universal application
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p dist/evidence
-          binary='dist/macos-app/ACTOVO.app/Contents/MacOS/AgentDock'
+          binary='dist/macos-app/ACTOVO.app/Contents/MacOS/ACTOVO'
           "$binary" \
             --render-workbench-screenshot="$PWD/dist/evidence/workbench-packaged-light.png" \
             --workbench-theme=light
@@ -241,11 +251,11 @@ jobs:
           mkdir -p dist/evidence
           app='dist/macos-app/ACTOVO.app'
           {
-            echo "source_sha=$GITHUB_SHA"
+            echo "source_sha=$CANDIDATE_COMMIT"
             echo "run_id=$GITHUB_RUN_ID"
             echo "runner_arch=$(uname -m)"
-            echo "app_architectures=$(lipo -archs "$app/Contents/MacOS/AgentDock")"
-            echo "core_architectures=$(lipo -archs "$app/Contents/Helpers/agentdock")"
+            echo "app_architectures=$(lipo -archs "$app/Contents/MacOS/ACTOVO")"
+            echo "core_architectures=$(lipo -archs "$app/Contents/Helpers/actovo")"
             echo "signature=ad-hoc"
             echo "notarization=not_run_no_developer_identity"
             codesign -d --verbose=4 "$app" 2>&1
@@ -258,17 +268,17 @@ jobs:
               return sorted(subprocess.check_output(['lipo','-archs',str(path)], text=True).split())
           report = {
               'lane': '06-macos',
-              'source_sha': os.environ['GITHUB_SHA'],
+              'source_sha': os.environ['CANDIDATE_COMMIT'],
               'run_id': os.environ['GITHUB_RUN_ID'],
               'attempt': os.environ['GITHUB_RUN_ATTEMPT'],
               'repository': os.environ['GITHUB_REPOSITORY'],
-              'branch': os.environ['GITHUB_REF_NAME'],
+              'branch': os.environ['CANDIDATE_BRANCH'],
               'version': os.environ['CANDIDATE_VERSION'],
               'candidate_only': True,
               'published': False,
               'production_installed': False,
-              'app_architectures': arch(app/'Contents/MacOS/AgentDock'),
-              'core_architectures': arch(app/'Contents/Helpers/agentdock'),
+              'app_architectures': arch(app/'Contents/MacOS/ACTOVO'),
+              'core_architectures': arch(app/'Contents/Helpers/actovo'),
               'codesign': 'ad-hoc_verified',
               'notarization': 'not_run_no_developer_identity',
               'native_runner_evidence_jobs': ['arm64','x86_64'],
@@ -287,16 +297,15 @@ jobs:
           short='${{ steps.meta.outputs.short_sha }}'
           prefix="wb06-macos-parallel-${short}-${GITHUB_RUN_ID}"
           mkdir -p dist/candidate
-          cp dist/macos-app/ACTOVO-Workbench-${{ steps.meta.outputs.version }}-macos-universal.dmg "dist/candidate/${prefix}.dmg"
+          cp dist/macos-app/ACTOVO-Workbench-macos-*.dmg dist/macos-app/ACTOVO-Workbench-macos-*.dmg.sha256 dist/candidate/
           cp dist/macos-app/ACTOVO-macos-universal.zip "dist/candidate/${prefix}.zip"
-          (cd dist/candidate && shasum -a 256 "${prefix}.dmg" > "${prefix}.dmg.sha256")
           (cd dist/candidate && shasum -a 256 "${prefix}.zip" > "${prefix}.zip.sha256")
           cp dist/macos-app/verification-macos-app.json dist/candidate/
           cp dist/evidence/* dist/candidate/
           cat > dist/candidate/README.txt <<EOF
           WB06 macOS native Workbench candidate
-          Branch: $GITHUB_REF_NAME
-          Source: $GITHUB_SHA
+          Branch: $CANDIDATE_BRANCH
+          Source: $CANDIDATE_COMMIT
           Actions run: $GITHUB_RUN_ID
           Signing: ad-hoc
           Notarization: not run (no Developer ID identity supplied)

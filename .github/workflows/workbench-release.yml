@@ -259,7 +259,7 @@ jobs:
 
   macos-app:
     needs: [resolve-source, unix]
-    name: Universal macOS Workbench application
+    name: macOS Workbench disk images and update archive
     runs-on: macos-15
     timeout-minutes: 30
     steps:
@@ -293,13 +293,13 @@ jobs:
             install -m 0755 "$directory/cloudflared" "payload/cloudflared_darwin_$architecture"
             (cd payload && shasum -a 256 "cloudflared_darwin_$architecture" > "cloudflared_darwin_$architecture.sha256")
           done
-      - name: Build ad-hoc signed universal DMG and update ZIP
+      - name: Build ad-hoc signed architecture-specific DMGs and universal update ZIP
         env:
           ACTOVO_MACOS_ARCHES: arm64,x86_64
           ACTOVO_MACOS_APP_OUTPUT_DIR: dist/macos-app
           ACTOVO_MACOS_OFFLINE_PAYLOAD_DIR: ${{ github.workspace }}/payload
         run: zsh packaging/macos/build-app.sh
-      - name: Verify universal architecture, branding and embedded source
+      - name: Verify mounted disk image architectures, signatures and embedded Core
         env:
           EXPECTED_COMMIT: ${{ needs.resolve-source.outputs.commit }}
           EXPECTED_VERSION: ${{ needs.resolve-source.outputs.version }}

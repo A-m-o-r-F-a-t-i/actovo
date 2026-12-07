@@ -139,7 +139,7 @@ ACTOVO_MACOS_OFFLINE_PAYLOAD_DIR="$payload_dir" \
 
 APP="$TMP_ROOT/output/ACTOVO.app"
 VERSION="$(go run "$ROOT_DIR/tools/release" version)"
-DMG="$TMP_ROOT/output/ACTOVO-Workbench-$VERSION-macos-universal.dmg"
+DMG="$TMP_ROOT/output/ACTOVO-Workbench-macos-$release_arch-v$VERSION.dmg"
 ZIP="$TMP_ROOT/output/ACTOVO-macos-universal.zip"
 test -x "$APP/Contents/MacOS/ACTOVO"
 MENU_LOGIN_HELPER="$APP/Contents/Helpers/ACTOVOLoginHelper"
@@ -149,7 +149,7 @@ test ! -e "$APP/Contents/Resources/install-macos-platform.sh"
 test ! -e "$APP/Contents/Resources/install-browser-runner-macos.sh"
 test ! -e "$APP/Contents/Resources/browser-runner"
 test ! -e "$APP/Contents/Resources/offline-payload"
-test -f "$APP/Contents/Resources/AgentDock.icns"
+test -f "$APP/Contents/Resources/ACTOVO.icns"
 CORE_HELPER="$APP/Contents/Helpers/actovo"
 CLOUDFLARED_HELPER="$APP/Contents/Helpers/cloudflared"
 ARBITER_HELPER="$APP/Contents/Helpers/actovo-arbiter"
@@ -159,6 +159,7 @@ MENU_AGENT_PLIST="$APP/Contents/Library/LaunchAgents/io.github.amorfati.actovo.m
 test -x "$CORE_HELPER"
 test -x "$CLOUDFLARED_HELPER"
 test -x "$ARBITER_HELPER"
+test -x "$APP/Contents/Helpers/actovo-migrate"
 test -f "$APP/Contents/Resources/core-skills/manifest.json"
 test -f "$CORE_AGENT_PLIST"
 test -f "$TUNNEL_AGENT_PLIST"
@@ -185,7 +186,7 @@ test "$(plutil -extract LimitLoadToSessionType raw -o - "$MENU_AGENT_PLIST")" = 
 ! grep -Eq '/Users/|\.local/bin|Library/LaunchAgents' "$CORE_AGENT_PLIST" "$TUNNEL_AGENT_PLIST" "$MENU_AGENT_PLIST"
 # pipefail 下不要用 grep -q 提前关闭命令输出，避免上游偶发 SIGPIPE(141)。
 core_helper_version="$("$CORE_HELPER" --version)"
-[[ "$core_helper_version" == "AgentDock v"* ]]
+[[ "$core_helper_version" == "ACTOVO v"* ]]
 [[ "$core_helper_version" == *"product: ACTOVO Workbench"* ]]
 cloudflared_helper_version="$("$CLOUDFLARED_HELPER" --version)"
 [[ "$cloudflared_helper_version" == "cloudflared version test"* ]]
@@ -193,6 +194,7 @@ codesign --verify --strict --verbose=2 "$MENU_LOGIN_HELPER"
 codesign --verify --strict --verbose=2 "$CORE_HELPER"
 codesign --verify --strict --verbose=2 "$CLOUDFLARED_HELPER"
 codesign --verify --strict --verbose=2 "$ARBITER_HELPER"
+codesign --verify --strict --verbose=2 "$APP/Contents/Helpers/actovo-migrate"
 menu_helper_signature="$(codesign -dv --verbose=4 "$MENU_LOGIN_HELPER" 2>&1)"
 core_signature="$(codesign -dv --verbose=4 "$CORE_HELPER" 2>&1)"
 cloudflared_signature="$(codesign -dv --verbose=4 "$CLOUDFLARED_HELPER" 2>&1)"
@@ -209,7 +211,7 @@ plutil -lint "$APP/Contents/Info.plist" >/dev/null
 test "$(plutil -extract CFBundleDisplayName raw -o - "$APP/Contents/Info.plist")" = "ACTOVO Workbench"
 test "$(plutil -extract CFBundleName raw -o - "$APP/Contents/Info.plist")" = "ACTOVO Workbench"
 test "$(plutil -extract CFBundleIdentifier raw -o - "$APP/Contents/Info.plist")" = "io.github.amorfati.actovo"
-test "$(plutil -extract CFBundleIconFile raw -o - "$APP/Contents/Info.plist")" = "AgentDock.icns"
+test "$(plutil -extract CFBundleIconFile raw -o - "$APP/Contents/Info.plist")" = "ACTOVO.icns"
 test "$(plutil -extract CFBundleDevelopmentRegion raw -o - "$APP/Contents/Info.plist")" = "en"
 test "$(plutil -extract LSUIElement raw -o - "$APP/Contents/Info.plist")" = "true"
 test -n "$(plutil -extract NSAppleEventsUsageDescription raw -o - "$APP/Contents/Info.plist")"

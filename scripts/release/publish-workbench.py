@@ -42,10 +42,12 @@ def android_public_asset_name(version: str) -> str:
     return f'ACTOVO-Workbench-{version}-{suffix}'
 
 
-def macos_asset_names(version: str) -> tuple[str,str]:
-    current = version.startswith('0.') or tuple(map(int,version.split('.'))) >= (1,1,9)
-    dmg=f'ACTOVO-Workbench-{version}-macos-universal.dmg' if current else 'AgentDock-macos-universal.dmg'
-    return dmg,'ACTOVO-macos-universal.zip'
+def macos_image_names(version: str) -> list[str]:
+    if version.startswith('0.'):
+        return [f'ACTOVO-Workbench-macos-{arch}-v{version}.dmg' for arch in ('amd64', 'arm64')]
+    if tuple(map(int, version.split('.'))) >= (1, 1, 9):
+        return [f'ACTOVO-Workbench-{version}-macos-universal.dmg']
+    return ['AgentDock-macos-universal.dmg']
 
 
 def run(*args: str) -> str:
@@ -111,10 +113,9 @@ def headless_assets(version: str) -> list[str]:
     return assets
 
 def expected_payloads(version: str) -> list[str]:
-    macos_dmg,macos_zip=macos_asset_names(version)
     payloads = [f'agentdock_{platform}_{arch}.tar.gz' for platform in ['linux','darwin'] for arch in ['amd64','arm64']] + [
         f'agentdock_windows_{arch}.zip' for arch in ['amd64','arm64']] + windows_setup_names(version) + [
-        macos_dmg,macos_zip,
+        *macos_image_names(version),'ACTOVO-macos-universal.zip',
         f'actovo-workbench_{version}_amd64.deb',f'actovo-workbench_{version}_arm64.deb',
         f'actovo-workbench-{version}-1.x86_64.rpm',f'actovo-workbench-{version}-1.aarch64.rpm',
         'install.sh','install.ps1']
@@ -125,9 +126,8 @@ def expected_payloads(version: str) -> list[str]:
 
 def public_installers(version: str) -> list[str]:
     """Return user-installable release assets."""
-    macos_dmg,_=macos_asset_names(version)
     installers = windows_setup_names(version) + [
-        macos_dmg,
+        *macos_image_names(version),
         f'actovo-workbench_{version}_amd64.deb',
         f'actovo-workbench_{version}_arm64.deb',
         f'actovo-workbench-{version}-1.x86_64.rpm',
@@ -208,6 +208,14 @@ def assemble(inputs: Path,dist: Path,version: str,commit: str,prerelease: bool=F
     mac=read_report(inputs,'verification-macos-app.json');identity(mac,version,commit)
     if mac.get('bundle_verification')!='passed' or mac.get('embedded_core')!='passed' or set(mac.get('architectures',[]))!={'amd64','arm64'}:
         raise RuntimeError('macOS universal app verification incomplete')
+    if version.startswith('0.'):
+        images=mac.get('disk_images', {})
+        for arch,machine in [('amd64','x86_64'),('arm64','arm64')]:
+            name=f'ACTOVO-Workbench-macos-{arch}-v{version}.dmg'
+            if images.get(arch)!={'name':name,'architecture':machine,'bundle_verification':'passed'} or name not in mac['assets']:
+                raise RuntimeError(f'Missing mounted macOS disk image verification: {arch}')
+        if 'ACTOVO-macos-universal.zip' not in mac['assets']:
+            raise RuntimeError('Missing verified universal macOS update archive')
     reports.append(mac)
     windows=read_report(inputs/'windows','build-report.json');identity(windows,version,commit)
     if windows.get('source_dirty') or windows.get('channel')!='release' or set(windows.get('platforms',[]))!={'windows/amd64','windows/arm64'}:

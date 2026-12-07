@@ -25,7 +25,7 @@ usage() {
   ACTOVO_MACOS_ARCHES        逗号分隔架构，默认当前架构；Release 使用 arm64,x86_64
   ACTOVO_MACOS_APP_OUTPUT_DIR 输出目录，默认 dist/macos-app
   ACTOVO_MACOS_OFFLINE_PAYLOAD_DIR
-                               双架构离线载荷目录，构建 DMG 时必须提供
+                               所选架构的离线载荷目录，构建 DMG 时必须提供
   ACTOVO_MACOS_MIN_VERSION   最低 macOS 版本，默认 13.0
   ACTOVO_CODESIGN_IDENTITY   代码签名身份；默认 -（ad-hoc）
   ACTOVO_CODESIGN_KEYCHAIN   可选，指定签名身份所在钥匙串
@@ -86,8 +86,10 @@ trap 'rm -rf "$TMP_DIR"' EXIT
 mkdir -p "$OUTPUT_DIR"
 rm -rf \
   "$OUTPUT_DIR/ACTOVO.app" \
-  "$OUTPUT_DIR/ACTOVO-Workbench-$VERSION-macos-universal.dmg" \
-  "$OUTPUT_DIR/ACTOVO-Workbench-$VERSION-macos-universal.dmg.sha256" \
+  "$OUTPUT_DIR/ACTOVO-Workbench-macos-arm64-v$VERSION.dmg" \
+  "$OUTPUT_DIR/ACTOVO-Workbench-macos-arm64-v$VERSION.dmg.sha256" \
+  "$OUTPUT_DIR/ACTOVO-Workbench-macos-amd64-v$VERSION.dmg" \
+  "$OUTPUT_DIR/ACTOVO-Workbench-macos-amd64-v$VERSION.dmg.sha256" \
   "$OUTPUT_DIR/ACTOVO-macos-universal.zip" \
   "$OUTPUT_DIR/ACTOVO-macos-universal.zip.sha256"
 
@@ -185,6 +187,7 @@ iconutil -c icns "$ICONSET_DIR" -o "$RESOURCES_DIR/ACTOVO.icns"
 helper_core_binaries=()
 helper_cloudflared_binaries=()
 helper_arbiter_binaries=()
+helper_migrate_binaries=()
 CORE_SKILL_BUNDLE="$RESOURCES_DIR/core-skills"
 for release_architecture in "${release_architectures[@]}"; do
   agentdock_archive="agentdock_darwin_${release_architecture}.tar.gz"
@@ -225,15 +228,19 @@ for release_architecture in "${release_architectures[@]}"; do
   helper_core_binaries+=("$payload_check_dir/bin/agentdock")
   helper_cloudflared_binaries+=("$OFFLINE_PAYLOAD_DIR/$cloudflared_binary")
   arbiter_binary="$TMP_DIR/actovo-arbiter-$release_architecture"
+  migrate_binary="$TMP_DIR/actovo-migrate-$release_architecture"
   (
     cd "$ROOT_DIR"
     CGO_ENABLED=0 GOOS=darwin GOARCH="$release_architecture" \
       go build -trimpath -ldflags '-s -w' -o "$arbiter_binary" ./cmd/actovo-arbiter
+    CGO_ENABLED=0 GOOS=darwin GOARCH="$release_architecture" \
+      go build -trimpath -ldflags '-s -w' -o "$migrate_binary" ./cmd/actovo-migrate
   )
   arbiter_file_output="$(file "$arbiter_binary")"
   [[ "$arbiter_file_output" == *"$expected_file_architecture"* ]] || \
     die "actovo-arbiter 架构不匹配，期望 $expected_file_architecture"
   helper_arbiter_binaries+=("$arbiter_binary")
+  helper_migrate_binaries+=("$migrate_binary")
   if [[ ! -d "$CORE_SKILL_BUNDLE" ]]; then
     ditto "$payload_check_dir/share/agentdock/core-skills" "$CORE_SKILL_BUNDLE"
   elif ! diff -qr "$payload_check_dir/share/agentdock/core-skills" "$CORE_SKILL_BUNDLE" >/dev/null; then
@@ -245,12 +252,14 @@ if (( ${#helper_core_binaries[@]} == 1 )); then
   cp -p "$helper_core_binaries[1]" "$HELPERS_DIR/actovo"
   cp -p "$helper_cloudflared_binaries[1]" "$HELPERS_DIR/cloudflared"
   cp -p "$helper_arbiter_binaries[1]" "$HELPERS_DIR/actovo-arbiter"
+  cp -p "$helper_migrate_binaries[1]" "$HELPERS_DIR/actovo-migrate"
 else
   lipo -create "${helper_core_binaries[@]}" -output "$HELPERS_DIR/actovo"
   lipo -create "${helper_cloudflared_binaries[@]}" -output "$HELPERS_DIR/cloudflared"
   lipo -create "${helper_arbiter_binaries[@]}" -output "$HELPERS_DIR/actovo-arbiter"
+  lipo -create "${helper_migrate_binaries[@]}" -output "$HELPERS_DIR/actovo-migrate"
 fi
-chmod 0755 "$HELPERS_DIR/actovo" "$HELPERS_DIR/cloudflared" "$HELPERS_DIR/actovo-arbiter"
+chmod 0755 "$HELPERS_DIR/actovo" "$HELPERS_DIR/cloudflared" "$HELPERS_DIR/actovo-arbiter" "$HELPERS_DIR/actovo-migrate"
 find "$CORE_SKILL_BUNDLE" -type d -exec chmod 0755 {} +
 find "$CORE_SKILL_BUNDLE" -type f -exec chmod 0644 {} +
 [[ -f "$CORE_SKILL_BUNDLE/manifest.json" && ! -L "$CORE_SKILL_BUNDLE/manifest.json" ]] || \
@@ -397,14 +406,19 @@ if [[ "$CODESIGN_IDENTITY" == "-" ]]; then
 else
   print -- "==> 使用指定身份签名 ACTOVO.app"
 fi
-sign_macos_code "io.github.amorfati.actovo.login-helper" "$MENU_LOGIN_HELPER"
-sign_macos_code "io.github.amorfati.actovo.core" "$HELPERS_DIR/actovo"
-sign_macos_code "io.github.amorfati.actovo.cloudflared" "$HELPERS_DIR/cloudflared"
-sign_macos_code "io.github.amorfati.actovo.arbiter" "$HELPERS_DIR/actovo-arbiter"
-# 嵌套代码先分别签名，再签外层 App。不要用 --deep 做签名操作，否则会重新签
-# Core/cloudflared 并破坏它们的稳定代码身份；--deep 只用于最终递归验证。
-sign_macos_code "$BUNDLE_ID" "$APP_DIR"
-codesign --verify --deep --strict --verbose=2 "$APP_DIR"
+sign_macos_bundle() {
+  local app_path="$1"
+  local helpers="$app_path/Contents/Helpers"
+  sign_macos_code "$BUNDLE_ID.login-helper" "$helpers/ACTOVOLoginHelper"
+  sign_macos_code "$BUNDLE_ID.core" "$helpers/actovo"
+  sign_macos_code "$BUNDLE_ID.cloudflared" "$helpers/cloudflared"
+  sign_macos_code "$BUNDLE_ID.arbiter" "$helpers/actovo-arbiter"
+  sign_macos_code "$BUNDLE_ID.migrate" "$helpers/actovo-migrate"
+  # 嵌套代码先签名，外层 App 最后签。--deep 只用于验证。
+  sign_macos_code "$BUNDLE_ID" "$app_path"
+  codesign --verify --deep --strict --verbose=2 "$app_path"
+}
+sign_macos_bundle "$APP_DIR"
 
 ZIP_PATH="$OUTPUT_DIR/ACTOVO-macos-universal.zip"
 print -- "==> 创建 ACTOVO App 更新 ZIP"
@@ -415,28 +429,47 @@ unzip -tq "$ZIP_PATH" >/dev/null
   shasum -a 256 "${ZIP_PATH:t}" > "${ZIP_PATH:t}.sha256"
 )
 
-DMG_STAGE_DIR="$TMP_DIR/dmg-root"
-DMG_PATH="$OUTPUT_DIR/ACTOVO-Workbench-$VERSION-macos-universal.dmg"
-mkdir -p "$DMG_STAGE_DIR"
-ditto "$APP_DIR" "$DMG_STAGE_DIR/ACTOVO.app"
-ln -s /Applications "$DMG_STAGE_DIR/Applications"
-
-print -- "==> 创建 ACTOVO DMG"
-hdiutil create \
-  -volname "ACTOVO Workbench" \
-  -srcfolder "$DMG_STAGE_DIR" \
-  -ov \
-  -format UDZO \
-  "$DMG_PATH" >/dev/null
-hdiutil verify "$DMG_PATH" >/dev/null
-(
-  cd "$OUTPUT_DIR"
-  shasum -a 256 "${DMG_PATH:t}" > "${DMG_PATH:t}.sha256"
+bundle_binaries=(
+  Contents/MacOS/ACTOVO
+  Contents/Helpers/ACTOVOLoginHelper
+  Contents/Helpers/actovo
+  Contents/Helpers/cloudflared
+  Contents/Helpers/actovo-arbiter
+  Contents/Helpers/actovo-migrate
 )
+for release_architecture in "${release_architectures[@]}"; do
+  case "$release_architecture" in
+    arm64) image_architecture="arm64" ;;
+    amd64) image_architecture="x86_64" ;;
+  esac
+  dmg_stage_dir="$TMP_DIR/dmg-$release_architecture"
+  dmg_app="$dmg_stage_dir/ACTOVO.app"
+  dmg_path="$OUTPUT_DIR/ACTOVO-Workbench-macos-$release_architecture-v$VERSION.dmg"
+  mkdir -p "$dmg_stage_dir"
+  ditto "$APP_DIR" "$dmg_app"
+  if (( ${#release_architectures[@]} > 1 )); then
+    for binary_path in "${bundle_binaries[@]}"; do
+      lipo "$APP_DIR/$binary_path" -thin "$image_architecture" -output "$TMP_DIR/thin-binary"
+      install -m 0755 "$TMP_DIR/thin-binary" "$dmg_app/$binary_path"
+    done
+    sign_macos_bundle "$dmg_app"
+  fi
+  ln -s /Applications "$dmg_stage_dir/Applications"
+
+  print -- "==> 创建 ACTOVO DMG：$release_architecture"
+  hdiutil create \
+    -volname "ACTOVO Workbench" \
+    -srcfolder "$dmg_stage_dir" \
+    -ov \
+    -format UDZO \
+    "$dmg_path" >/dev/null
+  hdiutil verify "$dmg_path" >/dev/null
+  (cd "$OUTPUT_DIR" && shasum -a 256 "${dmg_path:t}" > "${dmg_path:t}.sha256")
+  print -- "dmg: $dmg_path"
+done
 
 print -- "built: $APP_DIR"
 print -- "zip: $ZIP_PATH"
-print -- "dmg: $DMG_PATH"
 file "$MACOS_DIR/ACTOVO"
 file "$HELPERS_DIR/actovo"
 file "$HELPERS_DIR/cloudflared"
