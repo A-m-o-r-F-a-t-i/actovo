@@ -127,27 +127,30 @@ func TestContextTransportLargeResponsePreservesFullStructure(t *testing.T) {
 }
 
 func TestContextTransportProjectionCannotStripBootstrap(t *testing.T) {
-	h := newMCPAppTestHarness(t, config.Config{AgentDockHome: t.TempDir(), AgentDockDefaultDir: t.TempDir()})
+	workspace := t.TempDir()
+	h := newMCPAppTestHarness(t, config.Config{AgentDockHome: t.TempDir(), AgentDockDefaultDir: workspace})
 	host := insertion.Transport{HostType: "fixture", OuterCallID: "one", Passthrough: true}
-	final, err := h.server.InvokeProjected(WithStructuredContext(t.Context()), "workspace_context", map[string]any{}, host, countOnlyProjection, nil)
+	final, err := h.server.InvokeProjected(WithStructuredContext(t.Context()), "workspace_context", map[string]any{"path": workspace}, host, countOnlyProjection, nil)
 	if err != nil || final["isError"] == true {
 		t.Fatalf("context invocation: %v %v", final, err)
 	}
 	structured := asMap(final["structuredContent"])
-	for _, key := range []string{"workspace", "workdir", "runtime", "host_tools", "builtin_tool_bundles", "dynamic_mcp_summary", "instruction_files", "task_binding", "context_revision"} {
+	for _, key := range []string{"workspace", "workdir", "runtime", "binding", "tool_domains", "builtin_tool_bundles", "dynamic_mcp_summary", "instruction_files", "task_binding", "context_revision"} {
 		if structured[key] == nil {
 			t.Fatalf("projection lost Bootstrap field %s: %#v", key, structured)
 		}
 	}
-	if structured["bootstrap_complete"] != true || structured["context_ready"] != true {
-		t.Fatalf("projected Bootstrap is not usable: %#v", structured)
+	if structured["bootstrap_complete"] != true {
+		t.Fatalf("projection did not retain Bootstrap: %#v", structured)
 	}
 	if structured["has_more"] == true {
 		delivery := asMap(structured["delivery"])
-		action := asMap(structured["required_action"])
-		if delivery["sequence_complete"] != true || delivery["continuation_required"] != false || action["category"] != "detail" || action["required"] != false {
-			t.Fatalf("optional detail paging became a global blocker: delivery=%#v action=%#v", delivery, action)
+		continuation := asMap(delivery["continuation"])
+		if delivery["sequence_complete"] != false || delivery["continuation_required"] != true || continuation["cursor"] == "" || continuation["cursor"] == nil {
+			t.Fatalf("workspace Context lost its required pages: %#v", delivery)
 		}
+	} else if structured["context_ready"] != true {
+		t.Fatalf("projected complete Bootstrap is not usable: %#v", structured)
 	}
 }
 

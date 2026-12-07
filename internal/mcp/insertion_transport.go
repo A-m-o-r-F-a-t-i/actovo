@@ -78,7 +78,7 @@ func (s *Server) InvokeProjected(ctx context.Context, name string, args map[stri
 		return invocationFailure(original, invocationError(ctx, "host_projection", "Outer projection failed after tool execution; do not replay tool", errors.Join(err, failure)))
 	}
 	var final map[string]any
-	if name == "agentdock_context" {
+	if isContextResponse(name) {
 		// A selective script projection must not silently discard bootstrap rules.
 		final, err = copyEnvelope(original)
 	} else {

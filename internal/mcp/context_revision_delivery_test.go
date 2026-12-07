@@ -1,12 +1,14 @@
 package mcp
 
 import (
+	"context"
 	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/A-m-o-r-F-a-t-i/actovo/internal/activity"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/config"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/insertion"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
@@ -85,15 +87,19 @@ func TestContextRevisionDeliveryReusesCompletedRevision(t *testing.T) {
 func TestProjectedContextRevisionDeliveryKeepsAdapterReference(t *testing.T) {
 	workspace := t.TempDir()
 	h := newMCPAppTestHarness(t, config.Config{AgentDockHome: t.TempDir(), AgentDockDefaultDir: workspace})
+	ctx := WithStructuredContext(activity.WithSource(t.Context(), activity.Source{
+		Principal: "adapter-test", Namespace: "native", HostConversationID: "adapter-context-reference",
+	}))
+	commit := func(context.Context, map[string]any) error { return nil }
 	invoke := func(arguments map[string]any, outerCallID string) map[string]any {
 		t.Helper()
 		result, err := h.server.InvokeProjected(
-			WithStructuredContext(t.Context()),
+			ctx,
 			"workspace_context",
 			arguments,
-			insertion.Transport{HostType: "fixture", OuterCallID: outerCallID, Passthrough: true},
+			insertion.Transport{HostType: "fixture", OuterCallID: outerCallID, Passthrough: true, ContextAcknowledgement: true},
 			countOnlyProjection,
-			nil,
+			commit,
 		)
 		if err != nil || result["isError"] == true {
 			t.Fatalf("projected context result=%#v err=%v", result, err)
@@ -101,9 +107,9 @@ func TestProjectedContextRevisionDeliveryKeepsAdapterReference(t *testing.T) {
 		return result
 	}
 
-	full := invoke(map[string]any{}, "context-full")
+	full := invoke(map[string]any{"path": workspace}, "context-full")
 	fullBody := requiredPayload(t, full, map[string]any{}, func(name string, args map[string]any) map[string]any {
-		value, err := h.server.InvokeProjected(WithStructuredContext(t.Context()), name, args, insertion.Transport{HostType: "fixture", OuterCallID: "context-page", Passthrough: true}, countOnlyProjection, nil)
+		value, err := h.server.InvokeProjected(ctx, name, args, insertion.Transport{HostType: "fixture", OuterCallID: "context-page", Passthrough: true, ContextAcknowledgement: true}, countOnlyProjection, commit)
 		if err != nil {
 			t.Fatal(err)
 		}

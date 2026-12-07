@@ -12,7 +12,7 @@ import (
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/config"
 )
 
-func TestSessionObserveEnvelopeKeepsStructuredResultAndUsesCompactText(t *testing.T) {
+func TestListSessionsEnvelopeKeepsStructuredResultAndUsesCompactText(t *testing.T) {
 	structured := map[string]any{
 		"count":    0,
 		"sessions": []map[string]any{},
@@ -23,12 +23,12 @@ func TestSessionObserveEnvelopeKeepsStructuredResultAndUsesCompactText(t *testin
 		"agentdock_guidance": map[string]any{"call_id": "call_fixture", "conversation_id": "conv_fixture"},
 	}
 
-	envelope := toolEnvelope("session_observe", structured, nil)
+	envelope := toolEnvelope("list_sessions", structured, nil)
 	if !reflect.DeepEqual(envelope["structuredContent"], structured) {
-		t.Fatal("session_observe compact text changed the structured result")
+		t.Fatal("list_sessions compact text changed the structured result")
 	}
 	text := firstEnvelopeText(t, envelope)
-	if !strings.Contains(text, "No command sessions are available") || !strings.Contains(text, "exec_command returns status=running") {
+	if !strings.Contains(text, "No command sessions are available") || !strings.Contains(text, "Use its session_id with write_stdin") {
 		t.Fatalf("empty-session guidance = %q", text)
 	}
 	if strings.Contains(text, "permission") || strings.Contains(text, "call_fixture") {
@@ -96,7 +96,7 @@ func TestSessionObserveErrorTextIsCompact(t *testing.T) {
 	}
 }
 
-func TestSessionObserveServerInvokeReturnsCompactEmptyList(t *testing.T) {
+func TestListSessionsServerInvokeReturnsCompactEmptyList(t *testing.T) {
 	root := t.TempDir()
 	cfg := config.Config{
 		AgentDockHome:       filepath.Join(root, "home"),
@@ -115,20 +115,20 @@ func TestSessionObserveServerInvokeReturnsCompactEmptyList(t *testing.T) {
 		}
 	})
 
-	envelope, err := NewServer(runtime, cfg).Invoke(t.Context(), "session_observe", map[string]any{"action": "list"})
+	envelope, err := NewServer(runtime, cfg).Invoke(t.Context(), "list_sessions", map[string]any{})
 	if err != nil {
-		t.Fatalf("Invoke(session_observe) error = %v", err)
+		t.Fatalf("Invoke(list_sessions) error = %v", err)
 	}
 	normalized := normalizedEnvelope(t, envelope)
 	if normalized["isError"] == true {
-		t.Fatalf("session_observe returned error: %#v", normalized)
+		t.Fatalf("list_sessions returned error: %#v", normalized)
 	}
 	structured := asMap(normalized["structuredContent"])
 	if structured["count"] != float64(0) {
 		t.Fatalf("structured count = %#v, want 0", structured["count"])
 	}
 	text := firstEnvelopeText(t, normalized)
-	if len(text) > 256 || !strings.Contains(text, "Do not call session_observe again") {
+	if len(text) > 256 || !strings.Contains(text, "No command sessions are available") {
 		t.Fatalf("compact MCP text = %q", text)
 	}
 	if strings.Contains(text, "permission") || strings.Contains(text, "configured_settings") {

@@ -348,13 +348,13 @@ func TestContextCursorSurvivesCatalogAndGitWritesButRejectsChangedRules(t *testi
 	ctx := WithModelProjection(activity.WithSource(t.Context(), activity.Source{
 		Principal: "context-cursor-test", Namespace: "mcp", HostConversationID: "context-cursor-boundary",
 	}))
-	args := map[string]any{"workdir": root}
-	first, err := rt.Call(ctx, "agentdock_context", args)
+	args := map[string]any{"path": root}
+	first, err := rt.Call(ctx, "workspace_context", args)
 	if err != nil {
 		t.Fatal(err)
 	}
 	firstMeta := modelObject(first["structured_output"])
-	cursor := stringArg(first, "next_cursor")
+	cursor := stringArg(modelObject(modelObject(first["delivery"])["continuation"]), "cursor")
 	snapshotID := stringArg(firstMeta, "snapshot_id")
 	if cursor == "" || snapshotID == "" {
 		t.Fatalf("large Context has no retained continuation: %#v", firstMeta)
@@ -380,7 +380,7 @@ func TestContextCursorSurvivesCatalogAndGitWritesButRejectsChangedRules(t *testi
 	if err := os.Chtimes(git, changedTime, changedTime); err != nil {
 		t.Fatal(err)
 	}
-	next, err := rt.Call(ctx, "agentdock_context", map[string]any{"cursor": cursor})
+	next, err := rt.Call(ctx, "continue_tool_result", map[string]any{"cursor": cursor})
 	if err != nil {
 		t.Fatalf("catalog/Git bookkeeping invalidated immutable Context pages: %v", err)
 	}
@@ -388,36 +388,36 @@ func TestContextCursorSurvivesCatalogAndGitWritesButRejectsChangedRules(t *testi
 	if stringArg(nextMeta, "snapshot_id") != snapshotID || integerArgument(nextMeta["page_index"]) != integerArgument(firstMeta["page_index"])+1 {
 		t.Fatalf("continuation rebuilt or skipped the original snapshot: %#v", nextMeta)
 	}
-	if cursor = stringArg(next, "next_cursor"); cursor == "" {
+	if cursor = stringArg(modelObject(modelObject(next["delivery"])["continuation"]), "cursor"); cursor == "" {
 		t.Fatal("fixture needs another retained page for rule invalidation")
 	}
 	if err := os.WriteFile(rulesPath, []byte(rules+"The workspace rules have changed.\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	_, err = rt.Call(ctx, "agentdock_context", map[string]any{"cursor": cursor})
+	_, err = rt.Call(ctx, "continue_tool_result", map[string]any{"cursor": cursor})
 	var failure *ToolError
-	if !errors.As(err, &failure) || failure.Code != "CONTEXT_REVISION_CHANGED" {
+	if !errors.As(err, &failure) || failure.Code != "SOURCE_CHANGED" {
 		t.Fatalf("changed rules did not reject the retained cursor: %v", err)
 	}
 	checkMarker := func(t *testing.T, change func() error, wantConflict bool) {
 		t.Helper()
-		first, err := rt.Call(ctx, "agentdock_context", map[string]any{
-			"workdir": root, "force_refresh": true,
+		first, err := rt.Call(ctx, "workspace_context", map[string]any{
+			"path": root, "refresh": true,
 		})
 		if err != nil {
 			t.Fatal(err)
 		}
-		cursor := stringArg(first, "next_cursor")
+		cursor := stringArg(modelObject(modelObject(first["delivery"])["continuation"]), "cursor")
 		if cursor == "" {
 			t.Fatal("fixture needs a retained page for marker validation")
 		}
 		if err := change(); err != nil {
 			t.Fatal(err)
 		}
-		next, err := rt.Call(ctx, "agentdock_context", map[string]any{"cursor": cursor})
+		next, err := rt.Call(ctx, "continue_tool_result", map[string]any{"cursor": cursor})
 		if wantConflict {
 			var failure *ToolError
-			if !errors.As(err, &failure) || failure.Code != "CONTEXT_REVISION_CHANGED" {
+			if !errors.As(err, &failure) || failure.Code != "SOURCE_CHANGED" {
 				t.Fatalf("changed marker boundary did not reject the retained cursor: %v", err)
 			}
 			return

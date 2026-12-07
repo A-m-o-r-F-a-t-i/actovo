@@ -2,7 +2,6 @@ package mcp
 
 import (
 	"context"
-	"encoding/json"
 	"io"
 	"os"
 	"path/filepath"
@@ -95,7 +94,7 @@ func TestServeStdioAdvertisesStableContextInstructions(t *testing.T) {
 			if result == nil || result.Instructions != test.want {
 				t.Fatalf("InitializeResult() = %#v, want stable instructions %q", result, test.want)
 			}
-			for _, want := range []string{"agentdock_context", "tools/list", "response_additions", "command status and exit code", "connection-class"} {
+			for _, want := range []string{"workspace_context", "tools/list", "response_additions", "command status and exit code", "connection-class", "task__resume"} {
 				if !strings.Contains(result.Instructions, want) {
 					t.Fatalf("device contract missing %q", want)
 				}
@@ -180,7 +179,7 @@ func TestServeStdioPreservesScopedAGENTSContentThroughContext(t *testing.T) {
 	}
 }
 
-func TestServeStdioHidesNexusExtensionsWithoutNexus(t *testing.T) {
+func TestServeStdioKeepsPrivateAndDeferredToolsOutsideDefaultDirectory(t *testing.T) {
 	cfg := config.Config{
 		AgentDockDefaultDir: t.TempDir(),
 		AgentDockHome:       filepath.Join(t.TempDir(), ".actovo"),
@@ -211,30 +210,26 @@ func TestServeStdioHidesNexusExtensionsWithoutNexus(t *testing.T) {
 		t.Fatalf("Connect() error = %v", err)
 	}
 
-	var taskManage *mcpsdk.Tool
+	expected := map[string]bool{}
+	for _, name := range []string{
+		"workspace_context", "exec_command", "write_stdin", "terminate_session", "list_sessions",
+		"apply_patch", "read_file", "search_text", "list_dir", "view_image", "update_plan",
+		"insertion_ack", "load_tool_bundle", "load_plugin", "device_mcp_list_tools",
+		"device_mcp_search_tools", "device_mcp_describe_tools", "device_mcp_call", "continue_tool_result",
+	} {
+		expected[name] = true
+	}
 	for tool, listErr := range session.Tools(ctx, nil) {
 		if listErr != nil {
 			t.Fatalf("Tools() error = %v", listErr)
 		}
-		if tool.Name == "evolve" || strings.HasPrefix(tool.Name, "recall_") || tool.Name == "workflow_template_manage" {
-			t.Fatalf("Nexus-only tool leaked without Nexus: %s", tool.Name)
+		if !expected[tool.Name] {
+			t.Fatalf("unexpected default tool: %s", tool.Name)
 		}
-		if tool.Name == "task_manage" {
-			taskManage = tool
-		}
+		delete(expected, tool.Name)
 	}
-	if taskManage == nil {
-		t.Fatal("task_manage should remain available without Nexus")
-	}
-	encoded, err := json.Marshal(taskManage)
-	if err != nil {
-		t.Fatal(err)
-	}
-	text := string(encoded)
-	for _, leaked := range []string{"learning_checks", "source_template_ids", "template_id", "guidance_context", "review_revision", "evolution_candidates", "evolution_warning", "Evolution", "evolution"} {
-		if strings.Contains(text, leaked) {
-			t.Fatalf("task_manage schema leaked %q without Nexus: %s", leaked, text)
-		}
+	if len(expected) > 0 {
+		t.Fatalf("missing default tools: %v", expected)
 	}
 
 	if err := session.Close(); err != nil {

@@ -44,30 +44,19 @@ func TestTrustedToolDirectoriesLoadLowFrequencyBundlesPerConversation(t *testing
 		AgentDockHome:       filepath.Join(root, ".actovo"),
 	})
 
-	legacy := listToolsForHost(t, harness, "")
-	for _, name := range []string{"mcp_manage", "plugin_manage", "skill_package", "mcp_result_raw", "file_publish"} {
-		if legacy[name] == nil {
-			t.Fatalf("legacy directory lost %s", name)
-		}
-	}
-
+	unscoped := listToolsForHost(t, harness, "")
 	hostA := "bundle-tools-a"
 	hostB := "bundle-tools-b"
 	initialA := listToolsForHost(t, harness, hostA)
-	if initialA[toolcapability.ToolLoad] == nil {
-		t.Fatal("trusted directory is missing capability_load")
-	}
-	for _, name := range []string{"mcp_manage", "plugin_manage", "skill_package", "mcp_result_raw", "file_publish"} {
-		if initialA[name] != nil {
-			t.Fatalf("trusted initial directory exposed %s", name)
+	for _, tools := range []map[string]*mcpsdk.Tool{unscoped, initialA} {
+		if len(tools) != 19 || tools["load_tool_bundle"] == nil || tools["workspace_context"] == nil {
+			t.Fatalf("unexpected ACTOVO default directory: %v", tools)
 		}
-	}
-	t.Logf("legacy_tools=%d trusted_initial_tools=%d", len(legacy), len(initialA))
-	if got, want := len(initialA), len(legacy)-5; got != want {
-		t.Fatalf("trusted initial tool count=%d want=%d", got, want)
-	}
-	if len(initialA) > 20 {
-		t.Fatalf("trusted initial tool count=%d exceeds budget 20", len(initialA))
+		for _, name := range []string{"mcp_manage", "plugin_manage", "skill_package", "mcp_result_raw", "file_publish", "task__resume"} {
+			if tools[name] != nil {
+				t.Fatalf("default directory exposed %s", name)
+			}
+		}
 	}
 
 	blocked := callToolForHost(t, harness, hostA, "mcp_manage", map[string]any{"action": "list"})
@@ -80,8 +69,8 @@ func TestTrustedToolDirectoriesLoadLowFrequencyBundlesPerConversation(t *testing
 		t.Fatalf("hidden direct call result = %#v", blockedData)
 	}
 
-	loaded := callToolForHost(t, harness, hostA, toolcapability.ToolLoad, map[string]any{
-		"action": toolcapability.ActionLoad, "name": toolcapability.BundleSystemManagement,
+	loaded := callToolForHost(t, harness, hostA, "load_tool_bundle", map[string]any{
+		"bundle": toolcapability.BundleSystemManagement,
 	})
 	if loaded.IsError {
 		t.Fatalf("system bundle load failed: %#v", loaded)
@@ -102,13 +91,18 @@ func TestTrustedToolDirectoriesLoadLowFrequencyBundlesPerConversation(t *testing
 		}
 	}
 
-	published := callToolForHost(t, harness, hostA, toolcapability.ToolLoad, map[string]any{
-		"action": toolcapability.ActionLoad, "name": toolcapability.BundleArtifactPublishing,
+	published := callToolForHost(t, harness, hostA, "load_tool_bundle", map[string]any{
+		"bundle": toolcapability.BundleArtifactPublishing,
 	})
 	if published.IsError {
 		t.Fatalf("artifact bundle load failed: %#v", published)
 	}
-	if listToolsForHost(t, harness, hostA)["file_publish"] == nil {
+	filePublish := listToolsForHost(t, harness, hostA)["file_publish"]
+	if filePublish == nil {
 		t.Fatal("artifact bundle did not reveal file_publish")
+	}
+	paths, _ := filePublish.Meta["openai/fileParams"].([]any)
+	if len(paths) != 1 || paths[0] != "file" {
+		t.Fatalf("file_publish lost its SDK file parameter metadata: %v", filePublish.Meta)
 	}
 }

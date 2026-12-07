@@ -256,7 +256,7 @@ func TestToolEnvelopePassesThroughDynamicMCPContent(t *testing.T) {
 	}
 }
 
-func TestOfficialSDKServerListsAndCallsAgentDockTools(t *testing.T) {
+func TestOfficialSDKServerListsAndCallsACTOVOTools(t *testing.T) {
 	root := t.TempDir()
 	cfg := config.Config{AgentDockDefaultDir: root, AgentDockHome: filepath.Join(root, ".actovo")}
 	if err := cfg.Normalize(); err != nil {
@@ -282,25 +282,25 @@ func TestOfficialSDKServerListsAndCallsAgentDockTools(t *testing.T) {
 		t.Fatalf("Connect() error = %v", err)
 	}
 
-	foundAgentDockContext := false
-	foundFilePublishMetadata := false
+	foundContext, foundLoader := false, false
 	for tool, err := range session.Tools(t.Context(), nil) {
 		if err != nil {
 			t.Fatalf("Tools() error = %v", err)
 		}
 		switch tool.Name {
-		case "agentdock_context":
-			foundAgentDockContext = true
+		case "workspace_context":
+			foundContext = true
+		case "load_tool_bundle":
+			foundLoader = true
 		case "file_publish":
-			paths, _ := tool.Meta["openai/fileParams"].([]any)
-			foundFilePublishMetadata = len(paths) == 1 && paths[0] == "file"
+			t.Fatal("file_publish appeared before loading its bundle")
 		}
 	}
-	if !foundAgentDockContext || !foundFilePublishMetadata {
-		t.Fatalf("tool discovery incomplete: agentdock_context=%v file_publish_meta=%v", foundAgentDockContext, foundFilePublishMetadata)
+	if !foundContext || !foundLoader {
+		t.Fatalf("tool discovery incomplete: workspace_context=%v load_tool_bundle=%v", foundContext, foundLoader)
 	}
 
-	result, err := session.CallTool(t.Context(), &mcpsdk.CallToolParams{Name: "agentdock_context", Arguments: map[string]any{}})
+	result, err := session.CallTool(t.Context(), &mcpsdk.CallToolParams{Name: "workspace_context", Arguments: map[string]any{}})
 	if err != nil {
 		t.Fatalf("CallTool() error = %v", err)
 	}
@@ -315,7 +315,7 @@ func TestOfficialSDKServerListsAndCallsAgentDockTools(t *testing.T) {
 	// The unknown field is deliberately rejected; its accepted request must still
 	// preserve the exact number rather than recording a different attempted call.
 	rejected, err := session.CallTool(t.Context(), &mcpsdk.CallToolParams{
-		Name: "agentdock_context", Arguments: json.RawMessage(`{"unknown_exact_id":9007199254740993}`),
+		Name: "workspace_context", Arguments: json.RawMessage(`{"unknown_exact_id":9007199254740993}`),
 	})
 	if err != nil || !rejected.IsError {
 		t.Fatalf("unknown arguments were not rejected: result=%#v err=%v", rejected, err)

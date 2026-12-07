@@ -18,6 +18,9 @@ func toolResultText(name string, structured any) string {
 	if name == "session_observe" {
 		return sessionObserveResultText(asMap(structured))
 	}
+	if name == "list_sessions" {
+		return sessionListResultText(asMap(structured))
+	}
 	if name == "mcp_tool_search" || name == "mcp_tool_inspect" {
 		result := asMap(structured)
 		route := result
@@ -128,8 +131,13 @@ func jsonTextMatches(text string, structured any) bool {
 
 func toolResultSummary(name string, envelope map[string]any) string {
 	result := asMap(envelope["structuredContent"])
-	if name == "session_observe" {
-		text := sessionObserveResultText(result)
+	if name == "session_observe" || name == "list_sessions" {
+		var text string
+		if name == "list_sessions" {
+			text = sessionListResultText(result)
+		} else {
+			text = sessionObserveResultText(result)
+		}
 		if hasResponseAdditions(result) {
 			text += " " + app.InsertionCompatibilitySummary
 		}
@@ -235,6 +243,16 @@ func hostBuiltinRouteText(result map[string]any) string {
 	return "Resolved host-tool handoff: " + label + ". Invoke the AgentDock direct device built-in from the caller tools/list namespace. Do not repeat nested dynamic MCP search or inspect. No business action ran."
 }
 
+func sessionListResultText(result map[string]any) string {
+	if message, _ := result["error"].(string); message != "" {
+		if code, _ := result["code"].(string); code != "" {
+			return fmt.Sprintf("list_sessions failed (%s): %s", code, message)
+		}
+		return "list_sessions failed: " + message
+	}
+	return sessionObserveListText(result)
+}
+
 func sessionObserveResultText(result map[string]any) string {
 	if message, _ := result["error"].(string); message != "" {
 		if code, _ := result["code"].(string); code != "" {
@@ -255,7 +273,7 @@ func sessionObserveListText(result map[string]any) string {
 		count = len(items)
 	}
 	if count == 0 {
-		return "No command sessions are available. Do not call session_observe again until exec_command returns status=running; then use action=status with its session_id."
+		return "No command sessions are available. Run exec_command when work requires it. Use its session_id with write_stdin if the command is still running."
 	}
 
 	var text strings.Builder
