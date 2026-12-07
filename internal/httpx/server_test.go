@@ -1504,6 +1504,15 @@ func TestRecallMaintainsHistoryAndPrivateCiphertext(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(backupDestination, "recall")); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("preview changed the destination: %v", err)
 	}
+	oversizedIdentity := filepath.Join(t.TempDir(), "oversized.key")
+	if err := os.WriteFile(oversizedIdentity, []byte(backupKey.String()+strings.Repeat(" ", 1024)), 0600); err != nil {
+		t.Fatal(err)
+	}
+	invalidPreview := backupOptions
+	invalidPreview.IdentityFile = oversizedIdentity
+	if _, err := backupRouter.LocalHostAction(ctx, invalidPreview); err == nil || !strings.Contains(err.Error(), "size limit") {
+		t.Fatalf("preview did not reject oversized backup identity: %v", err)
+	}
 	backupOptions.Preview = false
 	backupOptions.ManifestDigest = "unexpected"
 	if _, err := backupRouter.LocalHostAction(ctx, backupOptions); !errors.Is(err, recall.ErrHostActionInvalid) {

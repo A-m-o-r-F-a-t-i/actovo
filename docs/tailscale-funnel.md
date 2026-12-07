@@ -9,7 +9,7 @@ AgentDock 1.1.0 在本 fork 的 Windows Desktop 增加原生 Tailscale Funnel。
 3. 检查设备名、只读域名、到期时间和本机目标，点击“启用 Funnel”。有其他映射冲突时先核对目标服务，不直接清空 Tailscale 配置。
 4. 将显示的公网 MCP 地址填入客户端，继续使用 AgentDock Bearer Token 或 OAuth 认证。
 
-CLI、冲突判定与恢复规则见随安装包提供的 [Tailscale 用户指南](../core-skills/agentdock-user-guide/references/tailscale.md)。未安装、未登录、缺少能力、密钥到期、未知 JSON 或超时均保留明确诊断。
+CLI、冲突判定与恢复规则见随安装包提供的 [Tailscale 用户指南](../core-skills/actovo-user-guide/references/tailscale.md)。未安装、未登录、缺少能力、密钥到期、未知 JSON 或超时均保留明确诊断。
 
 ```powershell
 agentdock tunnel status --runtime-root <运行目录> --provider tailscale

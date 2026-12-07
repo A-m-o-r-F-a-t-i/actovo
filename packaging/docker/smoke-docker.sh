@@ -5,7 +5,7 @@ BASE_URL="${ACTOVO_SMOKE_URL:-http://127.0.0.1:8765}"
 TIMEOUT="${ACTOVO_SMOKE_TIMEOUT_SECONDS:-5}"
 
 if ! command -v python3 >/dev/null 2>&1; then
-  echo "agentdock smoke failed: python3 is required to validate MCP JSON responses" >&2
+  echo "ACTOVO Docker check failed: python3 is required to validate MCP JSON responses" >&2
   exit 1
 fi
 
@@ -25,7 +25,6 @@ base_url = os.environ["BASE_URL"].rstrip("/")
 timeout = float(os.environ["TIMEOUT"])
 token = os.environ.get("ACTOVO_AUTH_TOKEN", "")
 attempts = int(os.environ.get("ACTOVO_SMOKE_ATTEMPTS", "10"))
-verify_browser = os.environ.get("ACTOVO_SMOKE_BROWSER", "").strip().lower() in {"1", "true", "yes"}
 
 
 def request(method, path, payload=None):
@@ -77,10 +76,7 @@ def tool_call(name, arguments, request_id):
     envelope = mcp("tools/call", {"name": name, "arguments": arguments}, request_id=request_id)
     # MCP 将 isError 定义为可选字段；缺省值表示成功，只有显式 true 才是工具错误。
     require(envelope.get("isError", False) is False, f"{name} returned an error envelope: {envelope}")
-    result = envelope.get("structuredContent") or {}
-    if name.startswith("browser_"):
-        require(result.get("browser_ok") is True, f"{name} did not return browser_ok=true: {result}")
-    return result
+    return envelope.get("structuredContent") or {}
 
 
 try:
@@ -103,62 +99,31 @@ try:
     print("healthz ok")
 
     print("==> MCP initialize")
-    init = mcp("initialize", {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "agentdock-smoke", "version": "0"}})
-    require(init.get("serverInfo", {}).get("name") == "agentdock", f"unexpected initialize result: {init}")
+    init = mcp("initialize", {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "actovo-docker-check", "version": "0"}})
+    require(init.get("serverInfo", {}).get("name") == "actovo", f"unexpected initialize result: {init}")
     print("initialize ok")
 
     print("==> MCP tools/list")
     tools = mcp("tools/list", request_id=2).get("tools", [])
     tool_names = {tool.get("name") for tool in tools if isinstance(tool, dict)}
-    require("agentdock_context" in tool_names, f"agentdock_context not exposed; tools={sorted(tool_names)}")
-    require("server_info" not in tool_names, f"server_info should not be exposed; tools={sorted(tool_names)}")
+    require("workspace_context" in tool_names, f"workspace_context not exposed; tools={sorted(tool_names)}")
+    require(len(tools) == len(tool_names) == 19, f"expected 19 distinct ACTOVO tools: {sorted(tool_names)}")
+    require(not any(name.startswith("browser_") for name in tool_names), "built-in browser tools are unavailable in ACTOVO")
     print(f"tools/list ok ({len(tool_names)} tools)")
 
-    print("==> MCP tools/call agentdock_context")
-    context = tool_call("agentdock_context", {}, request_id=3)
+    print("==> MCP tools/call workspace_context")
+    context = tool_call("workspace_context", {}, request_id=3)
     runtime = context.get("runtime", {})
     require(runtime.get("version") == health.get("version"), f"runtime version does not match healthz: {context}")
     require(runtime.get("path_model"), f"runtime path_model missing: {context}")
-    print(f"agentdock_context ok (os={runtime.get('os')}, arch={runtime.get('arch')})")
+    print(f"workspace_context ok (os={runtime.get('os')}, arch={runtime.get('arch')})")
 
-    if verify_browser:
-        require("browser_session" in tool_names and "browser_snapshot" in tool_names, f"browser tools not exposed; tools={sorted(tool_names)}")
-        print("==> MCP browser smoke")
-        session = tool_call(
-            "browser_session",
-            {
-                "action": "start",
-                "headless": True,
-                "url": "data:text/html,<title>AgentDock Browser Smoke</title><main>browser-ok</main>",
-                "timeout_ms": 30000,
-            },
-            request_id=4,
-        )
-        session_id = session.get("session_id")
-        require(session_id, f"browser_session did not return session_id: {session}")
-        try:
-            snapshot = tool_call(
-                "browser_snapshot",
-                {
-                    "session_id": session_id,
-                    "max_text_chars": 2000,
-                    "max_interactive_elements": 10,
-                    "timeout_ms": 30000,
-                },
-                request_id=5,
-            )
-            require(snapshot.get("title") == "AgentDock Browser Smoke", f"unexpected browser title: {snapshot}")
-            require("browser-ok" in str(snapshot.get("text", "")), f"browser text missing: {snapshot}")
-        finally:
-            tool_call("browser_session", {"action": "close", "session_id": session_id}, request_id=6)
-        print("browser smoke ok")
-
-    print("agentdock smoke ok")
+    print("ACTOVO Docker check ok")
 except Exception as exc:
-    print(f"agentdock smoke failed: {exc}", file=sys.stderr)
+    print(f"ACTOVO Docker check failed: {exc}", file=sys.stderr)
     if "HTTP 401" in str(exc):
         print("hint: set ACTOVO_AUTH_TOKEN to the same bearer token used by the running container.", file=sys.stderr)
     else:
-        print("hint: ensure docker compose is running and ACTOVO_SMOKE_URL points at the published AgentDock port.", file=sys.stderr)
+        print("hint: ensure docker compose is running and ACTOVO_SMOKE_URL points at the published ACTOVO port.", file=sys.stderr)
     sys.exit(1)
 PY

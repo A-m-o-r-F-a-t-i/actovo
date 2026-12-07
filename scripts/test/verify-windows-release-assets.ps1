@@ -163,7 +163,7 @@ try {
     $packagedLicense = Resolve-RequiredFile (Join-Path $temporaryRoot 'share\actovo\LICENSE') 'Repository license'
     if ((Get-FileHash -LiteralPath $packagedLicense -Algorithm SHA256).Hash -ne (Get-FileHash -LiteralPath (Join-Path $PSScriptRoot '..\..\LICENSE') -Algorithm SHA256).Hash) { throw 'Windows package license mismatch.' }
     if ($desktopProduct -ne 'ACTOVO Workbench') { throw "Unexpected desktop product name: $desktopProduct" }
-    $expectedSkills = @('agentdock-user-guide','skill-authoring','skill-installation')
+    $expectedSkills = @('actovo-user-guide','skill-authoring','skill-installation')
     $bootstrapState = if ($native) { 'passed' } else { 'not_run_non_native_architecture' }
     if ($native) {
     $core = (& $corePath version --json | Out-String).Trim() | ConvertFrom-Json
@@ -189,7 +189,7 @@ try {
     foreach ($phase in @('fresh', 'repeat')) {
         $bootstrap = Invoke-PackagedSkillBootstrap -CorePath $corePath -BundleDirectory $bundleDirectory -IsolatedHome $skillHome
         $manifest = [IO.File]::ReadAllText((Join-Path $bundleDirectory 'manifest.json')) | ConvertFrom-Json
-        $expectedSkills = @('agentdock-user-guide', 'skill-authoring', 'skill-installation')
+        $expectedSkills = @('actovo-user-guide', 'skill-authoring', 'skill-installation')
         $actualSkills = @($manifest.skills | ForEach-Object { [string]$_.name } | Sort-Object)
         if (@(Compare-Object $expectedSkills $actualSkills).Count -ne 0) {
             throw 'Packaged core Skill inventory does not match the required bundle.'

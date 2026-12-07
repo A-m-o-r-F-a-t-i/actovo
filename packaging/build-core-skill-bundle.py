@@ -12,7 +12,7 @@ import zipfile
 from pathlib import Path
 
 CORE_SKILLS = (
-    "agentdock-user-guide",
+    "actovo-user-guide",
     "skill-authoring",
     "skill-installation",
 )

@@ -148,7 +148,7 @@ if [[ -n "$expected_version" ]]; then
   test "$actual_dev_version" = "dev-$expected_version"
 fi
 
-test_volume="agentdock-image-test-${RANDOM}-${RANDOM}"
+test_volume="actovo-image-test-${RANDOM}-${RANDOM}"
 docker volume create "$test_volume" >/dev/null
 docker run --rm -v "$test_volume:/home/actovo/.actovo" "$runtime_image" sh -c '
   touch "$HOME/.actovo/write-test"
@@ -160,10 +160,11 @@ test_volume=""
 
 runtime_container="$(docker run -d -v "$work_dir/actovo-mcp.secret:/run/secrets/actovo_mcp_token:ro" "$runtime_image")"
 wait_for_healthy "$runtime_container" runtime
-docker exec "$runtime_container" sh -c 'curl -fsS http://127.0.0.1:8765/healthz >/dev/null'
+docker exec -i -e ACTOVO_AUTH_TOKEN=runtime-test-token "$runtime_container" sh -s \
+  <packaging/docker/smoke-docker.sh
 docker exec "$runtime_container" sh -c '
   test -f "$HOME/.actovo/skills/.system/.actovo-system-skills.marker"
-  for skill in agentdock-user-guide skill-authoring skill-installation; do
+  for skill in actovo-user-guide skill-authoring skill-installation; do
     state="$HOME/.actovo/skills/.state/$skill.json"
     test "$(jq -r .system "$state")" = "true"
     test -n "$(jq -r .active_version "$state")"

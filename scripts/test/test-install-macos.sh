@@ -47,7 +47,7 @@ run_install
 assert_committed
 [[ -x "$install_dir/actovo" ]]
 [[ -f "$state_dir/skills/.system/.actovo-system-skills.marker" ]]
-for skill in agentdock-user-guide skill-authoring skill-installation; do
+for skill in actovo-user-guide skill-authoring skill-installation; do
   [[ -f "$state_dir/skills/.system/$skill/SKILL.md" ]]
   [[ "$(python3 -c 'import json,sys; state=json.load(open(sys.argv[1])); print(str(bool(state.get("system"))).lower())' "$state_dir/skills/.state/$skill.json")" = "true" ]]
 done

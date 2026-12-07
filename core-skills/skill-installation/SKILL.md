@@ -1,12 +1,14 @@
 ---
 name: skill-installation
-description: 审查、安装、配置、激活、验证、更新、回滚和卸载 AgentDock Skill 时使用；负责来源校验、安全评估、环境配置和已安装版本验收。
-version: 1.3.0
+description: 审查、安装、配置、激活、验证、更新、回滚和卸载 ACTOVO Skill 时使用；负责来源校验、安全评估、环境配置和已安装版本验收。
+version: 1.3.1
 ---
 
 # Skill Installation
 
-用于把本地或外部 Skill 安全地纳入当前 AgentDock，并验证当前激活版本确实可用。Skill 只提供审查和安装流程；真实读取、校验、配置、安装、命令执行、回滚和卸载由工具完成。
+用于把本地或外部 Skill 安全地纳入当前 ACTOVO，并验证当前激活版本确实可用。Skill 只提供审查和安装流程；真实读取、校验、配置、安装、命令执行、回滚和卸载由工具完成。
+
+先查看当前 MCP 工具目录。需要 `skill_package` 时，用 `load_tool_bundle` 加载 `system-management`，再按当前工具 Schema 执行。
 
 ## 何时使用
 
@@ -31,7 +33,7 @@ version: 1.3.0
 2. 来源、摘要、版本、风险和缺失配置必须可追溯。
 3. 默认只读检查；写入、删除、上传、权限变化和依赖安装必须显式识别。
 4. 不替用户生成、猜测或迁移真实秘密。
-5. 环境变量只通过 AgentDock 的 Skill 独立环境管理能力配置。
+5. 环境变量只通过 ACTOVO 的 Skill 独立环境管理能力配置。
 6. 安装成功不等于可用；必须验证当前激活版本、索引、正文、引用和只读状态。
 7. 回滚只切换已安装版本，不删除私有状态，也不覆盖共享环境配置。
 
@@ -212,7 +214,7 @@ version: 1.3.0
 - 返回摘要已记录；
 - 没有结构化校验问题。
 
-校验只证明包满足 AgentDock 基础结构和安装约束，不替代前面的安全审查。
+校验只证明包满足 ACTOVO 基础结构和安装约束，不替代前面的安全审查。
 
 ### 8. 安装前汇报
 
@@ -261,7 +263,7 @@ version: 1.3.0
 
 1. `skill_package install` 返回成功并激活预期版本；
 2. 当前 Skill 状态中的 `active_version` 与预期一致；
-3. `agentdock_context` 中出现正确名称和描述；
+3. `workspace_context` 中出现正确名称和描述；
 4. `read_file skill://<name>/SKILL.md` 可读取，并显示预期版本正文；
 5. 包内引用可通过 `skill://<name>/...` 读取；
 6. 当前已安装包摘要与审查时源码摘要一致；
@@ -306,7 +308,7 @@ version: 1.3.0
 
 - `active_version` 已切回预期版本；
 - `skill://<name>/SKILL.md` 读取的是回滚版本；
-- `agentdock_context` 描述与回滚版本一致；
+- `workspace_context` 描述与回滚版本一致；
 - 新版本私有状态没有被误删；
 - `~/.actovo/env/skill/<skill-name>.env` 没有被覆盖；
 - 旧版本的必填环境变量仍完整；
@@ -341,7 +343,7 @@ version: 1.3.0
 - 没有 `blocked` 项；
 - `skill_package validate` 通过；
 - 安装或回滚后的当前激活版本正确；
-- `agentdock_context` 和 `skill://` 验证通过；
+- `workspace_context` 和 `skill://` 验证通过；
 - 必填环境配置完整且未泄露值；
 - 有辅助脚本时只读 `status` 通过；
 - 环境和私有状态未被安装、更新或回滚错误覆盖。

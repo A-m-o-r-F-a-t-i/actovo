@@ -1,6 +1,6 @@
-# AgentDock Skill 包规范
+# ACTOVO Skill 包规范
 
-本规范供 `skill-authoring` 创建或升级第一方 Skill。当前架构是纯文档 Skill，并明确区分可移植核心与 AgentDock 宿主适配。
+本规范供 `skill-authoring` 创建或升级第一方 Skill。当前架构是纯文档 Skill，并明确区分可移植核心与 ACTOVO 宿主适配。
 
 ## 1. 架构边界
 
@@ -15,16 +15,16 @@
 
 Skill 负责说明“应该怎样做”；工具负责真实执行。包内脚本只是模型可选择调用的资源。
 
-AgentDock 的适配链路是：
+ACTOVO 的适配链路是：
 
 ```text
-agentdock_context
+workspace_context
 → read_file skill://<name>/SKILL.md
 → 模型理解流程
 → exec_command skill=<name> / file_edit / 浏览器 / MCP 等真实工具
 ```
 
-AgentDock 适配不是目标 Skill 的核心运行依赖。
+ACTOVO 适配不是目标 Skill 的核心运行依赖。
 
 ## 2. 可移植核心契约
 
@@ -43,14 +43,14 @@ python3 run.py
 
 禁止把以下内容作为核心契约：
 
-- AgentDock 已安装版本绝对路径；
+- ACTOVO 已安装版本绝对路径；
 - 固定版本号才能定位脚本；
 - `ACTOVO_HOME` 或 `ACTOVO_SKILL_DIR`；
 - `skill_env`、`exec_command`、`skill://`；
 - 固定用户绝对路径；
 - 主动读取宿主私有环境文件。
 
-这些 AgentDock 术语只能出现在独立、可删除的宿主适配或验证说明中。
+这些 ACTOVO 术语只能出现在独立、可删除的宿主适配或验证说明中。
 
 ## 3. 最小包结构
 
@@ -97,7 +97,7 @@ version: 1.0.0
 
 正文、描述、引用、脚本、测试代表的行为契约、依赖或平台要求发生变化时必须递增版本。
 
-同名同版本安装包内容必须相同。AgentDock 拒绝用不同内容覆盖已安装的同一版本。
+同名同版本安装包内容必须相同。ACTOVO 拒绝用不同内容覆盖已安装的同一版本。
 
 ## 6. 环境变量契约
 
@@ -114,13 +114,13 @@ version: 1.0.0
 
 Skill 包只包含变量名称、类型、必填性、用途和缺失行为。脚本只从当前进程环境读取变量，不读取宿主环境文件。
 
-AgentDock 将环境值保存在独立私有目录，通过 `skill_package env_*` 管理；执行时由 `exec_command skill=<name>` 只注入本次子进程。该保存方式不属于目标 Skill 的通用契约。
+ACTOVO 将环境值保存在独立私有目录，通过 `skill_package env_*` 管理；执行时由 `exec_command skill=<name>` 只注入本次子进程。该保存方式不属于目标 Skill 的通用契约。
 
 ## 7. 私有状态边界
 
 运行状态、缓存、会话、数据库、下载文件和其他设备私有数据不得被打包。
 
-在 AgentDock 中它们位于独立的 Skill 数据目录，但目标 Skill 应通过业务变量、用户输入或宿主提供的工作目录获得必要路径，不硬编码 AgentDock 私有目录。
+在 ACTOVO 中它们位于独立的 Skill 数据目录，但目标 Skill 应通过业务变量、用户输入或宿主提供的工作目录获得必要路径，不硬编码 ACTOVO 私有目录。
 
 ## 8. 包内禁止项
 
@@ -174,14 +174,14 @@ AgentDock 将环境值保存在独立私有目录，通过 `skill_package env_*`
 
 硬错误包括：
 
-- 硬编码 AgentDock 已安装版本路径；
-- 依赖 AgentDock 专属目录变量；
-- 主动读取 AgentDock 环境文件；
+- 硬编码 ACTOVO 已安装版本路径；
+- 依赖 ACTOVO 专属目录变量；
+- 主动读取 ACTOVO 环境文件；
 - 固定用户绝对路径。
 
 警告包括：
 
-- 目标 `SKILL.md` 出现 AgentDock 专属工具或 URI；
+- 目标 `SKILL.md` 出现 ACTOVO 专属工具或 URI；
 - 包内有 `run.py`，但文档缺少相对执行说明；
 - 候选文本文件过大或不是 UTF-8。
 
@@ -221,11 +221,11 @@ AgentDock 将环境值保存在独立私有目录，通过 `skill_package env_*`
 - 运行只读 `status`；
 - 验证错误不会泄露环境值。
 
-### AgentDock 生命周期
+### ACTOVO 生命周期
 
 - `skill_package validate` 返回 `valid: true`；
 - `skill_package install` 成功并激活预期版本；
-- `agentdock_context` 出现正确名称和描述；
+- `workspace_context` 出现正确名称和描述；
 - `read_file skill://<name>/SKILL.md` 返回当前正文；
 - 当前激活包引用可读取；
 - `exec_command skill=<name>` 能从激活包根目录运行只读检查。

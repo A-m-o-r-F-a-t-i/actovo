@@ -1,4 +1,4 @@
-# AgentDock Skill 安全审查规范
+# ACTOVO Skill 安全审查规范
 
 本规范供 `skill-installation` 在安装、更新或回滚前后使用。审查结果必须基于真实文件和工具输出，不能只依据发布者说明。
 
@@ -226,7 +226,7 @@
 
 - 安装结果名称、版本、摘要和激活状态；
 - 状态中的 `active_version`；
-- `agentdock_context` 索引；
+- `workspace_context` 索引；
 - `read_file skill://<name>/SKILL.md`；
 - 至少一份包内引用；
 - 已安装包摘要与审查摘要一致；

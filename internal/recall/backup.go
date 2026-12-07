@@ -14,7 +14,6 @@ import (
 	"strings"
 
 	"filippo.io/age"
-	"github.com/A-m-o-r-F-a-t-i/actovo/internal/fs/atomicfile"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/fs/filelock"
 )
 
@@ -67,25 +66,33 @@ func (s *Store) encryptSnapshot(ctx context.Context, sourcePath string, snapshot
 	if manifest.Snapshot != snapshot {
 		return Backup{}, errors.New("Recall backup snapshot differs from its manifest")
 	}
-	manifestDigest := fmt.Sprintf("%x", sha256.Sum256(manifestBytes))
-	targetPath := filepath.Join(directory, "actovo-recall-"+snapshot.ID+".tar.age")
-	digestPath := targetPath + ".manifest-sha256"
-	result := Backup{Transfer: Transfer{Snapshot: snapshot, ManifestDigest: manifestDigest}, Path: targetPath}
-	if scheduled {
-		info, err := os.Stat(targetPath)
-		if err == nil && info.Mode().IsRegular() && info.Size() > 0 {
-			if info, err := os.Stat(digestPath); err == nil && info.Mode().IsRegular() && info.Size() == 65 {
-				if digest, err := os.ReadFile(digestPath); err == nil && strings.TrimSpace(string(digest)) == manifestDigest {
-					return result, s.rememberBackup(ctx, snapshot)
-				}
-			}
-		}
+	if !validRecallID(snapshot.ID) {
+		return Backup{}, errors.New("invalid Recall backup snapshot ID")
 	}
-	target, err := os.CreateTemp(directory, ".actovo-recall-*.age")
+	destination, err := os.OpenRoot(directory)
 	if err != nil {
 		return Backup{}, err
 	}
-	defer os.Remove(target.Name())
+	defer destination.Close()
+	manifestDigest := fmt.Sprintf("%x", sha256.Sum256(manifestBytes))
+	targetName := "actovo-recall-" + snapshot.ID + ".tar.age"
+	digestName := targetName + ".manifest-sha256"
+	targetPath := filepath.Join(directory, targetName)
+	result := Backup{Transfer: Transfer{Snapshot: snapshot, ManifestDigest: manifestDigest}, Path: targetPath}
+	if scheduled {
+		info, err := destination.Lstat(targetName)
+		if err == nil && info.Mode().IsRegular() && info.Size() > 0 {
+			if digest, err := readBackupFile(destination, digestName, 65); err == nil &&
+				len(digest) == 65 && strings.TrimSpace(string(digest)) == manifestDigest {
+				return result, s.rememberBackup(ctx, snapshot)
+			}
+		}
+	}
+	temporary, target, err := openBackupTemporary(destination)
+	if err != nil {
+		return Backup{}, err
+	}
+	defer destination.Remove(temporary)
 	defer target.Close()
 	ciphertext, err := age.Encrypt(target, recipient)
 	if err != nil {
@@ -100,16 +107,74 @@ func (s *Store) encryptSnapshot(ctx context.Context, sourcePath string, snapshot
 	if err := errors.Join(tape.Close(), ciphertext.Close(), target.Sync(), target.Close()); err != nil {
 		return Backup{}, err
 	}
-	if err := os.Rename(target.Name(), targetPath); err != nil {
+	if err := destination.Rename(temporary, targetName); err != nil {
 		return Backup{}, err
 	}
-	if err := atomicfile.Write(digestPath, []byte(manifestDigest+"\n"), 0600); err != nil {
+	if err := writeBackupDigest(destination, digestName, manifestDigest); err != nil {
 		return result, fmt.Errorf("encrypted backup saved to %s; recording its manifest digest: %w", targetPath, err)
 	}
 	if err := s.rememberBackup(ctx, snapshot); err != nil {
 		return result, fmt.Errorf("encrypted backup saved to %s; recording its status: %w", targetPath, err)
 	}
 	return result, nil
+}
+
+func openBackupTemporary(root *os.Root) (string, *os.File, error) {
+	id, err := randomID()
+	if err != nil {
+		return "", nil, err
+	}
+	name := ".actovo-recall-" + id + ".partial"
+	file, err := root.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+	return name, file, err
+}
+
+func writeBackupDigest(root *os.Root, name, digest string) error {
+	temp, file, err := openBackupTemporary(root)
+	if err != nil {
+		return err
+	}
+	defer root.Remove(temp)
+	_, err = io.WriteString(file, digest+"\n")
+	if err := errors.Join(err, file.Sync(), file.Close()); err != nil {
+		return err
+	}
+	return root.Rename(temp, name)
+}
+
+func openBackupRegularFile(root *os.Root, name string) (*os.File, error) {
+	info, err := root.Lstat(name)
+	if err != nil {
+		return nil, err
+	}
+	if !info.Mode().IsRegular() {
+		return nil, errors.New("Recall backup input must be a regular file")
+	}
+	file, err := root.Open(name)
+	if err != nil {
+		return nil, err
+	}
+	current, err := file.Stat()
+	if err == nil && !os.SameFile(info, current) {
+		err = errors.New("Recall backup input changed while opening")
+	}
+	if err != nil {
+		return nil, errors.Join(err, file.Close())
+	}
+	return file, nil
+}
+
+func readBackupFile(root *os.Root, name string, limit int64) ([]byte, error) {
+	file, err := openBackupRegularFile(root, name)
+	if err != nil {
+		return nil, err
+	}
+	defer file.Close()
+	data, err := io.ReadAll(io.LimitReader(file, limit+1))
+	if err == nil && int64(len(data)) > limit {
+		return nil, errors.New("Recall backup metadata exceeds its size limit")
+	}
+	return data, err
 }
 
 func (s *Store) rememberBackup(ctx context.Context, snapshot Snapshot) error {
@@ -155,15 +220,24 @@ func packSnapshotFile(ctx context.Context, source *os.Root, tape *tar.Writer, en
 }
 
 func RestoreBackup(ctx context.Context, stateRoot, archivePath string, options BackupRestoreOptions) (Snapshot, error) {
-	key, err := os.ReadFile(options.IdentityFile)
+	keyDirectory, err := os.OpenRoot(filepath.Dir(options.IdentityFile))
 	if err != nil {
+		return Snapshot{}, err
+	}
+	key, keyErr := readBackupFile(keyDirectory, filepath.Base(options.IdentityFile), 1024)
+	if err := errors.Join(keyErr, keyDirectory.Close()); err != nil {
 		return Snapshot{}, err
 	}
 	identity, err := age.ParseX25519Identity(strings.TrimSpace(string(key)))
 	if err != nil {
 		return Snapshot{}, errors.New("invalid Recall backup identity")
 	}
-	archive, err := os.Open(archivePath)
+	archiveDirectory, err := os.OpenRoot(filepath.Dir(archivePath))
+	if err != nil {
+		return Snapshot{}, err
+	}
+	defer archiveDirectory.Close()
+	archive, err := openBackupRegularFile(archiveDirectory, filepath.Base(archivePath))
 	if err != nil {
 		return Snapshot{}, err
 	}

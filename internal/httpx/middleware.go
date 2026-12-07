@@ -60,6 +60,7 @@ func loggingMiddleware(next http.Handler) http.Handler {
 			w.Header().Set(requesttrace.Header, requesttrace.ID(ctx))
 			slog.Info("http request received", "request_id", requesttrace.ID(ctx), "method", r.Method, "path", r.URL.Path)
 		}
+		w.Header().Set("X-Content-Type-Options", "nosniff")
 		recorder := &statusRecorder{ResponseWriter: w}
 		panicked := true
 		defer func() {

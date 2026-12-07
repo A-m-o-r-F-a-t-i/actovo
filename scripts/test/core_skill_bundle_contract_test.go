@@ -33,7 +33,7 @@ func TestGeneratedCoreSkillBundleBootstrapsWithRuntimeContract(t *testing.T) {
 	if err := json.Unmarshal(data, &manifest); err != nil {
 		t.Fatal(err)
 	}
-	wantNames := []string{"agentdock-user-guide", "skill-authoring", "skill-installation"}
+	wantNames := []string{"actovo-user-guide", "skill-authoring", "skill-installation"}
 	if len(manifest.Skills) != len(wantNames) {
 		t.Fatalf("unexpected packaged skills: %+v", manifest.Skills)
 	}
@@ -88,7 +88,7 @@ func TestCoreSkillBundleBuilderRejectsInvalidVersion(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			repo := t.TempDir()
-			name := "agentdock-user-guide"
+			name := "actovo-user-guide"
 			dir := filepath.Join(repo, "core-skills", name)
 			if err := os.MkdirAll(dir, 0700); err != nil {
 				t.Fatal(err)

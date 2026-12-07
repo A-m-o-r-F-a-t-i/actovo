@@ -48,7 +48,7 @@ func TestCoreSkillBundleNormalizesTextLineEndings(t *testing.T) {
 	build := func(lineEnding string) string {
 		t.Helper()
 		repoRoot := t.TempDir()
-		for _, name := range []string{"agentdock-user-guide", "skill-authoring", "skill-installation"} {
+		for _, name := range []string{"actovo-user-guide", "skill-authoring", "skill-installation"} {
 			skillRoot := filepath.Join(repoRoot, "core-skills", name)
 			if err := os.MkdirAll(skillRoot, 0o700); err != nil {
 				t.Fatal(err)
@@ -76,7 +76,7 @@ func TestCoreSkillBundleNormalizesTextLineEndings(t *testing.T) {
 	crlfBundle := build("\r\n")
 	for _, relative := range []string{
 		"manifest.json",
-		filepath.Join("packages", "agentdock-user-guide.zip"),
+		filepath.Join("packages", "actovo-user-guide.zip"),
 		filepath.Join("packages", "skill-authoring.zip"),
 		filepath.Join("packages", "skill-installation.zip"),
 	} {

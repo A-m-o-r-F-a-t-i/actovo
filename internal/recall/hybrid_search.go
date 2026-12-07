@@ -39,9 +39,10 @@ func (s *Store) hybridSearch(ctx context.Context, text, query string, args []any
 	if len(semantic) == 0 {
 		return lexical, nil
 	}
+	limit = min(maxSearchResults, max(0, limit))
 	slices.SortFunc(semantic, betterSearchRank)
 	const rankOffset = 20
-	combined := make(map[string]searchRank, len(lexical)+limit)
+	combined := make(map[string]searchRank, len(lexical))
 	for rank, entry := range lexical {
 		combined[entry.ID] = searchRank{entry: entry, score: 1.0 / float64(rank+rankOffset)}
 	}
@@ -58,8 +59,8 @@ func (s *Store) hybridSearch(ctx context.Context, text, query string, args []any
 		ranks = append(ranks, item)
 	}
 	slices.SortFunc(ranks, betterSearchRank)
-	result := make([]Entry, 0, min(limit, len(ranks)))
-	for _, item := range ranks[:cap(result)] {
+	var result []Entry
+	for _, item := range ranks[:min(limit, len(ranks))] {
 		result = append(result, item.entry)
 	}
 	return result, nil

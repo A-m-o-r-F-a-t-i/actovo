@@ -57,6 +57,9 @@ func TestLoggingMiddlewarePreservesDownstreamEncoding(t *testing.T) {
 	if got := response.Header().Get("Content-Type"); got != "application/json; charset=utf-8" {
 		t.Fatalf("Content-Type = %q", got)
 	}
+	if got := response.Header().Get("X-Content-Type-Options"); got != "nosniff" {
+		t.Fatalf("X-Content-Type-Options = %q, want nosniff", got)
+	}
 	if got := response.Body.String(); got != body {
 		t.Fatalf("body = %q, want exact downstream encoding %q", got, body)
 	}

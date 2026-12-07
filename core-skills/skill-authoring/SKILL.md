@@ -1,12 +1,12 @@
 ---
 name: skill-authoring
-description: 创建、设计、修改、升级、重构和验证 AgentDock Skill 时使用；负责可移植核心、文档、引用、辅助脚本、测试、版本和本地安装验证。
-version: 1.4.0
+description: 创建、设计、修改、升级、重构和验证 ACTOVO Skill 时使用；负责可移植核心、文档、引用、辅助脚本、测试、版本和本地安装验证。
+version: 1.4.1
 ---
 
 # Skill Authoring
 
-用于创建或维护 AgentDock 第一方 Skill。Skill 的本体是模型可读取的说明文档；工具负责真实检查、编辑、命令执行、打包、安装和验证。
+用于创建或维护 ACTOVO 第一方 Skill。Skill 的本体是模型可读取的说明文档；工具负责真实检查、编辑、命令执行、打包、安装和验证。
 
 目标 Skill 应由两部分构成：
 
@@ -16,7 +16,7 @@ version: 1.4.0
 可选的宿主适配说明
 ```
 
-移除 AgentDock 专属适配说明后，Skill 的业务流程、包内引用、环境变量契约和辅助脚本仍应完整可用。
+移除 ACTOVO 专属适配说明后，Skill 的业务流程、包内引用、环境变量契约和辅助脚本仍应完整可用。
 
 ## 何时使用
 
@@ -73,13 +73,13 @@ version: 1.4.0
 
 ### 3. 创建源码目录
 
-普通第一方和社区 Skill 默认放在独立的 `agentdock-skills` 仓库：
+普通第一方和社区 Skill 默认放在独立 Skill 仓库：
 
 ```text
 skills/<skill-name>/
 ```
 
-只有随 AgentDock 安装包自举、与运行时版本强绑定的核心 Skill 才放在 AgentDock 主仓库：
+只有随 ACTOVO 安装包自举、与运行时版本强绑定的核心 Skill 才放在 ACTOVO 主仓库：
 
 ```text
 core-skills/<skill-name>/
@@ -107,7 +107,7 @@ skills/<skill-name>/
 └── tests/
 ```
 
-不要为了形式创建空目录，也不要把普通集成重新放回 AgentDock 主仓库。
+不要为了形式创建空目录，也不要把普通集成重新放回 ACTOVO 主仓库。
 
 需要把 Skill 随 Agent Plugins 1.0.0 插件发布时，目标插件源码中的放置位置是：
 
@@ -115,11 +115,11 @@ skills/<skill-name>/
 <plugin-root>/skills/<skill-name>/
 ```
 
-该目录仍然是完整、可移植的普通 Skill 包。插件清单不重复列出 Skill；AgentDock 从 `skills/*/SKILL.md` 自动发现成员。Skill 不得依赖插件安装后的绝对路径，也不得越过自身包根目录读取同插件的其他私有文件；跨成员协作应通过明确工具或环境契约完成。
+该目录仍然是完整、可移植的普通 Skill 包。插件清单不重复列出 Skill；ACTOVO 从 `skills/*/SKILL.md` 自动发现成员。Skill 不得依赖插件安装后的绝对路径，也不得越过自身包根目录读取同插件的其他私有文件；跨成员协作应通过明确工具或环境契约完成。
 
 ### 4. 编写 Frontmatter
 
-AgentDock 独立安装及内置 Skill 仍使用以下带版本的宿主格式：
+ACTOVO 独立安装及内置 Skill 仍使用以下带版本的宿主格式：
 
 ```yaml
 ---
@@ -147,7 +147,7 @@ version: 1.0.0
 - 包内资源可通过相对路径访问；
 - 环境变量来自当前进程环境；
 - 运行宿主负责选择工具、切换目录和注入环境；
-- 不依赖 AgentDock 的安装目录、状态目录或专属变量。
+- 不依赖 ACTOVO 的安装目录、状态目录或专属变量。
 
 有根目录脚本时，通用执行示例应写成：
 
@@ -162,9 +162,9 @@ printf '%s' '{"skill_action":"status"}' | python3 run.py
 - `ACTOVO_DIR`、`ACTOVO_HOME` 或 `ACTOVO_SKILL_DIR` 用于定位包内脚本或私有数据；
 - `skill_env`、`exec_command` 或 `skill://`；
 - 固定用户绝对路径；
-- 主动读取或 `source` AgentDock 私有环境文件。
+- 主动读取或 `source` ACTOVO 私有环境文件。
 
-AgentDock 工具调用可以出现在单独的“AgentDock 适配/验证”说明中，但删除该部分后，Skill 仍必须可用。
+ACTOVO 工具调用可以出现在单独的“ACTOVO 适配/验证”说明中，但删除该部分后，Skill 仍必须可用。
 
 ### 6. 声明环境变量
 
@@ -181,9 +181,9 @@ AgentDock 工具调用可以出现在单独的“AgentDock 适配/验证”说�
 
 类型至少区分 `config` 和 `secret`，并说明缺失变量时哪些能力不可用。
 
-目标 Skill 只声明变量名和用途，不声明 AgentDock 私有保存路径，不保存真实值。辅助脚本只从当前进程环境读取变量。
+目标 Skill 只声明变量名和用途，不声明 ACTOVO 私有保存路径，不保存真实值。辅助脚本只从当前进程环境读取变量。
 
-在 AgentDock 本地验证时，环境值由 `skill_package env_set/env_unset/env_list` 管理，并由 `exec_command` 的 `skill` 上下文注入本次子进程。环境不会写入 AgentDock 主进程或系统环境。
+在 ACTOVO 本地验证时，环境值由 `skill_package env_set/env_unset/env_list` 管理，并由 `exec_command` 的 `skill` 上下文注入本次子进程。环境不会写入 ACTOVO 主进程或系统环境。
 
 ### 7. 编写引用资料
 
@@ -200,7 +200,7 @@ AgentDock 工具调用可以出现在单独的“AgentDock 适配/验证”说�
 references/api.md
 ```
 
-不要把 `skill://<name>/...` 写成核心引用契约，也不要依赖另一个 Skill 的安装目录。AgentDock 在验证当前激活包时可通过 `read_file skill://<name>/...` 读取资源。
+不要把 `skill://<name>/...` 写成核心引用契约，也不要依赖另一个 Skill 的安装目录。ACTOVO 在验证当前激活包时可通过 `read_file skill://<name>/...` 读取资源。
 
 ### 8. 编写辅助脚本
 
@@ -231,7 +231,7 @@ references/api.md
 python3 run.py
 ```
 
-AgentDock 验证时使用 `exec_command` 的 `skill: "<skill-name>"` 绑定当前激活目录与独立环境，不手工解析版本目录。
+ACTOVO 验证时使用 `exec_command` 的 `skill: "<skill-name>"` 绑定当前激活目录与独立环境，不手工解析版本目录。
 
 ### 9. 运行可移植性 lint
 
@@ -245,7 +245,7 @@ AgentDock 验证时使用 `exec_command` 的 `skill: "<skill-name>"` 绑定当�
 ```json
 {
   "skill_action": "lint",
-  "source": "/path/to/agentdock-skills/skills/example-skill"
+  "source": "/path/to/skills-repo/skills/example-skill"
 }
 ```
 
@@ -256,11 +256,11 @@ AgentDock 验证时使用 `exec_command` 的 `skill: "<skill-name>"` 绑定当�
 - `warning_count`；
 - 每条 issue 的 `code`、`severity`、文件、行号、说明和修复建议。
 
-硬编码已安装版本目录、依赖 AgentDock 专属目录变量、主动读取 AgentDock 环境文件和固定用户绝对路径属于 error。AgentDock 专属工具或 URI 出现在目标 `SKILL.md` 中属于 warning，需要确认它们只存在于可选适配说明。
+硬编码已安装版本目录、依赖 ACTOVO 专属目录变量、主动读取 ACTOVO 环境文件和固定用户绝对路径属于 error。ACTOVO 专属工具或 URI 出现在目标 `SKILL.md` 中属于 warning，需要确认它们只存在于可选适配说明。
 
-对已安装目录运行 lint 时，会忽略包根目录下由 AgentDock 安装器生成的 `.actovo-install.json`。该文件属于宿主安装回执，不是 Skill 包内容；同名文件出现在包内其他目录时仍会正常扫描。
+对已安装目录运行 lint 时，会忽略包根目录下由 ACTOVO 安装器生成的 `.actovo-install.json`。该文件属于宿主安装回执，不是 Skill 包内容；同名文件出现在包内其他目录时仍会正常扫描。
 
-在 AgentDock 中，安装新版 `skill-authoring` 后可这样运行：
+在 ACTOVO 中，安装新版 `skill-authoring` 后可这样运行：
 
 ```text
 exec_command
@@ -284,7 +284,7 @@ exec_command
 - 日志和错误不包含秘密；
 - 平台或依赖缺失时返回可诊断信息；
 - 包从根目录使用相对命令运行；
-- 脚本不依赖 AgentDock 私有目录。
+- 脚本不依赖 ACTOVO 私有目录。
 
 ### 11. 安全和质量检查
 
@@ -308,7 +308,7 @@ exec_command
 - 旧式 `operation` 或 `entrypoint` 清单；
 - 统一 Skill 执行器或旧 Skill Runtime。
 
-设备私有状态和 AgentDock 环境值只属于宿主，不进入包。
+设备私有状态和 ACTOVO 环境值只属于宿主，不进入包。
 
 ### 12. 递增版本
 
@@ -329,7 +329,7 @@ exec_command
 5. 运行 `skill-authoring lint`，确认 `portable=true` 并审查 warning；
 6. 使用 `skill_package validate` 校验包级合法性；
 7. 使用 `skill_package install` 安装并激活；
-8. 通过 `agentdock_context` 验证名称和描述进入轻量索引；
+8. 通过 `workspace_context` 验证名称和描述进入轻量索引；
 9. 通过 `read_file skill://<name>/SKILL.md` 验证当前激活正文；
 10. 有引用时读取至少一份引用；
 11. 有辅助脚本时，用 `exec_command skill=<name>` 对当前激活版本运行只读 `status`；
@@ -346,12 +346,12 @@ exec_command
 只有同时满足以下条件才算完成：
 
 - 描述可稳定触发且边界清楚；
-- 可移植核心不依赖 AgentDock 私有目录或工具参数；
+- 可移植核心不依赖 ACTOVO 私有目录或工具参数；
 - 包内脚本可从 Skill 根目录使用相对路径运行；
 - `skill-authoring lint` 返回 `portable=true`，warning 已逐项处理；
 - 安全检查、测试和 `skill_package validate` 通过；
 - 新版本已安装并激活；
-- `agentdock_context` 和 `skill://` 读取的是新版本；
+- `workspace_context` 和 `skill://` 读取的是新版本；
 - 当前激活版本的真实只读验证通过；
 - 没有秘密、设备私有状态或旧式架构回流。
 

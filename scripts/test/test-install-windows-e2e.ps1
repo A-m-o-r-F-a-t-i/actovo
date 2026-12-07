@@ -131,7 +131,7 @@ function Assert-AgentDockHealthy {
     if (-not (Test-Path -LiteralPath $systemMarker -PathType Leaf)) {
         throw "System Skill marker was not created: $systemMarker"
     }
-    foreach ($skill in @('agentdock-user-guide', 'skill-authoring', 'skill-installation')) {
+    foreach ($skill in @('actovo-user-guide', 'skill-authoring', 'skill-installation')) {
         $statePath = Join-Path $skillRoot ".state\$skill.json"
         $state = Get-Content -LiteralPath $statePath -Raw | ConvertFrom-Json
         if (-not $state.active_version -or -not $state.system) {
