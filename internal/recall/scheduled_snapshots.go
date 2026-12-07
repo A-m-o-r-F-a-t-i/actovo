@@ -79,7 +79,7 @@ func (s *Store) runScheduledSnapshot(ctx context.Context, policy config.RecallSn
 		return err
 	}
 	defer scheduled.Close()
-	snapshots, err := s.listScheduledSnapshots(ctx, scheduled)
+	snapshots, err := s.listSnapshots(ctx, scheduled)
 	if err != nil {
 		return err
 	}
@@ -112,7 +112,7 @@ func (s *Store) runScheduledSnapshot(ctx context.Context, policy config.RecallSn
 	return nil
 }
 
-func (s *Store) listScheduledSnapshots(ctx context.Context, root *os.Root) ([]Snapshot, error) {
+func (s *Store) listSnapshots(ctx context.Context, root *os.Root) ([]Snapshot, error) {
 	entries, err := fs.ReadDir(root.FS(), ".")
 	if err != nil {
 		return nil, err

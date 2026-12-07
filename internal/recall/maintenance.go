@@ -37,6 +37,15 @@ type Snapshot struct {
 	CreatedAt     time.Time `json:"created_at"`
 }
 
+var ErrHostRequired = errors.New("RECALL_HOST_REQUIRED")
+
+func (r *Router) LocalMaintain(ctx context.Context, action string) (Response, error) {
+	if r.store == nil {
+		return Response{}, ErrHostRequired
+	}
+	return r.Maintain(ctx, MaintenanceRequest{Action: action}, "")
+}
+
 func (r *Router) Maintain(ctx context.Context, input MaintenanceRequest, requestID string) (Response, error) {
 	if input.Action == "" || input.Action == "status" {
 		return r.Status(ctx)

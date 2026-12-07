@@ -291,9 +291,18 @@
     <Grid x:Name="DeviceArea" Grid.Column="1" Visibility="Collapsed" Background="{DynamicResource PanelBackground}">
       <Grid.ColumnDefinitions><ColumnDefinition Width="280" MinWidth="220"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
       <DockPanel Background="{DynamicResource SidebarBackground}" Margin="0" LastChildFill="True">
-        <TextBlock DockPanel.Dock="Top" Text="设备" FontSize="22" FontWeight="SemiBold" Margin="20,20,20,12"/>
+        <TextBlock x:Name="DeviceScopeHeading" DockPanel.Dock="Top" Text="设备" FontSize="22" FontWeight="SemiBold" Margin="20,20,20,12"/>
         <TextBlock DockPanel.Dock="Top" x:Name="DeviceDirectoryStatus" TextWrapping="Wrap" Margin="20,0,20,8" Style="{StaticResource MutedText}"/>
-        <ListBox x:Name="PeerDevicesList" DisplayMemberPath="Name" SelectionChanged="PeerDevice_Changed" Margin="12,0,12,12" AutomationProperties.Name="设备列表"/>
+        <Grid Margin="12,0,12,12">
+          <ListBox x:Name="PeerDevicesList" DisplayMemberPath="Name" SelectionChanged="PeerDevice_Changed" AutomationProperties.Name="设备列表"/>
+          <ListBox x:Name="RecallSections" Visibility="Collapsed" SelectedIndex="0" SelectionChanged="RecallSection_Changed"
+                   AutomationProperties.Name="Recall 分类">
+            <ListBoxItem Content="知识"/>
+            <ListBoxItem Content="全部设备任务"/>
+            <ListBoxItem Content="收集箱"/>
+            <ListBoxItem Content="主机管理"/>
+          </ListBox>
+        </Grid>
       </DockPanel>
       <Grid Grid.Column="1" Margin="28,20">
         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
@@ -341,7 +350,8 @@
             </DockPanel>
           </TabItem>
           <TabItem Header="Recall">
-            <DockPanel Margin="0,12,0,0">
+            <Grid>
+            <DockPanel x:Name="RecallLibrary" Margin="0,12,0,0">
               <TextBlock x:Name="RecallAuthority" DockPanel.Dock="Top" Margin="0,0,0,12" TextWrapping="Wrap"/>
               <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8">
                 <TextBox x:Name="RecallQuery" Width="200" Margin="0,0,8,0" AutomationProperties.Name="Recall 查询"/>
@@ -350,12 +360,8 @@
               <ListBox x:Name="RecallEntries" DisplayMemberPath="Label" SelectionChanged="RecallEntry_Changed" Height="160" DockPanel.Dock="Top" AutomationProperties.Name="Recall 搜索结果"/>
               <TextBox x:Name="RecallContent" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Margin="0,8,0,0" AutomationProperties.Name="Recall 正文"/>
             </DockPanel>
-          </TabItem>
-          <TabItem Header="Recall · 全部设备任务">
-            <ContentControl x:Name="RecallTaskHost" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
-          </TabItem>
-          <TabItem Header="待审记忆">
-            <DockPanel Margin="0,12,0,0">
+            <ContentControl x:Name="RecallTaskHost" Visibility="Collapsed" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
+            <DockPanel x:Name="RecallInboxPanel" Margin="0,12,0,0" Visibility="Collapsed">
               <ListBox x:Name="RecallInbox" DisplayMemberPath="Label" SelectionChanged="RecallCapture_Changed" Height="160" DockPanel.Dock="Top" AutomationProperties.Name="待审记忆"/>
               <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,8,0,0">
                 <Button x:Name="RecallAccept" Content="接受" Tag="accept" IsEnabled="False" Click="RecallResolve_Click"/>
@@ -363,6 +369,15 @@
               </StackPanel>
               <TextBox x:Name="RecallCaptureText" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Margin="0,8,0,0"/>
             </DockPanel>
+            <StackPanel x:Name="RecallHostPanel" Margin="0,12,0,0" Visibility="Collapsed">
+              <TextBlock x:Name="RecallHostSummary" TextWrapping="Wrap" Margin="0,0,0,12"/>
+              <WrapPanel x:Name="RecallHostActions" Visibility="Collapsed">
+                <Button Content="创建快照" Tag="snapshot" Click="RecallMaintenance_Click"/>
+                <Button Content="重建索引" Tag="reindex" Click="RecallMaintenance_Click"/>
+              </WrapPanel>
+              <TextBlock x:Name="RecallMaintenanceStatus" Margin="0,8,0,0" TextWrapping="Wrap" Style="{StaticResource MutedText}"/>
+            </StackPanel>
+            </Grid>
           </TabItem>
         </TabControl>
         <DockPanel x:Name="PeerConversationView" Grid.Row="2" Visibility="Collapsed" LastChildFill="True">

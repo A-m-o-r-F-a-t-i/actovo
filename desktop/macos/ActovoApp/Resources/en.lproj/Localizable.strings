@@ -816,6 +816,14 @@
 "Back to tasks" = "Back to tasks";
 "Remote device" = "Remote device";
 "Recall host" = "Recall host";
+"Knowledge" = "Knowledge";
+"Create snapshot" = "Create snapshot";
+"Rebuild index" = "Rebuild index";
+"Last snapshot" = "Last snapshot";
+"Creating snapshot" = "Creating snapshot";
+"Rebuilding index" = "Rebuilding index";
+"Snapshot created" = "Snapshot created";
+"Index rebuilt" = "Index rebuilt";
 "Paused" = "Paused";
 "Insertion unavailable" = "Insertion unavailable";
 "Sending" = "Sending";

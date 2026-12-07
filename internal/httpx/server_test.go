@@ -1098,9 +1098,20 @@ func TestRecallSchedulesSnapshotSeparatelyFromManualSnapshots(t *testing.T) {
 		t.Fatal(err)
 	}
 	written, writeErr := router.Write(ctx, recall.WriteRequest{Path: "scheduled.md", Action: "create", Content: "Scheduled content"}, "")
-	manual, snapshotErr := router.Maintain(ctx, recall.MaintenanceRequest{Action: "snapshot"}, "")
-	if err := errors.Join(writeErr, snapshotErr, router.Close()); err != nil {
+	mux := http.NewServeMux()
+	registerLocalRecallRoutes(mux, router, cfg)
+	request := httptest.NewRequest(http.MethodPost, "http://127.0.0.1/v1/recall/maintain", strings.NewReader(`{"action":"snapshot"}`))
+	request.RemoteAddr = "127.0.0.1:49301"
+	request.Header.Set("Content-Type", "application/json")
+	writer := httptest.NewRecorder()
+	mux.ServeHTTP(writer, request)
+	var manual recall.Response
+	decodeErr := json.Unmarshal(writer.Body.Bytes(), &manual)
+	if err := errors.Join(writeErr, decodeErr, router.Close()); err != nil {
 		t.Fatal(err)
+	}
+	if writer.Code != http.StatusOK || manual.Snapshot == nil || manual.StoreRevision != written.StoreRevision {
+		t.Fatalf("local snapshot: %d %s", writer.Code, writer.Body.String())
 	}
 
 	cfg.Recall.Snapshots = config.RecallSnapshotSettings{IntervalHours: 24, Keep: 1}
@@ -1135,6 +1146,10 @@ func TestRecallSchedulesSnapshotSeparatelyFromManualSnapshots(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(base, manual.Snapshot.ID, "manifest.json")); err != nil {
 		t.Fatalf("manual snapshot: %v", err)
+	}
+	status, err := router.LocalStatus(ctx)
+	if err != nil || status.Storage == nil || status.Storage.LastSnapshot == nil || status.Storage.LastSnapshot.ID != actual.ID {
+		t.Fatalf("latest local snapshot: %+v, %v", status, err)
 	}
 }
 

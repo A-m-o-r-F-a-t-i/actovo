@@ -122,7 +122,7 @@ func (r *Runtime) profileFacts(f permission.Facts, args map[string]any, state ex
 		// Stopping a process cannot grant it new filesystem/network access.
 		f.EffectsKnown = f.Action == "kill" || f.Action == "kill_all"
 		f.WorkspaceBound = f.EffectsKnown
-	case "exec_command", "mcp_tool_call", deviceMCPCall, deviceMCPList, deviceMCPSearch, deviceMCPDescribe, "browser_act", "browser_snapshot", "agentdock_context", "workspace_context", "plugin_load", "mcp_tool_search", "mcp_tool_list", "mcp_tool_inspect":
+	case "exec_command", "mcp_tool_call", deviceMCPCall, deviceMCPList, deviceMCPSearch, deviceMCPDescribe, "agentdock_context", "workspace_context", "plugin_load", "mcp_tool_search", "mcp_tool_list", "mcp_tool_inspect":
 		// Discovery may start external MCP processes or open remote connections.
 		f.Network = true
 	case recallQueryTasksTool, "recall_search", "recall_read", "recall_maintain", "recall_write", "private_note_manage":

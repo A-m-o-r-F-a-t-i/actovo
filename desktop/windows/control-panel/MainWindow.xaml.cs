@@ -653,7 +653,7 @@ public partial class MainWindow : Window
                 AcpDefaultProfileComboBox.SelectedItem = item;
             }
         }
-        AcpDefaultProfileComboBox.IsEnabled = enabledProfiles.Count > 0;
+        AcpDefaultProfileComboBox.IsEnabled = !_settingsSaving && enabledProfiles.Count > 0;
     }
 
     private Border BuildAcpOverviewRow(string kind, AcpProfileSettings? profile)
@@ -846,6 +846,9 @@ public partial class MainWindow : Window
         _settingsSaving = true;
         SettingsEditorPanel.IsEnabled = false;
         ExtensionAgents.IsEnabled = false;
+        AcpAddCustomProfileButton.IsEnabled = false;
+        AcpEnabledCheckBox.IsEnabled = false;
+        AcpDefaultProfileComboBox.IsEnabled = false;
         SaveSettingsButton.IsEnabled = false;
         SaveAgentsButton.IsEnabled = false;
         try
@@ -866,6 +869,9 @@ public partial class MainWindow : Window
             _settingsSaving = false;
             SettingsEditorPanel.IsEnabled = true;
             ExtensionAgents.IsEnabled = true;
+            AcpAddCustomProfileButton.IsEnabled = true;
+            AcpEnabledCheckBox.IsEnabled = true;
+            AcpDefaultProfileComboBox.IsEnabled = AcpDefaultProfileComboBox.Items.Count > 0;
             SaveSettingsButton.IsEnabled = _settingsLoaded;
             SaveAgentsButton.IsEnabled = _settingsLoaded;
         }

@@ -185,18 +185,70 @@ func ResolveCommandDirectory(record Record, request TargetRequest) (ResolvedTarg
 	// are created only when the caller explicitly selects their semantic destination.
 	if record.Runtime != "wsl" {
 		if target.Kind == "artifact" || target.Kind == "scratch" || target.Kind == "cache" {
-			// ResolveTarget has canonicalized this path and proved containment in the
-			// selected artifact, scratch, or cache root before any directory is created.
-			// codeql[go/path-injection]
-			if err = os.MkdirAll(target.ResolvedPath, 0755); err != nil {
-				return target, err
-			}
+			return target, createNativeCommandDirectory(record, target)
 		}
 		if err = directoryExists(target.ResolvedPath); err != nil {
 			return target, err
 		}
 	}
 	return target, nil
+}
+
+func createNativeCommandDirectory(record Record, target ResolvedTarget) error {
+	configured := record.CacheRoot
+	taskScoped := target.Kind == "artifact" || target.Kind == "scratch"
+	switch target.Kind {
+	case "artifact":
+		configured = record.ArtifactRoot
+	case "scratch":
+		configured = record.ScratchRoot
+	}
+	parent, err := canonicalNativePath(configured)
+	if err != nil {
+		return err
+	}
+	expected := parent
+	if taskScoped {
+		expected = filepath.Join(parent, target.TaskID)
+	}
+	relative, err := filepath.Rel(target.Root, target.ResolvedPath)
+	if err != nil || !filepath.IsLocal(relative) || target.Root != expected {
+		return ErrWorkspaceBoundary
+	}
+	if err := os.MkdirAll(parent, 0755); err != nil {
+		return err
+	}
+	root, err := os.OpenRoot(parent)
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+	if !taskScoped {
+		return root.MkdirAll(relative, 0755)
+	}
+	if err := root.Mkdir(target.TaskID, 0755); err != nil && !errors.Is(err, os.ErrExist) {
+		return err
+	}
+	entry, err := root.Lstat(target.TaskID)
+	if err != nil {
+		return err
+	}
+	if !entry.IsDir() {
+		return ErrWorkspaceBoundary
+	}
+	taskRoot, err := root.OpenRoot(target.TaskID)
+	if err != nil {
+		return err
+	}
+	defer taskRoot.Close()
+	opened, err := taskRoot.Stat(".")
+	if err != nil {
+		return err
+	}
+	if !os.SameFile(entry, opened) {
+		return ErrWorkspaceBoundary
+	}
+	return taskRoot.MkdirAll(relative, 0755)
 }
 
 // CanonicalNativePath resolves existing ancestors and retains a not-yet-created

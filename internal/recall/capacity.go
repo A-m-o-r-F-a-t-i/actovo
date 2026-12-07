@@ -23,7 +23,7 @@ type StorageStatus struct {
 	SnapshotBytes int64                   `json:"snapshot_bytes"`
 	NearLimit     bool                    `json:"near_limit,omitempty"`
 	Kinds         map[string]KindCapacity `json:"kind_limits,omitempty"`
-	LastScheduled *Snapshot               `json:"last_scheduled_snapshot,omitempty"`
+	LastSnapshot  *Snapshot               `json:"last_snapshot,omitempty"`
 }
 
 type KindCapacity struct {
@@ -80,6 +80,13 @@ func (s *Store) storageStatus(ctx context.Context) (*StorageStatus, error) {
 		return nil, err
 	}
 	defer base.Close()
+	manual, err := s.listSnapshots(ctx, base)
+	if err != nil {
+		return nil, err
+	}
+	if len(manual) > 0 {
+		status.LastSnapshot = &manual[0]
+	}
 	scheduled, err := base.OpenRoot("scheduled")
 	if errors.Is(err, fs.ErrNotExist) {
 		return &status, nil
@@ -88,12 +95,12 @@ func (s *Store) storageStatus(ctx context.Context) (*StorageStatus, error) {
 		return nil, err
 	}
 	defer scheduled.Close()
-	snapshots, err := s.listScheduledSnapshots(ctx, scheduled)
+	snapshots, err := s.listSnapshots(ctx, scheduled)
 	if err != nil {
 		return nil, err
 	}
-	if len(snapshots) > 0 {
-		status.LastScheduled = &snapshots[0]
+	if len(snapshots) > 0 && (status.LastSnapshot == nil || snapshots[0].CreatedAt.After(status.LastSnapshot.CreatedAt)) {
+		status.LastSnapshot = &snapshots[0]
 	}
 	return &status, nil
 }

@@ -579,7 +579,7 @@ func (r *Runtime) executionFacts(name string, args map[string]any, state executi
 	case "insertion_ack":
 		// A receipt cannot change tasks, commands, permissions or user text.
 		f.ReadOnly = true
-	case "agentdock_context", "workspace_context", "read_file", "list_dir", "search_text", "view_image", "mcp_tool_search", "mcp_tool_list", "mcp_tool_inspect", "mcp_result_continue", "mcp_result_raw", "plugin_load", "session_observe", "browser_snapshot", "android_device_read":
+	case "agentdock_context", "workspace_context", "read_file", "list_dir", "search_text", "view_image", "mcp_tool_search", "mcp_tool_list", "mcp_tool_inspect", "mcp_result_continue", "mcp_result_raw", "plugin_load", "session_observe", "android_device_read":
 		f.ReadOnly = true
 	case "task_manage":
 		switch f.Action {
@@ -755,7 +755,7 @@ func (r *Runtime) executePrepared(ctx context.Context, p *preparedExecution) (re
 	}
 	// Only execution tools persist a branch binding. Inspecting a completed task
 	// or switching the viewed branch must not change its continuation point.
-	if state.binding.TaskID != "" && (isCommandExecutionTool(p.spec.Name) || p.spec.Name == "apply_patch" || isDeviceMCPBusinessTool(p.spec.Name) || p.spec.Name == "browser_act") {
+	if state.binding.TaskID != "" && (isCommandExecutionTool(p.spec.Name) || p.spec.Name == "apply_patch" || isDeviceMCPBusinessTool(p.spec.Name)) {
 		if _, err := r.taskTools.ResolveBinding(state.binding, true); err != nil {
 			return r.finishPrepared(p, nil, err, "failed")
 		}

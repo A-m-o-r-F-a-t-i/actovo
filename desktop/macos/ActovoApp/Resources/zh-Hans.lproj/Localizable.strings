@@ -816,6 +816,14 @@
 "Back to tasks" = "返回任务";
 "Remote device" = "远程设备";
 "Recall host" = "Recall 主机";
+"Knowledge" = "知识";
+"Create snapshot" = "创建快照";
+"Rebuild index" = "重建索引";
+"Last snapshot" = "最近快照";
+"Creating snapshot" = "正在创建快照";
+"Rebuilding index" = "正在重建索引";
+"Snapshot created" = "快照已创建";
+"Index rebuilt" = "索引已重建";
 "Paused" = "已暂停";
 "Insertion unavailable" = "当前无法发送插入";
 "Sending" = "正在发送";

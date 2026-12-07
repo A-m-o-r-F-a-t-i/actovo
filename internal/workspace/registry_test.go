@@ -271,12 +271,16 @@ func TestWorkspaceRegistrationValidationPrecedesCreatingDirectory(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	target, err := ResolveCommandDirectory(record, TargetRequest{Kind: "scratch", TaskID: "tsk_test"})
+	target, err := ResolveCommandDirectory(record, TargetRequest{Kind: "scratch", TaskID: "tsk_test", Path: filepath.Join("build", "logs")})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if info, err := os.Stat(target.ResolvedPath); err != nil || !info.IsDir() {
 		t.Fatalf("scratch command directory missing: %v", err)
+	}
+	if relative, err := filepath.Rel(record.ScratchRoot, target.ResolvedPath); err != nil ||
+		relative != filepath.Join("tsk_test", "build", "logs") {
+		t.Fatalf("unexpected scratch directory %q: %v", relative, err)
 	}
 }
 

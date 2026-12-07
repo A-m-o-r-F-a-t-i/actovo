@@ -124,6 +124,11 @@ final class WorkbenchAPIClient {
         try WorkbenchValidation.mutation(await request(method: "POST", path: path, body: body))
     }
 
+    func maintainRecall(_ action: String) async throws -> WorkbenchJSON {
+        try WorkbenchValidation.mutation(await request(method: "POST", path: "/v1/recall/maintain",
+            body: .object(["action": .string(action)]), maintenance: true))
+    }
+
     func eventStream(path streamPath: String, lastEventID: String = "") -> AsyncThrowingStream<WorkbenchStreamEvent, Error> {
         AsyncThrowingStream(bufferingPolicy: .bufferingOldest(256)) { continuation in
             let task = Task {
@@ -172,11 +177,12 @@ final class WorkbenchAPIClient {
         }
     }
 
-    private func request(method: String, path: String, body: WorkbenchJSON?) async throws -> WorkbenchJSON {
+    private func request(method: String, path: String, body: WorkbenchJSON?, maintenance: Bool = false) async throws -> WorkbenchJSON {
         do {
             let connection = try connectionProvider()
-            let request = try makeRequest(connection: connection, method: method, path: path, body: body)
-            let (bytes, response) = try await session.bytes(for: request, delegate: redirectGuard)
+            var request = try makeRequest(connection: connection, method: method, path: path, body: body)
+            if maintenance { request.timeoutInterval = 10 * 60 }
+            let (bytes, response) = try await (maintenance ? streamSession : session).bytes(for: request, delegate: redirectGuard)
             defer { bytes.task.cancel() }
             guard let http = response as? HTTPURLResponse else {
                 throw WorkbenchClientError.invalidResponse(L10n.text("Core did not return an HTTP response."))

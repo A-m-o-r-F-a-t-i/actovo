@@ -75,6 +75,9 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
 
     private let client: WorkbenchAPIClient
     private let devices = NSTableView()
+    private let recallSections = NSTableView()
+    private let sectionTitles = ["Knowledge", "Recall tasks", "Capture Inbox", "Recall host"]
+    private let scopeHeading = WorkbenchUI.label(L10n.text("Devices"), font: .systemFont(ofSize: 22, weight: .semibold))
     private let results = NSTableView()
     private let query = NSSearchField()
     private let status = WorkbenchUI.label("", font: .systemFont(ofSize: 13), color: WorkbenchPalette.secondaryText, lines: 2)
@@ -93,10 +96,20 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
     private var peerCalls: [WorkbenchCall] = []
     private var peerCallCursor: UInt64 = 0
     private var loadingDevices = false
-    private let tabs = NSSegmentedControl(labels: [L10n.text("Tasks"), L10n.text("Connection"), "Recall", L10n.text("Recall tasks"), L10n.text("Capture Inbox")], trackingMode: .selectOne, target: nil, action: nil)
+    private let tabs = NSSegmentedControl(labels: [L10n.text("Tasks"), L10n.text("Connection"), "Recall"], trackingMode: .selectOne, target: nil, action: nil)
     private lazy var search = WorkbenchUI.button(L10n.text("Search"), target: self, action: #selector(searchCurrent))
     private lazy var more = WorkbenchUI.button(L10n.text("More"), target: self, action: #selector(loadMore))
     private lazy var resultsScroll = scroll(for: results)
+    private lazy var devicesScroll = scroll(for: devices)
+    private lazy var recallSectionsScroll = scroll(for: recallSections)
+    private let hostActions = WorkbenchUI.stack(.horizontal, spacing: 8)
+    private let hostMessage = WorkbenchUI.label("", lines: 2)
+    private let hostSpace = NSView()
+    private var hostAvailable = false
+    private var maintainingHost = false
+    private var knowledgeQuery = ""
+    private var knowledgeResults: [Row] = []
+    private var currentView: Int { tabs.selectedSegment == 2 ? 2 + max(0, recallSections.selectedRow) : tabs.selectedSegment }
     private let graph = DeviceGraphView()
     private lazy var graphScroll = scroll(for: graph)
     private let graphControls = WorkbenchUI.stack(.horizontal, spacing: 8)
@@ -133,13 +146,13 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
         let sidebar = NSView()
         sidebar.enableLayerBackground(WorkbenchPalette.sidebarBackground)
         let side = WorkbenchUI.stack(.vertical, spacing: 12)
-        let deviceHeading = WorkbenchUI.label(L10n.text("Devices"), font: .systemFont(ofSize: 22, weight: .semibold))
-        let devicesScroll = scroll(for: devices)
-        side.addArrangedSubview(deviceHeading)
+        side.addArrangedSubview(scopeHeading)
         side.addArrangedSubview(devicesScroll)
+        side.addArrangedSubview(recallSectionsScroll)
         sidebar.addSubview(side)
         side.pinEdges(to: sidebar, insets: NSEdgeInsets(top: 22, left: 16, bottom: 16, right: 16))
         devicesScroll.widthAnchor.constraint(equalTo: side.widthAnchor).isActive = true
+        recallSectionsScroll.widthAnchor.constraint(equalTo: side.widthAnchor).isActive = true
 
         let body = NSView()
         let stack = WorkbenchUI.stack(.vertical, spacing: 12)
@@ -154,6 +167,12 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
         tabs.action = #selector(tabChanged)
         stack.addArrangedSubview(tabs)
         stack.addArrangedSubview(authority)
+        hostActions.addArrangedSubview(WorkbenchUI.button(L10n.text("Create snapshot"), target: self, action: #selector(createRecallSnapshot)))
+        hostActions.addArrangedSubview(WorkbenchUI.button(L10n.text("Rebuild index"), target: self, action: #selector(rebuildRecallIndex)))
+        stack.addArrangedSubview(hostActions)
+        stack.addArrangedSubview(hostMessage)
+        stack.addArrangedSubview(hostSpace)
+        hostSpace.setContentHuggingPriority(.defaultLow, for: .vertical)
 
         graphScroll.hasHorizontalScroller = true
         graphScroll.allowsMagnification = true
@@ -204,7 +223,7 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
         stack.addArrangedSubview(review)
         body.addSubview(stack)
         stack.pinEdges(to: body, insets: NSEdgeInsets(top: 22, left: 28, bottom: 20, right: 28))
-        for arranged in [header as NSView, status, authority, resultsScroll, detailScroll, timeline.view, graphScroll] {
+        for arranged in [header as NSView, status, authority, hostMessage, resultsScroll, detailScroll, timeline.view, graphScroll] {
             arranged.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
         }
         detailScroll.setContentHuggingPriority(.defaultLow, for: .vertical)
@@ -218,6 +237,8 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
         body.heightAnchor.constraint(equalTo: columns.heightAnchor).isActive = true
         sidebar.widthAnchor.constraint(equalToConstant: 280).isActive = true
         configure(devices, name: L10n.text("Devices"))
+        configure(recallSections, name: "Recall")
+        recallSections.selectRowIndexes(IndexSet(integer: 0), byExtendingSelection: false)
         configure(results, name: L10n.text("Results"))
         view = root
         updateControls()
@@ -305,10 +326,15 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
     }
 
     func numberOfRows(in tableView: NSTableView) -> Int {
-        tableView === devices ? endpoints.count : rows.count
+        if tableView === devices { return endpoints.count }
+        if tableView === recallSections { return sectionTitles.count }
+        return rows.count
     }
 
     func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
+        if tableView === recallSections {
+            return WorkbenchUI.label(L10n.text(sectionTitles[row]), font: .systemFont(ofSize: 14))
+        }
         let item = (tableView === devices ? endpoints : rows)[row]
         return WorkbenchUI.label(item.title, font: .systemFont(ofSize: 14))
     }
@@ -321,8 +347,10 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
                 if conversationOpen { closeConversation() }
                 if tabs.selectedSegment == 0 || tabs.selectedSegment == 1 { tabChanged() }
             }
+        } else if table === recallSections {
+            if tabs.selectedSegment == 2 { tabChanged() }
         } else if let row = selected(results, in: rows) {
-            switch tabs.selectedSegment {
+            switch currentView {
             case 2: openRecall(row)
             case 4: openCapture(row)
             default:
@@ -335,7 +363,7 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
     }
 
     @objc private func tabChanged() {
-        let segment = tabs.selectedSegment
+        let segment = currentView
         if [0, 1, 3].contains(segment) {
             updateControls()
             loadTasks(append: false, reuse: true)
@@ -344,8 +372,13 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
         stop()
         shownTaskScope = nil
         detail.string = ""
-        query.stringValue = ""
         clearResults()
+        if segment == 5 { hostAvailable = false }
+        if segment == 2 {
+            query.stringValue = knowledgeQuery
+            rows = knowledgeResults
+            results.reloadData()
+        }
         updateControls()
         if segment == 4 { loadInbox() }
         else { loadAuthority() }
@@ -362,25 +395,34 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
     }
 
     private func updateControls() {
-        let connection = tabs.selectedSegment == 1
-        let inbox = tabs.selectedSegment == 4
-        let tasks = [0, 1, 3].contains(tabs.selectedSegment)
+        let scopeIsRecall = tabs.selectedSegment == 2
+        let connection = currentView == 1
+        let inbox = currentView == 4
+        let host = currentView == 5
+        let tasks = [0, 1, 3].contains(currentView)
+        scopeHeading.stringValue = scopeIsRecall ? "Recall" : L10n.text("Devices")
+        devicesScroll.isHidden = scopeIsRecall
+        recallSectionsScroll.isHidden = !scopeIsRecall
         tabs.isHidden = conversationOpen
         detailHeader.isHidden = !conversationOpen
         timeline.view.isHidden = !conversationOpen
         graphControls.isHidden = !connection || conversationOpen
         graphScroll.isHidden = graphControls.isHidden
-        authority.isHidden = (tabs.selectedSegment != 2 && !inbox) || conversationOpen
+        authority.isHidden = (currentView != 2 && !inbox && !host) || conversationOpen
+        hostActions.isHidden = !host || !hostAvailable || conversationOpen
+        hostMessage.isHidden = !host || conversationOpen || hostMessage.stringValue.isEmpty
+        hostSpace.isHidden = !host || conversationOpen
         coverage.isHidden = !tasks || conversationOpen
-        input.isHidden = inbox || conversationOpen
-        resultsScroll.isHidden = conversationOpen
-        detail.enclosingScrollView?.isHidden = tasks || conversationOpen
+        input.isHidden = inbox || host || conversationOpen
+        resultsScroll.isHidden = host || conversationOpen
+        detail.enclosingScrollView?.isHidden = tasks || host || conversationOpen
         more.isHidden = !tasks || nextCursor.isEmpty
     }
 
     @objc private func searchCurrent() {
         detail.string = ""
-        if tabs.selectedSegment == 2 {
+        if currentView == 2 {
+            knowledgeQuery = query.stringValue
             clearResults()
             loadRecallResults()
         } else { loadTasks(append: false) }
@@ -398,7 +440,7 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
     }
 
     private func loadTasks(append: Bool, reuse: Bool = false) {
-        let recall = tabs.selectedSegment == 3
+        let recall = currentView == 3
         let device = recall ? "" : selected(devices, in: endpoints)?.id ?? ""
         let scope = TaskScope(device: device, recall: recall)
         if reuse && scope == loadingTaskScope && request?.isCancelled == false { return }
@@ -766,9 +808,17 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
             guard let self else { return }
             let value = try await client.get("/v1/recall/authority")
             try Task.checkCancellation()
-            authority.stringValue = value.text("connection") == "disabled" ? L10n.text("Recall is disabled.") :
-                "\(value.text("authority_device_name"))  ·  \(value.text("connection"))  ·  \(value["store_revision"].int64Value ?? 0)"
-            if value["frozen"].boolValue == true { authority.stringValue += "  ·  " + L10n.text("Read-only archive") }
+            presentAuthority(value)
+        }
+    }
+
+    private func presentAuthority(_ value: WorkbenchJSON) {
+        let connection = value.text("connection")
+        authority.stringValue = connection == "disabled" ? L10n.text("Recall is disabled.") :
+            "\(value.text("authority_device_name"))  ·  \(value["store_revision"].int64Value ?? 0)"
+        if value["frozen"].boolValue == true { authority.stringValue += "  ·  " + L10n.text("Read-only archive") }
+        hostAvailable = connection == "host"
+        if currentView == 5 {
             let storage = value["storage"]
             if let bytes = storage["storage_bytes"].int64Value {
                 let used = ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
@@ -778,6 +828,43 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
                 }
                 if storage["near_limit"].boolValue == true { authority.stringValue += "  ·  " + L10n.text("Near storage limit") }
             }
+            if let stamp = storage["last_snapshot"].optionalText("created_at") {
+                let formatter = ISO8601DateFormatter()
+                formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+                let date = formatter.date(from: stamp)?.formatted(date: .abbreviated, time: .shortened) ?? stamp
+                authority.stringValue += "\n" + L10n.text("Last snapshot") + " " + date
+            }
+        }
+        updateControls()
+    }
+
+    @objc private func createRecallSnapshot() { maintainRecall("snapshot") }
+    @objc private func rebuildRecallIndex() { maintainRecall("reindex") }
+
+    private func maintainRecall(_ action: String) {
+        guard hostAvailable, !maintainingHost else { return }
+        maintainingHost = true
+        hostActions.arrangedSubviews.compactMap { $0 as? NSButton }.forEach { $0.isEnabled = false }
+        hostMessage.stringValue = L10n.text(action == "snapshot" ? "Creating snapshot" : "Rebuilding index")
+        updateControls()
+        run { [weak self] in
+            guard let self else { return }
+            defer {
+                maintainingHost = false
+                hostActions.arrangedSubviews.compactMap { $0 as? NSButton }.forEach { $0.isEnabled = true }
+                updateControls()
+            }
+            do {
+                _ = try await client.maintainRecall(action)
+                try Task.checkCancellation()
+            } catch {
+                hostMessage.stringValue = ""
+                throw error
+            }
+            hostMessage.stringValue = L10n.text(action == "snapshot" ? "Snapshot created" : "Index rebuilt")
+            let updated = try await client.get("/v1/recall/authority")
+            try Task.checkCancellation()
+            presentAuthority(updated)
         }
     }
 
@@ -787,9 +874,10 @@ final class WorkbenchDevicesViewController: NSViewController, NSTableViewDataSou
             guard let self else { return }
             let value = try await client.get(route("/v1/recall/search", items))
             try Task.checkCancellation()
-            rows = (value["entries"].arrayValue ?? []).map {
+            knowledgeResults = (value["entries"].arrayValue ?? []).map {
                 Row(id: $0.text("path"), title: $0.text("title") + "   ·   " + $0.text("scope"), detail: $0.text("snippet"))
             }
+            rows = knowledgeResults
             results.reloadData()
         }
     }
