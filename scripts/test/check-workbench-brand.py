@@ -26,7 +26,7 @@ def main() -> None:
     assert f'AppName={PRODUCT}\n' in setup
     assert 'D6788C7A-4104-48D4-B5C3-F4858B5606EA' in setup
     assert 'DefaultDirName={localappdata}\\ACTOVO' in setup
-    assert '"ACTOVO-Workbench-" + AppVersion + "-Setup-amd64"' in setup and '"ACTOVO-Workbench-" + AppVersion + "-Setup-arm64"' in setup
+    assert '"ACTOVO-Setup-windows-amd64-v" + AppVersion' in setup and '"ACTOVO-Setup-windows-arm64-v" + AppVersion' in setup
     android_strings = ET.fromstring(text('mobile/android/app/src/main/res/values/strings.xml'))
     android_values = {item.attrib['name']: item.text for item in android_strings.findall('string')}
     assert android_values['app_name'] == PRODUCT

@@ -114,7 +114,7 @@ try {
         }
         if ($SignedBuild) { $parameters.SignedBuild=$true }
         & (Join-Path $PSScriptRoot 'build-windows-offline-setup.ps1') @parameters
-        $setup = Join-Path $releaseRoot "ACTOVO-Workbench-$version-Setup-$architecture.exe"
+        $setup = Join-Path $releaseRoot "ACTOVO-Setup-windows-$architecture-v$version.exe"
         if (-not (Test-Path -LiteralPath $setup -PathType Leaf)) { throw "Setup payload is missing: $architecture" }
         Write-Checksum $setup
         $coreSetup = Join-Path $headlessRoot "ACTOVO-Core-Setup-windows-$architecture-v$version.exe"

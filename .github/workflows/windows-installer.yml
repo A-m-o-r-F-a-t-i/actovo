@@ -453,7 +453,7 @@ jobs:
         with:
           name: windows-history-current-setup
           path: |
-            ${{ runner.temp }}\agentdock-setup\ACTOVO-Workbench-${{ env.SETUP_VERSION }}-Setup-amd64.exe
+            ${{ runner.temp }}\agentdock-setup\ACTOVO-Setup-windows-amd64-v${{ env.SETUP_VERSION }}.exe
             ${{ runner.temp }}\agentdock-setup\version.txt
           if-no-files-found: error
           retention-days: 3
@@ -463,7 +463,7 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           & .\scripts\test\test-windows-setup-e2e.ps1 `
-            -SetupPath (Join-Path $env:RUNNER_TEMP "agentdock-setup\ACTOVO-Workbench-$env:SETUP_VERSION-Setup-amd64.exe") `
+            -SetupPath (Join-Path $env:RUNNER_TEMP "agentdock-setup\ACTOVO-Setup-windows-amd64-v$env:SETUP_VERSION.exe") `
             -LegacyCorePath .\dist\actovo.exe `
             -LegacyTrayPath .\dist\ACTOVO.Workbench.exe `
             -AllowLegacyTaskMutation
@@ -546,9 +546,9 @@ jobs:
             -OutputDirectory $releaseDir `
             -SignedBuild
 
-          $amd64Setup = Join-Path $env:RUNNER_TEMP "agentdock-setup\ACTOVO-Workbench-$env:SETUP_VERSION-Setup-amd64.exe"
+          $amd64Setup = Join-Path $env:RUNNER_TEMP "agentdock-setup\ACTOVO-Setup-windows-amd64-v$env:SETUP_VERSION.exe"
           Copy-Item -LiteralPath $amd64Setup -Destination $releaseDir -Force
-          foreach ($setupName in @("ACTOVO-Workbench-$env:SETUP_VERSION-Setup-amd64.exe", "ACTOVO-Workbench-$env:SETUP_VERSION-Setup-arm64.exe")) {
+          foreach ($setupName in @("ACTOVO-Setup-windows-amd64-v$env:SETUP_VERSION.exe", "ACTOVO-Setup-windows-arm64-v$env:SETUP_VERSION.exe")) {
             $setupPath = Join-Path $releaseDir $setupName
             $setupHash = (Get-FileHash -LiteralPath $setupPath -Algorithm SHA256).Hash.ToLowerInvariant()
             [IO.File]::WriteAllText(
@@ -610,6 +610,7 @@ jobs:
           $tag = "v$env:BASELINE_VERSION"
           $release = gh release view $tag --repo $env:GITHUB_REPOSITORY --json assets | ConvertFrom-Json
           $assetName = @(
+            "ACTOVO-Setup-windows-amd64-v$env:BASELINE_VERSION.exe"
             "ACTOVO-Workbench-$env:BASELINE_VERSION-Setup-amd64.exe"
             'ACTOVO-Workbench-Setup-amd64.exe'
             'ACTOVO-Setup-amd64.exe'
@@ -642,7 +643,7 @@ jobs:
           $currentVersion = [IO.File]::ReadAllText((Join-Path $currentDirectory 'version.txt')).Trim()
           & .\scripts\test\test-windows-release-setup-upgrade.ps1 `
             -BaselineSetup (Join-Path $env:RUNNER_TEMP 'agentdock-baseline-setup\baseline-setup.exe') `
-            -CurrentSetup (Join-Path $currentDirectory "ACTOVO-Workbench-$currentVersion-Setup-amd64.exe") `
+            -CurrentSetup (Join-Path $currentDirectory "ACTOVO-Setup-windows-amd64-v$currentVersion.exe") `
             -BaselineVersion $env:BASELINE_VERSION `
             -CurrentVersion $currentVersion `
             -TestRoot (Join-Path $env:RUNNER_TEMP ("agentdock-release-upgrade-" + $env:BASELINE_VERSION)) `

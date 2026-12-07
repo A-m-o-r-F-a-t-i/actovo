@@ -14,10 +14,10 @@
 
 #ifdef WindowsARM64
 #define PayloadArchitecture "arm64"
-#define SetupBaseFilename "ACTOVO-Workbench-" + AppVersion + "-Setup-arm64"
+#define SetupBaseFilename "ACTOVO-Setup-windows-arm64-v" + AppVersion
 #else
 #define PayloadArchitecture "amd64"
-#define SetupBaseFilename "ACTOVO-Workbench-" + AppVersion + "-Setup-amd64"
+#define SetupBaseFilename "ACTOVO-Setup-windows-amd64-v" + AppVersion
 #endif
 
 [Setup]

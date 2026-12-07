@@ -93,8 +93,10 @@ def identity(report: dict,version: str,commit: str) -> None:
 
 
 def windows_setup_names(version: str) -> list[str]:
-    """Preserve historical Release names while versioning user installers from 1.1.9."""
-    current = version.startswith('0.') or tuple(map(int,version.split('.'))) >= (1,1,9)
+    """Resolve ACTOVO installers and historical upstream installer names."""
+    if version.startswith('0.'):
+        return [f'ACTOVO-Setup-windows-{arch}-v{version}.exe' for arch in ('amd64', 'arm64')]
+    current = tuple(map(int,version.split('.'))) >= (1,1,9)
     prefix=f'ACTOVO-Workbench-{version}-Setup' if current else 'AgentDockSetup'
     return [f'{prefix}-{arch}.exe' for arch in ['amd64','arm64']]
 

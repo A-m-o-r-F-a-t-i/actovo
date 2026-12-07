@@ -73,14 +73,16 @@ class ReleaseGate(unittest.TestCase):
         self.assertEqual(len(published), 22)
         self.assertEqual(len(published), len(set(published)))
 
-    def test_actovo_macos_installers_have_exact_architecture_names(self):
+    def test_actovo_desktop_installers_have_exact_architecture_names(self):
         installers = release.public_installers('0.0.1')
-        images = [name for name in installers if name.endswith('.dmg')]
-        self.assertEqual(images, [
+        desktop = [name for name in installers if name.endswith(('.dmg', '.exe'))]
+        self.assertEqual(desktop, [
+            'ACTOVO-Setup-windows-amd64-v0.0.1.exe',
+            'ACTOVO-Setup-windows-arm64-v0.0.1.exe',
             'ACTOVO-Workbench-macos-amd64-v0.0.1.dmg',
             'ACTOVO-Workbench-macos-arm64-v0.0.1.dmg',
         ])
-        self.assertTrue(set(images).issubset(release.expected_payloads('0.0.1')))
+        self.assertTrue(set(desktop).issubset(release.expected_payloads('0.0.1')))
         self.assertIn('ACTOVO-macos-universal.zip', release.public_release_assets('0.0.1'))
 
     def test_repository_license_is_preserved(self):

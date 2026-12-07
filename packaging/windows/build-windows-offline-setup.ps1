@@ -144,7 +144,7 @@ try {
         throw "ISCC failed with exit code $LASTEXITCODE."
     }
 
-    $setupPath = Join-Path $outputRoot "ACTOVO-Workbench-$Version-Setup-$Architecture.exe"
+    $setupPath = Join-Path $outputRoot "ACTOVO-Setup-windows-$Architecture-v$Version.exe"
     if (-not (Test-Path -LiteralPath $setupPath -PathType Leaf)) {
         throw "Offline Setup was not produced: $setupPath"
     }

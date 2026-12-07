@@ -67,8 +67,8 @@ func ReleaseCatalog() []Artifact {
 		{Name: "actovo-workbench_" + buildinfo.Version + "_arm64.deb", Kind: "debian-package", Platform: "linux", Arch: "arm64", Required: true, PublicContract: true},
 		{Name: "actovo-workbench-" + buildinfo.Version + "-1.x86_64.rpm", Kind: "rpm-package", Platform: "linux", Arch: "amd64", Required: true, PublicContract: true},
 		{Name: "actovo-workbench-" + buildinfo.Version + "-1.aarch64.rpm", Kind: "rpm-package", Platform: "linux", Arch: "arm64", Required: true, PublicContract: true},
-		{Name: "ACTOVO-Workbench-" + buildinfo.Version + "-Setup-amd64.exe", Kind: "setup", Platform: "windows", Arch: "amd64", Required: true, PublicContract: true},
-		{Name: "ACTOVO-Workbench-" + buildinfo.Version + "-Setup-arm64.exe", Kind: "setup", Platform: "windows", Arch: "arm64", Required: true, PublicContract: true},
+		{Name: "ACTOVO-Setup-windows-amd64-v" + buildinfo.Version + ".exe", Kind: "setup", Platform: "windows", Arch: "amd64", Required: true, PublicContract: true},
+		{Name: "ACTOVO-Setup-windows-arm64-v" + buildinfo.Version + ".exe", Kind: "setup", Platform: "windows", Arch: "arm64", Required: true, PublicContract: true},
 	}
 	versionTag := "v" + buildinfo.Version
 	for _, arch := range []string{"amd64", "arm64"} {

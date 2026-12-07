@@ -717,8 +717,8 @@ func TestWindowsSetupKeepsPublicAccessExplicitAndSecretsOffCommandLine(t *testin
 		"-KeepInstallDir",
 		"PurgeStateQuestion",
 		"Bearer Token：",
-		`"ACTOVO-Workbench-" + AppVersion + "-Setup-amd64"`,
-		`"ACTOVO-Workbench-" + AppVersion + "-Setup-arm64"`,
+		`"ACTOVO-Setup-windows-amd64-v" + AppVersion`,
+		`"ACTOVO-Setup-windows-arm64-v" + AppVersion`,
 		"agentdock_windows_{#PayloadArchitecture}.zip",
 		"Source: \"{#OfflinePayloadDir}\\cloudflared.exe\"",
 		"-OfflineArchive ",
@@ -1248,7 +1248,7 @@ func TestWindowsSetupDirectorySelectionUsesAgentDockIdentity(t *testing.T) {
 	}
 	for _, want := range []string{
 		"AppName=ACTOVO Workbench", "DefaultDirName={localappdata}\\ACTOVO",
-		"DisableDirPage=no", "UsePreviousAppDir=yes", `"ACTOVO-Workbench-" + AppVersion + "-Setup-amd64"`, `"ACTOVO-Workbench-" + AppVersion + "-Setup-arm64"`,
+		"DisableDirPage=no", "UsePreviousAppDir=yes", `"ACTOVO-Setup-windows-amd64-v" + AppVersion`, `"ACTOVO-Setup-windows-arm64-v" + AppVersion`,
 	} {
 		if !strings.Contains(string(data), want) {
 			t.Errorf("Setup missing %q", want)

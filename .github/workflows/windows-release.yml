@@ -159,7 +159,7 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           & .\scripts\test\test-windows-setup-e2e.ps1 `
-            -SetupPath ".\dist\windows-release\release\ACTOVO-Workbench-$env:SETUP_VERSION-Setup-amd64.exe" `
+            -SetupPath ".\dist\windows-release\release\ACTOVO-Setup-windows-amd64-v$env:SETUP_VERSION.exe" `
             -LegacyCorePath .\dist\windows-release\payload-amd64\actovo.exe `
             -LegacyTrayPath .\dist\windows-release\payload-amd64\ACTOVO.Workbench.exe `
             -AllowLegacyTaskMutation
@@ -262,7 +262,7 @@ jobs:
           if ([Runtime.InteropServices.RuntimeInformation]::OSArchitecture -ne 'Arm64') { throw 'ARM64 OS required.' }
           $release = Join-Path $env:GITHUB_WORKSPACE 'dist\windows-release\release'
           $packageVersion = [regex]::Match((Get-Content './internal/buildinfo/buildinfo.go' -Raw), 'const\s+Version\s*=\s*"([^"]+)"').Groups[1].Value
-          foreach ($name in @("ACTOVO-Workbench-$packageVersion-Setup-arm64.exe",'agentdock_windows_arm64.zip')) {
+          foreach ($name in @("ACTOVO-Setup-windows-arm64-v$packageVersion.exe",'agentdock_windows_arm64.zip')) {
             $file = Join-Path $release $name
             $expected = ((Get-Content ($file+'.sha256') -Raw).Trim() -split '\s+')[0]
             if ((Get-FileHash $file).Hash.ToLowerInvariant() -ne $expected) { throw 'ARM64 package checksum mismatch.' }
@@ -274,7 +274,7 @@ jobs:
           $report = @{passed=$false; core=$version; runner_architecture='arm64'; production_touched=$false}
           try {
             & .\scripts\test\test-windows-setup-e2e.ps1 `
-              -SetupPath (Join-Path $release "ACTOVO-Workbench-$packageVersion-Setup-arm64.exe") `
+              -SetupPath (Join-Path $release "ACTOVO-Setup-windows-arm64-v$packageVersion.exe") `
               -LegacyCorePath (Join-Path $payload 'actovo.exe') `
               -LegacyTrayPath (Join-Path $payload 'ACTOVO.Workbench.exe') -AllowLegacyTaskMutation
             $report.passed = $true
@@ -333,7 +333,7 @@ jobs:
             }
           }
           $directory = Join-Path $env:GITHUB_WORKSPACE 'dist\windows-release\release'
-          $expected = @("ACTOVO-Workbench-$version-Setup-amd64.exe","ACTOVO-Workbench-$version-Setup-arm64.exe",'agentdock_windows_amd64.zip','agentdock_windows_arm64.zip','install.ps1')
+          $expected = @("ACTOVO-Setup-windows-amd64-v$version.exe","ACTOVO-Setup-windows-arm64-v$version.exe",'agentdock_windows_amd64.zip','agentdock_windows_arm64.zip','install.ps1')
           foreach ($name in $expected) {
             $path = Join-Path $directory $name
             $checksum = ((Get-Content "$path.sha256" -Raw).Trim() -split '\s+')[0]
