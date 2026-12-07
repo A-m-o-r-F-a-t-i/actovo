@@ -1186,7 +1186,9 @@ func TestWindowsReleaseKeepsPublishedUpdaterCompatibilityAsset(t *testing.T) {
 	for _, want := range []string{
 		"Test explicit AgentDock data import",
 		"$importer inspect --source $source --destination $destination",
-		"$importer import --source $source --destination $destination --selection $selection",
+		"ImportSource = $source",
+		"ImportSelection = $selection",
+		`& .\scripts\install\install.ps1 @parameters`,
 		"$importer resume --destination $destination --import-id $receipt.import_id",
 		"fetch-depth: 0",
 	} {

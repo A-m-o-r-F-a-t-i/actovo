@@ -84,11 +84,14 @@ func TestWindowsInstallerWorkflowHasAlwaysPresentPullRequestGate(t *testing.T) {
 		"name: Run Setup install and uninstall E2E",
 		"actovo-windows-amd64-setup",
 		"name: Windows Installer gate",
-		"needs: [changes, validate]",
+		"needs: [changes, validate, validate-arm64]",
 		"if: always()",
 		"CHANGES_RESULT: ${{ needs.changes.result }}",
 		"VALIDATE_RESULT: ${{ needs.validate.result }}",
-		"github.event_name == 'workflow_dispatch' && inputs.test_tag != ''",
+		"ARM64_RESULT: ${{ needs.validate-arm64.result }}",
+		"name: Verify and install Windows ARM64 packages",
+		"runs-on: windows-11-arm",
+		"name: Install and uninstall the ARM64 Core package",
 		"-InstallerPath .\\scripts\\install\\install.ps1",
 		"name: Download and verify cloudflared compatibility payload",
 		"for ($attempt = 1; $attempt -le 5; $attempt++)",
@@ -101,7 +104,7 @@ func TestWindowsInstallerWorkflowHasAlwaysPresentPullRequestGate(t *testing.T) {
 	if strings.Contains(workflow, "raw.githubusercontent.com/${{ github.repository }}/${{ github.sha }}/scripts/install/install.ps1") {
 		t.Fatal("routine Windows installer validation must use the checked-out installer instead of refetching it over the network")
 	}
-	for _, obsolete := range []string{"matrix.baseline", "test-windows-release-setup-upgrade.ps1"} {
+	for _, obsolete := range []string{"matrix.baseline", "test-windows-release-setup-upgrade.ps1", "gh release delete", "WINDOWS_SIGNING_CERT_BASE64"} {
 		if strings.Contains(workflow, obsolete) {
 			t.Fatalf("Windows data import validation still depends on upstream in-place upgrades: %s", obsolete)
 		}
