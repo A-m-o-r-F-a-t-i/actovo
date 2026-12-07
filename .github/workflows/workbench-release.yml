@@ -20,7 +20,7 @@ on:
       installation_tests:
         description: 'Run isolated Windows Setup installation/uninstall on the hosted runner'
         type: boolean
-        default: false
+        default: true
       ignore_macos_intel_scale:
         description: 'Candidate only: omit the known macOS Intel 100k scale test; all other checks remain required'
         type: boolean
@@ -57,6 +57,9 @@ jobs:
           go-version-file: go.mod
           cache: true
       - id: identity
+        env:
+          PUBLISH_RELEASE: ${{ inputs.publish }}
+          PRERELEASE: ${{ inputs.prerelease }}
         shell: bash
         run: |
           set -euo pipefail
@@ -64,6 +67,12 @@ jobs:
           [[ "$commit" =~ ^[0-9a-f]{40}$ ]]
           version="$(go run ./tools/release version)"
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          if [[ "$PUBLISH_RELEASE" == true ]]; then
+            test "$GITHUB_REF" = refs/heads/main
+            main_commit="$(git ls-remote --exit-code origin refs/heads/main | cut -f 1)"
+            test "$commit" = "$main_commit"
+            if [[ "$version" == 0.0.1 ]]; then test "$PRERELEASE" = true; fi
+          fi
           stable_android="$(python3 -c 'import sys; print(str(tuple(map(int,sys.argv[1].split("."))) >= (1,1,9)).lower())' "$version")"
           echo "commit=$commit" >> "$GITHUB_OUTPUT"
           echo "version=$version" >> "$GITHUB_OUTPUT"
@@ -73,22 +82,19 @@ jobs:
 
   windows:
     needs: resolve-source
-    permissions:
-      contents: write
-      packages: write
     uses: ./.github/workflows/windows-package.yml
     with:
       ref: ${{ needs.resolve-source.outputs.commit }}
       architectures: amd64,arm64
       release_build: true
-      publish: false
       installation_tests: ${{ inputs.installation_tests || inputs.publish || github.event_name == 'push' }}
 
   android:
-    needs: resolve-source
+    needs: [resolve-source, unix]
     uses: ./.github/workflows/parallel-android.yml
     with:
       source_sha: ${{ needs.resolve-source.outputs.commit }}
+      core_artifact_name: workbench-linux-arm64-${{ github.run_id }}
 
   windows-arm-package:
     needs: [resolve-source, windows]
@@ -381,6 +387,7 @@ jobs:
     timeout-minutes: 25
     permissions:
       contents: write
+      packages: write
     steps:
       - uses: actions/checkout@v5
         with:

@@ -15,7 +15,7 @@ func TestStandardMacOSPaths(t *testing.T) {
 	paths := standardMacOSPaths(home)
 
 	want := map[string]string{
-		"binary":       filepath.Join(home, ".local", "bin", "agentdock"),
+		"binary":       filepath.Join(home, ".local", "bin", "actovo"),
 		"service env":  filepath.Join(home, "Library", "Application Support", "ACTOVO", "agentdock.env"),
 		"runtime root": filepath.Join(home, "Library", "Application Support", "ACTOVO"),
 		"launch agent": filepath.Join(home, "Library", "LaunchAgents", "io.github.amorfati.actovo.plist"),
@@ -55,7 +55,7 @@ func TestPlatformHealthCandidatesReadsMacOSActovoEnv(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	target := filepath.Join(home, ".local", "bin", "agentdock")
+	target := filepath.Join(home, ".local", "bin", "actovo")
 	candidates := platformHealthCandidates(context.Background(), target)
 	want := "http://127.0.0.1:18766/healthz"
 	if !slices.Contains(candidates, want) {
@@ -77,7 +77,7 @@ func TestPlatformBackupPathUsesAgentDockStateDirectory(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("USERPROFILE", home)
-	target := filepath.Join(home, ".local", "bin", "agentdock")
+	target := filepath.Join(home, ".local", "bin", "actovo")
 
 	backup, err := platformBackupPath(target)
 	if err != nil {

@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/signal"
 
+	"github.com/A-m-o-r-F-a-t-i/actovo/internal/config"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/migration"
 )
 
@@ -29,13 +30,16 @@ func run(ctx context.Context, args []string, output, stderr io.Writer) error {
 	flags := flag.NewFlagSet("actovo-migrate "+args[0], flag.ContinueOnError)
 	flags.SetOutput(stderr)
 	destination := flags.String("destination", "", "New ACTOVO state directory")
-	var source, selection, id *string
+	var source, selection, id, workspace *string
 	var setupSummary *bool
+	var port *int
 	switch args[0] {
 	case "inspect", "import":
 		source = flags.String("source", "", "AgentDock state directory")
 		if args[0] == "import" {
 			selection = flags.String("selection", "", "JSON file with selected import categories")
+			port = flags.Int("port", config.DefaultFileSettings().Server.Port, "HTTP port for the new ACTOVO instance")
+			workspace = flags.String("workspace", "", "Default workspace if none was imported")
 		} else {
 			setupSummary = flags.Bool("setup-summary", false, "Write an INI summary for Windows Setup")
 		}
@@ -63,7 +67,7 @@ func run(ctx context.Context, args []string, output, stderr io.Writer) error {
 		}
 		result = inspection
 	case "import":
-		result, err = migration.Import(ctx, *source, *destination, *selection)
+		result, err = migration.Import(ctx, *source, *destination, *selection, *port, *workspace)
 	case "resume":
 		result, err = migration.Resume(ctx, *destination, *id)
 	}

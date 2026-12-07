@@ -72,6 +72,8 @@ jobs:
           if not re.fullmatch(r'[0-9]+',run_id) or not re.fullmatch(r'[a-f0-9]{40}',sha) or not re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+',version):
               raise RuntimeError('Invalid immutable build identity')
           repo=os.environ['GITHUB_REPOSITORY']
+          if version=='0.0.1' and os.environ['PRERELEASE']!='true':
+              raise RuntimeError('ACTOVO 0.0.1 must remain on the prerelease channel')
           def api(path):
               return json.loads(subprocess.check_output(['gh','api',f'repos/{repo}/{path}'],text=True,timeout=60))
           build=api(f'actions/runs/{run_id}')
@@ -89,11 +91,12 @@ jobs:
           jobs={job['name']:job for job in response['jobs']}
           required=['resolve-source','windows / Resolve requested ref once','windows / Linux transaction and concurrency regression','windows / Build verified unsigned Windows packages','Universal macOS Workbench application']
           required += [f'Native {system} {arch}' for system in ['linux','darwin'] for arch in ['amd64','arm64']]
-          if tuple(map(int,version.split('.'))) >= (1,1,7):
+          if version.startswith('0.') or tuple(map(int,version.split('.'))) >= (1,1,7):
               required += ['windows / native-acceptance / native-windows (windows-11-arm, arm64, win-arm64)',
                            'windows / native-acceptance / native-windows (windows-latest, amd64, win-x64)',
                            'Native Windows ARM64 install and uninstall']
-          if tuple(map(int,version.split('.'))) >= (1,1,8):
+          android_required=version.startswith('0.') or tuple(map(int,version.split('.'))) >= (1,1,8)
+          if android_required:
               required += ['android / Source and bridge contracts','android / Prepare APK-bundled ARM64 Core','android / Android lint, unit tests and APKs','android / Aggregate candidate evidence']
               required += [f'android / Emulator API {api}' for api in [26,33,34,35,37]]
           for name in required:
@@ -103,7 +106,7 @@ jobs:
           if not any(step['name']=='Validate reports and assemble complete release' and step['conclusion']=='success' for step in assembly.get('steps',[])):
               raise RuntimeError('Original complete-artifact assembly was not verified')
           with open(os.environ['GITHUB_OUTPUT'],'a') as output:
-              output.write('android_required='+str(tuple(map(int,version.split('.'))) >= (1,1,8)).lower()+'\n')
+              output.write('android_required='+str(android_required).lower()+'\n')
               output.write('android_release_required='+str(tuple(map(int,version.split('.'))) >= (1,1,9)).lower()+'\n')
           print(f'All {len(required)} required platform/native validation jobs and complete assembly match '+sha)
           PY
@@ -147,8 +150,15 @@ jobs:
         with:
           github-token: ${{ github.token }}
           run-id: ${{ inputs.run_id }}
-          name: agentdock-windows-${{ inputs.version }}-${{ inputs.run_id }}
+          name: actovo-windows-${{ inputs.version }}-${{ inputs.run_id }}
           path: input/windows
+      - uses: actions/download-artifact@v8
+        if: startsWith(inputs.version, '0.')
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.run_id }}
+          pattern: headless-core-*-${{ inputs.run_id }}
+          path: input/headless
       - uses: actions/download-artifact@v8
         if: steps.source.outputs.android_required == 'true'
         with:

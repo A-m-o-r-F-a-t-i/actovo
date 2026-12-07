@@ -12,15 +12,6 @@ on:
       release_build:
         type: boolean
         default: false
-      publish:
-        type: boolean
-        default: false
-      tag:
-        type: string
-        default: ''
-      prerelease:
-        type: boolean
-        default: false
       installation_tests:
         type: boolean
         default: false
@@ -42,27 +33,12 @@ on:
         type: boolean
         default: false
       ref:
-        description: 'Git ref to build; use main for a candidate or an existing vX.Y.Z tag for publication'
+        description: 'Git ref to build and verify'
         required: true
         default: main
         type: string
-      publish:
-        description: 'Publish the verified package to the existing version tag'
-        required: true
-        default: false
-        type: boolean
-      tag:
-        description: 'Existing vX.Y.Z tag; required only when publish is enabled'
-        required: false
-        default: ''
-        type: string
       installation_tests:
-        description: 'Explicit opt-in to isolated installer/runtime tests; normal releases never run an installer'
-        required: true
-        default: false
-        type: boolean
-      prerelease:
-        description: 'Publish as a prerelease; disabled by default'
+        description: 'Run isolated installer and runtime tests'
         required: true
         default: false
         type: boolean
@@ -76,7 +52,7 @@ concurrency:
 
 jobs:
   resolve-source:
-    if: github.repository_id == '1370391430'
+    if: github.repository == 'A-m-o-r-F-a-t-i/actovo'
     name: Resolve requested ref once
     runs-on: ubuntu-latest
     outputs:
@@ -95,7 +71,7 @@ jobs:
 
   linux-contracts:
     needs: resolve-source
-    if: github.repository_id == '1370391430'
+    if: github.repository == 'A-m-o-r-F-a-t-i/actovo'
     name: Linux transaction and concurrency regression
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -138,7 +114,7 @@ jobs:
 
   build:
     needs: [resolve-source, linux-contracts, native-acceptance]
-    if: github.repository_id == '1370391430'
+    if: github.repository == 'A-m-o-r-F-a-t-i/actovo'
     name: Build verified unsigned Windows packages
     runs-on: windows-latest
     timeout-minutes: 45
@@ -154,9 +130,6 @@ jobs:
       version: ${{ steps.metadata.outputs.version }}
       commit: ${{ steps.metadata.outputs.commit }}
       channel: ${{ steps.metadata.outputs.channel }}
-      publish: ${{ steps.metadata.outputs.publish }}
-      prerelease: ${{ steps.metadata.outputs.prerelease }}
-      tag: ${{ steps.metadata.outputs.tag }}
       artifact_name: ${{ steps.metadata.outputs.artifact_name }}
     steps:
       - name: Checkout requested source
@@ -179,18 +152,13 @@ jobs:
       - name: Resolve immutable build metadata
         id: metadata
         env:
-          EVENT_NAME: ${{ github.event_name }}
-          EVENT_TAG: ${{ github.ref_name }}
-          MANUAL_PUBLISH: ${{ inputs.publish }}
-          MANUAL_PRERELEASE: ${{ inputs.prerelease }}
-          MANUAL_TAG: ${{ inputs.tag }}
           EXPECTED_COMMIT: ${{ needs.resolve-source.outputs.commit }}
           TESTED_COMMIT: ${{ needs.linux-contracts.outputs.commit }}
         run: |
           $ErrorActionPreference = 'Stop'
           $version = (& go run ./tools/release version).Trim()
           if ($LASTEXITCODE -ne 0 -or $version -notmatch '^\d+\.\d+\.\d+$') {
-            throw 'Could not resolve a semantic AgentDock version.'
+            throw 'Could not resolve the ACTOVO version.'
           }
           $commit = (& git rev-parse HEAD).Trim().ToLowerInvariant()
           if ($LASTEXITCODE -ne 0 -or $commit -notmatch '^[0-9a-f]{40}$') {
@@ -204,47 +172,11 @@ jobs:
             throw 'GitHub release builds require a clean checkout.'
           }
 
-          $publish = $false
-          $prerelease = $false
-          $tag = ''
-          if ('${{ inputs.release_build }}' -eq 'true') {
-            # A reusable all-platform build never publishes Windows early.
-            $publish = $false
-          } elseif ($env:EVENT_NAME -eq 'push') {
-            if ($env:GITHUB_REF -notlike 'refs/tags/v*') {
-              throw 'Automatic publication is only supported for v* tags.'
-            }
-            $publish = $true
-            $tag = $env:EVENT_TAG.Trim()
-          } else {
-            $publish = $env:MANUAL_PUBLISH -eq 'true'
-            $prerelease = $env:MANUAL_PRERELEASE -eq 'true'
-            $tag = ([string]$env:MANUAL_TAG).Trim()
-            if ($publish -and [string]::IsNullOrWhiteSpace($tag)) {
-              throw 'Manual publication requires the tag input.'
-            }
-          }
-
-          if ($publish -and [version]$version -ge [version]'1.1.7') { throw 'Use ACTOVO Workbench Release for complete all-platform publication.' }
-          if (-not [string]::IsNullOrWhiteSpace($tag)) {
-            & go run ./tools/release verify-version $tag
-            if ($LASTEXITCODE -ne 0) {
-              throw "Tag $tag does not match AgentDock $version."
-            }
-            $tagCommit = (& git rev-list -n 1 $tag 2>$null).Trim().ToLowerInvariant()
-            if ($LASTEXITCODE -ne 0 -or $tagCommit -ne $commit) {
-              throw "Tag $tag must already exist and point to $commit."
-            }
-          }
-
-          $channel = if ($publish -or '${{ inputs.release_build }}' -eq 'true') { 'release' } else { 'candidate-not-released' }
-          $artifactName = "agentdock-windows-$version-$env:GITHUB_RUN_ID"
+          $channel = if ('${{ inputs.release_build }}' -eq 'true') { 'release' } else { 'candidate-not-released' }
+          $artifactName = "actovo-windows-$version-$env:GITHUB_RUN_ID"
           "version=$version" | Out-File $env:GITHUB_OUTPUT -Encoding ascii -Append
           "commit=$commit" | Out-File $env:GITHUB_OUTPUT -Encoding ascii -Append
           "channel=$channel" | Out-File $env:GITHUB_OUTPUT -Encoding ascii -Append
-          "publish=$($publish.ToString().ToLowerInvariant())" | Out-File $env:GITHUB_OUTPUT -Encoding ascii -Append
-          "prerelease=$($prerelease.ToString().ToLowerInvariant())" | Out-File $env:GITHUB_OUTPUT -Encoding ascii -Append
-          "tag=$tag" | Out-File $env:GITHUB_OUTPUT -Encoding ascii -Append
           "artifact_name=$artifactName" | Out-File $env:GITHUB_OUTPUT -Encoding ascii -Append
 
       - name: Offscreen desktop layout regression
@@ -320,7 +252,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Build modified tracked source.' }
 
       - name: Verify offline Setup installation and uninstall
-        if: github.event_name == 'workflow_dispatch' && inputs.installation_tests == true
+        if: inputs.installation_tests == true
         run: |
           $ErrorActionPreference = 'Stop'
           & .\scripts\test\test-windows-setup-e2e.ps1 `
@@ -331,7 +263,7 @@ jobs:
 
       - name: Record verification scope
         run: |
-          $installed = '${{ github.event_name }}' -eq 'workflow_dispatch' -and '${{ inputs.installation_tests }}' -eq 'true'
+          $installed = '${{ inputs.installation_tests }}' -eq 'true'
           $scope = @{
             version = '${{ steps.metadata.outputs.version }}'
             automated_regression = 'passed'
@@ -368,152 +300,6 @@ jobs:
           - Commit: `${{ steps.metadata.outputs.commit }}`
           - Channel: `${{ steps.metadata.outputs.channel }}`
           - Artifact: `${{ steps.metadata.outputs.artifact_name }}`
-          - Publish requested: `${{ steps.metadata.outputs.publish }}`
           - Installation test input: `${{ inputs.installation_tests }}`
           - Manual desktop tests: not run
           "@ | Add-Content $env:GITHUB_STEP_SUMMARY
-
-  publish:
-    if: needs.build.outputs.publish == 'true'
-    needs: [resolve-source, build, linux-contracts]
-    name: Publish verified Windows x64 Release
-    runs-on: windows-latest
-    timeout-minutes: 20
-    permissions:
-      contents: write
-    defaults:
-      run:
-        shell: pwsh
-    steps:
-      - name: Checkout exact release commit
-        uses: actions/checkout@v5
-        with:
-          ref: ${{ needs.build.outputs.commit }}
-          fetch-depth: 0
-
-      - name: Setup Go
-        uses: actions/setup-go@v6
-        with:
-          go-version-file: go.mod
-          cache: true
-
-      - name: Download verified package
-        uses: actions/download-artifact@v8
-        with:
-          name: ${{ needs.build.outputs.artifact_name }}
-          path: dist/windows-package
-
-      - name: Verify downloaded package again
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $report = Get-Content '.\dist\windows-package\build-report.json' -Raw | ConvertFrom-Json
-          $architectures = @($report.platforms | ForEach-Object { ($_ -split '/')[1] })
-          foreach ($architecture in $architectures) {
-          & .\scripts\test\verify-windows-release-assets.ps1 `
-            -ReleaseDirectory .\dist\windows-package\release `
-            -BuildReport .\dist\windows-package\build-report.json `
-            -ExpectedVersion '${{ needs.build.outputs.version }}' `
-            -ExpectedCommit '${{ needs.build.outputs.commit }}' `
-            -ExpectedChannel release `
-            -ExpectedAuthenticode unsigned -Architecture $architecture -Architectures $architectures | Out-Null
-          }
-          $scope = Get-Content '.\dist\windows-package\verification-scope.json' -Raw | ConvertFrom-Json
-          $commit = '${{ needs.resolve-source.outputs.commit }}'
-          if ($scope.commit -ne $commit -or $scope.resolved_commit -ne $commit -or $scope.linux_tested_commit -ne $commit -or '${{ needs.build.outputs.commit }}' -ne $commit -or '${{ needs.linux-contracts.outputs.commit }}' -ne $commit) {
-            throw 'Refusing publication: resolved, tested, built and packaged source identities differ.'
-          }
-
-      - name: Create or update GitHub Release after verification
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ needs.build.outputs.tag }}
-          RELEASE_VERSION: ${{ needs.build.outputs.version }}
-          RELEASE_COMMIT: ${{ needs.build.outputs.commit }}
-          RELEASE_PRERELEASE: ${{ needs.build.outputs.prerelease }}
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $PSNativeCommandUseErrorActionPreference = $false
-          $tag = $env:RELEASE_TAG
-          $version = $env:RELEASE_VERSION
-          $releaseRoot = (Resolve-Path .\dist\windows-package\release).Path
-          $tagCommit = (& git rev-list -n 1 $tag).Trim().ToLowerInvariant()
-          if ($LASTEXITCODE -ne 0 -or $tagCommit -ne $env:RELEASE_COMMIT) {
-            throw "Tag $tag no longer points to the verified commit."
-          }
-          $remoteTag = @(& git ls-remote --tags origin "refs/tags/$tag" "refs/tags/$tag^{}")
-          if ($LASTEXITCODE -ne 0 -or $remoteTag.Count -eq 0) { throw 'Could not verify the current remote release tag.' }
-          $peeled = @($remoteTag | Where-Object { $_ -match '\^\{\}$' })
-          $remoteCommit = (($peeled + $remoteTag)[0] -split '\s+')[0].ToLowerInvariant()
-          if ($remoteCommit -ne $env:RELEASE_COMMIT) { throw 'Remote release tag moved after source resolution.' }
-
-          $exactNotes = Join-Path $PWD "docs\releases\$tag.md"
-          if (Test-Path -LiteralPath $exactNotes -PathType Leaf) {
-            $notes = (Resolve-Path -LiteralPath $exactNotes).Path
-          } else {
-            $matches = @(Get-ChildItem .\docs\releases -File -Filter "$tag-*.md")
-            if ($matches.Count -ne 1) {
-              throw "Publication requires exactly one detailed release note: docs/releases/$tag.md or docs/releases/$tag-*.md."
-            }
-            $notes = $matches[0].FullName
-          }
-
-          $title = "ACTOVO Workbench $version"
-          & gh release view $tag --repo $env:GITHUB_REPOSITORY --json url *> $null
-          if ($LASTEXITCODE -ne 0) {
-            & gh release create $tag `
-              --repo $env:GITHUB_REPOSITORY `
-              --verify-tag `
-              --draft `
-              --title $title `
-              --notes-file $notes
-            if ($LASTEXITCODE -ne 0) { throw 'Draft release creation failed.' }
-          }
-
-          $assets = @(Get-ChildItem $releaseRoot -File | Sort-Object Name)
-          $buildReport = Get-Content .\dist\windows-package\build-report.json -Raw | ConvertFrom-Json
-          $expectedCount = 4 * @($buildReport.platforms).Count + 2
-          if ($assets.Count -ne $expectedCount) { throw "Expected $expectedCount Windows assets, found $($assets.Count)." }
-          & gh release upload $tag @($assets.FullName) `
-            --repo $env:GITHUB_REPOSITORY `
-            --clobber
-          if ($LASTEXITCODE -ne 0) { throw 'Release asset upload failed.' }
-
-          $remote = & gh release view $tag --repo $env:GITHUB_REPOSITORY --json assets,isDraft,isPrerelease,url | ConvertFrom-Json
-          if ($LASTEXITCODE -ne 0) { throw 'Could not read the uploaded Release.' }
-          foreach ($asset in $assets) {
-            $remoteAsset = @($remote.assets | Where-Object name -EQ $asset.Name)
-            if ($remoteAsset.Count -ne 1) {
-              throw "Remote asset is missing or duplicated: $($asset.Name)"
-            }
-            if ([long]$remoteAsset[0].size -ne [long]$asset.Length) {
-              throw "Remote asset size mismatch: $($asset.Name)"
-            }
-            $digest = 'sha256:' + (Get-FileHash $asset.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
-            if ([string]$remoteAsset[0].digest -ne $digest) {
-              throw "Remote asset digest mismatch: $($asset.Name)"
-            }
-          }
-
-          $editArguments = @(
-            'release', 'edit', $tag,
-            '--repo', $env:GITHUB_REPOSITORY,
-            '--title', $title,
-            '--notes-file', $notes,
-            '--draft=false'
-          )
-          if ($env:RELEASE_PRERELEASE -eq 'true') {
-            $editArguments += '--prerelease=true'
-          } else {
-            $editArguments += @('--prerelease=false', '--latest')
-          }
-          & gh @editArguments
-          if ($LASTEXITCODE -ne 0) { throw 'Release publication failed.' }
-
-          $final = & gh release view $tag --repo $env:GITHUB_REPOSITORY --json isDraft,isPrerelease,url | ConvertFrom-Json
-          if ($LASTEXITCODE -ne 0 -or $final.isDraft) {
-            throw 'Release remained in draft state.'
-          }
-          if ([bool]$final.isPrerelease -ne ($env:RELEASE_PRERELEASE -eq 'true')) {
-            throw 'Release prerelease state does not match the requested state.'
-          }
-          "## Published Release`n`n$($final.url)" | Add-Content $env:GITHUB_STEP_SUMMARY

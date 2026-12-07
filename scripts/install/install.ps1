@@ -1949,7 +1949,8 @@ try {
         if (!$ImportSource -or !$ImportSelection) { throw 'ImportSource and ImportSelection are both required.' }
         $migrator = Join-Path $extractDir 'actovo-migrate.exe'
         if (!(Test-Path -LiteralPath $migrator -PathType Leaf)) { throw 'The release payload does not contain actovo-migrate.exe.' }
-        $importArgs = @('import','--source',$ImportSource,'--destination',$runtimeAgentDockHome,'--selection',$ImportSelection)
+        $importArgs = @('import','--source',$ImportSource,'--destination',$runtimeAgentDockHome,'--selection',$ImportSelection,
+            '--port',"$Port",'--workspace',$runtimeAgentDockDefaultDir)
         if ($InstallChannel -eq 'setup') {
             Invoke-SetupRuntimeProcess -FilePath $migrator -Arguments (ConvertTo-NativeArguments $importArgs) -WaitForExit -PassThruOutput
         } else {

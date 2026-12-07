@@ -1,8 +1,7 @@
 name: Cross-platform Signed Release
 
-# This workflow requires platform signing and registry credentials. The normal
-# Windows x64 release path is owned by windows-package.yml so a version tag does
-# not start two competing publication workflows.
+# This workflow requires platform signing and registry credentials.
+# ACTOVO 0.0.1 uses the complete Workbench release workflow.
 on:
   workflow_dispatch:
     inputs:
@@ -402,6 +401,7 @@ jobs:
           if-no-files-found: error
 
   publish:
+    if: inputs.tag != 'v0.0.1'
     name: Publish GitHub Release
     needs: [build-linux, build-macos, build-macos-app, build-windows, build-windows-setup]
     runs-on: ubuntu-latest

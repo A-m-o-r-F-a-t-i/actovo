@@ -62,7 +62,7 @@ fi
 
 usage() {
   cat <<'USAGE'
-AgentDock Unix 安装与维护入口。
+ACTOVO Unix 安装与维护入口。
 
 用法：
   sh install.sh
@@ -502,7 +502,7 @@ if [ "$UNINSTALL" = true ] && [ "$PURGE_DATA" = true ] && [ "$PLATFORM" = darwin
 fi
 
 if [ "$UNINSTALL" = true ]; then
-  [ -x "$STABLE_BINARY" ] || die "找不到已安装 AgentDock：$STABLE_BINARY"
+  [ -x "$STABLE_BINARY" ] || die "找不到已安装 ACTOVO：$STABLE_BINARY"
   case "$PLATFORM" in
     linux)
       set -- uninstall --install-root "$INSTALL_ROOT" --runtime-root "$RUNTIME_ROOT" \
@@ -522,14 +522,14 @@ if [ "$UNINSTALL" = true ]; then
       ;;
     darwin)
       APP_EXEC=""
-      if [ -n "$APP_PATH" ]; then APP_EXEC="$APP_PATH/Contents/MacOS/AgentDock"; fi
+      if [ -n "$APP_PATH" ]; then APP_EXEC="$APP_PATH/Contents/MacOS/ACTOVO"; fi
       if [ -n "$APP_PATH" ] && [ -d "$APP_PATH" ] && [ -x "$APP_EXEC" ]; then
         "$APP_EXEC" --unregister-background-services
       fi
       "$STABLE_BINARY" uninstall --install-root "$INSTALL_ROOT" --runtime-root "$RUNTIME_ROOT" \
         --launch-agents-dir "$LAUNCH_AGENTS_DIR" --purge-config \
         --agentdock-home "$ACTOVO_HOME_DIR" --agentdock-default-dir "$ACTOVO_DEFAULT_DIR_VALUE" >/dev/null
-      rm -f "$INSTALL_ROOT/agentdock" "$INSTALL_ROOT/cloudflared"
+      rm -f "$STABLE_BINARY" "$INSTALL_ROOT/cloudflared"
       rm -rf "$INSTALL_ROOT/versions" "$RUNTIME_ROOT"
       if [ -n "$LOG_DIR" ]; then rm -rf "$LOG_DIR"; fi
       if [ -n "$APP_PATH" ] && [ -d "$APP_PATH" ] && [ ! -L "$APP_PATH" ]; then rm -rf "$APP_PATH"; fi
@@ -538,7 +538,7 @@ if [ "$UNINSTALL" = true ]; then
       fi
       ;;
   esac
-  printf '\nAgentDock 已卸载。\n' >>"$TTY_OUT"
+  printf '\nACTOVO 已卸载。\n' >>"$TTY_OUT"
   exit 0
 fi
 
@@ -575,7 +575,10 @@ if [ -n "$IMPORT_SOURCE$IMPORT_SELECTION" ]; then
   fi
   MIGRATOR="$PAYLOAD_DIR/bin/actovo-migrate"
   [ -x "$MIGRATOR" ] || die "发行包缺少 actovo-migrate。"
-  "$MIGRATOR" import --source "$IMPORT_SOURCE" --destination "$ACTOVO_HOME_DIR" --selection "$IMPORT_SELECTION"
+  set -- import --source "$IMPORT_SOURCE" --destination "$ACTOVO_HOME_DIR" \
+    --selection "$IMPORT_SELECTION" --workspace "$ACTOVO_DEFAULT_DIR_VALUE"
+  if [ -n "$PORT_VALUE" ]; then set -- "$@" --port "$PORT_VALUE"; fi
+  "$MIGRATOR" "$@"
 fi
 CLOUDFLARED_PATH=""
 if [ "$TUNNEL_MODE" = quick ] || [ "$TUNNEL_MODE" = named ]; then

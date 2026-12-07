@@ -15,7 +15,7 @@ home="$TMP_ROOT/home"
 install_dir="$TMP_ROOT/bin"
 runtime_root="$TMP_ROOT/runtime"
 state_dir="$home/.actovo"
-work_dir="$home/AgentDock"
+work_dir="$home/ACTOVO"
 launch_agents="$home/Library/LaunchAgents"
 mkdir -p "$release" "$payload/bin" "$payload/share/agentdock" "$home" "$launch_agents"
 
@@ -39,13 +39,13 @@ run_install() {
 }
 
 assert_committed() {
-  "$install_dir/agentdock" install inspect --state-root "$runtime_root" --require-committed >/dev/null
+  "$install_dir/actovo" install inspect --state-root "$runtime_root" --require-committed >/dev/null
 }
 
 print -- '[macos] fresh'
 run_install
 assert_committed
-[[ -x "$install_dir/agentdock" ]]
+[[ -x "$install_dir/actovo" ]]
 [[ -f "$state_dir/skills/.system/.actovo-system-skills.marker" ]]
 for skill in agentdock-user-guide skill-authoring skill-installation; do
   [[ -f "$state_dir/skills/.system/$skill/SKILL.md" ]]
@@ -61,7 +61,7 @@ printf keep > "$state_dir/preserve-marker"
 printf keep > "$work_dir/preserve-marker"
 print -- '[macos] default uninstall preserves user state'
 run_install --uninstall
-[[ ! -e "$install_dir/agentdock" ]]
+[[ ! -e "$install_dir/actovo" ]]
 [[ -f "$state_dir/preserve-marker" ]]
 [[ -f "$work_dir/preserve-marker" ]]
 
@@ -72,7 +72,7 @@ printf keep > "$state_dir/purge-marker"
 printf keep > "$work_dir/purge-marker"
 print -- '[macos] purge'
 run_install --uninstall --purge-data --agentdock-home "$state_dir" --agentdock-default-dir "$work_dir"
-[[ ! -e "$install_dir/agentdock" ]]
+[[ ! -e "$install_dir/actovo" ]]
 [[ ! -e "$runtime_root" ]]
 [[ ! -e "$state_dir" ]]
 [[ ! -e "$work_dir" ]]

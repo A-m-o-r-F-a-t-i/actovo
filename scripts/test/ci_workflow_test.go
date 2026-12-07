@@ -150,20 +150,15 @@ func TestWindowsPackageReusableAndAllPlatformPublicationIsExplicit(t *testing.T)
 		"test-windows-setup-e2e.ps1",
 		"-AllowLegacyTaskMutation",
 		"actions/upload-artifact@v7",
-		"actions/download-artifact@v8",
-		"gh release create",
-		"gh release upload",
-		"--clobber",
-		"docs/releases/$tag.md",
-		"ExpectedChannel release",
+		"actovo-windows-$version-$env:GITHUB_RUN_ID",
 	} {
 		if !strings.Contains(workflow, want) {
 			t.Fatalf("Windows package workflow is missing %q", want)
 		}
 	}
 
-	if strings.Contains(workflow, "push:\n    tags:") {
-		t.Fatal("Windows-only workflow must not race all-platform publication")
+	if strings.Contains(workflow, "gh release ") || strings.Contains(workflow, "push:\n    tags:") {
+		t.Fatal("Windows Package must leave publication to the complete release workflow")
 	}
 	unified := readWorkflow(t, "workbench-release.yml")
 	for _, required := range []string{"workflow_dispatch:", "default: false", "windows-package.yml", "needs: [resolve-source, windows, windows-arm-package, unix, macos-app, android, container]", "parallel-android.yml", "source_sha: ${{ needs.resolve-source.outputs.commit }}", "publish-workbench.py", "sign-android-release.py", "ANDROID_RELEASE_KEYSTORE_B64", "prerelease:", "--prerelease"} {

@@ -171,7 +171,10 @@ func openStage(destination, importID string) string {
 	return filepath.Join(filepath.Dir(destination), ".actovo-import-"+importID)
 }
 
-func Import(ctx context.Context, source, destination, selectionFile string) (Report, error) {
+func Import(ctx context.Context, source, destination, selectionFile string, port int, workspace string) (Report, error) {
+	if port < 1 || port > 65535 {
+		return Report{}, errors.New("ACTOVO port must be between 1 and 65535")
+	}
 	inspection, err := Inspect(source, destination)
 	if err != nil {
 		return Report{}, err
@@ -240,6 +243,8 @@ func Import(ctx context.Context, source, destination, selectionFile string) (Rep
 	}
 	settings := config.DefaultFileSettings()
 	settings.Runtime.StateRoot = destination
+	settings.Runtime.WorkspaceRoot = workspace
+	settings.Server.Port = port
 	if selected["settings"] {
 		if err = importSettings(root, &settings, &report); err != nil {
 			return Report{}, err

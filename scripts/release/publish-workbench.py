@@ -13,7 +13,7 @@ import zipfile
 from urllib.parse import quote
 
 ROOT = Path(__file__).resolve().parents[2]
-REPOSITORY = 'A-m-o-r-F-a-t-i/AgentDock-Workbench'
+REPOSITORY = 'A-m-o-r-F-a-t-i/actovo'
 PRODUCT = 'ACTOVO Workbench'
 ANDROID_RELEASE_CONFIG = Path('packaging/android/release-signing.json')
 
@@ -195,7 +195,7 @@ def assemble(inputs: Path,dist: Path,version: str,commit: str,prerelease: bool=F
     if run('git','status','--porcelain','--untracked-files=no'):
         raise RuntimeError('Verified build tracked sources were modified')
     reports=[]
-    enhanced_acceptance=tuple(map(int,version.split('.'))) >= (1,1,7)
+    enhanced_acceptance=version.startswith('0.') or tuple(map(int,version.split('.'))) >= (1,1,7)
     for platform in ['linux','darwin']:
         for arch in ['amd64','arm64']:
             report=read_report(inputs,f'verification-{platform}-{arch}.json')
@@ -269,12 +269,13 @@ def assemble(inputs: Path,dist: Path,version: str,commit: str,prerelease: bool=F
         candidate=locate(inputs,candidate_name)
         if digest(candidate)!=candidate_checksum or locate(inputs,candidate_name+'.sha256').read_text(encoding='utf-8-sig').strip()!=f'{candidate_checksum}  {candidate_name}':
             raise RuntimeError('Android candidate bytes differ from verified evidence')
-        if stable_android:
+        if stable_android or version.startswith('0.'):
             raw_core_name='agentdock_linux_arm64.tar.gz'
             raw_core_checksum=digest(locate(inputs,raw_core_name))
             bundled_core_asset='assets/actovo-core-arm64.tgz'
             if zip_member_digest(candidate,bundled_core_asset)!=raw_core_checksum:
                 raise RuntimeError('Android candidate does not contain the verified Linux ARM64 Core')
+        if stable_android:
             public_name=android_public_asset_name(version)
             alias,certificate=android_release_identity()
             android_release=read_report(inputs,'verification-android-release.json');identity(android_release,version,commit)
@@ -345,7 +346,7 @@ def assemble(inputs: Path,dist: Path,version: str,commit: str,prerelease: bool=F
     run('go','run','./tools/release','verify-dist',str(dist))
     signing={'windows':windows['agentdock_authenticode'],'macos':mac['codesign'],'macos_notarization':mac['notarization'],
              'android':android_release['signing'] if android_release else android['signing'] if android else 'not_included'}
-    if android and not stable_android:
+    if android and not stable_android and not version.startswith('0.'):
         signing['android_core']='not_included'
     manifest={'schema_version':1,'product_name':PRODUCT,'version':version,'commit':commit,'prerelease':prerelease,
               'platforms':[f'{platform}/{arch}' for platform in ['windows','linux','darwin'] for arch in ['amd64','arm64']]+(['android/arm64'] if android else []),
@@ -445,7 +446,9 @@ def write_release_tag(tag: str,commit: str,title: str,expected_ref: str | None=N
 def publish(dist: Path,version: str,commit: str,prerelease: bool=False,
             replace_published: bool=False,replace_stable: bool=False) -> None:
     if os.environ.get('GITHUB_REPOSITORY')!=REPOSITORY:
-        raise RuntimeError('Publication is restricted to the user fork')
+        raise RuntimeError('Publication is restricted to the ACTOVO repository')
+    if version=='0.0.1' and not prerelease:
+        raise RuntimeError('ACTOVO 0.0.1 must be published as a prerelease')
     if replace_published and replace_stable:
         raise RuntimeError('Published prerelease and stable replacement modes are mutually exclusive')
     if replace_stable and prerelease:
@@ -453,6 +456,8 @@ def publish(dist: Path,version: str,commit: str,prerelease: bool=False,
     replacement_requested=replace_published or replace_stable
     tag='v'+version
     title=f'{PRODUCT} {version}' + (' Pre-release' if prerelease else '')
+    if version=='0.0.1':
+        title='ACTOVO 0.0.1 · 预发布'
     legacy_title=f'ACTOVO {version}' + (' Pre-release' if prerelease else '')
     accepted_replacement_titles={title,legacy_title}
     prerelease_field='prerelease='+str(prerelease).lower()

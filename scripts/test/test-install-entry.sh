@@ -139,7 +139,7 @@ mv "$TMP_ROOT/linux.sha.good" "$RELEASE_DIR/agentdock_linux_amd64.tar.gz.sha256"
 # Linux purge-data forwards deterministic user-data paths to Engine. The shell no
 # longer recursively removes state based on ambient ACTOVO_HOME.
 LINUX_UNINSTALL="$TMP_ROOT/linux-uninstall"
-mkdir -p "$LINUX_UNINSTALL/install/bin" "$LINUX_UNINSTALL/runtime" "$LINUX_UNINSTALL/data/.actovo" "$LINUX_UNINSTALL/data/AgentDock"
+mkdir -p "$LINUX_UNINSTALL/install/bin" "$LINUX_UNINSTALL/runtime" "$LINUX_UNINSTALL/data/.actovo" "$LINUX_UNINSTALL/data/ACTOVO"
 cp "$TMP_ROOT/payload-linux-amd64/bin/agentdock" "$LINUX_UNINSTALL/install/bin/agentdock"
 PATH="$FAKE_BIN:$PATH" \
   TEST_UNAME_S=Linux TEST_UNAME_M=x86_64 \
@@ -153,7 +153,7 @@ PATH="$FAKE_BIN:$PATH" \
 assert_arg uninstall "$LINUX_UNINSTALL/engine.log"
 assert_arg --purge-data "$LINUX_UNINSTALL/engine.log"
 assert_arg "$LINUX_UNINSTALL/data/.actovo" "$LINUX_UNINSTALL/engine.log"
-assert_arg "$LINUX_UNINSTALL/data/AgentDock" "$LINUX_UNINSTALL/engine.log"
+assert_arg "$LINUX_UNINSTALL/data/ACTOVO" "$LINUX_UNINSTALL/engine.log"
 assert_no_arg "$TMP_ROOT/host-production-home" "$LINUX_UNINSTALL/engine.log"
 
 # macOS custom/isolation layouts must not turn inherited runtime env into delete
@@ -163,7 +163,8 @@ HOST_STATE="$TMP_ROOT/host-production/.actovo"
 HOST_WORK="$TMP_ROOT/host-production/AgentDock"
 mkdir -p "$MAC_ROOT/bin" "$MAC_ROOT/runtime" "$HOST_STATE" "$HOST_WORK"
 printf 'keep\n' >"$HOST_STATE/must-survive"
-cp "$TMP_ROOT/payload-darwin-amd64/bin/agentdock" "$MAC_ROOT/bin/agentdock"
+cp "$TMP_ROOT/payload-darwin-amd64/bin/agentdock" "$MAC_ROOT/bin/actovo"
+printf 'legacy executable\n' >"$MAC_ROOT/bin/agentdock"
 
 # Ordinary uninstall also recursively removes runtime/log/app paths. A custom
 # runtime accidentally set to the whole HOME must fail before the Engine runs.
@@ -233,6 +234,8 @@ PATH="$FAKE_BIN:$PATH" \
     --agentdock-home "$ISO_STATE" --agentdock-default-dir "$ISO_WORK"
 [ ! -e "$ISO_STATE" ] || fail "explicit isolated state was not removed"
 [ ! -e "$ISO_WORK" ] || fail "explicit isolated workspace was not removed"
+[ ! -e "$MAC_ROOT/bin/actovo" ] || fail "ACTOVO binary was not removed"
+grep -Fqx 'legacy executable' "$MAC_ROOT/bin/agentdock" || fail "uninstall touched the neighboring AgentDock binary"
 grep -Fqx 'keep' "$HOST_STATE/must-survive" || fail "explicit macOS purge touched ambient production state"
 assert_arg --purge-config "$MAC_ROOT/engine.log"
 assert_no_arg --purge-data "$MAC_ROOT/engine.log"

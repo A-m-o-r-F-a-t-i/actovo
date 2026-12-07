@@ -157,13 +157,14 @@ class EnhancedReleaseGate(ReleaseGate):
         workflow=(ROOT/'.github/workflows/workbench-release.yml').read_text()
         self.assertIn('workflow_dispatch:',workflow)
         self.assertNotIn('push:\n    tags:',workflow)
-        self.assertIn('needs: [resolve-source, windows, windows-arm-package, unix, macos-app, android]',workflow)
+        self.assertIn('needs: [resolve-source, windows, windows-arm-package, unix, macos-app, android, container]',workflow)
         self.assertIn('stable_android: ${{ steps.identity.outputs.stable_android }}',workflow)
         self.assertNotIn('if [[ "$stable_android" == true ]]; then',workflow)
         self.assertEqual(workflow.count("if: needs.resolve-source.outputs.stable_android == 'true'"),2)
         android_workflow=(ROOT/'.github/workflows/parallel-android.yml').read_text()
         self.assertIn('PRODUCT_VERSION: ${{ steps.identity.outputs.product_version }}',android_workflow)
         self.assertIn('core_artifact_name:',android_workflow)
+        self.assertIn('core_artifact_name: workbench-linux-arm64-${{ github.run_id }}',workflow)
         self.assertIn('Prepare APK-bundled ARM64 Core',android_workflow)
         self.assertIn('Android bridge export must map the APK-safe Core asset to the external archive name',android_workflow)
         recovery=(ROOT/'.github/workflows/workbench-publish-existing.yml').read_text()
@@ -631,6 +632,22 @@ class PublicationGate(unittest.TestCase):
         self.publish()
         self.assertEqual(self.latest['id'],123)
         self.assertIn('make_latest=true',self.mutations()[-1])
+
+    def test_actovo_first_release_requires_new_repository_and_prerelease(self):
+        with patch.dict(os.environ,{'GITHUB_REPOSITORY':'A-m-o-r-F-a-t-i/AgentDock-Workbench'}):
+            with self.assertRaisesRegex(RuntimeError,'ACTOVO repository'):
+                release.publish(self.dist,'0.0.1',self.commit,True)
+        with self.assertRaisesRegex(RuntimeError,'published as a prerelease'):
+            release.publish(self.dist,'0.0.1',self.commit)
+        self.assertEqual(self.commands,[])
+
+        self.tag='v0.0.1'
+        self.record['tag_name']=self.tag
+        (self.root/'docs/releases/v0.0.1.md').write_text('ACTOVO release notes')
+        release.publish(self.dist,'0.0.1',self.commit,True)
+        self.assertEqual(self.record['name'],'ACTOVO 0.0.1 · 预发布')
+        self.assertIn('make_latest=false',self.mutations()[-1])
+        self.assertEqual(self.latest['id'],99)
 
 class CandidateScaleException(unittest.TestCase):
     def test_exception_is_opt_in_scoped_and_non_publishing(self):
