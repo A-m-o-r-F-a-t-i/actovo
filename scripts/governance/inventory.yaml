@@ -435,6 +435,12 @@ scripts:
     deletable: false
     notes: Inno Setup 定义，平台打包工具本身合理。
 
+  - path: packaging/windows/ActovoCore.iss
+    class: packaging
+    owner: release
+    public_contract: true
+    deletable: false
+
   - path: packaging/windows/includes/code.iss
     class: packaging
     owner: release
@@ -447,6 +453,12 @@ scripts:
     class: packaging
     owner: release
     public_contract: true
+    deletable: false
+
+  - path: packaging/windows/includes/migration.iss
+    class: packaging
+    owner: release
+    public_contract: false
     deletable: false
 
   - path: packaging/docker/docker-healthcheck.sh
