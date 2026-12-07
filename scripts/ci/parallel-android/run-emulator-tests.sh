@@ -90,10 +90,12 @@ PY
 
 # Debug navigation does not exercise R8. Run the minified release startup tests
 # inside this workflow's disposable emulator and retain independent evidence.
+# The self-instrumenting module resolves releaseTestedApks only on this path.
+# Keep repository access available for variants outside the shared runner cache.
 release_evidence="$evidence/release-startup"
 mkdir -p "$release_evidence"
 set +e
-timeout --signal=TERM --kill-after=20s 10m gradle -p "$repo_root/mobile/android" --offline --no-daemon --stacktrace :release-check:connectedReleaseAndroidTest \
+timeout --signal=TERM --kill-after=20s 10m gradle -p "$repo_root/mobile/android" --no-daemon --stacktrace :release-check:connectedReleaseAndroidTest \
   -PagentdockAndroidVersionCode="$version_code" \
   -PagentdockCandidateSha="$SOURCE_SHA" \
   -PagentdockCandidateRunId="$GITHUB_RUN_ID" \

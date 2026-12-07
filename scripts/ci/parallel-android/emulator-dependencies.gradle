@@ -1,5 +1,5 @@
-// Resolve the Android Gradle plugin's device-test runner dependencies before
-// the emulator matrix starts. assembleDebugAndroidTest does not resolve UTP.
+// Resolve the configurations used only by connected tests before the emulator
+// matrix starts. APK assembly does not resolve UTP or the tested release APK.
 gradle.beforeProject { project ->
     if (project.path == ':app' || project.path == ':release-check') {
         project.tasks.register('resolveEmulatorDependencies') {
@@ -13,9 +13,11 @@ gradle.beforeProject { project ->
                 runners.each { configuration ->
                     logger.lifecycle("Resolved ${configuration.name}: ${configuration.files.size()} files")
                 }
-                def orchestrator = project.configurations.findByName('androidTestUtil')
-                if (orchestrator?.canBeResolved) {
-                    logger.lifecycle("Resolved ${orchestrator.name}: ${orchestrator.files.size()} files")
+                ['androidTestUtil', 'releaseTestedApks'].each { name ->
+                    def configuration = project.configurations.findByName(name)
+                    if (configuration?.canBeResolved) {
+                        logger.lifecycle("Resolved ${configuration.name}: ${configuration.files.size()} files")
+                    }
                 }
             }
         }
