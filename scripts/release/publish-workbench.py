@@ -155,6 +155,9 @@ def public_update_assets() -> list[str]:
 
 def public_release_assets(version: str) -> list[str]:
     """Return installers, bootstrap scripts and the archives used by self-update."""
+    if version.startswith('0.') and version != '0.0.1':
+        # 0.0.2 起只对外发布各平台必要安装包，不再堆积 headless 包和散落的 .sha256 文件。
+        return public_installers(version)
     core = []
     if version.startswith('0.'):
         core.extend(['install.sh', 'install.sh.sha256', 'install.ps1', 'install.ps1.sha256'])
