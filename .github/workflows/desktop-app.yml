@@ -77,6 +77,7 @@ jobs:
 
       - name: Build Wails app
         working-directory: desktop/app
+        shell: bash
         env:
           GOWORK: 'off'
         run: |

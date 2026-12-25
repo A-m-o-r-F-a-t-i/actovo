@@ -12,10 +12,10 @@ import (
 )
 
 const (
-	ProtectVolumeRootWipe           = "volume_root_wipe"
-	ProtectSystemDiskFormat         = "system_disk_format"
-	ProtectRawDiskWrite             = "raw_disk_write"
-	ProtectMultiVolumeDestruction   = "multi_volume_destruction"
+	ProtectVolumeRootWipe         = "volume_root_wipe"
+	ProtectSystemDiskFormat       = "system_disk_format"
+	ProtectRawDiskWrite           = "raw_disk_write"
+	ProtectMultiVolumeDestruction = "multi_volume_destruction"
 )
 
 var systemDriveReference = regexp.MustCompile(`(?i)\$env:systemdrive|%systemdrive%|\$\{systemdrive\}`)
