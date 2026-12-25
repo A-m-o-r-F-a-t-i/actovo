@@ -191,6 +191,7 @@ func executeTaskAdmin(req taskAdminRequest) error {
 }
 
 func runPowerShellHidden(script string) (string, error) {
+	script = "$ProgressPreference = 'SilentlyContinue'\n" + script
 	u16 := utf16.Encode([]rune(script))
 	buf := make([]byte, len(u16)*2)
 	for i, c := range u16 {
@@ -201,8 +202,15 @@ func runPowerShellHidden(script string) (string, error) {
 
 	cmd := exec.Command("powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand", encoded)
 	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: 0x08000000}
-	out, err := cmd.CombinedOutput()
-	return strings.TrimSpace(string(out)), err
+	out, err := cmd.Output()
+	if err != nil {
+		var exitErr *exec.ExitError
+		if errors.As(err, &exitErr) && len(exitErr.Stderr) > 0 {
+			return strings.TrimSpace(string(exitErr.Stderr)), err
+		}
+		return strings.TrimSpace(string(out)), err
+	}
+	return strings.TrimSpace(string(out)), nil
 }
 
 func psQuote(value string) string {
