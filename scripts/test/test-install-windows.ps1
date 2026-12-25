@@ -628,7 +628,7 @@ foreach ($required in @(
     'InstalledRuntimePaths',
     'expectedPaths.Select(path => Path.GetFileNameWithoutExtension(path))',
     'expectedPaths.Contains(Path.GetFullPath(processPath))',
-    'Path.Combine(root, "bin", "actovo.exe")',
+    'Path.Combine(root, "bin", "actovo-cli.exe")',
     'active-version.json',
     'fallback_version',
     'Process.GetProcessesByName(processName)',
