@@ -332,7 +332,7 @@ internal static class TaskAdminService
         var root = Path.GetFullPath(runtimeRoot);
         var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
-            Path.GetFullPath(Path.Combine(root, "bin", "actovo.exe")),
+            Path.GetFullPath(Path.Combine(root, "bin", "actovo-cli.exe")),
             Path.GetFullPath(Path.Combine(root, "bin", "ACTOVO.exe"))
         };
         var activePath = Path.Combine(root, "active-version.json");

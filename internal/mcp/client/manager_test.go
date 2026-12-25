@@ -244,8 +244,8 @@ func TestManagerStdioFlow(t *testing.T) {
 func TestPluginPreparationHasIndependentDeadline(t *testing.T) {
 	const (
 		serverName       = "plugin.slow.prepare"
-		transportTimeout = 500 * time.Millisecond
-		preparationDelay = 650 * time.Millisecond
+		transportTimeout = 1500 * time.Millisecond
+		preparationDelay = 1650 * time.Millisecond
 	)
 	run := func(t *testing.T, operation func(*Manager) error) {
 		t.Helper()

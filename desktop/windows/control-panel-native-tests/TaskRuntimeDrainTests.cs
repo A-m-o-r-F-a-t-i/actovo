@@ -19,17 +19,17 @@ internal static class TaskRuntimeDrainTests
 
             var expectedPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
             {
-                Path.GetFullPath(Path.Combine(root, "bin", "actovo.exe")),
-                Path.GetFullPath(Path.Combine(root, "bin", "ACTOVO.Workbench.exe")),
+                Path.GetFullPath(Path.Combine(root, "bin", "actovo-cli.exe")),
+                Path.GetFullPath(Path.Combine(root, "bin", "ACTOVO.exe")),
                 Path.GetFullPath(Path.Combine(root, "versions", "v1.1.9", "actovo-core.exe")),
-                Path.GetFullPath(Path.Combine(root, "versions", "v1.1.9", "ACTOVO.Workbench.exe")),
+                Path.GetFullPath(Path.Combine(root, "versions", "v1.1.9", "ACTOVO.exe")),
                 Path.GetFullPath(Path.Combine(root, "versions", "v1.1.8", "actovo-core.exe")),
-                Path.GetFullPath(Path.Combine(root, "versions", "v1.1.8", "ACTOVO.Workbench.exe"))
+                Path.GetFullPath(Path.Combine(root, "versions", "v1.1.8", "ACTOVO.exe"))
             };
             var actualPaths = TaskAdminService.InstalledRuntimePaths(root);
             check(actualPaths.SetEquals(expectedPaths), "Runtime drain covers stable and active/fallback tray/Core images");
 
-            var stableCorePath = Path.Combine(root, "bin", "actovo.exe");
+            var stableCorePath = Path.Combine(root, "bin", "actovo-cli.exe");
             File.WriteAllText(stableCorePath, "fixture");
             using (File.Open(stableCorePath, FileMode.Open, FileAccess.Read, FileShare.Read))
             {

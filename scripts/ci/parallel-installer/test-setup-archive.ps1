@@ -107,7 +107,7 @@ try {
     $normalDestination = Join-Path $normalRoot 'extract'
     New-TestArchive -Path $normalArchive
     $summary = Expand-AgentDockReleaseArchive -ArchivePath $normalArchive -DestinationPath $normalDestination
-    Assert-True ((Get-Content -LiteralPath (Join-Path $normalDestination 'actovo.exe') -Raw) -eq 'core') 'core payload was not extracted'
+    Assert-True ((Get-Content -LiteralPath (Join-Path $normalDestination 'actovo-core.exe') -Raw) -eq 'core') 'core payload was not extracted'
     Assert-True (Test-Path -LiteralPath (Join-Path $normalDestination 'share\actovo\core-skills\manifest.json')) 'Skill manifest was not extracted'
     Assert-True (-not (Test-Path -LiteralPath (Join-Path $normalDestination 'docs\not-installed.txt'))) 'irrelevant payload was written'
     Assert-True ($summary.entry_count -eq 12) "unexpected catalogue count: $($summary.entry_count)"
