@@ -181,9 +181,9 @@ func TestPrepareWindowsLegacyGenerationUsesInstallerTransactionLock(t *testing.T
 func writeWindowsMigrationPayload(t *testing.T, root, prefix string) {
 	t.Helper()
 	for name, body := range map[string]string{
-		"actovo-core.exe":           prefix + "-core",
-		"ACTOVO.exe":                prefix + "-tray",
-		"actovo-arbiter.exe":   prefix + "-arbiter",
+		"actovo-core.exe":    prefix + "-core",
+		"ACTOVO.exe":         prefix + "-tray",
+		"actovo-arbiter.exe": prefix + "-arbiter",
 		filepath.Join("wsl-helper", "manifest.json"):                 "{}",
 		filepath.Join("wsl-helper", "actovo-wsl-helper-linux-amd64"): "amd64",
 		filepath.Join("wsl-helper", "actovo-wsl-helper-linux-arm64"): "arm64",

@@ -142,7 +142,7 @@ func TestWindowsServiceBinaryPrefersStableEntry(t *testing.T) {
 	installRoot := filepath.Join(root, "install")
 	payloadDir := filepath.Join(root, "payload")
 	stableBinary := filepath.Join(installRoot, "bin", "actovo-cli.exe")
-	payloadBinary := filepath.Join(payloadDir, "actovo.exe")
+	payloadBinary := filepath.Join(payloadDir, "actovo-core.exe")
 
 	for _, path := range []string{stableBinary, payloadBinary} {
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {

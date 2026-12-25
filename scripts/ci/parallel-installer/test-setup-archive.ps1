@@ -22,7 +22,7 @@ function New-TestArchive {
     $archive = [IO.Compression.ZipArchive]::new($stream, [IO.Compression.ZipArchiveMode]::Create, $false)
     try {
         $entries = [ordered]@{
-            'actovo.exe' = 'core'
+            'actovo-core.exe' = 'core'
             'ACTOVO.exe' = 'tray'
             'actovo.ico' = 'icon'
             'actovo-arbiter.exe' = 'arbiter'

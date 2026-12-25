@@ -24,10 +24,10 @@ func runHelpCommand(args []string, output io.Writer) error {
 		command = strings.TrimSpace(args[0])
 	}
 	if command != "" {
-		_, err := fmt.Fprintf(output, "ACTOVO Workbench 命令：%s\n\n运行 `actovo %s --help` 查看该命令的参数；完整矩阵见 docs/cli/command-matrix.md。\n", command, command)
+		_, err := fmt.Fprintf(output, "ACTOVO 命令：%s\n\n运行 `actovo %s --help` 查看该命令的参数；完整矩阵见 docs/cli/command-matrix.md。\n", command, command)
 		return err
 	}
-	_, err := fmt.Fprint(output, `ACTOVO Workbench CLI
+	_, err := fmt.Fprint(output, `ACTOVO CLI
 
 用法：
   actovo <命令> [参数]

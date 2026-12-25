@@ -14,9 +14,9 @@ import (
 
 func TestExtractWindowsDesktopUpdateArchive(t *testing.T) {
 	archive := makeWindowsDesktopArchive(t, map[string][]byte{
-		"actovo.exe":           []byte("core"),
+		"actovo.exe": []byte("core"),
 		"ACTOVO.exe": []byte("tray-new"),
-		"actovo.ico":           []byte("icon-new"),
+		"actovo.ico": []byte("icon-new"),
 	})
 
 	root, err := extractDesktopUpdateArchive(context.Background(), archive, t.TempDir(), "0.7.5")
@@ -24,7 +24,7 @@ func TestExtractWindowsDesktopUpdateArchive(t *testing.T) {
 		t.Fatal(err)
 	}
 	for name, expected := range map[string]string{
-		"ACTOVO.exe":    "tray-new",
+		"ACTOVO.exe":              "tray-new",
 		"actovo.ico":              "icon-new",
 		windowsDesktopVersionFile: "v0.7.5\n",
 	} {
@@ -50,7 +50,7 @@ func TestExtractWindowsDesktopUpdateArchiveRequiresWholeDesktopPayload(t *testin
 
 func TestExtractWindowsDesktopUpdateArchiveKeepsGenerationWSLHelper(t *testing.T) {
 	archive := makeWindowsDesktopArchive(t, map[string][]byte{
-		"ACTOVO.exe":                     []byte("tray"),
+		"ACTOVO.exe":                               []byte("tray"),
 		"actovo.ico":                               []byte("icon"),
 		"actovo-arbiter.exe":                       []byte("arbiter"),
 		"actovo-shim.exe":                          []byte("shim"),

@@ -128,7 +128,7 @@ func windowsServiceBinary(request Request) string {
 	if request.PayloadDir != "" {
 		// No usable selected generation exists yet. Preserve the legacy/stable
 		// entry before falling back to the incoming fresh-install payload.
-		candidates = append(candidates, filepath.Join(request.PayloadDir, "actovo.exe"))
+		candidates = append(candidates, filepath.Join(request.PayloadDir, "actovo-core.exe"))
 	}
 	for _, candidate := range candidates {
 		if fileExists(candidate) {

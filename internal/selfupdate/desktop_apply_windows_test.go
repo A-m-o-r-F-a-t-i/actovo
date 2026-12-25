@@ -51,7 +51,7 @@ func TestWindowsDesktopUpdateInstallRestoreAndCommit(t *testing.T) {
 		t.Fatal(err)
 	}
 	for name, content := range map[string]string{
-		"ACTOVO.exe":    "tray-new",
+		"ACTOVO.exe":              "tray-new",
 		"actovo.ico":              "icon-new",
 		windowsDesktopVersionFile: "v0.7.5\n",
 	} {
@@ -119,7 +119,7 @@ func TestApplyWindowsDesktopOnlyWritesVersionMarker(t *testing.T) {
 		t.Fatal(err)
 	}
 	for name, content := range map[string]string{
-		"ACTOVO.exe":    "tray-new",
+		"ACTOVO.exe":              "tray-new",
 		"actovo.ico":              "icon-new",
 		windowsDesktopVersionFile: "v0.7.5\n",
 	} {

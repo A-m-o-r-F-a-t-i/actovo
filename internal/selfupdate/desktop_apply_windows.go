@@ -175,7 +175,7 @@ func prepareWindowsDesktopUpdate(currentCorePath, runtimeRoot, stagedRoot string
 	}()
 
 	targets := map[string]string{
-		"ACTOVO.exe":    expectedTrayPath,
+		"ACTOVO.exe":              expectedTrayPath,
 		"actovo.ico":              filepath.Join(filepath.Dir(currentCorePath), "actovo.ico"),
 		windowsDesktopVersionFile: filepath.Join(runtimeRoot, windowsDesktopVersionFile),
 	}

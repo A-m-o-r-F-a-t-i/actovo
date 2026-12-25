@@ -462,8 +462,8 @@ func TestWindowsGenerationLayoutAndManifest(t *testing.T) {
 		t.Fatal(err)
 	}
 	for name, body := range map[string]string{
-		"actovo-core.exe":                             "core",
-		"ACTOVO.exe":                   "tray",
+		"actovo-core.exe":                        "core",
+		"ACTOVO.exe":                             "tray",
 		"actovo-arbiter.exe":                     "arbiter",
 		"actovo-shim.exe":                        "shim",
 		"actovo-tray-shim.exe":                   "tray-shim",
@@ -590,9 +590,9 @@ func TestWindowsRestagesOwnedGenerationForSameVersionRepair(t *testing.T) {
 		t.Fatal(err)
 	}
 	for name, body := range map[string]string{
-		"actovo-core.exe":           "core-v1",
-		"ACTOVO.exe": "tray-v1",
-		"actovo-arbiter.exe":   "arbiter-v1",
+		"actovo-core.exe":    "core-v1",
+		"ACTOVO.exe":         "tray-v1",
+		"actovo-arbiter.exe": "arbiter-v1",
 	} {
 		if err := os.WriteFile(filepath.Join(payload, name), []byte(body), 0o644); err != nil {
 			t.Fatal(err)
@@ -671,9 +671,9 @@ func TestWindowsAttachesOwnedGenerationWithoutPayload(t *testing.T) {
 		t.Fatal(err)
 	}
 	for name, body := range map[string]string{
-		"actovo-core.exe":           "core-v1",
-		"ACTOVO.exe": "tray-v1",
-		"actovo-arbiter.exe":   "arbiter-v1",
+		"actovo-core.exe":    "core-v1",
+		"ACTOVO.exe":         "tray-v1",
+		"actovo-arbiter.exe": "arbiter-v1",
 	} {
 		if err := os.WriteFile(filepath.Join(payload, name), []byte(body), 0o644); err != nil {
 			t.Fatal(err)

@@ -23,7 +23,7 @@ const (
 
 var windowsDesktopArchiveFiles = map[string]os.FileMode{
 	"ACTOVO.exe": 0o755,
-	"actovo.ico":           0o644,
+	"actovo.ico": 0o644,
 }
 
 // 新 generation 架构在同一 Release ZIP 中附带稳定入口和 Arbiter。
