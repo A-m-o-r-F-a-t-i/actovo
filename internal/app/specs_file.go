@@ -9,7 +9,7 @@ import (
 
 func fileToolSpecs() []ToolSpec {
 	return []ToolSpec{
-		{Name: "read_file", DefaultVisible: true, Contract: fileToolContract, Title: "Read file", Description: "Read a bounded UTF-8 source slice or an exact host-issued skill:// or activity:// reference returned by workspace_context. Reuse returned Skill URIs. Continue retained output with continue_tool_result.", Annotations: readOnlyToolAnnotations(false), Handler: typedToolHandler("read_file", func(ctx context.Context, r *Runtime, request toolfile.ReadRequest) (Result, error) {
+		{Name: "read_file", DefaultVisible: true, Contract: fileToolContract, Title: "Read file", Description: "Read a bounded UTF-8 source slice or an exact host-issued skill:// reference returned by workspace_context. Reuse returned Skill URIs. Continue retained output with continue_tool_result.", Annotations: readOnlyToolAnnotations(false), Handler: typedToolHandler("read_file", func(ctx context.Context, r *Runtime, request toolfile.ReadRequest) (Result, error) {
 			request.Binding = activity.FromContext(ctx)
 			return r.readFileWithOutputSource(ctx, request)
 		})},

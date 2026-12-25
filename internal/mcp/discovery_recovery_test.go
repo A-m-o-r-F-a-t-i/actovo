@@ -65,7 +65,7 @@ func TestDefaultToolsKeepBuiltinAndDeviceDiscoverySeparate(t *testing.T) {
 	approvalID, _ := meta["approval_id"].(string)
 	if !device.IsError || len(device.Content) != 1 || approvalID == "" || meta["call_id"] == "" ||
 		meta["execution_state"] != "not_executed" || meta["executed"] != false ||
-		meta["error_code"] != "approval_required" || meta["required_action"] != "wait_for_approval" || calls.Load() != 0 {
+		meta["error_code"] != "APPROVAL_REQUIRED" || meta["required_action"] != "wait_for_approval" || calls.Load() != 0 {
 		t.Fatalf("device call did not return its pending approval: %#v", device)
 	}
 	decision, err := harness.runtime.RuntimeApprovalDecision(activity.WithLocalManagement(t.Context()), approvalID, "approve", false)

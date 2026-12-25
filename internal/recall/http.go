@@ -38,7 +38,7 @@ func (r *Router) Register(mux *http.ServeMux) {
 		writeResponse(w, result, err)
 	}))
 	mux.HandleFunc("GET /api/recall/v1/task-queries/{queryID}/coverage", r.requireScope(ScopeTasksQuery, func(w http.ResponseWriter, q *http.Request, subject string) {
-		result, err := r.taskCoverage(q.Context(), subject, q.PathValue("queryID"))
+		result, err := r.TaskCoverage(q.Context(), subject, q.PathValue("queryID"))
 		writeResponse(w, result, err)
 	}))
 	mux.HandleFunc("GET /api/recall/v1/status", r.requireScope("read", func(w http.ResponseWriter, q *http.Request, _ string) {

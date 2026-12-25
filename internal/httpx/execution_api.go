@@ -112,7 +112,7 @@ func executionPaging(r *http.Request) (offset, limit int, err error) {
 }
 func callQuery(r *http.Request) (query activity.CallQuery, err error) {
 	values := r.URL.Query()
-	query = activity.CallQuery{View: values.Get("view"), ConversationID: values.Get("conversation_id"), TaskID: values.Get("task_id"), ThreadID: values.Get("thread_id"), ParentCallID: values.Get("parent_call_id"), Status: values.Get("status"), Search: values.Get("search")}
+	query = activity.CallQuery{View: values.Get("view"), ConversationID: values.Get("conversation_id"), TaskID: values.Get("task_id"), ThreadID: values.Get("thread_id"), ParentCallID: values.Get("parent_call_id"), Status: values.Get("status"), Search: values.Get("search"), RecordKind: values.Get("record_kind")}
 	query.Limit, err = activityLimit(r, 200)
 	if err != nil {
 		return

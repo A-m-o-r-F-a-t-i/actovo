@@ -150,12 +150,14 @@ func runtimeDeviceMCPCall(ctx context.Context, runtime *Runtime, input map[strin
 	capture := runtime.retainMCPRawResult(ctx, binding.CallID, deviceMCPCall, raw, request.Arguments)
 	out["capture"] = capture
 	projected := maps.Clone(raw)
+	deduplicated := false
 	if structured := projected["structuredContent"]; structured != nil && err == nil {
 		if blocks, ok := projected["content"].([]any); ok {
 			kept := make([]any, 0, len(blocks))
 			for _, rawBlock := range blocks {
 				block := modelObject(rawBlock)
 				if block["type"] == "text" && toolmcp.JSONTextMatches(stringArg(block, "text"), structured) {
+					deduplicated = true
 					continue
 				}
 				kept = append(kept, rawBlock)
@@ -168,10 +170,14 @@ func runtimeDeviceMCPCall(ctx context.Context, runtime *Runtime, input map[strin
 		metadata = map[string]any{}
 	}
 	delivery := map[string]any{"complete": true}
-	metadata["actovo"] = map[string]any{
+	actovoMeta := map[string]any{
 		"call_id": binding.CallID, "server": input["server"], "tool": input["tool"],
 		"execution_state": state, "delivery": delivery,
 	}
+	if deduplicated {
+		actovoMeta["deduplicated_representation"] = true
+	}
+	metadata["actovo"] = actovoMeta
 	projected["_meta"] = metadata
 	if projected["content"] == nil {
 		projected["content"] = []any{}

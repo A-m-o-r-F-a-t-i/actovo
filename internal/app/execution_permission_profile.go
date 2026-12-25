@@ -173,6 +173,8 @@ func (r *Runtime) systemProtectionEnabled(operation string) bool {
 		return settings.ProtectSystemDiskFormat == nil || *settings.ProtectSystemDiskFormat
 	case permission.ProtectRawDiskWrite:
 		return settings.ProtectRawDiskWrite == nil || *settings.ProtectRawDiskWrite
+	case permission.ProtectMultiVolumeDestruction:
+		return settings.ProtectMultiVolumeDestruction == nil || *settings.ProtectMultiVolumeDestruction
 	}
 	return false
 }

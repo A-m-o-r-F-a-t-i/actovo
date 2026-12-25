@@ -583,7 +583,7 @@ func fetchReleaseJSON(ctx context.Context, client *http.Client, endpoint string,
 		return fmt.Errorf("创建 Release 请求失败: %w", err)
 	}
 	req.Header.Set("Accept", "application/vnd.github+json")
-	req.Header.Set("User-Agent", "actovo/"+buildinfo.Version)
+	req.Header.Set("User-Agent", "ACTOVO/"+buildinfo.Version)
 	resp, err := client.Do(req)
 	if err != nil {
 		return fmt.Errorf("查询最新 Release 失败: %w", err)
@@ -622,7 +622,7 @@ func downloadWithProgress(
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("User-Agent", "agentdock/"+buildinfo.Version)
+	req.Header.Set("User-Agent", "ACTOVO/"+buildinfo.Version)
 	resp, err := client.Do(req)
 	if err != nil {
 		return nil, err

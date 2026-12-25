@@ -63,6 +63,10 @@ func registerLocalRecallRoutes(mux *http.ServeMux, authority *recall.Router, cfg
 		status, err := authority.QueryTasks(r.Context(), "", input)
 		reply(w, status, err)
 	}))
+	mux.HandleFunc("GET /v1/recall/task-queries/{queryID}/coverage", localControl(cfg, func(w http.ResponseWriter, r *http.Request) {
+		status, err := authority.TaskCoverage(r.Context(), "", r.PathValue("queryID"))
+		reply(w, status, err)
+	}))
 	mux.HandleFunc("GET /v1/recall/inbox", localControl(cfg, func(w http.ResponseWriter, r *http.Request) {
 		status, err := authority.Inbox(r.Context(), recall.CaptureRequest{Action: "list"}, "")
 		reply(w, status, err)

@@ -68,7 +68,12 @@ func (r *Router) QueryTasks(ctx context.Context, subject string, query TaskQuery
 	return r.taskDirectoryResponse(ctx, result, err)
 }
 
-func (r *Router) taskCoverage(ctx context.Context, subject, queryID string) (Response, error) {
+func (r *Router) TaskCoverage(ctx context.Context, subject, queryID string) (Response, error) {
+	if r.store == nil {
+		var result Response
+		err := r.remote(ctx, http.MethodGet, "/task-queries/"+url.PathEscape(queryID)+"/coverage", nil, nil, "", &result)
+		return result, err
+	}
 	access, _, err := r.taskDirectoryAccess(ctx, subject, false)
 	if err != nil {
 		return Response{}, err

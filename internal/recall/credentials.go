@@ -186,11 +186,11 @@ func (r *Router) ChangeLocalCredential(ctx context.Context, input CredentialRequ
 }
 
 func newRecallCredential(input CredentialDescriptor) (config.RecallCredential, error) {
-	if len(input.Scopes) == 0 || len(input.Scopes) > 6 || len(input.EntryScopes) > 8 || len(input.EntryKinds) > 12 || len(input.TaskSources) > 128 {
+	if len(input.Scopes) == 0 || len(input.Scopes) > 7 || len(input.EntryScopes) > 8 || len(input.EntryKinds) > 12 || len(input.TaskSources) > 128 {
 		return config.RecallCredential{}, ErrCredentialInvalid
 	}
 	for _, scope := range input.Scopes {
-		if !slices.Contains([]string{"read", "write", "capture", "private-notes", "maintain", ScopeTasksQuery}, scope) {
+		if !slices.Contains([]string{"read", "write", "capture", "private-notes", "maintain", ScopeTasksQuery, ScopeTasksRefresh}, scope) {
 			return config.RecallCredential{}, ErrCredentialInvalid
 		}
 	}

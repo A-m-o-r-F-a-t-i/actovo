@@ -12,9 +12,10 @@ import (
 )
 
 const (
-	ProtectVolumeRootWipe   = "volume_root_wipe"
-	ProtectSystemDiskFormat = "system_disk_format"
-	ProtectRawDiskWrite     = "raw_disk_write"
+	ProtectVolumeRootWipe           = "volume_root_wipe"
+	ProtectSystemDiskFormat         = "system_disk_format"
+	ProtectRawDiskWrite             = "raw_disk_write"
+	ProtectMultiVolumeDestruction   = "multi_volume_destruction"
 )
 
 var systemDriveReference = regexp.MustCompile(`(?i)\$env:systemdrive|%systemdrive%|\$\{systemdrive\}`)
@@ -49,8 +50,13 @@ func protectedCommand(command string, depth int) string {
 				}
 			}
 		case "rm", "remove-item", "ri", "rmdir", "rd", "del", "erase":
-			if hasRecursiveDeleteFlag(args) && slices.ContainsFunc(args, isVolumeRoot) {
-				operation = ProtectVolumeRootWipe
+			if hasRecursiveDeleteFlag(args) {
+				roots := countDistinctVolumeRoots(args)
+				if roots > 1 {
+					operation = ProtectMultiVolumeDestruction
+				} else if roots == 1 {
+					operation = ProtectVolumeRootWipe
+				}
 			}
 		case "find":
 			if slices.Contains(args, "-delete") && len(args) > 0 && isVolumeRoot(args[0]) {
@@ -60,8 +66,12 @@ func protectedCommand(command string, depth int) string {
 			if slices.ContainsFunc(args, isWindowsSystemVolume) {
 				operation = ProtectSystemDiskFormat
 			}
+		case "clear-disk":
+			operation = ProtectSystemDiskFormat
+		case "diskpart":
+			operation = ProtectSystemDiskFormat
 		case "diskutil":
-			if len(args) > 1 && (strings.EqualFold(args[0], "eraseDisk") || strings.EqualFold(args[0], "eraseVolume")) && args[len(args)-1] == "/" {
+			if len(args) > 1 && (strings.EqualFold(args[0], "eraseDisk") || strings.EqualFold(args[0], "eraseVolume") || strings.EqualFold(args[0], "partitionDisk")) && args[len(args)-1] == "/" {
 				operation = ProtectSystemDiskFormat
 			}
 		case "dd":
@@ -69,6 +79,12 @@ func protectedCommand(command string, depth int) string {
 				if target, found := strings.CutPrefix(argument, "of="); found && isRawBlockDevice(target) {
 					operation = ProtectRawDiskWrite
 					break
+				}
+			}
+		default:
+			if tool == "mkfs" || strings.HasPrefix(tool, "mkfs.") {
+				if slices.ContainsFunc(args, isRawBlockDevice) {
+					operation = ProtectSystemDiskFormat
 				}
 			}
 		}
@@ -133,6 +149,18 @@ func hasRecursiveDeleteFlag(fields []string) bool {
 		}
 	}
 	return false
+}
+
+func countDistinctVolumeRoots(args []string) int {
+	seen := make(map[string]struct{})
+	for _, value := range args {
+		if !isVolumeRoot(value) {
+			continue
+		}
+		normalized := strings.ToLower(strings.TrimSuffix(strings.ReplaceAll(strings.TrimSpace(systemDriveReference.ReplaceAllString(value, os.Getenv("SystemDrive"))), "\\", "/"), "*"))
+		seen[normalized] = struct{}{}
+	}
+	return len(seen)
 }
 
 func isVolumeRoot(value string) bool {

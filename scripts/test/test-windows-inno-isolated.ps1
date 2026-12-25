@@ -1,4 +1,4 @@
-#requires -Version 7.0
+﻿#requires -Version 7.0
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)][string] $Archive,
@@ -217,7 +217,7 @@ try {
     Copy-Item (Join-Path $repository 'packaging\windows') (Join-Path $copyRoot 'packaging\windows') -Recurse
     Copy-Item (Join-Path $repository 'scripts\install') (Join-Path $copyRoot 'scripts\install') -Recurse
     $definition = Join-Path $copyRoot 'packaging\windows\Actovo.iss'
-    $definitionText = [IO.File]::ReadAllText($definition).Replace('D6788C7A-4104-48D4-B5C3-F4858B5606EA', $id).Replace('DefaultGroupName=ACTOVO Workbench', "DefaultGroupName=$prefix")
+    $definitionText = [IO.File]::ReadAllText($definition).Replace('E9938416-4C31-4374-A819-D7EE3B0CDB43', $id).Replace('DefaultGroupName=ACTOVO Workbench', "DefaultGroupName=$prefix")
     Set-TestText $definition $definitionText
     $codePath = Join-Path $copyRoot 'packaging\windows\includes\code.iss'
     $code = [IO.File]::ReadAllText($codePath)

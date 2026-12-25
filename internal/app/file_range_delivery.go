@@ -267,16 +267,20 @@ func (r *Runtime) continueToolResult(ctx context.Context, p *preparedExecution) 
 		r.structuredCursors[cursor] = current
 	}
 	r.structuredOutputMu.Unlock()
-	if current.PageBudget > limit || requested != 0 && current.PageBudget != limit {
-		return nil, toolError("INVALID_ARGUMENTS", "Reuse the effective page budget first used for this cursor.", "validation")
+	pageBudget := current.PageBudget
+	if requested != 0 {
+		if limit > current.PageBudget {
+			return nil, toolError("INVALID_ARGUMENTS", "Use a page budget less than or equal to the first page for this cursor.", "validation")
+		}
+		pageBudget = limit
 	}
 	if isDeviceMCP {
-		return r.continueDeviceMCPResult(snapshot, position, metadata, current.PageBudget)
+		return r.continueDeviceMCPResult(snapshot, position, metadata, pageBudget)
 	}
 	return r.fileRangePage(snapshot, metadata, structuredPageState{
 		PathIndex: position.PathIndex, ItemIndex: position.ItemIndex,
 		FileLineStart: position.FileLineStart, FileLineChars: position.FileLineChars,
-	}, current.PageBudget)
+	}, pageBudget)
 }
 
 func requiredPageDelivery(budget int, cursor string, complete bool) map[string]any {

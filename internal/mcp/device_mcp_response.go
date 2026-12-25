@@ -35,7 +35,7 @@ func thinDeviceMCPResponse(ctx context.Context, arguments map[string]any, result
 		if result["status"] == "pending_approval" {
 			metadata["status"] = "pending_approval"
 			metadata["executed"] = false
-			metadata["error_code"] = "approval_required"
+			metadata["error_code"] = "APPROVAL_REQUIRED"
 			metadata["stage"] = "approval"
 			metadata["retryable"] = false
 			metadata["required_action"] = "wait_for_approval"
@@ -53,6 +53,16 @@ func thinDeviceMCPResponse(ctx context.Context, arguments map[string]any, result
 		var failureFact *app.ToolError
 		if errors.As(failure, &failureFact) {
 			actovo["error_code"] = failureFact.Code
+			if failureFact.Category != "" {
+				actovo["stage"] = failureFact.Category
+			}
+			actovo["retryable"] = failureFact.Retryable
+			if executed, ok := failureFact.Details["executed"]; ok {
+				actovo["executed"] = executed
+			}
+			if required, ok := failureFact.Details["required_action"]; ok {
+				actovo["required_action"] = required
+			}
 		}
 		actovo["message"] = failure.Error()
 		meta["actovo"] = actovo

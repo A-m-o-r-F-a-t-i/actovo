@@ -11,8 +11,9 @@ import (
 )
 
 // CleanupTailscaleFunnel removes only this runtime's still-matching mappings.
-// Changed ownership is reported as a warning; unknown state fails the uninstall
-// before its recovery record or the installed client can be removed.
+// Changed ownership or pre-write Tailscale unavailability is reported as a warning;
+// uncertain post-write state fails the uninstall before its recovery record or the
+// installed client can be removed.
 func CleanupTailscaleFunnel(ctx context.Context, root string) (bool, string, error) {
 	root, err := filepath.Abs(root)
 	if err != nil {
@@ -50,16 +51,24 @@ func cleanupTailscaleFunnel(ctx context.Context, root string, hooks publicAccess
 	}
 	binary, err := hooks.findBinary(manifest.TailscaleBinary)
 	if err != nil {
+		if tailscaleDiagnosticCode(err) == "not_installed" {
+			if removeErr := os.Remove(filepath.Join(root, tailscaleStateFile)); removeErr != nil && !errors.Is(removeErr, os.ErrNotExist) {
+				return true, "", removeErr
+			}
+			return true, "未检测到 Tailscale 客户端，未清理原有 Funnel 映射：" + err.Error(), nil
+		}
 		return true, "", err
 	}
 	warning := ""
 	err = withTailscaleMutationLock(ctx, binary, func() error {
 		node, config, err := hooks.client(binary).observe(ctx)
 		if err != nil {
-			return err
-		}
-		_, err = prepareTailscaleStop(node, config, state)
-		if err != nil {
+			code := tailscaleDiagnosticCode(err)
+			if code != "command_failed" && code != "command_timeout" {
+				return err
+			}
+			warning = "无法读取 Tailscale 状态（服务可能未启动），卸载时保留原有 Funnel 映射，请在恢复 Tailscale 后手动检查：" + err.Error()
+		} else if _, err = prepareTailscaleStop(node, config, state); err != nil {
 			code := tailscaleDiagnosticCode(err)
 			if code != "ownership_conflict" && code != "device_changed" && code != "mapping_conflict" {
 				return err

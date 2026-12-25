@@ -2,7 +2,7 @@
 #define AppVersion "0.0.0"
 #endif
 
-#define AppIdGuid "D6788C7A-4104-48D4-B5C3-F4858B5606EA"
+#define AppIdGuid "E9938416-4C31-4374-A819-D7EE3B0CDB43"
 #define AppInstallRoot "{localappdata}\Programs\ACTOVO"
 
 #ifndef OutputDir

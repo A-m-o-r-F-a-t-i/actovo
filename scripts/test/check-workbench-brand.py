@@ -25,7 +25,7 @@ def main() -> None:
     assert f'Text="{PRODUCT}"' in text('desktop/windows/control-panel/MainWindow.xaml')
     setup = text('packaging/windows/Actovo.iss')
     assert f'AppName={PRODUCT}\n' in setup
-    assert 'D6788C7A-4104-48D4-B5C3-F4858B5606EA' in setup
+    assert 'E9938416-4C31-4374-A819-D7EE3B0CDB43' in setup
     assert '#define AppInstallRoot "{localappdata}\\Programs\\ACTOVO"' in setup
     assert 'DefaultDirName={#AppInstallRoot}' in setup
     for field in ('AppPublisherURL','AppSupportURL','AppUpdatesURL'):

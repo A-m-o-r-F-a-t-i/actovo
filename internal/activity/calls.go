@@ -97,6 +97,7 @@ type CallQuery struct {
 	Unattributed         bool
 	TopLevel             bool
 	IncludeContinuations bool
+	RecordKind           string
 }
 type CallPage struct {
 	Calls         []ExecutionCall `json:"calls"`
@@ -382,6 +383,9 @@ func callMatches(call *ExecutionCall, query CallQuery) bool {
 	} else if !query.Updates && query.Status != "" && call.Status != query.Status {
 		return false
 	}
+	if query.RecordKind == "file_mutation" && !call.FileMutation {
+		return false
+	}
 	if query.Before > 0 && call.CreatedSeq >= query.Before || query.Updates && call.UpdatedSeq <= query.After {
 		return false
 	}
@@ -400,6 +404,9 @@ func (s *Store) Calls(ctx context.Context, query CallQuery) (CallPage, error) {
 	}
 	if query.View != "" && query.View != "active" && query.View != "all" && query.View != "archived" && query.View != "isolated" && query.View != "trash" {
 		return page, errors.New("invalid call view")
+	}
+	if query.RecordKind != "" && query.RecordKind != "file_mutation" {
+		return page, errors.New("invalid record_kind")
 	}
 	if len(query.Search) > 512 {
 		return page, errors.New("search exceeds 512 bytes")

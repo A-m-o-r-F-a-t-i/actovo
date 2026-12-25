@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 )
 
 func TestTailscaleUninstallOwnedAndForeignMappings(t *testing.T) {
@@ -57,4 +58,46 @@ func TestTailscaleUninstallKeepsRecoveryAfterPostWriteIdentityChange(t *testing.
 	if stateErr != nil || state == nil || !state.Pending {
 		t.Fatalf("recovery state lost: %+v %v", state, stateErr)
 	}
+}
+
+func TestTailscaleUninstallWarnsWhenUnavailableBeforeWrite(t *testing.T) {
+	t.Run("not_installed", func(t *testing.T) {
+		runtime, system := newPublicAccessTestSystem(t, "none")
+		if err := system.configure(runtime, true); err != nil {
+			t.Fatal(err)
+		}
+		system.hooks.findBinary = func(string) (string, error) {
+			return "", tailscaleProblem("not_installed", "missing")
+		}
+		handled, warning, err := cleanupTailscaleFunnel(context.Background(), runtime.root, system.hooks)
+		if err != nil || !handled || warning == "" {
+			t.Fatalf("cleanup=%v %q %v", handled, warning, err)
+		}
+		if _, statErr := os.Stat(filepath.Join(runtime.root, tailscaleStateFile)); !errors.Is(statErr, os.ErrNotExist) {
+			t.Fatal("completed uninstall retained ownership", statErr)
+		}
+	})
+
+	t.Run("service_stopped", func(t *testing.T) {
+		runtime, system := newPublicAccessTestSystem(t, "none")
+		if err := system.configure(runtime, true); err != nil {
+			t.Fatal(err)
+		}
+		before := system.fake.writeCount
+		system.hooks.client = func(string) tailscaleClient {
+			return tailscaleClient{run: func(context.Context, time.Duration, ...string) ([]byte, error) {
+				return nil, tailscaleProblem("command_failed", "service stopped")
+			}}
+		}
+		handled, warning, err := cleanupTailscaleFunnel(context.Background(), runtime.root, system.hooks)
+		if err != nil || !handled || warning == "" {
+			t.Fatalf("cleanup=%v %q %v", handled, warning, err)
+		}
+		if system.fake.writeCount != before {
+			t.Fatalf("unexpected writes: %d -> %d", before, system.fake.writeCount)
+		}
+		if _, statErr := os.Stat(filepath.Join(runtime.root, tailscaleStateFile)); !errors.Is(statErr, os.ErrNotExist) {
+			t.Fatal("completed uninstall retained ownership", statErr)
+		}
+	})
 }
