@@ -1129,7 +1129,7 @@ func TestWindowsSetupE2EStagesCompleteLegacyFixture(t *testing.T) {
 		"Copy-Item -LiteralPath $resolvedLegacyTray -Destination $trayPath -Force",
 		"[IO.Path]::GetFullPath($trayPath)",
 		"$_.Arguments.Contains('--run-core-task')",
-		"$stableCoreShim.Name -ne 'actovo.exe'",
+		"$stableCoreShim.Name -ne 'actovo-cli.exe'",
 		"Elevated generation Core is not supervised by the stable CUI shim",
 		"$generationTrayHost.Name -ne 'ACTOVO.exe'",
 		"Stable CUI shim is not supervised by the active generation tray WinExe host",
