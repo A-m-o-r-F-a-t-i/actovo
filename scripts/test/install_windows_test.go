@@ -36,7 +36,7 @@ func TestInstallWindowsUsesChecksumsDPAPIAndCurrentUserStartup(t *testing.T) {
 		"[string] $OfflineCloudflaredBinary = ''",
 		"Using bundled AgentDock payload",
 		"-SourceBinary $OfflineCloudflaredBinary",
-		"ACTOVO.Workbench.exe",
+		"ACTOVO.exe",
 		"actovo-arbiter.exe",
 		"actovo-shim.exe",
 		"actovo-tray-shim.exe",
@@ -423,7 +423,7 @@ func TestWindowsUninstallerCleansManagedTunnelState(t *testing.T) {
 	for _, want := range []string{
 		"Get-CimInstance Win32_Process",
 		"Get-ProcessIdsByPath",
-		"Stop-ProcessByPath -ProcessName 'ACTOVO.Workbench'",
+		"Stop-ProcessByPath -ProcessName 'ACTOVO'",
 		"[switch] $KeepInstallDir",
 		"Remove-DirectoryWithRetry -Path $InstallDir",
 		"Remove-DirectoryWithRetry -Path $versionsDir",
@@ -594,8 +594,8 @@ func TestWindowsTaskAdminUsesNativeActovoHelper(t *testing.T) {
 		"RuntimeFilesReadyForReplacement",
 		"FileAccess.ReadWrite",
 		"Path.Combine(root, \"bin\", \"actovo.exe\")",
-		"Path.Combine(root, \"bin\", \"ACTOVO.Workbench.exe\")",
-		"Path.Combine(generationRoot, \"ACTOVO.Workbench.exe\")",
+		"Path.Combine(root, \"bin\", \"ACTOVO.exe\")",
+		"Path.Combine(generationRoot, \"ACTOVO.exe\")",
 	} {
 		if !strings.Contains(source, want) {
 			t.Fatalf("TaskAdminService.cs missing %q", want)
@@ -745,7 +745,7 @@ func TestWindowsSetupKeepsPublicAccessExplicitAndSecretsOffCommandLine(t *testin
 		"DesktopShortcutCheckBox.Left := WizardForm.FinishedLabel.Left",
 		"{userdesktop}\\{code:GetLocalizedMessage|DesktopShortcutName}.lnk",
 		"if CurPageID = wpFinished then",
-		"{app}\\bin\\ACTOVO.Workbench.exe",
+		"{app}\\bin\\ACTOVO.exe",
 	} {
 		if !strings.Contains(setup, want) {
 			t.Fatalf("Actovo.iss missing %q", want)
@@ -963,7 +963,7 @@ func TestWindowsSetupUsesNativeNoConsoleLaunchBroker(t *testing.T) {
 		"Source: \"{#OfflinePayloadDir}\\agentdock-setup-launcher.exe\"; Flags: dontcopy",
 		"NativeSetupCommand(",
 		"function LaunchRuntimeProcess(",
-		"LaunchRuntimeProcess(ExpandConstant('{app}\\bin\\ACTOVO.Workbench.exe'), '')",
+		"LaunchRuntimeProcess(ExpandConstant('{app}\\bin\\ACTOVO.exe'), '')",
 	} {
 		if !strings.Contains(definition+"\n"+setupScript, want) {
 			t.Fatalf("Windows Setup must package and use the runtime launch broker; missing %q", want)
@@ -972,7 +972,7 @@ func TestWindowsSetupUsesNativeNoConsoleLaunchBroker(t *testing.T) {
 	if strings.Contains(strings.ToLower(definition), "redirectionguard=no") || strings.Contains(strings.ToLower(definition), "/noredirectionguard") {
 		t.Fatal("Windows Setup must keep Inno RedirectionGuard enabled instead of disabling the mitigation globally")
 	}
-	legacyFinishLaunch := "if not Exec(\n      ExpandConstant('{app}\\bin\\ACTOVO.Workbench.exe')"
+	legacyFinishLaunch := "if not Exec(\n      ExpandConstant('{app}\\bin\\ACTOVO.exe')"
 	if strings.Contains(setupScript, legacyFinishLaunch) {
 		t.Fatal("Setup finish page must launch its long-lived tray through the independent native user-session broker")
 	}
@@ -1131,9 +1131,9 @@ func TestWindowsSetupE2EStagesCompleteLegacyFixture(t *testing.T) {
 		"$_.Arguments.Contains('--run-core-task')",
 		"$stableCoreShim.Name -ne 'actovo.exe'",
 		"Elevated generation Core is not supervised by the stable CUI shim",
-		"$generationTrayHost.Name -ne 'ACTOVO.Workbench.exe'",
+		"$generationTrayHost.Name -ne 'ACTOVO.exe'",
 		"Stable CUI shim is not supervised by the active generation tray WinExe host",
-		"$stableTrayHost.Name -ne 'ACTOVO.Workbench.exe'",
+		"$stableTrayHost.Name -ne 'ACTOVO.exe'",
 		"Active generation tray WinExe is not supervised by the stable tray WinExe host",
 	} {
 		if !strings.Contains(testScript, want) {
@@ -1148,7 +1148,7 @@ func TestWindowsSetupE2EStagesCompleteLegacyFixture(t *testing.T) {
 	workflow := strings.ReplaceAll(string(workflowData), "\r\n", "\n")
 	for _, want := range []string{
 		"-LegacyCorePath .\\dist\\actovo.exe",
-		"-LegacyTrayPath .\\dist\\ACTOVO.Workbench.exe",
+		"-LegacyTrayPath .\\dist\\ACTOVO.exe",
 	} {
 		if !strings.Contains(workflow, want) {
 			t.Fatalf("Windows Installer workflow must pass a real legacy fixture binary; missing %q", want)

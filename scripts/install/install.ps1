@@ -621,7 +621,7 @@ function Get-CloudflaredProcesses {
 
 function Get-AgentDockTrayProcesses {
     param([string] $BinaryPath)
-    return @(Get-ProcessesByPath -ProcessName 'ACTOVO.Workbench' -BinaryPath $BinaryPath)
+    return @(Get-ProcessesByPath -ProcessName 'ACTOVO' -BinaryPath $BinaryPath)
 }
 
 function Test-AgentDockTaskEligible {
@@ -898,7 +898,7 @@ function Stop-AgentDockTrayForUpgrade {
     )
     $observationArguments = @{}
     if ($null -ne $ObservedRunning) { $observationArguments.ObservedRunning = $ObservedRunning }
-    return Stop-ProcessesForUpgrade -ProcessName 'ACTOVO.Workbench' -BinaryPath $BinaryPath `
+    return Stop-ProcessesForUpgrade -ProcessName 'ACTOVO' -BinaryPath $BinaryPath `
         @observationArguments -TimeoutMilliseconds $TimeoutMilliseconds
 }
 
@@ -911,7 +911,7 @@ function Get-AgentDockGenerationDirectories {
     }
     return @(Get-ChildItem -LiteralPath $VersionsDirectory -Directory -ErrorAction Stop | Where-Object {
         (Test-Path -LiteralPath (Join-Path $_.FullName 'actovo-core.exe') -PathType Leaf) -or
-        (Test-Path -LiteralPath (Join-Path $_.FullName 'ACTOVO.Workbench.exe') -PathType Leaf)
+        (Test-Path -LiteralPath (Join-Path $_.FullName 'ACTOVO.exe') -PathType Leaf)
     } | ForEach-Object { $_.FullName })
 }
 
@@ -1030,7 +1030,7 @@ function Stop-AgentDockRuntimeForUpgrade {
     )
     foreach ($directory in $GenerationDirectories) {
         if ([string]::IsNullOrWhiteSpace($directory)) { continue }
-        $targets += [pscustomobject]@{ Path = (Join-Path $directory 'ACTOVO.Workbench.exe'); IsCore = $false; Observed = $TrayWasRunning }
+        $targets += [pscustomobject]@{ Path = (Join-Path $directory 'ACTOVO.exe'); IsCore = $false; Observed = $TrayWasRunning }
     }
     $targets += [pscustomobject]@{ Path = $StableCorePath; IsCore = $true; Observed = $CoreWasRunning }
     foreach ($directory in $GenerationDirectories) {
@@ -1259,9 +1259,9 @@ function Test-AgentDockReleasePayloadPath {
     param([string] $Name)
 
     if (@(
-        'actovo.exe',
+        'actovo-core.exe',
         'actovo-migrate.exe',
-        'ACTOVO.Workbench.exe',
+        'ACTOVO.exe',
         'actovo.ico',
         'actovo-arbiter.exe',
         'actovo-shim.exe',
@@ -1586,12 +1586,12 @@ $releaseBaseUrl = ''
 $tempRoot = Join-Path ([IO.Path]::GetTempPath()) ("agentdock-install-" + [Guid]::NewGuid().ToString('N'))
 $archivePath = Join-Path $tempRoot $assetName
 $checksumPath = "$archivePath.sha256"
-$destinationBinary = Join-Path $InstallDir 'actovo.exe'
-$destinationTrayBinary = Join-Path $InstallDir 'ACTOVO.Workbench.exe'
+$destinationBinary = Join-Path $InstallDir 'actovo-cli.exe'
+$destinationTrayBinary = Join-Path $InstallDir 'ACTOVO.exe'
 $destinationTrayIcon = Join-Path $InstallDir 'actovo.ico'
 $cloudflaredBinary = Join-Path $InstallDir 'cloudflared.exe'
-$binaryBackup = Join-Path $tempRoot 'actovo.exe.previous'
-$trayBackup = Join-Path $tempRoot 'ACTOVO.Workbench.exe.previous'
+$binaryBackup = Join-Path $tempRoot 'actovo-cli.exe.previous'
+$trayBackup = Join-Path $tempRoot 'ACTOVO.exe.previous'
 $trayIconBackup = Join-Path $tempRoot 'actovo.ico.previous'
 $cloudflaredBackup = Join-Path $tempRoot 'cloudflared.exe.previous'
 $runtimeDir = Split-Path -Parent $InstallDir
@@ -1860,17 +1860,17 @@ try {
     }
     Write-Host ("Validated {0} archive entries and streamed {1} required payload entries ({2} bytes)." -f `
         $archiveExtraction.entry_count, $archiveExtraction.selected_entry_count, $archiveExtraction.extracted_bytes)
-    $sourceBinary = Join-Path $extractDir 'actovo.exe'
+    $sourceBinary = Join-Path $extractDir 'actovo-core.exe'
     if (-not (Test-Path -LiteralPath $sourceBinary -PathType Leaf)) {
-        throw "Release archive does not contain actovo.exe: $assetName"
+        throw "Release archive does not contain actovo-core.exe: $assetName"
     }
-    $sourceTrayBinary = Join-Path $extractDir 'ACTOVO.Workbench.exe'
+    $sourceTrayBinary = Join-Path $extractDir 'ACTOVO.exe'
     $sourceTrayIcon = Join-Path $extractDir 'actovo.ico'
     $sourceArbiter = Join-Path $extractDir 'actovo-arbiter.exe'
     $sourceCoreShim = Join-Path $extractDir 'actovo-shim.exe'
     $sourceTrayShim = Join-Path $extractDir 'actovo-tray-shim.exe'
     if (-not (Test-Path -LiteralPath $sourceTrayBinary -PathType Leaf)) {
-        throw "Release archive does not contain ACTOVO.Workbench.exe: $assetName"
+        throw "Release archive does not contain ACTOVO.exe: $assetName"
     }
     if (-not (Test-Path -LiteralPath $sourceTrayIcon -PathType Leaf)) {
         throw "Release archive does not contain actovo.ico: $assetName"
@@ -2125,7 +2125,7 @@ try {
     if ($generationLayoutDetected) {
         $existingGenerationDirectory = Join-Path $versionsDir $existingActiveVersion
         $existingGenerationCore = Join-Path $existingGenerationDirectory 'actovo-core.exe'
-        $existingGenerationTray = Join-Path $existingGenerationDirectory 'ACTOVO.Workbench.exe'
+        $existingGenerationTray = Join-Path $existingGenerationDirectory 'ACTOVO.exe'
         # A crash during one-time legacy migration can commit the source pointer before stable
         # Core/Tray have been replaced by shims. Probe both exact paths so retry never misses
         # a still-running legacy process just because active-version.json already exists.
@@ -2259,7 +2259,7 @@ try {
         $existingActiveVersion = $legacyBootstrapVersion
         $existingGenerationDirectory = Join-Path $versionsDir $existingActiveVersion
         $existingGenerationCore = Join-Path $existingGenerationDirectory 'actovo-core.exe'
-        $existingGenerationTray = Join-Path $existingGenerationDirectory 'ACTOVO.Workbench.exe'
+        $existingGenerationTray = Join-Path $existingGenerationDirectory 'ACTOVO.exe'
         $generationLayoutDetected = $true
     }
 
@@ -2614,7 +2614,7 @@ exit `$LASTEXITCODE
         if ($RegisterStartup -or $trayProcessWasRunning) {
             $activationTrayBinary = $destinationTrayBinary
             if ($enginePrepared -and -not $engineCommitted) {
-                $activationTrayBinary = Join-Path $generationBootstrapDirectory 'ACTOVO.Workbench.exe'
+                $activationTrayBinary = Join-Path $generationBootstrapDirectory 'ACTOVO.exe'
             }
             Start-AgentDockTray -BinaryPath $activationTrayBinary
         }

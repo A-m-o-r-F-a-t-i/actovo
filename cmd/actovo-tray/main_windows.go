@@ -11,7 +11,7 @@ import (
 
 func main() {
 	if err := tray.Run(); err != nil {
-		fmt.Fprintln(os.Stderr, "ACTOVO.Workbench:", err)
+		fmt.Fprintln(os.Stderr, "ACTOVO:", err)
 		os.Exit(1)
 	}
 }

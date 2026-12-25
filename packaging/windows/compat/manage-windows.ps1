@@ -305,13 +305,13 @@ $AgentDockBinary = Resolve-RuntimeManagedPath `
     -CurrentRuntimeRoot $RuntimeRoot `
     -RecordedRuntimeRoot $RecordedInstallRoot `
     -RecordedPath ([string] (Get-ObjectProperty -Object $Manifest -Name 'agentdock_binary' -Default '')) `
-    -FallbackRelativePath 'bin\actovo.exe' `
+    -FallbackRelativePath 'bin\actovo-cli.exe' `
     -Required
 $TrayBinary = Resolve-RuntimeManagedPath `
     -CurrentRuntimeRoot $RuntimeRoot `
     -RecordedRuntimeRoot $RecordedInstallRoot `
     -RecordedPath ([string] (Get-ObjectProperty -Object $Manifest -Name 'tray_binary' -Default '')) `
-    -FallbackRelativePath 'bin\ACTOVO.Workbench.exe'
+    -FallbackRelativePath 'bin\ACTOVO.exe'
 $AgentDockLauncher = Resolve-RuntimeManagedPath `
     -CurrentRuntimeRoot $RuntimeRoot `
     -RecordedRuntimeRoot $RecordedInstallRoot `

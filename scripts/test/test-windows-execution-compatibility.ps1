@@ -24,7 +24,7 @@ New-Item -ItemType Directory -Force -Path $root,$dataHome,$workspace,$bin,$oldGe
 $oldCore=Join-Path $oldGeneration 'actovo-core.exe'
 $newCore=Join-Path $newGeneration 'actovo-core.exe'
 $entry=Join-Path $bin 'actovo.exe'
-$trayEntry=Join-Path $bin 'ACTOVO.Workbench.exe'
+$trayEntry=Join-Path $bin 'ACTOVO.exe'
 Copy-Item $core $newCore
 Copy-Item $shim $entry
 Copy-Item $shim $trayEntry
@@ -32,7 +32,7 @@ $zip=[IO.Compression.ZipFile]::OpenRead($archive)
 try{[IO.Compression.ZipFileExtensions]::ExtractToFile($zip.GetEntry('actovo.exe'),$oldCore)}finally{$zip.Dispose()}
 # A Core copy stands in for the old tray: even a failed guard cannot touch the
 # real desktop singleton. Its harmless version command would expose the failure.
-Copy-Item $oldCore (Join-Path $oldGeneration 'ACTOVO.Workbench.exe')
+Copy-Item $oldCore (Join-Path $oldGeneration 'ACTOVO.exe')
 $probe=[Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback,0)
 $probe.Start();$port=$probe.LocalEndpoint.Port;$probe.Stop()
 $origin="http://127.0.0.1:$port"

@@ -22,7 +22,7 @@ const (
 )
 
 var windowsDesktopArchiveFiles = map[string]os.FileMode{
-	"ACTOVO.Workbench.exe": 0o755,
+	"ACTOVO.exe": 0o755,
 	"actovo.ico":           0o644,
 }
 

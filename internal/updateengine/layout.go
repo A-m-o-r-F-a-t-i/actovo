@@ -8,10 +8,10 @@ import (
 )
 
 const (
-	StableCoreShimName    = "actovo.exe"
-	StableTrayShimName    = "ACTOVO.Workbench.exe"
+	StableCoreShimName    = "actovo-cli.exe"
+	StableTrayShimName    = "ACTOVO.exe"
 	GenerationCoreName    = "actovo-core.exe"
-	GenerationTrayName    = "ACTOVO.Workbench.exe"
+	GenerationTrayName    = "ACTOVO.exe"
 	GenerationArbiterName = "actovo-arbiter.exe"
 )
 
@@ -69,7 +69,7 @@ func (layout WindowsLayout) IsGenerationBinary(path string) bool {
 		return false
 	}
 	name := strings.ToLower(parts[1])
-	return name == GenerationCoreName || name == GenerationTrayName || name == GenerationArbiterName
+	return name == strings.ToLower(GenerationCoreName) || name == strings.ToLower(GenerationTrayName) || name == strings.ToLower(GenerationArbiterName)
 }
 
 func (layout WindowsLayout) EnsureBase() error {

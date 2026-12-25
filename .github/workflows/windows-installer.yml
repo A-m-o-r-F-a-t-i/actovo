@@ -153,7 +153,7 @@ jobs:
             -r win-x64 `
             --self-contained true `
             -o $controlPanelOutput
-          Copy-Item (Join-Path $controlPanelOutput 'ACTOVO.Workbench.exe') (Join-Path $distRoot 'ACTOVO.Workbench.exe') -Force
+          Copy-Item (Join-Path $controlPanelOutput 'ACTOVO.exe') (Join-Path $distRoot 'ACTOVO.exe') -Force
           Copy-Item .\packaging\windows\assets\actovo.ico (Join-Path $distRoot 'actovo.ico') -Force
           Copy-Item .\packaging\windows\compat\manage-windows.ps1 (Join-Path $distRoot 'manage-windows.ps1') -Force
           python .\packaging\build-core-skill-bundle.py --output $bundleRoot
@@ -162,7 +162,7 @@ jobs:
           $assetName = 'actovo_windows_amd64.zip'
           $archivePath = Join-Path $releaseRoot $assetName
           Compress-Archive `
-            -Path (Join-Path $distRoot 'actovo.exe'), (Join-Path $distRoot 'actovo-migrate.exe'), (Join-Path $distRoot 'ACTOVO.Workbench.exe'), (Join-Path $distRoot 'actovo-arbiter.exe'), (Join-Path $distRoot 'actovo-shim.exe'), (Join-Path $distRoot 'actovo-tray-shim.exe'), (Join-Path $distRoot 'actovo.ico'), (Join-Path $distRoot 'manage-windows.ps1'), (Join-Path $distRoot 'share'), (Join-Path $distRoot 'wsl-helper') `
+            -Path (Join-Path $distRoot 'actovo.exe'), (Join-Path $distRoot 'actovo-migrate.exe'), (Join-Path $distRoot 'ACTOVO.exe'), (Join-Path $distRoot 'actovo-arbiter.exe'), (Join-Path $distRoot 'actovo-shim.exe'), (Join-Path $distRoot 'actovo-tray-shim.exe'), (Join-Path $distRoot 'actovo.ico'), (Join-Path $distRoot 'manage-windows.ps1'), (Join-Path $distRoot 'share'), (Join-Path $distRoot 'wsl-helper') `
             -DestinationPath $archivePath `
             -Force
           $hash = (Get-FileHash -LiteralPath $archivePath -Algorithm SHA256).Hash.ToLowerInvariant()
@@ -220,7 +220,7 @@ jobs:
             -r win-x64 `
             --self-contained true `
             -o dist\control-panel
-          Copy-Item .\dist\control-panel\ACTOVO.Workbench.exe .\dist\ACTOVO.Workbench.exe -Force
+          Copy-Item .\dist\control-panel\ACTOVO.exe .\dist\ACTOVO.exe -Force
           & .\packaging\windows\build-wsl-helper-payload.ps1 -OutputDirectory .\dist\wsl-helper
 
       - name: Prepare offline AMD64 payload
@@ -236,7 +236,7 @@ jobs:
           Copy-Item .\packaging\windows\compat\manage-windows.ps1 .\dist\manage-windows.ps1 -Force
           $archivePath = Join-Path $payloadRoot 'actovo_windows_amd64.zip'
           Compress-Archive `
-            -Path .\dist\actovo.exe, .\dist\actovo-migrate.exe, .\dist\ACTOVO.Workbench.exe, .\dist\actovo-arbiter.exe, .\dist\actovo-shim.exe, .\dist\actovo-tray-shim.exe, .\dist\actovo.ico, .\dist\manage-windows.ps1, .\dist\share, .\dist\wsl-helper `
+            -Path .\dist\actovo.exe, .\dist\actovo-migrate.exe, .\dist\ACTOVO.exe, .\dist\actovo-arbiter.exe, .\dist\actovo-shim.exe, .\dist\actovo-tray-shim.exe, .\dist\actovo.ico, .\dist\manage-windows.ps1, .\dist\share, .\dist\wsl-helper `
             -DestinationPath $archivePath `
             -Force
           $hash = (Get-FileHash -LiteralPath $archivePath -Algorithm SHA256).Hash.ToLowerInvariant()
@@ -455,7 +455,7 @@ jobs:
           & .\scripts\test\test-windows-setup-e2e.ps1 `
             -SetupPath (Join-Path $env:RUNNER_TEMP "agentdock-setup\ACTOVO-Setup-windows-amd64-v$env:SETUP_VERSION.exe") `
             -LegacyCorePath .\dist\actovo.exe `
-            -LegacyTrayPath .\dist\ACTOVO.Workbench.exe `
+            -LegacyTrayPath .\dist\ACTOVO.exe `
             -AllowLegacyTaskMutation
 
       - name: Smoke test current binary as standard user
@@ -525,7 +525,7 @@ jobs:
           & ./scripts/test/test-windows-setup-e2e.ps1 `
             -SetupPath "$root/release/ACTOVO-Setup-windows-arm64-v$version.exe" `
             -LegacyCorePath (Join-Path $fixture 'actovo.exe') `
-            -LegacyTrayPath (Join-Path $fixture 'ACTOVO.Workbench.exe') -AllowLegacyTaskMutation
+            -LegacyTrayPath (Join-Path $fixture 'ACTOVO.exe') -AllowLegacyTaskMutation
           if ($LASTEXITCODE) { throw 'ARM64 Workbench installation failed.' }
       - name: Install and uninstall the ARM64 Core package
         run: |
@@ -549,7 +549,7 @@ jobs:
             $coreVersion = & (Join-Path $directory 'actovo.exe') version --json | ConvertFrom-Json
             if ($LASTEXITCODE -or $coreVersion.version -ne $version -or $coreVersion.platform -ne 'windows/arm64' -or
                 $coreVersion.commit -ne $report.commit.Substring(0, 12) -or
-                (Test-Path -LiteralPath (Join-Path $directory 'ACTOVO.Workbench.exe'))) {
+                (Test-Path -LiteralPath (Join-Path $directory 'ACTOVO.exe'))) {
               throw 'ARM64 Core installation has unexpected files or identity.'
             }
           } finally {

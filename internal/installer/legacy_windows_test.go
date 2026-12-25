@@ -13,8 +13,8 @@ import (
 
 func TestPrepareWindowsLegacyGenerationSeedsInstallerFallback(t *testing.T) {
 	root := t.TempDir()
-	legacyCore := filepath.Join(root, "legacy", "actovo.exe")
-	legacyTray := filepath.Join(root, "legacy", "ACTOVO.Workbench.exe")
+	legacyCore := filepath.Join(root, "legacy", "actovo-cli.exe")
+	legacyTray := filepath.Join(root, "legacy", "ACTOVO.exe")
 	targetPayload := filepath.Join(root, "payload")
 	writeTestFile(t, legacyCore, "legacy-core")
 	writeTestFile(t, legacyTray, "legacy-tray")
@@ -83,8 +83,8 @@ func TestPrepareWindowsLegacyGenerationSeedsInstallerFallback(t *testing.T) {
 
 func TestPrepareWindowsLegacyGenerationRejectsUnsafeVersion(t *testing.T) {
 	root := t.TempDir()
-	legacyCore := filepath.Join(root, "legacy", "actovo.exe")
-	legacyTray := filepath.Join(root, "legacy", "ACTOVO.Workbench.exe")
+	legacyCore := filepath.Join(root, "legacy", "actovo-cli.exe")
+	legacyTray := filepath.Join(root, "legacy", "ACTOVO.exe")
 	payload := filepath.Join(root, "payload")
 	writeTestFile(t, legacyCore, "legacy-core")
 	writeTestFile(t, legacyTray, "legacy-tray")
@@ -107,8 +107,8 @@ func TestPrepareWindowsLegacyGenerationRejectsUnsafeVersion(t *testing.T) {
 
 func TestPrepareWindowsLegacyGenerationIsIdempotentButRejectsAnotherActiveVersion(t *testing.T) {
 	root := t.TempDir()
-	legacyCore := filepath.Join(root, "legacy", "actovo.exe")
-	legacyTray := filepath.Join(root, "legacy", "ACTOVO.Workbench.exe")
+	legacyCore := filepath.Join(root, "legacy", "actovo-cli.exe")
+	legacyTray := filepath.Join(root, "legacy", "ACTOVO.exe")
 	payload := filepath.Join(root, "payload")
 	writeTestFile(t, legacyCore, "legacy-core")
 	writeTestFile(t, legacyTray, "legacy-tray")
@@ -140,8 +140,8 @@ func TestPrepareWindowsLegacyGenerationIsIdempotentButRejectsAnotherActiveVersio
 
 func TestPrepareWindowsLegacyGenerationUsesInstallerTransactionLock(t *testing.T) {
 	root := t.TempDir()
-	legacyCore := filepath.Join(root, "legacy", "actovo.exe")
-	legacyTray := filepath.Join(root, "legacy", "ACTOVO.Workbench.exe")
+	legacyCore := filepath.Join(root, "legacy", "actovo-cli.exe")
+	legacyTray := filepath.Join(root, "legacy", "ACTOVO.exe")
 	payload := filepath.Join(root, "payload")
 	writeTestFile(t, legacyCore, "legacy-core")
 	writeTestFile(t, legacyTray, "legacy-tray")
@@ -181,8 +181,8 @@ func TestPrepareWindowsLegacyGenerationUsesInstallerTransactionLock(t *testing.T
 func writeWindowsMigrationPayload(t *testing.T, root, prefix string) {
 	t.Helper()
 	for name, body := range map[string]string{
-		"actovo.exe":           prefix + "-core",
-		"ACTOVO.Workbench.exe": prefix + "-tray",
+		"actovo-core.exe":           prefix + "-core",
+		"ACTOVO.exe":                prefix + "-tray",
 		"actovo-arbiter.exe":   prefix + "-arbiter",
 		filepath.Join("wsl-helper", "manifest.json"):                 "{}",
 		filepath.Join("wsl-helper", "actovo-wsl-helper-linux-amd64"): "amd64",

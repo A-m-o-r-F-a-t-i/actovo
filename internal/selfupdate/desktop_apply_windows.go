@@ -17,7 +17,7 @@ import (
 )
 
 var windowsDesktopStagedFiles = []string{
-	"ACTOVO.Workbench.exe",
+	"ACTOVO.exe",
 	"actovo.ico",
 	windowsDesktopVersionFile,
 }
@@ -158,7 +158,7 @@ func prepareWindowsDesktopUpdate(currentCorePath, runtimeRoot, stagedRoot string
 	if err != nil {
 		return nil, fmt.Errorf("读取 Windows runtime manifest 失败: %w", err)
 	}
-	expectedTrayPath := filepath.Join(filepath.Dir(currentCorePath), "ACTOVO.Workbench.exe")
+	expectedTrayPath := filepath.Join(filepath.Dir(currentCorePath), "ACTOVO.exe")
 	if !sameWindowsPath(manifest.TrayBinary, expectedTrayPath) {
 		return nil, fmt.Errorf("Windows runtime manifest 的 tray_binary 不在核心目录: %s", manifest.TrayBinary)
 	}
@@ -175,7 +175,7 @@ func prepareWindowsDesktopUpdate(currentCorePath, runtimeRoot, stagedRoot string
 	}()
 
 	targets := map[string]string{
-		"ACTOVO.Workbench.exe":    expectedTrayPath,
+		"ACTOVO.exe":    expectedTrayPath,
 		"actovo.ico":              filepath.Join(filepath.Dir(currentCorePath), "actovo.ico"),
 		windowsDesktopVersionFile: filepath.Join(runtimeRoot, windowsDesktopVersionFile),
 	}

@@ -64,7 +64,7 @@ try {
         $panel = Join-Path $outputRoot "control-panel-$architecture"
         New-Item -ItemType Directory -Force -Path $payload,$panel | Out-Null
         $env:CGO_ENABLED = '0'; $env:GOOS = 'windows'; $env:GOARCH = $architecture
-        & go build -trimpath -ldflags $ldflags -o (Join-Path $payload 'actovo.exe') ./cmd/actovo
+        & go build -trimpath -ldflags $ldflags -o (Join-Path $payload 'actovo-core.exe') ./cmd/actovo
         Assert-NativeExit 'Core build'
         & go build -trimpath -ldflags '-s -w' -o (Join-Path $payload 'actovo-migrate.exe') ./cmd/actovo-migrate
         Assert-NativeExit 'Data migration helper build'
@@ -80,7 +80,7 @@ try {
             $env:GOWORK = 'off'
             Push-Location $wailsDir
             try {
-                & wails build -platform "windows/$architecture" -o 'ACTOVO.Workbench.exe' -s
+                & wails build -platform "windows/$architecture" -o 'ACTOVO.exe' -s
                 Assert-NativeExit "Wails desktop build ($architecture)"
             } finally {
                 Pop-Location
@@ -88,9 +88,9 @@ try {
         } finally {
             $env:GOWORK = $prevGoWork
         }
-        $wailsExe = Join-Path $wailsDir 'build\bin\ACTOVO.Workbench.exe'
+        $wailsExe = Join-Path $wailsDir 'build\bin\ACTOVO.exe'
         if (-not (Test-Path -LiteralPath $wailsExe -PathType Leaf)) { throw "Wails desktop binary is missing: $wailsExe" }
-        Copy-Item -LiteralPath $wailsExe -Destination (Join-Path $payload 'ACTOVO.Workbench.exe') -Force
+        Copy-Item -LiteralPath $wailsExe -Destination (Join-Path $payload 'ACTOVO.exe') -Force
         Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'assets\actovo.ico') -Destination (Join-Path $payload 'actovo.ico') -Force
         & python ./packaging/build-core-skill-bundle.py --output (Join-Path $payload 'share\actovo\core-skills')
         Assert-NativeExit 'Core Skill bundle'
@@ -98,17 +98,17 @@ try {
         if (Test-Path -LiteralPath (Join-Path $payload 'wsl-helper')) { Remove-Item -LiteralPath (Join-Path $payload 'wsl-helper') -Recurse -Force }
         Copy-Item -LiteralPath $helperRoot -Destination (Join-Path $payload 'wsl-helper') -Recurse
         if ($SignedBuild) {
-            & (Join-Path $PSScriptRoot 'sign-windows.ps1') -Path @('actovo.exe','actovo-migrate.exe','ACTOVO.Workbench.exe','actovo-arbiter.exe','actovo-shim.exe','actovo-tray-shim.exe').ForEach({ Join-Path $payload $_ })
+            & (Join-Path $PSScriptRoot 'sign-windows.ps1') -Path @('actovo-core.exe','actovo-migrate.exe','ACTOVO.exe','actovo-arbiter.exe','actovo-shim.exe','actovo-tray-shim.exe').ForEach({ Join-Path $payload $_ })
         }
         $archive = Join-Path $releaseRoot "actovo_windows_$architecture.zip"
-        $paths = @('actovo.exe','actovo-migrate.exe','ACTOVO.Workbench.exe','actovo-arbiter.exe','actovo-shim.exe','actovo-tray-shim.exe','actovo.ico','share','wsl-helper').ForEach({ Join-Path $payload $_ })
+        $paths = @('actovo-core.exe','actovo-migrate.exe','ACTOVO.exe','actovo-arbiter.exe','actovo-shim.exe','actovo-tray-shim.exe','actovo.ico','share','wsl-helper').ForEach({ Join-Path $payload $_ })
         Compress-Archive -LiteralPath $paths -DestinationPath $archive -Force
         Write-Checksum $archive
         $corePayload = Join-Path $outputRoot "core-payload-$architecture"
         $coreShare = Join-Path $corePayload 'share\actovo'
         New-Item -ItemType Directory -Force -Path $coreShare | Out-Null
-        $coreBinaries = @('actovo.exe', 'actovo-migrate.exe').ForEach({ Join-Path $payload $_ })
-        Copy-Item -LiteralPath $coreBinaries -Destination $corePayload -Force
+        Copy-Item -LiteralPath (Join-Path $payload 'actovo-core.exe') -Destination (Join-Path $corePayload 'actovo.exe') -Force
+        Copy-Item -LiteralPath (Join-Path $payload 'actovo-migrate.exe') -Destination (Join-Path $corePayload 'actovo-migrate.exe') -Force
         Copy-Item -LiteralPath (Join-Path $payload 'share\actovo\core-skills') -Destination $coreShare -Recurse -Force
         $coreResources = @(
             (Join-Path $repository 'LICENSE'),

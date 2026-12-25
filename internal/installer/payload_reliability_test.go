@@ -34,7 +34,7 @@ func windowsPayloadFixture(t *testing.T) (Request, updateengine.WindowsLayout) {
 		InstallRoot: filepath.Join(root, "runtime"), RuntimeRoot: filepath.Join(root, "runtime"),
 		PayloadDir: filepath.Join(root, "payload"), Version: "v1.2.3", TunnelMode: "none",
 	}
-	for _, name := range []string{"actovo.exe", "ACTOVO.Workbench.exe", "actovo-arbiter.exe"} {
+	for _, name := range []string{"actovo-core.exe", "ACTOVO.exe", "actovo-arbiter.exe"} {
 		writePayloadFixture(t, filepath.Join(request.PayloadDir, name), "new-"+name)
 	}
 	layout, err := updateengine.NewWindowsLayout(request.InstallRoot)
@@ -54,7 +54,7 @@ func TestWindowsPublishDoesNotReuseInterruptedStaging(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	requirePayloadFixture(t, layout.GenerationCore(request.Version), "new-actovo.exe")
+	requirePayloadFixture(t, layout.GenerationCore(request.Version), "new-actovo-core.exe")
 	for _, name := range []string{"core-skills", "wsl-helper", "orphan.dll"} {
 		if _, err := os.Lstat(filepath.Join(layout.GenerationDir(request.Version), name)); !os.IsNotExist(err) {
 			t.Errorf("interrupted staging contaminated generation: %s (err=%v)", name, err)

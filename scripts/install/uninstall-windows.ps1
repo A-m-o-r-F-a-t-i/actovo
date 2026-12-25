@@ -171,8 +171,8 @@ function Remove-AgentDockScheduledTask {
 
 $runtimeDir = Split-Path -Parent $InstallDir
 $userHome = [Environment]::GetFolderPath('UserProfile')
-$agentDockBinary = Join-Path $InstallDir 'actovo.exe'
-$trayBinary = Join-Path $InstallDir 'ACTOVO.Workbench.exe'
+$agentDockBinary = Join-Path $InstallDir 'actovo-cli.exe'
+$trayBinary = Join-Path $InstallDir 'ACTOVO.exe'
 $cloudflaredBinary = Join-Path $InstallDir 'cloudflared.exe'
 $versionsDir = Join-Path $runtimeDir 'versions'
 $updateDir = Join-Path $runtimeDir 'update'
@@ -307,11 +307,11 @@ if (-not [string]::IsNullOrWhiteSpace($managedTaskName)) {
 if (Test-Path -LiteralPath $versionsDir -PathType Container) {
     foreach ($generation in @(Get-ChildItem -LiteralPath $versionsDir -Directory -Force -ErrorAction SilentlyContinue)) {
         Stop-ProcessByPath -ProcessName 'actovo-arbiter' -BinaryPath (Join-Path $generation.FullName 'actovo-arbiter.exe')
-        Stop-ProcessByPath -ProcessName 'ACTOVO.Workbench' -BinaryPath (Join-Path $generation.FullName 'ACTOVO.Workbench.exe')
+        Stop-ProcessByPath -ProcessName 'ACTOVO' -BinaryPath (Join-Path $generation.FullName 'ACTOVO.exe')
         Stop-ProcessByPath -ProcessName 'actovo-core' -BinaryPath (Join-Path $generation.FullName 'actovo-core.exe')
     }
 }
-Stop-ProcessByPath -ProcessName 'ACTOVO.Workbench' -BinaryPath $trayBinary
+Stop-ProcessByPath -ProcessName 'ACTOVO' -BinaryPath $trayBinary
 Stop-ProcessByPath -ProcessName 'cloudflared' -BinaryPath $cloudflaredBinary
 Stop-ProcessByPath -ProcessName 'agentdock' -BinaryPath $agentDockBinary
 

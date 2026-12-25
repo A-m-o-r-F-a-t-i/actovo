@@ -66,7 +66,7 @@ begin
   { One current-user installation owns the startup entries and listening port. }
   if (CompareText(RegisteredRoot, SelectedRoot) <> 0) and
     (FileExists(AddBackslash(RegisteredRoot) + 'runtime.json') or
-     FileExists(AddBackslash(RegisteredRoot) + 'bin\actovo.exe')) then
+     FileExists(AddBackslash(RegisteredRoot) + 'bin\actovo-cli.exe')) then
     Result := GetLocalizedMessage('InstallDirectoryInUse') + #13#10#13#10 + RegisteredRoot;
 end;
 
@@ -81,7 +81,7 @@ begin
   ExistingInstallSource := '';
   UninstallKey := 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{{#AppIdGuid}}_is1';
 
-  BinaryPath := AddBackslash(ExistingInstallRoot()) + 'bin\actovo.exe';
+  BinaryPath := AddBackslash(ExistingInstallRoot()) + 'bin\actovo-cli.exe';
   if not FileExists(BinaryPath) and
     not FileExists(AddBackslash(ExistingInstallRoot()) + 'runtime.json') and
     not FileExists(AddBackslash(ExistingInstallRoot()) + 'start-agentdock.ps1') then
@@ -101,7 +101,7 @@ begin
     Exit;
   end;
 
-  BinaryPath := AddBackslash(ExistingInstallRoot()) + 'bin\actovo.exe';
+  BinaryPath := AddBackslash(ExistingInstallRoot()) + 'bin\actovo-cli.exe';
   if FileExists(BinaryPath) or
     FileExists(AddBackslash(ExistingInstallRoot()) + 'runtime.json') or
     FileExists(AddBackslash(ExistingInstallRoot()) + 'start-agentdock.ps1') then
@@ -364,7 +364,7 @@ begin
   CreatedShortcutPath := CreateShellLink(
     ShortcutPath,
     GetLocalizedMessage('DesktopShortcutDescription'),
-    ExpandConstant('{app}\bin\ACTOVO.Workbench.exe'),
+    ExpandConstant('{app}\bin\ACTOVO.exe'),
     '',
     ExpandConstant('{app}'),
     ExpandConstant('{app}\installer\actovo.ico'),
@@ -386,7 +386,7 @@ begin
       Log('AgentDock desktop shortcut state could not be applied.');
     if Pos('runtime-launch-deferred', InstallWarningCode) = 0 then
     begin
-      if not LaunchRuntimeProcess(ExpandConstant('{app}\bin\ACTOVO.Workbench.exe'), '') then
+      if not LaunchRuntimeProcess(ExpandConstant('{app}\bin\ACTOVO.exe'), '') then
         Log('AgentDock control panel could not be opened from the Finish button.');
     end
     else

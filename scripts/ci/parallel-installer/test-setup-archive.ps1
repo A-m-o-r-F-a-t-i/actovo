@@ -23,7 +23,7 @@ function New-TestArchive {
     try {
         $entries = [ordered]@{
             'actovo.exe' = 'core'
-            'ACTOVO.Workbench.exe' = 'tray'
+            'ACTOVO.exe' = 'tray'
             'actovo.ico' = 'icon'
             'actovo-arbiter.exe' = 'arbiter'
             'actovo-shim.exe' = 'shim'

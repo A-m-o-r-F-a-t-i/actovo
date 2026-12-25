@@ -12,13 +12,13 @@ import (
 )
 
 func TestWindowsReleasePayloadExtractsCoreSkillsAndDesktopInOnePass(t *testing.T) {
-	payload, err := extractWindowsReleasePayload(makeWindowsReleaseZIP(t, nil), t.TempDir(), "actovo.exe", "v1.2.3")
+	payload, err := extractWindowsReleasePayload(makeWindowsReleaseZIP(t, nil), t.TempDir(), "actovo-core.exe", "v1.2.3")
 	if err != nil {
 		t.Fatal(err)
 	}
 	assertReleaseFile(t, payload.CorePath, "core")
 	assertReleaseFile(t, filepath.Join(payload.BundlePath, "manifest.json"), `{}`)
-	assertReleaseFile(t, filepath.Join(payload.DesktopPath, "ACTOVO.Workbench.exe"), "tray")
+	assertReleaseFile(t, filepath.Join(payload.DesktopPath, "ACTOVO.exe"), "tray")
 	assertReleaseFile(t, filepath.Join(payload.DesktopPath, windowsDesktopVersionFile), "v1.2.3\n")
 }
 
@@ -52,7 +52,7 @@ func TestWindowsReleasePayloadRejectsUnsafeCatalogue(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				if _, err := entry.Write([]byte("actovo.exe")); err != nil {
+				if _, err := entry.Write([]byte("actovo-core.exe")); err != nil {
 					t.Fatal(err)
 				}
 			},
@@ -61,7 +61,7 @@ func TestWindowsReleasePayloadRejectsUnsafeCatalogue(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			root := t.TempDir()
-			_, err := extractWindowsReleasePayload(makeWindowsReleaseZIP(t, test.add), filepath.Join(root, "stage"), "actovo.exe", "v1.2.3")
+			_, err := extractWindowsReleasePayload(makeWindowsReleaseZIP(t, test.add), filepath.Join(root, "stage"), "actovo-core.exe", "v1.2.3")
 			if err == nil || !strings.Contains(err.Error(), test.want) {
 				t.Fatalf("error=%v, want substring %q", err, test.want)
 			}
@@ -77,10 +77,10 @@ func makeWindowsReleaseZIP(t *testing.T, add func(*zip.Writer)) []byte {
 	var buffer bytes.Buffer
 	writer := zip.NewWriter(&buffer)
 	files := [][2]string{
-		{"actovo.exe", "core"},
+		{"actovo-core.exe", "core"},
 		{coreSkillBundlePrefix + "manifest.json", `{}`},
 		{coreSkillBundlePrefix + "README.md", "skill"},
-		{"ACTOVO.Workbench.exe", "tray"},
+		{"ACTOVO.exe", "tray"},
 		{"actovo.ico", "icon"},
 		{"actovo-arbiter.exe", "arbiter"},
 		{"actovo-shim.exe", "shim"},

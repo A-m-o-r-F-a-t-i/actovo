@@ -366,7 +366,7 @@ func finalizeWindowsLegacyMigration(ctx context.Context, plan windowsLegacyMigra
 		return err
 	}
 	coreBackup := filepath.Join(backupDir, "actovo.exe")
-	trayBackup := filepath.Join(backupDir, "ACTOVO.Workbench.exe")
+	trayBackup := filepath.Join(backupDir, "ACTOVO.exe")
 	if err := copyFileWindows(plan.CorePath, coreBackup); err != nil {
 		return fmt.Errorf("备份 legacy Core 失败: %w", err)
 	}

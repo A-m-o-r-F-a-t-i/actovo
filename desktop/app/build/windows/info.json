@@ -9,8 +9,8 @@
 			"ProductVersion": "{{.Info.ProductVersion}}.0",
 			"CompanyName": "{{.Info.CompanyName}}",
 			"FileDescription": "{{.Info.ProductName}}",
-			"InternalName": "ACTOVO.Workbench",
-			"OriginalFilename": "ACTOVO.Workbench.exe",
+			"InternalName": "ACTOVO",
+			"OriginalFilename": "ACTOVO.exe",
 			"LegalCopyright": "{{.Info.Copyright}}",
 			"ProductName": "{{.Info.ProductName}}",
 			"Comments": "{{.Info.Comments}}"

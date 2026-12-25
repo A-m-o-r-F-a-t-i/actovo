@@ -462,8 +462,8 @@ func TestWindowsGenerationLayoutAndManifest(t *testing.T) {
 		t.Fatal(err)
 	}
 	for name, body := range map[string]string{
-		"actovo.exe":                             "core",
-		"ACTOVO.Workbench.exe":                   "tray",
+		"actovo-core.exe":                             "core",
+		"ACTOVO.exe":                   "tray",
 		"actovo-arbiter.exe":                     "arbiter",
 		"actovo-shim.exe":                        "shim",
 		"actovo-tray-shim.exe":                   "tray-shim",
@@ -590,8 +590,8 @@ func TestWindowsRestagesOwnedGenerationForSameVersionRepair(t *testing.T) {
 		t.Fatal(err)
 	}
 	for name, body := range map[string]string{
-		"actovo.exe":           "core-v1",
-		"ACTOVO.Workbench.exe": "tray-v1",
+		"actovo-core.exe":           "core-v1",
+		"ACTOVO.exe": "tray-v1",
 		"actovo-arbiter.exe":   "arbiter-v1",
 	} {
 		if err := os.WriteFile(filepath.Join(payload, name), []byte(body), 0o644); err != nil {
@@ -619,7 +619,7 @@ func TestWindowsRestagesOwnedGenerationForSameVersionRepair(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(payload, "actovo.exe"), []byte("core-v2"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(payload, "actovo-core.exe"), []byte("core-v2"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	journal := newJournal(request.InstallRoot, "owned-2")
@@ -671,8 +671,8 @@ func TestWindowsAttachesOwnedGenerationWithoutPayload(t *testing.T) {
 		t.Fatal(err)
 	}
 	for name, body := range map[string]string{
-		"actovo.exe":           "core-v1",
-		"ACTOVO.Workbench.exe": "tray-v1",
+		"actovo-core.exe":           "core-v1",
+		"ACTOVO.exe": "tray-v1",
 		"actovo-arbiter.exe":   "arbiter-v1",
 	} {
 		if err := os.WriteFile(filepath.Join(payload, name), []byte(body), 0o644); err != nil {
@@ -723,7 +723,7 @@ func TestActivateWindowsDoesNotRewriteActiveVersion(t *testing.T) {
 	if err := os.MkdirAll(payload, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"actovo.exe", "ACTOVO.Workbench.exe", "actovo-arbiter.exe", "actovo-shim.exe", "actovo-tray-shim.exe", "actovo.ico"} {
+	for _, name := range []string{"actovo-core.exe", "ACTOVO.exe", "actovo-arbiter.exe", "actovo-shim.exe", "actovo-tray-shim.exe", "actovo.ico"} {
 		if err := os.WriteFile(filepath.Join(payload, name), []byte(name), 0o644); err != nil {
 			t.Fatal(err)
 		}
@@ -781,7 +781,7 @@ func TestActivateWindowsWritesDesktopVersionFile(t *testing.T) {
 	if err := os.MkdirAll(payload, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"actovo.exe", "ACTOVO.Workbench.exe", "actovo-arbiter.exe", "actovo-shim.exe", "actovo-tray-shim.exe", "actovo.ico"} {
+	for _, name := range []string{"actovo-core.exe", "ACTOVO.exe", "actovo-arbiter.exe", "actovo-shim.exe", "actovo-tray-shim.exe", "actovo.ico"} {
 		if err := os.WriteFile(filepath.Join(payload, name), []byte(name), 0o644); err != nil {
 			t.Fatal(err)
 		}
@@ -1609,7 +1609,7 @@ func TestWaitWindowsQuickTunnelReadyUsesRuntimeFiles(t *testing.T) {
 	}
 	manifest := desktopruntime.Manifest{
 		SchemaVersion:   desktopruntime.SchemaVersion,
-		AgentDockBinary: filepath.Join(root, "bin", "actovo.exe"),
+		AgentDockBinary: filepath.Join(root, "bin", "actovo-core.exe"),
 		Host:            "127.0.0.1",
 		Port:            8765,
 		LocalMCPURL:     "http://127.0.0.1:8765/mcp",
@@ -2185,7 +2185,7 @@ func TestWindowsCrossVersionInstallerOwnsTrialWithFallback(t *testing.T) {
 		if err := os.MkdirAll(payload, 0o755); err != nil {
 			t.Fatal(err)
 		}
-		for _, file := range []string{"actovo.exe", "ACTOVO.Workbench.exe", "actovo-arbiter.exe"} {
+		for _, file := range []string{"actovo-core.exe", "ACTOVO.exe", "actovo-arbiter.exe"} {
 			if err := os.WriteFile(filepath.Join(payload, file), []byte(body+"-"+file), 0o755); err != nil {
 				t.Fatal(err)
 			}
@@ -2243,7 +2243,7 @@ func TestSnapshotWindowsRuntimeStateRecordsWasActive(t *testing.T) {
 	if err := os.MkdirAll(payload, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	binary := filepath.Join(payload, "actovo.exe")
+	binary := filepath.Join(payload, "actovo-core.exe")
 	script := `#!/bin/sh
 if [ "$1" = service ] && [ "$2" = status ]; then echo '{"running":true,"healthy":true,"startup_enabled":true}'; exit 0; fi
 if [ "$1" = tunnel ] && [ "$2" = status ]; then echo '{"mode":"quick","running":true,"ready":true,"startup_enabled":true}'; exit 0; fi

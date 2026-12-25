@@ -67,9 +67,9 @@ New-Item -ItemType Directory -Path $extractRoot, $binRoot, $homeRoot, $defaultRo
 Expand-Archive -LiteralPath $archive -DestinationPath $extractRoot -Force
 
 $core = Join-Path $binRoot 'actovo.exe'
-$tray = Join-Path $binRoot 'ACTOVO.Workbench.exe'
+$tray = Join-Path $binRoot 'ACTOVO.exe'
 Copy-Item (Join-Path $extractRoot 'actovo.exe') $core -Force
-Copy-Item (Join-Path $extractRoot 'ACTOVO.Workbench.exe') $tray -Force
+Copy-Item (Join-Path $extractRoot 'ACTOVO.exe') $tray -Force
 Copy-Item (Join-Path $extractRoot 'manage-windows.ps1') (Join-Path $runtimeRoot 'installer\manage-windows.ps1') -Force
 
 $versionOutput = (& $core --version | Out-String).Trim()
@@ -170,7 +170,7 @@ try {
 
         if ($InjectTrayReplaceFailure) {
             $flatCoreHash = (Get-FileHash -LiteralPath (Join-Path $extractRoot 'actovo.exe') -Algorithm SHA256).Hash
-            $flatTrayHash = (Get-FileHash -LiteralPath (Join-Path $extractRoot 'ACTOVO.Workbench.exe') -Algorithm SHA256).Hash
+            $flatTrayHash = (Get-FileHash -LiteralPath (Join-Path $extractRoot 'ACTOVO.exe') -Algorithm SHA256).Hash
             $activePath = Join-Path $runtimeRoot 'active-version.json'
             $compatManagerPath = Join-Path $runtimeRoot 'installer\manage-windows.ps1'
             $deadline = [DateTime]::UtcNow.AddSeconds(90)
@@ -206,7 +206,7 @@ try {
                 throw 'injected Tray replacement failure did not restore the healthy flat runtime'
             }
             $generation = Join-Path $runtimeRoot "versions\v$Version"
-            foreach ($required in @('actovo-core.exe', 'ACTOVO.Workbench.exe', 'actovo-arbiter.exe')) {
+            foreach ($required in @('actovo-core.exe', 'ACTOVO.exe', 'actovo-arbiter.exe')) {
                 if (-not (Test-Path -LiteralPath (Join-Path $generation $required) -PathType Leaf)) {
                     throw "rollback-safe source generation is missing $required"
                 }
@@ -280,7 +280,7 @@ try {
     $generation = Join-Path $runtimeRoot "versions\v$Version"
     foreach ($required in @(
         'actovo-core.exe',
-        'ACTOVO.Workbench.exe',
+        'ACTOVO.exe',
         'actovo-arbiter.exe',
         'wsl-helper\manifest.json',
         'wsl-helper\actovo-wsl-helper-linux-amd64',

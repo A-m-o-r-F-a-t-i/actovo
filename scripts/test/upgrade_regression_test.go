@@ -20,7 +20,7 @@ func TestWindowsUpgradeUsesValidatedPayloadAndLaunchReceipt(t *testing.T) {
 	for _, required := range []string{
 		"-AgentDockBinary $sourceBinary", "-WaitForExit -PassThruOutput -TimeoutSeconds 300",
 		"ConvertTo-NativeArguments -Values $engineArgs",
-		"$activationTrayBinary = Join-Path $generationBootstrapDirectory 'ACTOVO.Workbench.exe'",
+		"$activationTrayBinary = Join-Path $generationBootstrapDirectory 'ACTOVO.exe'",
 	} {
 		if !strings.Contains(installer, required) {
 			t.Fatalf("installer missing %q", required)

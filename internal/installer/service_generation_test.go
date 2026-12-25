@@ -16,7 +16,7 @@ func TestWindowsServiceBinaryTracksActiveGeneration(t *testing.T) {
 	}
 	payload := filepath.Join(root, "payload")
 	for _, path := range []string{
-		layout.CoreShim(), filepath.Join(root, "actovo.exe"), filepath.Join(payload, "actovo.exe"),
+		layout.CoreShim(), filepath.Join(root, "actovo-core.exe"), filepath.Join(payload, "actovo-core.exe"),
 		layout.GenerationCore("v1.1.5"), layout.GenerationCore("v1.1.6"),
 	} {
 		if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {

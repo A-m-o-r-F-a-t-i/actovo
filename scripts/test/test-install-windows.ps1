@@ -573,14 +573,14 @@ $taskUser = [pscustomobject]@{
 $result = Start-ElevatedAgentDockTaskAction `
     -Action prepare-elevated `
     -BackupDirectory 'C:\Temp\ACTOVOBackup' `
-    -AdminLauncherPath 'C:\ACTOVO\ACTOVO.Workbench.exe' `
-    -LauncherPath 'C:\ACTOVO\ACTOVO.Workbench.exe' `
+    -AdminLauncherPath 'C:\ACTOVO\ACTOVO.exe' `
+    -LauncherPath 'C:\ACTOVO\ACTOVO.exe' `
     -RuntimeRoot 'C:\ACTOVO' `
     -TaskUser $taskUser
 if ($result.Started -ne $false -or $result.ErrorMessage -notlike '*simulated RunAs rejection*') {
     throw "RunAs pre-start rejection was not returned as a recoverable result: $($result | Out-String)"
 }
-if ($script:mockStartProcessFilePath -notlike '*ACTOVO.Workbench.exe' -or
+if ($script:mockStartProcessFilePath -notlike '*ACTOVO.exe' -or
     $script:mockStartProcessArguments -notlike '*--task-admin prepare-elevated --task-name ACTOVO*' -or
     $script:mockStartProcessArguments -like '*--script*') {
     throw "UAC must elevate the fixed AgentDock task helper instead of PowerShell: $script:mockStartProcessFilePath $script:mockStartProcessArguments"
@@ -590,8 +590,8 @@ $script:mockStartProcessMode = 'helper-error'
 $helperResult = Start-ElevatedAgentDockTaskAction `
     -Action prepare-elevated `
     -BackupDirectory 'C:\Temp\ACTOVOBackup' `
-    -AdminLauncherPath 'C:\ACTOVO\ACTOVO.Workbench.exe' `
-    -LauncherPath 'C:\ACTOVO\ACTOVO.Workbench.exe' `
+    -AdminLauncherPath 'C:\ACTOVO\ACTOVO.exe' `
+    -LauncherPath 'C:\ACTOVO\ACTOVO.exe' `
     -RuntimeRoot 'C:\ACTOVO' `
     -TaskUser $taskUser
 if ($helperResult.Started -ne $true -or $helperResult.Succeeded -ne $false -or $helperResult.ExitCode -ne 23 -or

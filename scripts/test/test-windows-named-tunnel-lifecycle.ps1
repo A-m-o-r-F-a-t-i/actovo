@@ -109,7 +109,7 @@ function Stop-IsolatedRuntimeProcesses {
     Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object {
         if (-not $_.ExecutablePath) { return $false }
         $name = [string] $_.Name
-        if (@('actovo.exe', 'actovo-core.exe', 'ACTOVO.Workbench.exe', 'cloudflared.exe') -notcontains $name.ToLowerInvariant()) {
+        if (@('actovo.exe', 'actovo-core.exe', 'ACTOVO.exe', 'cloudflared.exe') -notcontains $name.ToLowerInvariant()) {
             return $false
         }
         try {
@@ -313,7 +313,7 @@ $variantRoot = Join-Path $root 'payloads'
 $installDir = Join-Path $root 'AgentDock\bin'
 $runtimeDir = Split-Path -Parent $installDir
 $agentDockBinary = Join-Path $installDir 'actovo.exe'
-$trayBinary = Join-Path $installDir 'ACTOVO.Workbench.exe'
+$trayBinary = Join-Path $installDir 'ACTOVO.exe'
 $cloudflaredBinary = Join-Path $installDir 'cloudflared.exe'
 $manifestPath = Join-Path $runtimeDir 'runtime.json'
 $activeVersionPath = Join-Path $runtimeDir 'active-version.json'

@@ -141,7 +141,7 @@ $root = Join-Path $env:RUNNER_TEMP "agentdock-quick-lifecycle-$testId"
 $installDir = Join-Path $root 'AgentDock\bin'
 $runtimeDir = Split-Path -Parent $installDir
 $agentDockBinary = Join-Path $installDir 'actovo.exe'
-$trayBinary = Join-Path $installDir 'ACTOVO.Workbench.exe'
+$trayBinary = Join-Path $installDir 'ACTOVO.exe'
 $cloudflaredBinary = Join-Path $installDir 'cloudflared.exe'
 $cloudflaredLauncher = Join-Path $runtimeDir 'start-cloudflared.ps1'
 $urlSourcePath = Join-Path $installDir 'quick-url-source.txt'
@@ -406,7 +406,7 @@ try {
     }
     throw
 } finally {
-    Stop-ProcessByPath -ProcessName 'ACTOVO.Workbench' -BinaryPath $trayBinary
+    Stop-ProcessByPath -ProcessName 'ACTOVO' -BinaryPath $trayBinary
     Stop-ProcessByPath -ProcessName 'cloudflared' -BinaryPath $cloudflaredBinary
     if (-not [string]::IsNullOrWhiteSpace($activeCoreBinary)) {
         Stop-ProcessByPath -ProcessName 'actovo-core' -BinaryPath $activeCoreBinary

@@ -176,7 +176,7 @@ func stageWindowsGeneration(ctx context.Context, layout updateengine.WindowsLayo
 
 	files := map[string]string{
 		request.StagedPath: filepath.Join(stagingDir, updateengine.GenerationCoreName),
-		filepath.Join(request.DesktopStagedPath, "ACTOVO.Workbench.exe"): filepath.Join(stagingDir, updateengine.GenerationTrayName),
+		filepath.Join(request.DesktopStagedPath, "ACTOVO.exe"): filepath.Join(stagingDir, updateengine.GenerationTrayName),
 		filepath.Join(request.DesktopStagedPath, "actovo-arbiter.exe"):   filepath.Join(stagingDir, updateengine.GenerationArbiterName),
 	}
 	for source, target := range files {

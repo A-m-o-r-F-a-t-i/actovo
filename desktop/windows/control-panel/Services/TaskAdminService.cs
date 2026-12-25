@@ -333,7 +333,7 @@ internal static class TaskAdminService
         var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
             Path.GetFullPath(Path.Combine(root, "bin", "actovo.exe")),
-            Path.GetFullPath(Path.Combine(root, "bin", "ACTOVO.Workbench.exe"))
+            Path.GetFullPath(Path.Combine(root, "bin", "ACTOVO.exe"))
         };
         var activePath = Path.Combine(root, "active-version.json");
         try
@@ -356,7 +356,7 @@ internal static class TaskAdminService
                 }
                 var generationRoot = Path.Combine(root, "versions", "v" + version);
                 paths.Add(Path.GetFullPath(Path.Combine(generationRoot, "actovo-core.exe")));
-                paths.Add(Path.GetFullPath(Path.Combine(generationRoot, "ACTOVO.Workbench.exe")));
+                paths.Add(Path.GetFullPath(Path.Combine(generationRoot, "ACTOVO.exe")));
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)

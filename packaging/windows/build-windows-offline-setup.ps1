@@ -70,9 +70,9 @@ $archive = [IO.Compression.ZipFile]::OpenRead($archivePath)
 try {
     $entryNames = @($archive.Entries | ForEach-Object { $_.FullName.Replace('\', '/') })
     foreach ($requiredEntry in @(
-        'actovo.exe',
+        'actovo-core.exe',
         'actovo-migrate.exe',
-        'ACTOVO.Workbench.exe',
+        'ACTOVO.exe',
         'actovo-arbiter.exe',
         'actovo-shim.exe',
         'actovo-tray-shim.exe',

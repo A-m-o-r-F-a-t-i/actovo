@@ -161,7 +161,7 @@ func (manifest *Manifest) resolveRuntimePaths(runtimeRoot string) {
 		recordedRoot,
 		runtimeRoot,
 		manifest.TrayBinary,
-		filepath.Join(runtimeRoot, "bin", "ACTOVO.Workbench.exe"),
+		filepath.Join(runtimeRoot, "bin", "ACTOVO.exe"),
 		false,
 	)
 	manifest.AgentDockLauncher = resolveRuntimeManagedFile(

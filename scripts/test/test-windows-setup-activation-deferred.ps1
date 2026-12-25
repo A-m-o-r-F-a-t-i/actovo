@@ -120,7 +120,7 @@ try {
 
     foreach ($path in @(
         (Join-Path $installDir 'actovo.exe'),
-        (Join-Path $installDir 'ACTOVO.Workbench.exe'),
+        (Join-Path $installDir 'ACTOVO.exe'),
         (Join-Path $testRoot 'runtime\runtime.json')
     )) {
         if (-not (Test-Path -LiteralPath $path -PathType Leaf)) {
@@ -137,8 +137,8 @@ try {
     Write-Host 'Fresh standard Setup activation failure correctly deferred without rollback.'
 } finally {
     $binaryPath = Join-Path $installDir 'actovo.exe'
-    $trayPath = Join-Path $installDir 'ACTOVO.Workbench.exe'
-    Stop-TestProcessByPath -ProcessName 'ACTOVO.Workbench' -BinaryPath $trayPath
+    $trayPath = Join-Path $installDir 'ACTOVO.exe'
+    Stop-TestProcessByPath -ProcessName 'ACTOVO' -BinaryPath $trayPath
     Stop-TestProcessByPath -ProcessName 'agentdock' -BinaryPath $binaryPath
     foreach ($name in @($coreRunName, $trayRunName, $tunnelRunName)) {
         Remove-ItemProperty -LiteralPath $runKey -Name $name -ErrorAction SilentlyContinue

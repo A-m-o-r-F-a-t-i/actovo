@@ -20,7 +20,7 @@ func TestWindowsDesktopUpdateInstallRestoreAndCommit(t *testing.T) {
 	}
 
 	corePath := filepath.Join(binDir, "actovo.exe")
-	trayPath := filepath.Join(binDir, "ACTOVO.Workbench.exe")
+	trayPath := filepath.Join(binDir, "ACTOVO.exe")
 	iconPath := filepath.Join(binDir, "actovo.ico")
 	for path, content := range map[string]string{
 		corePath: "core",
@@ -51,7 +51,7 @@ func TestWindowsDesktopUpdateInstallRestoreAndCommit(t *testing.T) {
 		t.Fatal(err)
 	}
 	for name, content := range map[string]string{
-		"ACTOVO.Workbench.exe":    "tray-new",
+		"ACTOVO.exe":    "tray-new",
 		"actovo.ico":              "icon-new",
 		windowsDesktopVersionFile: "v0.7.5\n",
 	} {
@@ -91,7 +91,7 @@ func TestApplyWindowsDesktopOnlyWritesVersionMarker(t *testing.T) {
 		t.Fatal(err)
 	}
 	corePath := filepath.Join(binDir, "actovo.exe")
-	trayPath := filepath.Join(binDir, "ACTOVO.Workbench.exe")
+	trayPath := filepath.Join(binDir, "ACTOVO.exe")
 	for path, content := range map[string]string{
 		corePath:                            "core",
 		trayPath:                            "tray-old",
@@ -119,7 +119,7 @@ func TestApplyWindowsDesktopOnlyWritesVersionMarker(t *testing.T) {
 		t.Fatal(err)
 	}
 	for name, content := range map[string]string{
-		"ACTOVO.Workbench.exe":    "tray-new",
+		"ACTOVO.exe":    "tray-new",
 		"actovo.ico":              "icon-new",
 		windowsDesktopVersionFile: "v0.7.5\n",
 	} {

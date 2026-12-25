@@ -66,8 +66,8 @@ func repairWindowsRestageRequired(request Request) bool {
 // publish 与 same-version repair 重建共用同一份内容契约。
 func copyWindowsGenerationPayload(payload, staging string) error {
 	copies := []struct{ src, dst string }{
-		{filepath.Join(payload, "actovo.exe"), filepath.Join(staging, updateengine.GenerationCoreName)},
-		{filepath.Join(payload, "ACTOVO.Workbench.exe"), filepath.Join(staging, updateengine.GenerationTrayName)},
+		{filepath.Join(payload, "actovo-core.exe"), filepath.Join(staging, updateengine.GenerationCoreName)},
+		{filepath.Join(payload, "ACTOVO.exe"), filepath.Join(staging, updateengine.GenerationTrayName)},
 		{filepath.Join(payload, "actovo-arbiter.exe"), filepath.Join(staging, updateengine.GenerationArbiterName)},
 	}
 	for _, item := range copies {

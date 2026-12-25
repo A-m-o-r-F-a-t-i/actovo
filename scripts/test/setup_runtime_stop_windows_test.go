@@ -119,8 +119,8 @@ func TestSetupRuntimeStopWaitsForLauncherChildren(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			corePath, trayPath := filepath.Join(stable, "actovo.exe"), filepath.Join(stable, "ACTOVO.Workbench.exe")
-			generationCore, generationTray := filepath.Join(generation, "actovo-core.exe"), filepath.Join(generation, "ACTOVO.Workbench.exe")
+			corePath, trayPath := filepath.Join(stable, "actovo-cli.exe"), filepath.Join(stable, "ACTOVO.exe")
+			generationCore, generationTray := filepath.Join(generation, "actovo-core.exe"), filepath.Join(generation, "ACTOVO.exe")
 			launcher, child := trayPath, generationTray
 			if test.core {
 				launcher, child = corePath, generationCore

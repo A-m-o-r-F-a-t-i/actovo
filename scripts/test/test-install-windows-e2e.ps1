@@ -18,7 +18,7 @@ $resolvedInstaller = Resolve-Path -LiteralPath $InstallerPath
 $testRoot = Join-Path ([IO.Path]::GetTempPath()) ('agentdock-installer-e2e-' + [Guid]::NewGuid().ToString('N'))
 $installDir = Join-Path $testRoot 'bin'
 $binaryPath = Join-Path $installDir 'actovo.exe'
-$trayBinaryPath = Join-Path $installDir 'ACTOVO.Workbench.exe'
+$trayBinaryPath = Join-Path $installDir 'ACTOVO.exe'
 $trayIconPath = Join-Path $installDir 'actovo.ico'
 $runtimeManifestPath = Join-Path $testRoot 'runtime.json'
 $desktopVersionPath = Join-Path $testRoot 'desktop-version.txt'
@@ -34,7 +34,7 @@ if ($ReleaseBaseUrl) {
 }
 
 function Stop-TestAgentDock {
-    Get-Process -Name 'ACTOVO.Workbench' -ErrorAction SilentlyContinue | Where-Object {
+    Get-Process -Name 'ACTOVO' -ErrorAction SilentlyContinue | Where-Object {
         try {
             [string]::Equals([IO.Path]::GetFullPath($_.Path), [IO.Path]::GetFullPath($trayBinaryPath), [StringComparison]::OrdinalIgnoreCase)
         } catch {
@@ -154,7 +154,7 @@ function Assert-RedirectedManifestRecovery {
     $staleRoot = Join-Path ([IO.Path]::GetTempPath()) ('agentdock-msix-stale-' + [Guid]::NewGuid().ToString('N'))
     $manifest.install_root = $staleRoot
     $manifest.agentdock_binary = Join-Path $staleRoot 'bin\actovo.exe'
-    $manifest.tray_binary = Join-Path $staleRoot 'bin\ACTOVO.Workbench.exe'
+    $manifest.tray_binary = Join-Path $staleRoot 'bin\ACTOVO.exe'
     $manifest.agentdock_launcher = Join-Path $staleRoot 'start-agentdock.ps1'
     if ($null -ne $manifest.PSObject.Properties['cloudflared_binary'] -and
         -not [string]::IsNullOrWhiteSpace([string] $manifest.cloudflared_binary)) {

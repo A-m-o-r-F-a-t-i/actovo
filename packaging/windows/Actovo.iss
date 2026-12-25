@@ -89,7 +89,7 @@ Type: files; Name: "{app}\desktop-version.txt"
 Type: files; Name: "{userdesktop}\{code:GetLocalizedMessage|DesktopShortcutName}.lnk"
 
 [Icons]
-Name: "{group}\ACTOVO"; Filename: "{app}\bin\ACTOVO.Workbench.exe"; WorkingDir: "{app}"; IconFilename: "{app}\installer\actovo.ico"; AppUserModelID: "io.github.amorfati.actovo.controlpanel"
+Name: "{group}\ACTOVO"; Filename: "{app}\bin\ACTOVO.exe"; WorkingDir: "{app}"; IconFilename: "{app}\installer\actovo.ico"; AppUserModelID: "io.github.amorfati.actovo.controlpanel"
 Name: "{group}\{code:GetLocalizedMessage|DocsShortcut}"; Filename: "https://uvwt.github.io/agentdock-docs/"
 Name: "{group}\{code:GetLocalizedMessage|UninstallShortcut}"; Filename: "{uninstallexe}"
 

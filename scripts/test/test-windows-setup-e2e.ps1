@@ -76,7 +76,7 @@ function Get-ActiveGenerationPaths {
         State = [string] $active.state
         Root = $generationRoot
         Core = Join-Path $generationRoot 'actovo-core.exe'
-        Tray = Join-Path $generationRoot 'ACTOVO.Workbench.exe'
+        Tray = Join-Path $generationRoot 'ACTOVO.exe'
         Arbiter = Join-Path $generationRoot 'actovo-arbiter.exe'
         Skills = Join-Path $generationRoot 'core-skills'
         WSLHelper = Join-Path $generationRoot 'wsl-helper'
@@ -171,7 +171,7 @@ function Assert-CoreRunsWithoutConsole {
 
     $generationTrayHost = Get-CimInstance Win32_Process -Filter "ProcessId=$($stableCoreShim.ParentProcessId)" -ErrorAction Stop
     if ($null -eq $generationTrayHost -or
-        $generationTrayHost.Name -ne 'ACTOVO.Workbench.exe' -or
+        $generationTrayHost.Name -ne 'ACTOVO.exe' -or
         [string]::IsNullOrWhiteSpace($generationTrayHost.ExecutablePath) -or
         -not [string]::Equals([IO.Path]::GetFullPath($generationTrayHost.ExecutablePath), [IO.Path]::GetFullPath($generation.Tray), [StringComparison]::OrdinalIgnoreCase)) {
         throw "Stable CUI shim is not supervised by the active generation tray WinExe host: $(Format-ProcessIdentity -Process $generationTrayHost)"
@@ -179,7 +179,7 @@ function Assert-CoreRunsWithoutConsole {
 
     $stableTrayHost = Get-CimInstance Win32_Process -Filter "ProcessId=$($generationTrayHost.ParentProcessId)" -ErrorAction Stop
     if ($null -eq $stableTrayHost -or
-        $stableTrayHost.Name -ne 'ACTOVO.Workbench.exe' -or
+        $stableTrayHost.Name -ne 'ACTOVO.exe' -or
         [string]::IsNullOrWhiteSpace($stableTrayHost.ExecutablePath) -or
         -not [string]::Equals([IO.Path]::GetFullPath($stableTrayHost.ExecutablePath), [IO.Path]::GetFullPath($trayPath), [StringComparison]::OrdinalIgnoreCase)) {
         throw "Active generation tray WinExe is not supervised by the stable tray WinExe host: $(Format-ProcessIdentity -Process $stableTrayHost)"
@@ -331,7 +331,7 @@ $resolvedSetup = (Resolve-Path -LiteralPath $SetupPath).Path
 $resolvedLegacyCore = (Resolve-Path -LiteralPath $LegacyCorePath).Path
 $resolvedLegacyTray = (Resolve-Path -LiteralPath $LegacyTrayPath).Path
 $binaryPath = Join-Path $InstallRoot 'bin\actovo.exe'
-$trayPath = Join-Path $InstallRoot 'bin\ACTOVO.Workbench.exe'
+$trayPath = Join-Path $InstallRoot 'bin\ACTOVO.exe'
 $trayIconPath = Join-Path $InstallRoot 'bin\actovo.ico'
 $manifestPath = Join-Path $InstallRoot 'runtime.json'
 $activeVersionPath = Join-Path $InstallRoot 'active-version.json'
@@ -674,12 +674,12 @@ try {
     }
     if (Test-Path -LiteralPath $versionsDir -PathType Container) {
         foreach ($generationDirectory in @(Get-ChildItem -LiteralPath $versionsDir -Directory -ErrorAction SilentlyContinue)) {
-            Stop-ProcessByPath -ProcessName 'ACTOVO.Workbench' -BinaryPath (Join-Path $generationDirectory.FullName 'ACTOVO.Workbench.exe')
+            Stop-ProcessByPath -ProcessName 'ACTOVO' -BinaryPath (Join-Path $generationDirectory.FullName 'ACTOVO.exe')
             Stop-ProcessByPath -ProcessName 'actovo-core' -BinaryPath (Join-Path $generationDirectory.FullName 'actovo-core.exe')
             Stop-ProcessByPath -ProcessName 'actovo-arbiter' -BinaryPath (Join-Path $generationDirectory.FullName 'actovo-arbiter.exe')
         }
     }
-    Stop-ProcessByPath -ProcessName 'ACTOVO.Workbench' -BinaryPath $trayPath
+    Stop-ProcessByPath -ProcessName 'ACTOVO' -BinaryPath $trayPath
     Stop-ProcessByPath -ProcessName 'agentdock' -BinaryPath $binaryPath
     foreach ($name in @('ACTOVO', 'ACTOVOTray', 'ACTOVOCloudflared')) {
         Remove-ItemProperty -LiteralPath $runKey -Name $name -ErrorAction SilentlyContinue

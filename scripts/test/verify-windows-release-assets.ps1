@@ -141,12 +141,12 @@ try {
         -LiteralPath (Join-Path $releaseRoot "actovo_windows_$Architecture.zip") `
         -DestinationPath $temporaryRoot
     $corePath = Resolve-RequiredFile `
-        -Path (Join-Path $temporaryRoot 'actovo.exe') `
+        -Path (Join-Path $temporaryRoot 'actovo-core.exe') `
         -Description 'Packaged AgentDock Core'
     $nativeArchitecture = [Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString()
     $native = ($Architecture -eq 'amd64' -and $nativeArchitecture -eq 'X64') -or ($Architecture -eq 'arm64' -and $nativeArchitecture -eq 'Arm64')
     $expectedMachine = if ($Architecture -eq 'arm64') { 0xaa64 } else { 0x8664 }
-    foreach ($binaryName in @('actovo.exe','actovo-migrate.exe','ACTOVO.Workbench.exe','actovo-arbiter.exe','actovo-shim.exe','actovo-tray-shim.exe')) {
+    foreach ($binaryName in @('actovo-core.exe','actovo-migrate.exe','ACTOVO.exe','actovo-arbiter.exe','actovo-shim.exe','actovo-tray-shim.exe')) {
         $binaryPath = Resolve-RequiredFile (Join-Path $temporaryRoot $binaryName) 'Required packaged executable'
         $image = [IO.File]::ReadAllBytes($binaryPath)
         if ($image.Length -lt 64) { throw 'Invalid PE header.' }
@@ -159,7 +159,7 @@ try {
     if ($ExpectedAuthenticode -eq 'signed' -and (Get-AuthenticodeSignature -LiteralPath $importerPath).Status -ne 'Valid') { throw 'Packaged importer Authenticode signature is invalid.' }
     $buildMetadata = (& go version -m $corePath | Out-String)
     if ($LASTEXITCODE -ne 0 -or -not $buildMetadata.Contains('GOARCH='+$Architecture) -or -not $buildMetadata.Contains($ExpectedCommit)) { throw 'Packaged Core build metadata does not match the verified source/architecture.' }
-    $desktopProduct = (Get-Item (Join-Path $temporaryRoot 'ACTOVO.Workbench.exe')).VersionInfo.ProductName
+    $desktopProduct = (Get-Item (Join-Path $temporaryRoot 'ACTOVO.exe')).VersionInfo.ProductName
     $packagedLicense = Resolve-RequiredFile (Join-Path $temporaryRoot 'share\actovo\LICENSE') 'Repository license'
     if ((Get-FileHash -LiteralPath $packagedLicense -Algorithm SHA256).Hash -ne (Get-FileHash -LiteralPath (Join-Path $PSScriptRoot '..\..\LICENSE') -Algorithm SHA256).Hash) { throw 'Windows package license mismatch.' }
     if ($desktopProduct -ne 'ACTOVO') { throw "Unexpected desktop product name: $desktopProduct" }

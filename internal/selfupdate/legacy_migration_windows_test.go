@@ -15,7 +15,7 @@ func TestWindowsLegacyMigrationNeededOnlyForManagedFlatCore(t *testing.T) {
 	opts := options{
 		CurrentVersion:    "0.8.4",
 		DesktopTargetPath: root,
-		ExecutablePath:    filepath.Join(root, "bin", "actovo.exe"),
+		ExecutablePath:    filepath.Join(root, "bin", "actovo-cli.exe"),
 	}
 	if !windowsLegacyMigrationNeeded(opts) {
 		t.Fatal("managed flat Core must require one-time generation migration")
@@ -48,7 +48,7 @@ func TestWindowsLegacyMigrationNeededOnlyForManagedFlatCore(t *testing.T) {
 	if err := os.Remove(compatManager); err != nil {
 		t.Fatal(err)
 	}
-	opts.ExecutablePath = filepath.Join(root, "portable", "actovo.exe")
+	opts.ExecutablePath = filepath.Join(root, "portable", "actovo-cli.exe")
 	if windowsLegacyMigrationNeeded(opts) {
 		t.Fatal("portable Core must stay outside managed desktop migration")
 	}
@@ -59,8 +59,8 @@ func TestValidateWindowsLegacyMigrationPlanRequiresStableEntries(t *testing.T) {
 	valid := windowsLegacyMigrationPlan{
 		ParentPID:   1234,
 		RuntimeRoot: root,
-		CorePath:    filepath.Join(root, "bin", "actovo.exe"),
-		TrayPath:    filepath.Join(root, "bin", "ACTOVO.Workbench.exe"),
+		CorePath:    filepath.Join(root, "bin", "actovo-cli.exe"),
+		TrayPath:    filepath.Join(root, "bin", "ACTOVO.exe"),
 		PayloadDir:  filepath.Join(root, "payload"),
 		Version:     "v0.8.4",
 		CleanupRoot: filepath.Join(root, "cleanup"),
@@ -70,7 +70,7 @@ func TestValidateWindowsLegacyMigrationPlanRequiresStableEntries(t *testing.T) {
 	}
 
 	invalid := valid
-	invalid.CorePath = filepath.Join(root, "legacy", "actovo.exe")
+	invalid.CorePath = filepath.Join(root, "legacy", "actovo-cli.exe")
 	if err := validateWindowsLegacyMigrationPlan(invalid); err == nil {
 		t.Fatal("migration must reject a Core outside the stable managed entry")
 	}

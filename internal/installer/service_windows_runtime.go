@@ -122,8 +122,8 @@ func windowsServiceBinary(request Request) string {
 		return binary
 	}
 	candidates := []string{
-		filepath.Join(request.InstallRoot, "actovo.exe"),
-		filepath.Join(request.InstallRoot, "bin", "actovo.exe"),
+		filepath.Join(request.InstallRoot, "actovo-core.exe"),
+		filepath.Join(request.InstallRoot, "bin", "actovo-cli.exe"),
 	}
 	if request.PayloadDir != "" {
 		// No usable selected generation exists yet. Preserve the legacy/stable

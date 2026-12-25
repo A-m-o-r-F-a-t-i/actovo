@@ -16,7 +16,7 @@ func TestLoadForBinary(t *testing.T) {
 	manifest := `{
   "schema_version": 1,
   "agentdock_binary": "` + filepath.ToSlash(binary) + `",
-  "tray_binary": "` + filepath.ToSlash(filepath.Join(root, "bin", "ACTOVO.Workbench.exe")) + `",
+  "tray_binary": "` + filepath.ToSlash(filepath.Join(root, "bin", "ACTOVO.exe")) + `",
   "agentdock_launcher": "` + filepath.ToSlash(filepath.Join(root, "start-agentdock.ps1")) + `",
   "cloudflared_binary": "` + filepath.ToSlash(filepath.Join(root, "bin", "cloudflared.exe")) + `",
   "startup_value_name": "AgentDockCore",
@@ -55,7 +55,7 @@ func TestLoadRebasesPathsFromRecordedInstallRoot(t *testing.T) {
 	}
 	for _, path := range []string{
 		filepath.Join(binDir, "actovo.exe"),
-		filepath.Join(binDir, "ACTOVO.Workbench.exe"),
+		filepath.Join(binDir, "ACTOVO.exe"),
 		filepath.Join(binDir, "cloudflared.exe"),
 		filepath.Join(runtimeRoot, "start-agentdock.ps1"),
 		filepath.Join(runtimeRoot, "start-cloudflared.ps1"),
@@ -69,7 +69,7 @@ func TestLoadRebasesPathsFromRecordedInstallRoot(t *testing.T) {
 		SchemaVersion:       SchemaVersion,
 		InstallRoot:         recordedRoot,
 		AgentDockBinary:     filepath.Join(recordedRoot, "bin", "actovo.exe"),
-		TrayBinary:          filepath.Join(recordedRoot, "bin", "ACTOVO.Workbench.exe"),
+		TrayBinary:          filepath.Join(recordedRoot, "bin", "ACTOVO.exe"),
 		AgentDockLauncher:   filepath.Join(recordedRoot, "start-agentdock.ps1"),
 		CloudflaredBinary:   filepath.Join(recordedRoot, "bin", "cloudflared.exe"),
 		CloudflaredLauncher: filepath.Join(recordedRoot, "start-cloudflared.ps1"),
@@ -94,7 +94,7 @@ func TestLoadRebasesPathsFromRecordedInstallRoot(t *testing.T) {
 	for name, pair := range map[string][2]string{
 		"install_root":         {loaded.InstallRoot, runtimeRoot},
 		"agentdock_binary":     {loaded.AgentDockBinary, filepath.Join(binDir, "actovo.exe")},
-		"tray_binary":          {loaded.TrayBinary, filepath.Join(binDir, "ACTOVO.Workbench.exe")},
+		"tray_binary":          {loaded.TrayBinary, filepath.Join(binDir, "ACTOVO.exe")},
 		"agentdock_launcher":   {loaded.AgentDockLauncher, filepath.Join(runtimeRoot, "start-agentdock.ps1")},
 		"cloudflared_binary":   {loaded.CloudflaredBinary, filepath.Join(binDir, "cloudflared.exe")},
 		"cloudflared_launcher": {loaded.CloudflaredLauncher, filepath.Join(runtimeRoot, "start-cloudflared.ps1")},
@@ -112,7 +112,7 @@ func TestLoadFallsBackWhenRecordedBinaryIsMissing(t *testing.T) {
 		t.Fatal(err)
 	}
 	corePath := filepath.Join(binDir, "actovo.exe")
-	trayPath := filepath.Join(binDir, "ACTOVO.Workbench.exe")
+	trayPath := filepath.Join(binDir, "ACTOVO.exe")
 	for _, path := range []string{corePath, trayPath} {
 		if err := os.WriteFile(path, []byte("test"), 0o600); err != nil {
 			t.Fatal(err)
@@ -123,7 +123,7 @@ func TestLoadFallsBackWhenRecordedBinaryIsMissing(t *testing.T) {
 		SchemaVersion:   SchemaVersion,
 		InstallRoot:     runtimeRoot,
 		AgentDockBinary: filepath.Join(runtimeRoot, "missing", "actovo.exe"),
-		TrayBinary:      filepath.Join(runtimeRoot, "missing", "ACTOVO.Workbench.exe"),
+		TrayBinary:      filepath.Join(runtimeRoot, "missing", "ACTOVO.exe"),
 		Host:            "127.0.0.1",
 		Port:            8765,
 		LocalMCPURL:     "http://127.0.0.1:8765/mcp",
@@ -315,7 +315,7 @@ func TestSaveManifestRoundTrip(t *testing.T) {
 		AgentDockHome:               filepath.Join(filepath.Dir(path), "state"),
 		AgentDockDefaultDir:         filepath.Join(filepath.Dir(path), "workspace"),
 		AgentDockBinary:             filepath.Join(filepath.Dir(path), "bin", "actovo.exe"),
-		TrayBinary:                  filepath.Join(filepath.Dir(path), "bin", "ACTOVO.Workbench.exe"),
+		TrayBinary:                  filepath.Join(filepath.Dir(path), "bin", "ACTOVO.exe"),
 		CloudflaredBinary:           filepath.Join(filepath.Dir(path), "bin", "cloudflared.exe"),
 		StartupValueName:            "AgentDockCoreTest",
 		CloudflaredStartupValueName: "AgentDockTunnelTest",
