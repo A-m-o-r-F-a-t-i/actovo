@@ -273,8 +273,8 @@ jobs:
           $ErrorActionPreference = 'Stop'
           & .\scripts\test\test-windows-setup-e2e.ps1 `
             -SetupPath .\dist\windows-package\release\ACTOVO-Setup-windows-amd64-v${{ steps.metadata.outputs.version }}.exe `
-            -LegacyCorePath .\dist\windows-package\payload-amd64\actovo.exe `
-            -LegacyTrayPath .\dist\windows-package\payload-amd64\ACTOVO.Workbench.exe `
+            -LegacyCorePath .\dist\windows-package\payload-amd64\actovo-core.exe `
+            -LegacyTrayPath .\dist\windows-package\payload-amd64\ACTOVO.exe `
             -AllowLegacyTaskMutation
 
       - name: Record verification scope

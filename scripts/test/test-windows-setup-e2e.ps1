@@ -1,4 +1,4 @@
-[CmdletBinding()]
+﻿[CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)]
     [string] $SetupPath,
@@ -163,7 +163,7 @@ function Assert-CoreRunsWithoutConsole {
     }
     $stableCoreShim = Get-CimInstance Win32_Process -Filter "ProcessId=$($core.ParentProcessId)" -ErrorAction Stop
     if ($null -eq $stableCoreShim -or
-        $stableCoreShim.Name -ne 'actovo.exe' -or
+        $stableCoreShim.Name -ne 'actovo-cli.exe' -or
         [string]::IsNullOrWhiteSpace($stableCoreShim.ExecutablePath) -or
         -not [string]::Equals([IO.Path]::GetFullPath($stableCoreShim.ExecutablePath), [IO.Path]::GetFullPath($binaryPath), [StringComparison]::OrdinalIgnoreCase)) {
         throw "Elevated generation Core is not supervised by the stable CUI shim: $(Format-ProcessIdentity -Process $stableCoreShim)"
@@ -211,7 +211,7 @@ function Assert-CoreRunsWithoutConsole {
 }
 
 function Start-AgentDockScheduledTask {
-    $agentDockBinary = Join-Path $InstallRoot 'bin\actovo.exe'
+    $agentDockBinary = Join-Path $InstallRoot 'bin\actovo-cli.exe'
     if (-not (Test-Path -LiteralPath $agentDockBinary -PathType Leaf)) {
         throw "Installed AgentDock stable binary is missing: $agentDockBinary"
     }
@@ -330,7 +330,7 @@ function Stop-ProcessByPath {
 $resolvedSetup = (Resolve-Path -LiteralPath $SetupPath).Path
 $resolvedLegacyCore = (Resolve-Path -LiteralPath $LegacyCorePath).Path
 $resolvedLegacyTray = (Resolve-Path -LiteralPath $LegacyTrayPath).Path
-$binaryPath = Join-Path $InstallRoot 'bin\actovo.exe'
+$binaryPath = Join-Path $InstallRoot 'bin\actovo-cli.exe'
 $trayPath = Join-Path $InstallRoot 'bin\ACTOVO.exe'
 $trayIconPath = Join-Path $InstallRoot 'bin\actovo.ico'
 $manifestPath = Join-Path $InstallRoot 'runtime.json'
