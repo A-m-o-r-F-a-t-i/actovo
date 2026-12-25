@@ -142,7 +142,7 @@ jobs:
           $env:CGO_ENABLED = '0'
           $env:GOOS = 'windows'
           $env:GOARCH = 'amd64'
-          go build -trimpath -o (Join-Path $distRoot 'actovo.exe') .\cmd\actovo
+          go build -trimpath -o (Join-Path $distRoot 'actovo-core.exe') .\cmd\actovo
           go build -trimpath -ldflags '-s -w' -o (Join-Path $distRoot 'actovo-migrate.exe') .\cmd\actovo-migrate
           go build -trimpath -ldflags '-s -w' -o (Join-Path $distRoot 'actovo-arbiter.exe') .\cmd\actovo-arbiter
           go build -trimpath -ldflags '-s -w' -o (Join-Path $distRoot 'actovo-shim.exe') .\cmd\actovo-shim
@@ -153,7 +153,7 @@ jobs:
             -r win-x64 `
             --self-contained true `
             -o $controlPanelOutput
-          Copy-Item (Join-Path $controlPanelOutput 'ACTOVO.exe') (Join-Path $distRoot 'ACTOVO.exe') -Force
+          Copy-Item (Join-Path $controlPanelOutput 'ACTOVO.Workbench.exe') (Join-Path $distRoot 'ACTOVO.exe') -Force
           Copy-Item .\packaging\windows\assets\actovo.ico (Join-Path $distRoot 'actovo.ico') -Force
           Copy-Item .\packaging\windows\compat\manage-windows.ps1 (Join-Path $distRoot 'manage-windows.ps1') -Force
           python .\packaging\build-core-skill-bundle.py --output $bundleRoot
@@ -162,7 +162,7 @@ jobs:
           $assetName = 'actovo_windows_amd64.zip'
           $archivePath = Join-Path $releaseRoot $assetName
           Compress-Archive `
-            -Path (Join-Path $distRoot 'actovo.exe'), (Join-Path $distRoot 'actovo-migrate.exe'), (Join-Path $distRoot 'ACTOVO.exe'), (Join-Path $distRoot 'actovo-arbiter.exe'), (Join-Path $distRoot 'actovo-shim.exe'), (Join-Path $distRoot 'actovo-tray-shim.exe'), (Join-Path $distRoot 'actovo.ico'), (Join-Path $distRoot 'manage-windows.ps1'), (Join-Path $distRoot 'share'), (Join-Path $distRoot 'wsl-helper') `
+            -Path (Join-Path $distRoot 'actovo-core.exe'), (Join-Path $distRoot 'actovo-migrate.exe'), (Join-Path $distRoot 'ACTOVO.exe'), (Join-Path $distRoot 'actovo-arbiter.exe'), (Join-Path $distRoot 'actovo-shim.exe'), (Join-Path $distRoot 'actovo-tray-shim.exe'), (Join-Path $distRoot 'actovo.ico'), (Join-Path $distRoot 'manage-windows.ps1'), (Join-Path $distRoot 'share'), (Join-Path $distRoot 'wsl-helper') `
             -DestinationPath $archivePath `
             -Force
           $hash = (Get-FileHash -LiteralPath $archivePath -Algorithm SHA256).Hash.ToLowerInvariant()
@@ -210,7 +210,7 @@ jobs:
           $env:CGO_ENABLED = '0'
           $env:GOOS = 'windows'
           $env:GOARCH = 'amd64'
-          go build -trimpath -o dist\actovo.exe .\cmd\actovo
+          go build -trimpath -o dist\actovo-core.exe .\cmd\actovo
           go build -trimpath -ldflags '-s -w' -o dist\actovo-migrate.exe .\cmd\actovo-migrate
           go build -trimpath -ldflags '-s -w' -o dist\actovo-arbiter.exe .\cmd\actovo-arbiter
           go build -trimpath -ldflags '-s -w' -o dist\actovo-shim.exe .\cmd\actovo-shim
@@ -220,7 +220,7 @@ jobs:
             -r win-x64 `
             --self-contained true `
             -o dist\control-panel
-          Copy-Item .\dist\control-panel\ACTOVO.exe .\dist\ACTOVO.exe -Force
+          Copy-Item .\dist\control-panel\ACTOVO.Workbench.exe .\dist\ACTOVO.exe -Force
           & .\packaging\windows\build-wsl-helper-payload.ps1 -OutputDirectory .\dist\wsl-helper
 
       - name: Prepare offline AMD64 payload
@@ -236,7 +236,7 @@ jobs:
           Copy-Item .\packaging\windows\compat\manage-windows.ps1 .\dist\manage-windows.ps1 -Force
           $archivePath = Join-Path $payloadRoot 'actovo_windows_amd64.zip'
           Compress-Archive `
-            -Path .\dist\actovo.exe, .\dist\actovo-migrate.exe, .\dist\ACTOVO.exe, .\dist\actovo-arbiter.exe, .\dist\actovo-shim.exe, .\dist\actovo-tray-shim.exe, .\dist\actovo.ico, .\dist\manage-windows.ps1, .\dist\share, .\dist\wsl-helper `
+            -Path .\dist\actovo-core.exe, .\dist\actovo-migrate.exe, .\dist\ACTOVO.exe, .\dist\actovo-arbiter.exe, .\dist\actovo-shim.exe, .\dist\actovo-tray-shim.exe, .\dist\actovo.ico, .\dist\manage-windows.ps1, .\dist\share, .\dist\wsl-helper `
             -DestinationPath $archivePath `
             -Force
           $hash = (Get-FileHash -LiteralPath $archivePath -Algorithm SHA256).Hash.ToLowerInvariant()
@@ -454,7 +454,7 @@ jobs:
           $ErrorActionPreference = 'Stop'
           & .\scripts\test\test-windows-setup-e2e.ps1 `
             -SetupPath (Join-Path $env:RUNNER_TEMP "agentdock-setup\ACTOVO-Setup-windows-amd64-v$env:SETUP_VERSION.exe") `
-            -LegacyCorePath .\dist\actovo.exe `
+            -LegacyCorePath .\dist\actovo-core.exe `
             -LegacyTrayPath .\dist\ACTOVO.exe `
             -AllowLegacyTaskMutation
 
@@ -463,7 +463,7 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           & .\scripts\test\test-windows-current-binary-as-standard-user.ps1 `
-            -BinaryPath .\dist\actovo.exe
+            -BinaryPath .\dist\actovo-core.exe
 
       - name: Build offline ARM64 Workbench and Core packages
         shell: pwsh
@@ -524,7 +524,7 @@ jobs:
           Expand-Archive "$root/release/actovo_windows_arm64.zip" -DestinationPath $fixture
           & ./scripts/test/test-windows-setup-e2e.ps1 `
             -SetupPath "$root/release/ACTOVO-Setup-windows-arm64-v$version.exe" `
-            -LegacyCorePath (Join-Path $fixture 'actovo.exe') `
+            -LegacyCorePath (Join-Path $fixture 'actovo-core.exe') `
             -LegacyTrayPath (Join-Path $fixture 'ACTOVO.exe') -AllowLegacyTaskMutation
           if ($LASTEXITCODE) { throw 'ARM64 Workbench installation failed.' }
       - name: Install and uninstall the ARM64 Core package
@@ -546,7 +546,7 @@ jobs:
           try {
             $install = Start-Process -FilePath $installer -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=`"$directory`"" -WindowStyle Hidden -Wait -PassThru
             if ($install.ExitCode -ne 0) { throw "Core Setup failed: $($install.ExitCode)" }
-            $coreVersion = & (Join-Path $directory 'actovo.exe') version --json | ConvertFrom-Json
+            $coreVersion = & (Join-Path $directory 'actovo-cli.exe') version --json | ConvertFrom-Json
             if ($LASTEXITCODE -or $coreVersion.version -ne $version -or $coreVersion.platform -ne 'windows/arm64' -or
                 $coreVersion.commit -ne $report.commit.Substring(0, 12) -or
                 (Test-Path -LiteralPath (Join-Path $directory 'ACTOVO.exe'))) {
@@ -555,7 +555,7 @@ jobs:
           } finally {
             if (Test-Path -LiteralPath $uninstaller -PathType Leaf) {
               $uninstall = Start-Process -FilePath $uninstaller -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -WindowStyle Hidden -Wait -PassThru
-              if ($uninstall.ExitCode -ne 0 -or (Test-Path -LiteralPath (Join-Path $directory 'actovo.exe'))) {
+              if ($uninstall.ExitCode -ne 0 -or (Test-Path -LiteralPath (Join-Path $directory 'actovo-cli.exe'))) {
                 throw 'ARM64 Core uninstall failed.'
               }
             }

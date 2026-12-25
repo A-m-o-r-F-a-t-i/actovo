@@ -593,7 +593,7 @@ func TestWindowsTaskAdminUsesNativeActovoHelper(t *testing.T) {
 		"process.WaitForExit(",
 		"RuntimeFilesReadyForReplacement",
 		"FileAccess.ReadWrite",
-		"Path.Combine(root, \"bin\", \"actovo.exe\")",
+		"Path.Combine(root, \"bin\", \"actovo-cli.exe\")",
 		"Path.Combine(root, \"bin\", \"ACTOVO.exe\")",
 		"Path.Combine(generationRoot, \"ACTOVO.exe\")",
 	} {

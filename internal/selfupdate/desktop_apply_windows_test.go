@@ -19,7 +19,7 @@ func TestWindowsDesktopUpdateInstallRestoreAndCommit(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	corePath := filepath.Join(binDir, "actovo.exe")
+	corePath := filepath.Join(binDir, "actovo-cli.exe")
 	trayPath := filepath.Join(binDir, "ACTOVO.exe")
 	iconPath := filepath.Join(binDir, "actovo.ico")
 	for path, content := range map[string]string{
@@ -90,7 +90,7 @@ func TestApplyWindowsDesktopOnlyWritesVersionMarker(t *testing.T) {
 	if err := os.MkdirAll(binDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	corePath := filepath.Join(binDir, "actovo.exe")
+	corePath := filepath.Join(binDir, "actovo-cli.exe")
 	trayPath := filepath.Join(binDir, "ACTOVO.exe")
 	for path, content := range map[string]string{
 		corePath:                            "core",
