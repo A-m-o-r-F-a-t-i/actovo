@@ -4,7 +4,7 @@ English · [简体中文](./README.zh-CN.md)
 
 ACTOVO connects MCP clients to devices. Core executes authorized tool calls and records their results. The native Workbench lets users inspect tasks, supply additional instructions, and review approvals.
 
-**ACTOVO v0.0.1 prerelease** · [Releases](https://github.com/A-m-o-r-F-a-t-i/actovo/releases) · [Issues](https://github.com/A-m-o-r-F-a-t-i/actovo/issues) · [Actions](https://github.com/A-m-o-r-F-a-t-i/actovo/actions)
+**[Download ACTOVO v0.0.1 prerelease](https://github.com/A-m-o-r-F-a-t-i/actovo/releases/tag/v0.0.1)** · [Issues](https://github.com/A-m-o-r-F-a-t-i/actovo/issues) · [Actions](https://github.com/A-m-o-r-F-a-t-i/actovo/actions)
 
 ## Build and start Core
 

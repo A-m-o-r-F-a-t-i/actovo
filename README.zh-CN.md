@@ -4,7 +4,7 @@
 
 ACTOVO 将 MCP 客户端连接到设备。Core 执行获准的工具调用并记录结果，原生工作台提供任务查看、补充指令和审批入口。
 
-**ACTOVO v0.0.1 预发布** · [发行下载](https://github.com/A-m-o-r-F-a-t-i/actovo/releases) · [问题反馈](https://github.com/A-m-o-r-F-a-t-i/actovo/issues) · [构建记录](https://github.com/A-m-o-r-F-a-t-i/actovo/actions)
+**[下载 ACTOVO v0.0.1 预发布](https://github.com/A-m-o-r-F-a-t-i/actovo/releases/tag/v0.0.1)** · [问题反馈](https://github.com/A-m-o-r-F-a-t-i/actovo/issues) · [构建记录](https://github.com/A-m-o-r-F-a-t-i/actovo/actions)
 
 ## 构建并启动 Core
 
