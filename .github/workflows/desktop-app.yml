@@ -1,0 +1,106 @@
+name: ACTOVO Desktop App (Wails Cross-Platform)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'desktop/app/**'
+      - '.github/workflows/desktop-app.yml'
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build ACTOVO (${{ matrix.os }} / ${{ matrix.platform }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            platform: windows/amd64
+            artifact: ACTOVO-Desktop-windows-amd64
+            binary: desktop/app/build/bin/ACTOVO.exe
+          - os: macos-latest
+            platform: darwin/arm64
+            artifact: ACTOVO-Desktop-darwin-arm64
+            binary: desktop/app/build/bin/ACTOVO.app
+          - os: ubuntu-24.04
+            platform: linux/amd64
+            artifact: ACTOVO-Desktop-linux-amd64
+            binary: desktop/app/build/bin/ACTOVO
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Setup Go
+        uses: actions/setup-go@v6
+        with:
+          go-version-file: desktop/app/go.mod
+          cache: true
+          cache-dependency-path: desktop/app/go.sum
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: desktop/app/frontend/package-lock.json
+
+      - name: Install Linux WebKitGTK dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev
+
+      - name: Install Wails CLI
+        env:
+          GOWORK: 'off'
+        run: go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.4
+
+      - name: Build frontend
+        working-directory: desktop/app/frontend
+        run: |
+          npm ci
+          npm run build
+
+      - name: Vet Go bridge
+        working-directory: desktop/app
+        env:
+          GOWORK: 'off'
+        run: go vet ./...
+
+      - name: Build Wails app
+        working-directory: desktop/app
+        env:
+          GOWORK: 'off'
+        run: |
+          if [ "${{ runner.os }}" = "Linux" ]; then
+            wails build -platform "${{ matrix.platform }}" -tags webkit2_41 -s
+          else
+            wails build -platform "${{ matrix.platform }}" -s
+          fi
+
+      - name: Package artifact
+        shell: bash
+        run: |
+          mkdir -p out
+          if [ "${{ matrix.os }}" = "windows-latest" ]; then
+            cp "${{ matrix.binary }}" "out/ACTOVO-Desktop-windows-amd64.exe"
+          elif [ "${{ matrix.os }}" = "macos-latest" ]; then
+            tar -C desktop/app/build/bin -czf "out/ACTOVO-Desktop-darwin-arm64.tar.gz" ACTOVO.app
+          else
+            cp "${{ matrix.binary }}" "out/ACTOVO-Desktop-linux-amd64"
+          fi
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: out/*
+          if-no-files-found: error

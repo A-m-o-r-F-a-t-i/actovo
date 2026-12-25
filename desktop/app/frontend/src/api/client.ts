@@ -40,7 +40,7 @@ const fallbackRuntime: RuntimeState = {
   listen_port: 8765,
   local_origin: 'http://127.0.0.1:8765',
   local_mcp_url: 'http://127.0.0.1:8765/mcp',
-  version: '0.0.1',
+  version: '0.0.2',
   platform: 'web-preview',
   arch: 'unknown',
 };
@@ -85,7 +85,7 @@ export const desktopApi = {
     return {
       reachable: false,
       status: 'offline',
-      version: '0.0.1',
+      version: '0.0.2',
       latency_ms: 0,
       error: '浏览器预览模式未连接本机 Core',
     };

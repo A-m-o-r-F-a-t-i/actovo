@@ -94,7 +94,7 @@ func ResolveCoreHome() string {
 func DiscoverRuntimeState() RuntimeState {
 	root := ResolveRuntimeRoot()
 	coreHome := ResolveCoreHome()
-	manifest := RuntimeManifest{ListenPort: DefaultListenPort, Version: "0.0.1"}
+	manifest := RuntimeManifest{ListenPort: DefaultListenPort, Version: "0.0.2"}
 
 	if raw, err := os.ReadFile(filepath.Join(root, "runtime.json")); err == nil {
 		_ = json.Unmarshal(raw, &manifest)
@@ -103,7 +103,7 @@ func DiscoverRuntimeState() RuntimeState {
 		manifest.ListenPort = DefaultListenPort
 	}
 	if strings.TrimSpace(manifest.Version) == "" {
-		manifest.Version = "0.0.1"
+		manifest.Version = "0.0.2"
 	}
 
 	origin := "http://127.0.0.1:" + itoa(manifest.ListenPort)
