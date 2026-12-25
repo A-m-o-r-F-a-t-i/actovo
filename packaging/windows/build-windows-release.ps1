@@ -80,7 +80,7 @@ try {
             $env:GOWORK = 'off'
             Push-Location $wailsDir
             try {
-                & wails build -platform "windows/$architecture" -o 'ACTOVO.exe' -s
+                & wails build -platform "windows/$architecture" -o 'ACTOVO.exe'
                 Assert-NativeExit "Wails desktop build ($architecture)"
             } finally {
                 Pop-Location
