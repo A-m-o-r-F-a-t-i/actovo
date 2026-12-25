@@ -1,0 +1,103 @@
+package main
+
+import (
+	"context"
+
+	"github.com/A-m-o-r-F-a-t-i/actovo-desktop/bridge"
+	"github.com/wailsapp/wails/v2/pkg/runtime"
+)
+
+// App 为前端暴露统一的 Go 桌面绑定接口。
+type App struct {
+	ctx        context.Context
+	state      bridge.RuntimeState
+	prefsStore *bridge.UIPrefsStore
+	core       *bridge.CoreClient
+}
+
+/**
+ * NewApp 初始化运行时状态、本地偏好存储与 Core 客户端。
+ * 返回值：已装配完成的 App 实例。
+ */
+func NewApp() *App {
+	state := bridge.DiscoverRuntimeState()
+	return &App{
+		state:      state,
+		prefsStore: bridge.NewUIPrefsStore(state.RuntimeRoot),
+		core:       bridge.NewCoreClient(state),
+	}
+}
+
+func (a *App) startup(ctx context.Context) {
+	a.ctx = ctx
+}
+
+// GetRuntimeState 返回本机 ACTOVO 运行时路径与连接信息。
+func (a *App) GetRuntimeState() bridge.RuntimeState {
+	return a.state
+}
+
+// GetUIPreferences 读取当前客户端的本地界面偏好。
+func (a *App) GetUIPreferences() bridge.UIPreferences {
+	return a.prefsStore.Load()
+}
+
+// SaveUIPreferences 持久化当前客户端的本地界面偏好。
+func (a *App) SaveUIPreferences(prefs bridge.UIPreferences) (bridge.UIPreferences, error) {
+	return a.prefsStore.Save(prefs)
+}
+
+// CheckCoreHealth 探测本机 ACTOVO Core 运行状态。
+func (a *App) CheckCoreHealth() bridge.HealthSnapshot {
+	ctx := a.ctx
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	return a.core.CheckHealth(ctx)
+}
+
+// CoreRequest 代理前端发起的本机 Core API 请求。
+func (a *App) CoreRequest(method, path, bodyJSON string) bridge.CoreResponse {
+	ctx := a.ctx
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	return a.core.Request(ctx, method, path, bodyJSON)
+}
+
+// CopyText 将文本写入系统剪贴板。
+func (a *App) CopyText(text string) error {
+	if a.ctx == nil {
+		return nil
+	}
+	return runtime.ClipboardSetText(a.ctx, text)
+}
+
+// OpenURL 使用系统默认浏览器打开外部链接。
+func (a *App) OpenURL(url string) {
+	if a.ctx == nil || url == "" {
+		return
+	}
+	runtime.BrowserOpenURL(a.ctx, url)
+}
+
+// WindowMinimise 最小化主窗口。
+func (a *App) WindowMinimise() {
+	if a.ctx != nil {
+		runtime.WindowMinimise(a.ctx)
+	}
+}
+
+// WindowToggleMaximise 切换主窗口最大化/还原状态。
+func (a *App) WindowToggleMaximise() {
+	if a.ctx != nil {
+		runtime.WindowToggleMaximise(a.ctx)
+	}
+}
+
+// WindowClose 关闭主窗口。
+func (a *App) WindowClose() {
+	if a.ctx != nil {
+		runtime.Quit(a.ctx)
+	}
+}

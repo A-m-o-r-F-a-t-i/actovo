@@ -1,0 +1,6 @@
+# Wails & frontend build outputs
+build/bin/
+frontend/node_modules/
+frontend/dist/
+frontend/wailsjs/
+*.log

@@ -1,0 +1,126 @@
+import type { CoreResponse, HealthSnapshot, RuntimeState, UIPreferences } from '../types/actovo';
+
+interface WailsAppBindings {
+  GetRuntimeState: () => Promise<RuntimeState>;
+  GetUIPreferences: () => Promise<UIPreferences>;
+  SaveUIPreferences: (prefs: UIPreferences) => Promise<UIPreferences>;
+  CheckCoreHealth: () => Promise<HealthSnapshot>;
+  CoreRequest: (method: string, path: string, bodyJSON: string) => Promise<CoreResponse>;
+  CopyText: (text: string) => Promise<void>;
+  OpenURL: (url: string) => Promise<void>;
+  WindowMinimise: () => Promise<void>;
+  WindowToggleMaximise: () => Promise<void>;
+  WindowClose: () => Promise<void>;
+}
+
+declare global {
+  interface Window {
+    go?: {
+      main?: {
+        App?: WailsAppBindings;
+      };
+    };
+  }
+}
+
+const PREFS_STORAGE_KEY = 'actovo.ui.preferences';
+
+const defaultPrefs: UIPreferences = {
+  theme: 'dark',
+  density: 'comfortable',
+  language: 'zh-CN',
+  sidebar_collapsed: false,
+  show_goal_mode: false,
+};
+
+const fallbackRuntime: RuntimeState = {
+  runtime_root: '',
+  core_home: '~/.actovo',
+  config_path: '~/.actovo/config.toml',
+  listen_port: 8765,
+  local_origin: 'http://127.0.0.1:8765',
+  local_mcp_url: 'http://127.0.0.1:8765/mcp',
+  version: '0.0.1',
+  platform: 'web-preview',
+  arch: 'unknown',
+};
+
+function bindings(): WailsAppBindings | null {
+  return window.go?.main?.App ?? null;
+}
+
+export const desktopApi = {
+  isNativeShell(): boolean {
+    return bindings() !== null;
+  },
+
+  async getRuntimeState(): Promise<RuntimeState> {
+    const app = bindings();
+    if (app) return app.GetRuntimeState();
+    return fallbackRuntime;
+  },
+
+  async getUIPreferences(): Promise<UIPreferences> {
+    const app = bindings();
+    if (app) return app.GetUIPreferences();
+    try {
+      const raw = localStorage.getItem(PREFS_STORAGE_KEY);
+      if (raw) return { ...defaultPrefs, ...JSON.parse(raw) };
+    } catch {
+      // 忽略本地预览缓存解析失败，回退默认值。
+    }
+    return defaultPrefs;
+  },
+
+  async saveUIPreferences(prefs: UIPreferences): Promise<UIPreferences> {
+    const app = bindings();
+    if (app) return app.SaveUIPreferences(prefs);
+    localStorage.setItem(PREFS_STORAGE_KEY, JSON.stringify(prefs));
+    return prefs;
+  },
+
+  async checkCoreHealth(): Promise<HealthSnapshot> {
+    const app = bindings();
+    if (app) return app.CheckCoreHealth();
+    return {
+      reachable: false,
+      status: 'offline',
+      version: '0.0.1',
+      latency_ms: 0,
+      error: '浏览器预览模式未连接本机 Core',
+    };
+  },
+
+  async coreRequest(method: string, path: string, body?: unknown): Promise<CoreResponse> {
+    const app = bindings();
+    const payload = body === undefined ? '' : JSON.stringify(body);
+    if (app) return app.CoreRequest(method, path, payload);
+    return { ok: false, status: 0, body: '', error: 'preview_mode' };
+  },
+
+  async copyText(text: string): Promise<boolean> {
+    const app = bindings();
+    try {
+      if (app) {
+        await app.CopyText(text);
+        return true;
+      }
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      return false;
+    }
+  },
+
+  minimise(): void {
+    bindings()?.WindowMinimise();
+  },
+
+  toggleMaximise(): void {
+    bindings()?.WindowToggleMaximise();
+  },
+
+  close(): void {
+    bindings()?.WindowClose();
+  },
+};

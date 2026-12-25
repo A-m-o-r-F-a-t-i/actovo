@@ -1,0 +1,108 @@
+@import "tailwindcss";
+
+:root,
+[data-theme="dark"] {
+  --bg-window: #181818;
+  --bg-rail: #1c1c1c;
+  --bg-sidebar: #202020;
+  --bg-content: #171717;
+  --bg-subtle: #262626;
+  --bg-composer: #303030;
+  --bg-hover: #2b2b2b;
+  --bg-selected: #363636;
+  --border-subtle: #393939;
+  --border-strong: #4a4a4a;
+  --text-primary: #ececec;
+  --text-secondary: #b5b5b5;
+  --text-disabled: #828282;
+  --accent-action: #d8915a;
+  --accent-soft: rgba(216, 145, 90, 0.14);
+  --status-error: #e1958e;
+  --status-error-soft: rgba(225, 149, 142, 0.14);
+  --status-ok: #75d99b;
+  --status-warn: #f8c46c;
+  --focus-ring: #cba482;
+}
+
+[data-theme="light"] {
+  --bg-window: #f7f6f3;
+  --bg-rail: #efede9;
+  --bg-sidebar: #f2f0ec;
+  --bg-content: #fcfbf8;
+  --bg-subtle: #f0eeea;
+  --bg-composer: #ffffff;
+  --bg-hover: #e9e6e0;
+  --bg-selected: #dfdcd5;
+  --border-subtle: #d7d2c9;
+  --border-strong: #c2bbb0;
+  --text-primary: #252320;
+  --text-secondary: #605b53;
+  --text-disabled: #817b73;
+  --accent-action: #934a1c;
+  --accent-soft: rgba(147, 74, 28, 0.1);
+  --status-error: #a43d32;
+  --status-error-soft: rgba(164, 61, 50, 0.1);
+  --status-ok: #16803d;
+  --status-warn: #a15c00;
+  --focus-ring: #805230;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  background-color: var(--bg-window);
+  color: var(--text-primary);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei UI",
+    "PingFang SC", "Noto Sans CJK SC", system-ui, sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+.wails-drag {
+  --wails-draggable: drag;
+}
+
+.wails-no-drag {
+  --wails-draggable: no-drag;
+}
+
+button,
+input,
+textarea,
+select {
+  font-family: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 1.5px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--text-secondary) 28%, transparent);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--text-secondary) 48%, transparent);
+}
