@@ -1147,7 +1147,7 @@ func TestWindowsSetupE2EStagesCompleteLegacyFixture(t *testing.T) {
 	}
 	workflow := strings.ReplaceAll(string(workflowData), "\r\n", "\n")
 	for _, want := range []string{
-		"-LegacyCorePath .\\dist\\actovo.exe",
+		"-LegacyCorePath .\\dist\\actovo-core.exe",
 		"-LegacyTrayPath .\\dist\\ACTOVO.exe",
 	} {
 		if !strings.Contains(workflow, want) {
