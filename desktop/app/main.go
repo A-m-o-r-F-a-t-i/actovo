@@ -3,7 +3,9 @@ package main
 import (
 	"embed"
 	"log"
+	"os"
 
+	"github.com/A-m-o-r-F-a-t-i/actovo-desktop/bridge"
 	"github.com/wailsapp/wails/v2"
 	"github.com/wailsapp/wails/v2/pkg/options"
 	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
@@ -16,6 +18,10 @@ import (
 var assets embed.FS
 
 func main() {
+	if exitCode, handled := bridge.MaybeRunTaskAdmin(os.Args[1:]); handled {
+		os.Exit(exitCode)
+	}
+
 	app := NewApp()
 
 	err := wails.Run(&options.App{
