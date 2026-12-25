@@ -301,7 +301,7 @@ public partial class App : System.Windows.Application
 
         _notifyIcon = new Forms.NotifyIcon
         {
-            Text = "ACTOVO Workbench",
+            Text = "ACTOVO",
             Visible = true,
             Icon = LoadIcon(),
             ContextMenuStrip = _trayMenu
@@ -379,7 +379,7 @@ public partial class App : System.Windows.Application
             menu.Items.Add(CreateMenuItem(UiText.Get("RegenerateTemporaryAddress"), async (_, _) =>
             {
                 try { await Runtime.RegenerateQuickTunnelAsync(); await RefreshTraySnapshotAsync(); }
-                catch (Exception ex) { _notifyIcon?.ShowBalloonTip(5000, "ACTOVO Workbench", ex.Message, Forms.ToolTipIcon.Error); }
+                catch (Exception ex) { _notifyIcon?.ShowBalloonTip(5000, "ACTOVO", ex.Message, Forms.ToolTipIcon.Error); }
             }));
         }
         menu.Items.Add(new Forms.ToolStripSeparator());
@@ -623,7 +623,7 @@ public partial class App : System.Windows.Application
         }
         catch (Exception ex)
         {
-            _notifyIcon?.ShowBalloonTip(5000, "ACTOVO Workbench", LastNonEmptyLine(ex.Message, UiText.Get("OperationFailed")), Forms.ToolTipIcon.Error);
+            _notifyIcon?.ShowBalloonTip(5000, "ACTOVO", LastNonEmptyLine(ex.Message, UiText.Get("OperationFailed")), Forms.ToolTipIcon.Error);
         }
     }
 

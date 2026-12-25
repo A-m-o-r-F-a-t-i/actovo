@@ -16,7 +16,7 @@ final class SetupWindowController: NSWindowController, NSWindowDelegate {
     private let onChanged: () -> Void
     private let onUpdateRequested: () -> Void
 
-    private let titleLabel = NSTextField(labelWithString: "ACTOVO Workbench")
+    private let titleLabel = NSTextField(labelWithString: "ACTOVO")
     private let subtitleLabel = NSTextField(labelWithString: L10n.text("Local MCP service and public access management"))
     private let stateLabel = NSTextField(labelWithString: L10n.text("Not installed"))
 
@@ -100,7 +100,7 @@ final class SetupWindowController: NSWindowController, NSWindowDelegate {
             backing: .buffered,
             defer: false
         )
-        window.title = "ACTOVO Workbench"
+        window.title = "ACTOVO"
         window.isReleasedWhenClosed = false
         window.minSize = NSSize(width: 620, height: 420)
         window.center()
@@ -130,7 +130,7 @@ final class SetupWindowController: NSWindowController, NSWindowDelegate {
         setBusy(false)
 
         if status.installed {
-            titleLabel.stringValue = "ACTOVO Workbench"
+            titleLabel.stringValue = "ACTOVO"
             subtitleLabel.stringValue = L10n.text("Local MCP service and public access management")
             applyButton.title = L10n.text("Apply changes")
             advancedButton.isEnabled = !controlsLocked

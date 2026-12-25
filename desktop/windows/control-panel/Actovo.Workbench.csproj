@@ -7,11 +7,11 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>ACTOVO.Workbench</AssemblyName>
-    <AssemblyTitle>ACTOVO Workbench</AssemblyTitle>
-    <Product>ACTOVO Workbench</Product>
+    <AssemblyTitle>ACTOVO</AssemblyTitle>
+    <Product>ACTOVO</Product>
     <_VersionSource>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)../../../internal/buildinfo/buildinfo.go'))</_VersionSource>
     <Version>$([System.Text.RegularExpressions.Regex]::Replace('$(_VersionSource)', '(?s)^.*?const Version = &quot;([^&quot;]+)&quot;.*$', '$1'))</Version>
-    <Description>ACTOVO Workbench Control Panel</Description>
+    <Description>ACTOVO Control Panel</Description>
     <RootNamespace>Actovo.Workbench</RootNamespace>
     <ApplicationIcon>..\..\..\packaging\windows\assets\actovo.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>

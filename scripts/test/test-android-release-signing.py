@@ -41,7 +41,7 @@ class AndroidReleaseSigningTest(unittest.TestCase):
             f"{self.core_checksum}  {self.core_name}\n"
         )
         (self.inputs / "verification-linux-arm64.json").write_text(json.dumps({
-            "product_name": "ACTOVO Workbench",
+            "product_name": "ACTOVO",
             "version": self.version,
             "commit": self.commit,
             "platform": "linux/arm64",
@@ -58,7 +58,7 @@ class AndroidReleaseSigningTest(unittest.TestCase):
         )
         (self.inputs / "verification-android.json").write_text(json.dumps({
             "schema_version": 1,
-            "product_name": "ACTOVO Workbench",
+            "product_name": "ACTOVO",
             "version": self.version,
             "commit": self.commit,
             "platform": "android/arm64",

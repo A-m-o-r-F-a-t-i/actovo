@@ -15,7 +15,7 @@ import tempfile
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[2]
-PRODUCT = "ACTOVO Workbench"
+PRODUCT = "ACTOVO"
 MAX_JSON_BYTES = 2 * 1024 * 1024
 SHA256_PATTERN = re.compile(r"^[0-9a-f]{64}$")
 
@@ -151,7 +151,7 @@ def sign_candidate(
     if (
         candidate_report.get("version") != version
         or candidate_report.get("commit") != commit
-        or candidate_report.get("product_name") != "ACTOVO Workbench"
+        or candidate_report.get("product_name") != "ACTOVO"
         or candidate_report.get("platform") != "android/arm64"
         or candidate_report.get("signing") != "test-signed Android debug key"
         or candidate_report.get("apk_validation") != "passed"
@@ -231,7 +231,7 @@ def sign_candidate(
     (output / (public_name + ".sha256")).write_text(f"{checksum}  {public_name}\n", encoding="utf-8")
     report = {
         "schema_version": 1,
-        "product_name": "ACTOVO Workbench",
+        "product_name": "ACTOVO",
         "version": version,
         "commit": commit,
         "platform": "android/arm64",

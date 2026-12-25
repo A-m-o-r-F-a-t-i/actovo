@@ -292,7 +292,7 @@ jobs:
           archive=archives[0]
           digest=hashlib.sha256(archive.read_bytes()).hexdigest()
           report=json.loads(reports[0].read_text(encoding='utf-8-sig'))
-          if (report.get('product_name')!='ACTOVO Workbench' or report.get('version')!=os.environ['PRODUCT_VERSION'] or
+          if (report.get('product_name')!='ACTOVO' or report.get('version')!=os.environ['PRODUCT_VERSION'] or
                   report.get('commit')!=os.environ['SOURCE_SHA'] or report.get('platform')!='linux/arm64' or
                   report.get('native_execution')!='passed' or report.get('assets',{}).get(archive.name)!=digest):
               raise SystemExit('Linux ARM64 Core evidence does not match the Android candidate source')
@@ -300,7 +300,7 @@ jobs:
           output.write_bytes(archive.read_bytes())
           (output.with_name(output.name+'.sha256')).write_text(f'{digest}  {output.name}\n',encoding='utf-8')
           Path('evidence/bundled-core/verification-bundled-core.json').write_text(json.dumps({
-              'schema_version':1,'product_name':'ACTOVO Workbench','version':os.environ['PRODUCT_VERSION'],
+              'schema_version':1,'product_name':'ACTOVO','version':os.environ['PRODUCT_VERSION'],
               'commit':os.environ['SOURCE_SHA'],'platform':'android-core/arm64','source_archive':archive.name,
               'sha256':digest,'delivery':'embedded in APK'
           },indent=2)+'\n',encoding='utf-8')
@@ -384,7 +384,7 @@ jobs:
           (root / "candidate.json").write_text(json.dumps({
               "schema_version": 1,
               "lane": "WB07",
-              "product": "ACTOVO Workbench",
+              "product": "ACTOVO",
               "product_version": os.environ["VERSION"],
               "source_sha": os.environ["SOURCE_SHA"],
               "run_id": os.environ["GITHUB_RUN_ID"],
@@ -576,7 +576,7 @@ jobs:
           pathlib.Path("evidence/summary/evidence.json").write_text(json.dumps({
               "schema_version": 1,
               "lane": "WB07",
-              "product": "ACTOVO Workbench",
+              "product": "ACTOVO",
               "product_version": os.environ.get("PRODUCT_VERSION", ""),
               "source_sha": os.environ["SOURCE_SHA"],
               "run_id": os.environ["GITHUB_RUN_ID"],

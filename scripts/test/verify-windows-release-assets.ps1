@@ -162,7 +162,7 @@ try {
     $desktopProduct = (Get-Item (Join-Path $temporaryRoot 'ACTOVO.Workbench.exe')).VersionInfo.ProductName
     $packagedLicense = Resolve-RequiredFile (Join-Path $temporaryRoot 'share\actovo\LICENSE') 'Repository license'
     if ((Get-FileHash -LiteralPath $packagedLicense -Algorithm SHA256).Hash -ne (Get-FileHash -LiteralPath (Join-Path $PSScriptRoot '..\..\LICENSE') -Algorithm SHA256).Hash) { throw 'Windows package license mismatch.' }
-    if ($desktopProduct -ne 'ACTOVO Workbench') { throw "Unexpected desktop product name: $desktopProduct" }
+    if ($desktopProduct -ne 'ACTOVO') { throw "Unexpected desktop product name: $desktopProduct" }
     $expectedSkills = @('actovo-user-guide','skill-authoring','skill-installation')
     $bootstrapState = if ($native) { 'passed' } else { 'not_run_non_native_architecture' }
     if ($native) {
@@ -170,7 +170,7 @@ try {
     if ($LASTEXITCODE -ne 0) {
         throw 'Packaged AgentDock Core version query failed.'
     }
-    if ([string]$core.product_name -ne 'ACTOVO Workbench') { throw 'Packaged Core product name mismatch.' }
+    if ([string]$core.product_name -ne 'ACTOVO') { throw 'Packaged Core product name mismatch.' }
     if ([string]$core.version -ne $ExpectedVersion) {
         throw "Packaged Core version mismatch: $($core.version)"
     }
@@ -223,7 +223,7 @@ if ($setupVersion -ne $ExpectedVersion) {
     commit = $ExpectedCommit.ToLowerInvariant()
     channel = $ExpectedChannel
     platform = "windows/$Architecture"
-    product_name = 'ACTOVO Workbench'
+    product_name = 'ACTOVO'
     native_execution = $native
     agentdock_authenticode = $ExpectedAuthenticode
     cloudflared_authenticode = 'valid'

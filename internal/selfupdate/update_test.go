@@ -703,7 +703,7 @@ func TestRunSkipsCurrentAndNewerVersions(t *testing.T) {
 func TestParseVersionOutputRequiresExactVersionLine(t *testing.T) {
 	for _, output := range []string{
 		"ACTOVO v1.1.7\ncommit: abc\n",
-		"ACTOVO Workbench v1.1.7\ncommit: abc\n",
+		"ACTOVO v1.1.7\ncommit: abc\n",
 	} {
 		workbench, workbenchErr := parseVersionOutput([]byte(output))
 		if workbenchErr != nil || workbench != "v1.1.7" {

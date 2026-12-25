@@ -36,7 +36,7 @@ def verify_bundle(app: Path, version: str, architectures: set[str]) -> str:
     if digest(app / "Contents/Resources/LICENSE") != digest(SOURCE_ROOT / "LICENSE"):
         raise RuntimeError("macOS app did not preserve the repository license")
     info = plistlib.loads((app / "Contents/Info.plist").read_bytes())
-    if any(info.get(key) != "ACTOVO Workbench" for key in ("CFBundleDisplayName", "CFBundleName")):
+    if any(info.get(key) != "ACTOVO" for key in ("CFBundleDisplayName", "CFBundleName")):
         raise RuntimeError("Incorrect macOS display identity")
     if info.get("CFBundleShortVersionString") != version or info.get("CFBundleIdentifier") != "io.github.amorfati.actovo":
         raise RuntimeError("Version or stable application identity changed")
@@ -91,7 +91,7 @@ def main() -> None:
         app = Path(unpacked) / "ACTOVO.app"
         signature = verify_bundle(app, version, set(ARCHITECTURES.values()))
         core = json.loads(run(str(app / "Contents/Helpers/actovo"), "version", "--json"))
-        if (core.get("product_name"), core["version"], core["commit"]) != ("ACTOVO Workbench", version, commit[:12]):
+        if (core.get("product_name"), core["version"], core["commit"]) != ("ACTOVO", version, commit[:12]):
             raise RuntimeError("Embedded Core was not built from the verified source")
     images = {}
     assets = [archive]
@@ -110,7 +110,7 @@ def main() -> None:
             raise RuntimeError(f"Checksum mismatch: {asset.name}")
         verified[asset.name] = checksum
     report = {
-        "product_name": "ACTOVO Workbench", "version": version, "commit": commit,
+        "product_name": "ACTOVO", "version": version, "commit": commit,
         "platform": "darwin/universal", "architectures": list(ARCHITECTURES),
         "bundle_verification": "passed", "embedded_core": "passed", "disk_images": images,
         "codesign": signature,

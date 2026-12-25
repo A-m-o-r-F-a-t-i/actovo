@@ -1259,7 +1259,7 @@ func TestWindowsSetupDirectorySelectionUsesActovoIdentity(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, want := range []string{
-		"AppName=ACTOVO Workbench", "DefaultDirName={#AppInstallRoot}",
+		"AppName=ACTOVO", "DefaultDirName={#AppInstallRoot}",
 		"#define AppInstallRoot \"{localappdata}\\Programs\\ACTOVO\"",
 		"DisableDirPage=no", "UsePreviousAppDir=yes", `"ACTOVO-Setup-windows-amd64-v" + AppVersion`, `"ACTOVO-Setup-windows-arm64-v" + AppVersion`,
 	} {

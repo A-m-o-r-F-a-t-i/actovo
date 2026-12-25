@@ -1,4 +1,4 @@
-# ACTOVO Workbench for Android
+# ACTOVO for Android
 
 This directory contains the native Kotlin + Jetpack Compose Android Workbench. It is a controller and productized bridge for an **external** Termux installation and an AgentDock Core running in a verified Debian PRoot. It does not embed Termux, a root filesystem, Chromium, the Go Core, ADB, root, Shizuku, accessibility automation, or vendor-specific keepalive hacks.
 

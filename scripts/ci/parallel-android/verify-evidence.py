@@ -63,7 +63,7 @@ def verify(inputs: Path, output: Path, version: str, sha: str, run_id: str, atte
         raise RuntimeError('Expected exactly one Android APK candidate')
     candidate = read_json(candidates[0])
     identity(candidate)
-    if (candidate.get('product_version') != version or candidate.get('product') != 'ACTOVO Workbench' or
+    if (candidate.get('product_version') != version or candidate.get('product') != 'ACTOVO' or
             candidate.get('signing') != 'Android debug/test key only'):
         raise RuntimeError('Android candidate version/product/signing mismatch')
     original_name = f'ACTOVO-Workbench-{version}-Android-release-shaped-{sha[:12]}-test-signed.apk'
@@ -81,7 +81,7 @@ def verify(inputs: Path, output: Path, version: str, sha: str, run_id: str, atte
     name = f'ACTOVO-Workbench-{version}-Android-test-signed.apk'
     shutil.copy2(source, output / name)
     (output / (name + '.sha256')).write_text(f'{checksum}  {name}\n')
-    report = {'schema_version': 1, 'product_name': 'ACTOVO Workbench', 'version': version, 'commit': sha,
+    report = {'schema_version': 1, 'product_name': 'ACTOVO', 'version': version, 'commit': sha,
               'platform': 'android/arm64', 'run_id': run_id, 'run_attempt': attempt,
               'signing': 'test-signed Android debug key', 'apk_validation': 'passed',
               'emulator_validation': 'passed', 'api_levels': sorted(APIS),

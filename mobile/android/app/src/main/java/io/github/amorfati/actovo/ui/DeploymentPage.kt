@@ -34,7 +34,7 @@ fun DeploymentPage(state: WorkbenchUiState, model: WorkbenchViewModel, modifier:
         model.showNotice(if (granted) "系统已授予 RUN_COMMAND；仍需探测外部桥。" else "RUN_COMMAND 未获授权，未提交 Termux 操作。")
     }
     var startAfter by rememberSaveable { mutableStateOf(true) }
-    var nodeName by rememberSaveable { mutableStateOf("ACTOVO Workbench") }
+    var nodeName by rememberSaveable { mutableStateOf("ACTOVO") }
     var port by rememberSaveable { mutableStateOf("8765") }
     var distro by rememberSaveable { mutableStateOf("debian") }
     var baseDelay by rememberSaveable { mutableStateOf("30") }
@@ -151,7 +151,7 @@ fun DeploymentPage(state: WorkbenchUiState, model: WorkbenchViewModel, modifier:
         }
         item {
             DeploymentSection("安装与升级") {
-                Text("ACTOVO Workbench APK 已包含同版本 ARM64 Core。导出的完整桥包会把该 Core 写入 Termux 私有目录，安装与升级不再访问额外发布文件。")
+                Text("ACTOVO APK 已包含同版本 ARM64 Core。导出的完整桥包会把该 Core 写入 Termux 私有目录，安装与升级不再访问额外发布文件。")
                 Row {
                     Checkbox(startAfter, { startAfter = it })
                     Text("明确允许启动并完成新版本健康验证", Modifier.padding(top = 12.dp))

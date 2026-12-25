@@ -202,7 +202,7 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             statusTarget.Text = ex.Message;
-            MessageBox.Show(this, ex.Message, "ACTOVO Workbench", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageBox.Show(this, ex.Message, "ACTOVO", MessageBoxButton.OK, MessageBoxImage.Error);
             return false;
         }
     }
@@ -363,7 +363,7 @@ public partial class MainWindow : Window
         var confirm = MessageBox.Show(
             this,
             UiText.Get("LanguageChangeDiscardWarning"),
-            "ACTOVO Workbench",
+            "ACTOVO",
             MessageBoxButton.YesNo,
             MessageBoxImage.Warning);
         if (confirm != MessageBoxResult.Yes)
@@ -384,7 +384,7 @@ public partial class MainWindow : Window
             SelectUiLanguage(UiText.ReadPreference());
             _updatingUi = false;
             SettingsStatusText.Text = UiText.Format("LanguageChangeFailed", ex.Message);
-            MessageBox.Show(this, SettingsStatusText.Text, "ACTOVO Workbench", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageBox.Show(this, SettingsStatusText.Text, "ACTOVO", MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
 
@@ -409,7 +409,7 @@ public partial class MainWindow : Window
         if (_settingsSaving || !_settingsLoaded) return;
         if (!int.TryParse(PortTextBox.Text.Trim(), out var port) || port is < 1 or > 65535)
         {
-            MessageBox.Show(this, UiText.Get("PortInvalid"), "ACTOVO Workbench", MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageBox.Show(this, UiText.Get("PortInvalid"), "ACTOVO", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
 
@@ -483,7 +483,7 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             SettingsStatusText.Text = ex.Message;
-            MessageBox.Show(this, ex.Message, "ACTOVO Workbench", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageBox.Show(this, ex.Message, "ACTOVO", MessageBoxButton.OK, MessageBoxImage.Error);
         }
         finally
         {
@@ -540,7 +540,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            MessageBox.Show(this, ex.Message, "ACTOVO Workbench", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageBox.Show(this, ex.Message, "ACTOVO", MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
 
@@ -552,7 +552,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            MessageBox.Show(this, ex.Message, "ACTOVO Workbench", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageBox.Show(this, ex.Message, "ACTOVO", MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
 

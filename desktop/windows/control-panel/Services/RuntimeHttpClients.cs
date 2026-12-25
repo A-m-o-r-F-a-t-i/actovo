@@ -74,7 +74,7 @@ internal static class RuntimeHttpClients
 
     private static bool ProbeWinInetProxySessionCompatibility()
     {
-        var session = WinHttpOpen("ACTOVO Workbench", WinHttpAccessTypeAutomaticProxy,
+        var session = WinHttpOpen("ACTOVO", WinHttpAccessTypeAutomaticProxy,
             IntPtr.Zero, IntPtr.Zero, WinHttpFlagAsync);
         if (session != IntPtr.Zero)
         {

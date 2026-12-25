@@ -217,7 +217,7 @@ try {
     Copy-Item (Join-Path $repository 'packaging\windows') (Join-Path $copyRoot 'packaging\windows') -Recurse
     Copy-Item (Join-Path $repository 'scripts\install') (Join-Path $copyRoot 'scripts\install') -Recurse
     $definition = Join-Path $copyRoot 'packaging\windows\Actovo.iss'
-    $definitionText = [IO.File]::ReadAllText($definition).Replace('E9938416-4C31-4374-A819-D7EE3B0CDB43', $id).Replace('DefaultGroupName=ACTOVO Workbench', "DefaultGroupName=$prefix")
+    $definitionText = [IO.File]::ReadAllText($definition).Replace('E9938416-4C31-4374-A819-D7EE3B0CDB43', $id).Replace('DefaultGroupName=ACTOVO', "DefaultGroupName=$prefix")
     Set-TestText $definition $definitionText
     $codePath = Join-Path $copyRoot 'packaging\windows\includes\code.iss'
     $code = [IO.File]::ReadAllText($codePath)

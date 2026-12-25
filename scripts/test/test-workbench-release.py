@@ -401,7 +401,7 @@ class PublicationGate(unittest.TestCase):
         (self.dist/'package.zip').write_bytes(b'verified package')
         path=self.dist/'package.zip'
         self.asset={'id':456,'name':path.name,'size':path.stat().st_size,'digest':'sha256:'+release.digest(path),'state':'uploaded'}
-        self.record={'id':123,'tag_name':self.tag,'target_commitish':self.commit,'draft':True,'prerelease':False,'immutable':False,'name':'ACTOVO Workbench 1.1.7','assets':[self.asset],'html_url':'https://github.com/example/release'}
+        self.record={'id':123,'tag_name':self.tag,'target_commitish':self.commit,'draft':True,'prerelease':False,'immutable':False,'name':'ACTOVO 1.1.7','assets':[self.asset],'html_url':'https://github.com/example/release'}
         self.commands=[];self.lookup=[]
         self.remote_tag_ref=self.commit;self.remote_tag_commit=self.commit;self.pending_tag_commit=None
         self.protocol_tag_commit=None
@@ -549,7 +549,7 @@ class PublicationGate(unittest.TestCase):
         self.assertIn('draft=true',mutations[0]);self.assertIn('prerelease=true',mutations[0]);self.assertIn('make_latest=false',mutations[0])
         self.assertIn('draft=false',mutations[-1]);self.assertIn('prerelease=false',mutations[-1]);self.assertIn('make_latest=true',mutations[-1])
         self.assertFalse(self.record['draft']);self.assertFalse(self.record['prerelease'])
-        self.assertEqual(self.record['name'],'ACTOVO Workbench 1.1.7')
+        self.assertEqual(self.record['name'],'ACTOVO 1.1.7')
         self.assertEqual(self.record['target_commitish'],self.commit)
         self.assertEqual(self.record['assets'],[self.asset]);self.assertEqual(self.latest['id'],123)
     def test_explicit_replacement_resumes_from_recoverable_draft(self):
@@ -573,7 +573,7 @@ class PublicationGate(unittest.TestCase):
         self.assertIn('draft=false',mutations[-1]);self.assertIn('prerelease=false',mutations[-1]);self.assertIn('make_latest=true',mutations[-1])
         self.assertFalse(self.record['draft']);self.assertFalse(self.record['prerelease'])
         self.assertEqual(self.record['id'],123);self.assertEqual(self.latest['id'],123)
-        self.assertEqual(self.record['name'],'ACTOVO Workbench 1.1.7')
+        self.assertEqual(self.record['name'],'ACTOVO 1.1.7')
         self.assertEqual(self.record['assets'],[self.asset])
     def test_stable_replacement_retargets_tag_with_compare_and_swap(self):
         previous='b'*40
@@ -630,7 +630,7 @@ class PublicationGate(unittest.TestCase):
         release.publish(self.dist,'1.1.7',self.commit,True)
         self.assertTrue(self.record['prerelease'])
         self.assertFalse(self.record['draft'])
-        self.assertEqual(self.record['name'],'ACTOVO Workbench 1.1.7 Pre-release')
+        self.assertEqual(self.record['name'],'ACTOVO 1.1.7 Pre-release')
         self.assertEqual(self.latest['id'],99)
         mutation=self.mutations()[-1]
         self.assertIn('prerelease=true',mutation)

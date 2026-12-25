@@ -5,7 +5,7 @@ import re
 import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[2]
-PRODUCT = 'ACTOVO Workbench'
+PRODUCT = 'ACTOVO'
 
 def text(path: str) -> str:
     return (ROOT/path).read_text(encoding='utf-8-sig')
@@ -48,7 +48,7 @@ def main() -> None:
     for language in ['en','zh-Hans']:
         assert PRODUCT in text(f'desktop/macos/ActovoApp/Resources/{language}.lproj/Localizable.strings')
     for path in ['README.md','README.zh-CN.md']:
-        assert re.search(r'^# ACTOVO Workbench\b',text(path),re.MULTILINE), path
+        assert re.search(r'^# ACTOVO\b',text(path),re.MULTILINE), path
     installer = text('scripts/install/install.sh')
     assert 'A-m-o-r-F-a-t-i/actovo/releases' in installer
     assert 'ACTOVO Unix 安装与维护入口。' in installer

@@ -10,8 +10,8 @@ import (
 
 const Version = "0.0.2"
 
-// ProductName is the ACTOVO Workbench display name.
-const ProductName = "ACTOVO Workbench"
+// ProductName is the ACTOVO display name.
+const ProductName = "ACTOVO"
 
 var (
 	Commit    string

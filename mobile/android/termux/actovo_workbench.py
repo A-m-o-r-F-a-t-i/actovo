@@ -52,7 +52,7 @@ READ_ONLY = {"probe", "status", "operation_query", "logs", "diagnostic_preview",
 OPERATIONS = READ_ONLY | {"bootstrap", "pair_local_core", "install", "update", "resume", "cancel_operation", "adopt", "configure", "start", "stop", "restart", "repair", "guardian_check", "rollback", "export_diagnostics", "path_probe", "project_create", "cleanup", "workspace_migrate", "uninstall"}
 TERMINAL = {"succeeded", "failed", "rolled_back", "cancelled"}
 SECRET_KEYS = {"token", "bearer", "password", "secret", "credential", "credentials", "authorization", "cookie"}
-DEFAULT_CONFIG = {"schema_version": 1, "port": 8765, "distro": "debian", "node_name": "ACTOVO Workbench", "workspace_root": "", "recovery_base_seconds": 30, "recovery_max_seconds": 900, "recovery_max_failures": 3}
+DEFAULT_CONFIG = {"schema_version": 1, "port": 8765, "distro": "debian", "node_name": "ACTOVO", "workspace_root": "", "recovery_base_seconds": 30, "recovery_max_seconds": 900, "recovery_max_failures": 3}
 
 class BridgeError(Exception):
     def __init__(self, code: str, message: str, retryable: bool = False):

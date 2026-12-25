@@ -351,7 +351,7 @@ cat > "$CONTENTS_DIR/Info.plist" <<PLIST
   <key>CFBundleDevelopmentRegion</key>
   <string>en</string>
   <key>CFBundleDisplayName</key>
-  <string>ACTOVO Workbench</string>
+  <string>ACTOVO</string>
   <key>CFBundleExecutable</key>
   <string>ACTOVO</string>
   <key>CFBundleIdentifier</key>
@@ -361,7 +361,7 @@ cat > "$CONTENTS_DIR/Info.plist" <<PLIST
   <key>CFBundleInfoDictionaryVersion</key>
   <string>6.0</string>
   <key>CFBundleName</key>
-  <string>ACTOVO Workbench</string>
+  <string>ACTOVO</string>
   <key>CFBundlePackageType</key>
   <string>APPL</string>
   <key>CFBundleShortVersionString</key>
@@ -375,7 +375,7 @@ cat > "$CONTENTS_DIR/Info.plist" <<PLIST
   <key>NSHighResolutionCapable</key>
   <true/>
   <key>NSAppleEventsUsageDescription</key>
-  <string>ACTOVO Workbench needs to control System Events and Finder to perform desktop automation tasks you request.</string>
+  <string>ACTOVO needs to control System Events and Finder to perform desktop automation tasks you request.</string>
   <key>NSHumanReadableCopyright</key>
   <string>Copyright © AgentDock contributors</string>
 </dict>
@@ -458,7 +458,7 @@ for release_architecture in "${release_architectures[@]}"; do
 
   print -- "==> 创建 ACTOVO DMG：$release_architecture"
   hdiutil create \
-    -volname "ACTOVO Workbench" \
+    -volname "ACTOVO" \
     -srcfolder "$dmg_stage_dir" \
     -ov \
     -format UDZO \

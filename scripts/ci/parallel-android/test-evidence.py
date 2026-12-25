@@ -36,7 +36,7 @@ class EvidenceGate(unittest.TestCase):
         self.apk.write_bytes(b'fixture-apk')
         checksum = module.hashlib.sha256(self.apk.read_bytes()).hexdigest()
         (candidate / 'apk' / 'SHA256SUMS').write_text(f'{checksum}  {self.apk.name}\n')
-        (candidate / 'candidate.json').write_text(json.dumps(dict(self.base, product='ACTOVO Workbench',
+        (candidate / 'candidate.json').write_text(json.dumps(dict(self.base, product='ACTOVO',
             product_version=self.version, signing='Android debug/test key only', apks=[self.apk.name])))
     def verify(self):
         return module.verify(self.source, self.root / 'output', self.version, self.sha, '123', '1')

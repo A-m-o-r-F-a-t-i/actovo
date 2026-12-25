@@ -453,7 +453,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             item.autosaveName = "AgentDockMenuBarItem"
             item.isVisible = true
             if let button = item.button {
-                button.image = NSImage(systemSymbolName: "shippingbox.fill", accessibilityDescription: "ACTOVO Workbench")
+                button.image = NSImage(systemSymbolName: "shippingbox.fill", accessibilityDescription: "ACTOVO")
                 button.image?.isTemplate = true
             }
             statusItem = item

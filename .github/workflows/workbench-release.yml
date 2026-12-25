@@ -1,5 +1,5 @@
-name: ACTOVO Workbench Release
-run-name: ACTOVO Workbench ${{ inputs.ref || github.ref_name }}
+name: ACTOVO Release
+run-name: ACTOVO ${{ inputs.ref || github.ref_name }}
 
 on:
   workflow_dispatch:

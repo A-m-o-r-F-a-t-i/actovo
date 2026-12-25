@@ -45,7 +45,7 @@ public partial class MainWindow
             CapabilityStatusText.Text = ex.Message;
             if (showErrors)
             {
-                MessageBox.Show(this, ex.Message, "ACTOVO Workbench", MessageBoxButton.OK, MessageBoxImage.Error);
+                MessageBox.Show(this, ex.Message, "ACTOVO", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
         finally
@@ -159,7 +159,7 @@ public partial class MainWindow
         catch (Exception ex)
         {
             CapabilityStatusText.Text = ex.Message;
-            MessageBox.Show(this, ex.Message, "ACTOVO Workbench", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageBox.Show(this, ex.Message, "ACTOVO", MessageBoxButton.OK, MessageBoxImage.Error);
             RenderCapabilityInventory();
         }
     }
@@ -627,7 +627,7 @@ public partial class MainWindow
         var confirm = MessageBox.Show(
             this,
             UiText.Format("ConfirmRemovePlugin", name),
-            "ACTOVO Workbench",
+            "ACTOVO",
             MessageBoxButton.YesNo,
             MessageBoxImage.Warning);
         if (confirm != MessageBoxResult.Yes)

@@ -637,7 +637,7 @@ esac
 if [ -n "$TUNNEL_TOKEN_FILE" ]; then rm -f "$TUNNEL_TOKEN_FILE"; fi
 
 {
-  printf '\nACTOVO Workbench 安装完成。\n'
+  printf '\nACTOVO 安装完成。\n'
   printf '安装目录：%s\n' "$INSTALL_ROOT"
   printf '运行配置：%s\n' "$RUNTIME_ROOT"
   case "$PLATFORM" in

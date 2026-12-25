@@ -14,7 +14,7 @@ from urllib.parse import quote
 
 ROOT = Path(__file__).resolve().parents[2]
 REPOSITORY = 'A-m-o-r-F-a-t-i/actovo'
-PRODUCT = 'ACTOVO Workbench'
+PRODUCT = 'ACTOVO'
 ANDROID_RELEASE_CONFIG = Path('packaging/android/release-signing.json')
 
 

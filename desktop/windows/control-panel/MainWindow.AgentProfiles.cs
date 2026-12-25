@@ -184,7 +184,7 @@ public partial class MainWindow
             }
             if (!TryReadAcpArguments(argsInput.Text, out _))
             {
-                MessageBox.Show(dialog, UiText.Get("ArgsJsonInvalid"), "ACTOVO Workbench", MessageBoxButton.OK, MessageBoxImage.Warning);
+                MessageBox.Show(dialog, UiText.Get("ArgsJsonInvalid"), "ACTOVO", MessageBoxButton.OK, MessageBoxImage.Warning);
                 argsInput.Focus();
                 return;
             }

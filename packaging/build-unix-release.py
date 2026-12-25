@@ -16,7 +16,7 @@ import tempfile
 from datetime import datetime, timezone
 
 ROOT = Path(__file__).resolve().parents[1]
-PRODUCT = "ACTOVO Workbench"
+PRODUCT = "ACTOVO"
 LICENSE_ID = "Apache-2.0"
 
 
@@ -45,7 +45,7 @@ def linux_packages(stage: Path, output: Path, version: str, arch: str) -> list[P
         documentation.mkdir(parents=True)
         shutil.copy2(ROOT/'LICENSE', documentation/'copyright')
         (documentation/'README').write_text(
-            'ACTOVO Workbench\n\nThe package installs the runtime and core Skills. '
+            'ACTOVO\n\nThe package installs the runtime and core Skills. '
             'It does not start a service or change existing user configuration.\n'
             'Run actovo --version to inspect the build. Use the release install.sh '
             'for interactive service/tunnel configuration. Existing ~/.actovo data is retained.\n', encoding='utf-8')
@@ -53,9 +53,9 @@ def linux_packages(stage: Path, output: Path, version: str, arch: str) -> list[P
         control.mkdir()
         (control/'control').write_text(
             f'Package: actovo-workbench\nVersion: {version}\nArchitecture: {arch}\n'
-            'Maintainer: ACTOVO Workbench contributors\nSection: devel\nPriority: optional\n'
+            'Maintainer: ACTOVO contributors\nSection: devel\nPriority: optional\n'
             'Homepage: https://github.com/A-m-o-r-F-a-t-i/actovo\n'
-            'Description: ACTOVO Workbench MCP runtime\n Local tool runtime with tasks, approvals and recoverable execution.\n', encoding='utf-8')
+            'Description: ACTOVO MCP runtime\n Local tool runtime with tasks, approvals and recoverable execution.\n', encoding='utf-8')
         deb = output/f'actovo-workbench_{version}_{arch}.deb'
         run('dpkg-deb','--build','--root-owner-group',str(package),str(deb))
         if run('dpkg-deb','--field',str(deb),'Architecture') != arch:
@@ -74,13 +74,13 @@ def linux_packages(stage: Path, output: Path, version: str, arch: str) -> list[P
 Name: actovo-workbench
 Version: {version}
 Release: 1
-Summary: ACTOVO Workbench MCP runtime
+Summary: ACTOVO MCP runtime
 License: {LICENSE_ID}
 URL: https://github.com/A-m-o-r-F-a-t-i/actovo
 BuildArch: {rpmarch}
 AutoReqProv: no
 %description
-ACTOVO Workbench runtime and core Skills. No service is started automatically.
+ACTOVO runtime and core Skills. No service is started automatically.
 %install
 mkdir -p "%{{buildroot}}/usr"
 cp -a "{package}/usr/." "%{{buildroot}}/usr/"

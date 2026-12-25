@@ -55,7 +55,7 @@ final class WorkbenchWindowController: NSWindowController, NSWindowDelegate, NST
             backing: .buffered,
             defer: false
         )
-        window.title = "ACTOVO Workbench"
+        window.title = "ACTOVO"
         window.subtitle = L10n.text("Task and execution center")
         window.minSize = NSSize(width: 960, height: 640)
         window.collectionBehavior.insert(.fullScreenPrimary)
