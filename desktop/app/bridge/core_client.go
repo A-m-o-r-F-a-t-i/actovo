@@ -7,7 +7,6 @@ import (
 	"io"
 	"net/http"
 	"os"
-	"path/filepath"
 	"strings"
 	"time"
 )
@@ -53,14 +52,7 @@ func (c *CoreClient) bearerToken() string {
 	if env := strings.TrimSpace(os.Getenv("ACTOVO_AUTH_TOKEN")); env != "" {
 		return env
 	}
-	for _, name := range []string{"auth-token", "auth.token"} {
-		if raw, err := os.ReadFile(filepath.Join(c.state.RuntimeRoot, name)); err == nil {
-			if token := strings.TrimSpace(string(raw)); token != "" {
-				return token
-			}
-		}
-	}
-	return ""
+	return readPlatformBearerToken(c.state.RuntimeRoot)
 }
 
 /**
@@ -73,7 +65,7 @@ func (c *CoreClient) CheckHealth(ctx context.Context) HealthSnapshot {
 	reqCtx, cancel := context.WithTimeout(ctx, 2500*time.Millisecond)
 	defer cancel()
 
-	resp := c.Request(reqCtx, http.MethodGet, "/internal/runtime/status", "")
+	resp := c.Request(reqCtx, http.MethodGet, "/healthz", "")
 	latency := time.Since(start).Milliseconds()
 	if resp.Error != "" {
 		return HealthSnapshot{

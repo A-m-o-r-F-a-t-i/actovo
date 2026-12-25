@@ -1,12 +1,16 @@
 {
 	"fixed": {
-		"file_version": "{{.Info.ProductVersion}}"
+		"file_version": "{{.Info.ProductVersion}}.0",
+		"product_version": "{{.Info.ProductVersion}}.0"
 	},
 	"info": {
 		"0000": {
-			"ProductVersion": "{{.Info.ProductVersion}}",
+			"FileVersion": "{{.Info.ProductVersion}}.0",
+			"ProductVersion": "{{.Info.ProductVersion}}.0",
 			"CompanyName": "{{.Info.CompanyName}}",
 			"FileDescription": "{{.Info.ProductName}}",
+			"InternalName": "ACTOVO.Workbench",
+			"OriginalFilename": "ACTOVO.Workbench.exe",
 			"LegalCopyright": "{{.Info.Copyright}}",
 			"ProductName": "{{.Info.ProductName}}",
 			"Comments": "{{.Info.Comments}}"

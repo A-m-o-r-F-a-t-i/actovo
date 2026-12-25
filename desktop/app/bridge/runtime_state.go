@@ -14,8 +14,13 @@ const DefaultListenPort = 8765
 
 // RuntimeManifest 对应 runtime.json 中桌面端所需的最小字段。
 type RuntimeManifest struct {
-	ListenPort int    `json:"listen_port"`
-	Version    string `json:"version"`
+	Host          string `json:"host"`
+	Port          int    `json:"port"`
+	ListenPort    int    `json:"listen_port"`
+	LocalMCPURL   string `json:"local_mcp_url"`
+	AgentDockHome string `json:"agentdock_home"`
+	InstallRoot   string `json:"install_root"`
+	Version       string `json:"version"`
 }
 
 // RuntimeState 描述当前发现的本机 ACTOVO 运行时路径与连接地址。
@@ -41,12 +46,15 @@ func ResolveRuntimeRoot() string {
 	}
 	if exe, err := os.Executable(); err == nil {
 		dir := filepath.Dir(exe)
-		if fileExists(filepath.Join(dir, "runtime.json")) {
-			return dir
-		}
-		parent := filepath.Dir(dir)
-		if fileExists(filepath.Join(parent, "runtime.json")) {
-			return parent
+		for range 3 {
+			if fileExists(filepath.Join(dir, "runtime.json")) {
+				return dir
+			}
+			parent := filepath.Dir(dir)
+			if parent == dir {
+				break
+			}
+			dir = parent
 		}
 	}
 	return defaultRuntimeRoot()
@@ -94,26 +102,41 @@ func ResolveCoreHome() string {
 func DiscoverRuntimeState() RuntimeState {
 	root := ResolveRuntimeRoot()
 	coreHome := ResolveCoreHome()
-	manifest := RuntimeManifest{ListenPort: DefaultListenPort, Version: "0.0.2"}
+	manifest := RuntimeManifest{Host: "127.0.0.1", Port: DefaultListenPort, Version: "0.0.2"}
 
 	if raw, err := os.ReadFile(filepath.Join(root, "runtime.json")); err == nil {
 		_ = json.Unmarshal(raw, &manifest)
 	}
-	if manifest.ListenPort < 1 || manifest.ListenPort > 65535 {
-		manifest.ListenPort = DefaultListenPort
+	port := manifest.Port
+	if port < 1 || port > 65535 {
+		port = manifest.ListenPort
+	}
+	if port < 1 || port > 65535 {
+		port = DefaultListenPort
+	}
+	host := strings.TrimSpace(manifest.Host)
+	if host == "" {
+		host = "127.0.0.1"
+	}
+	if strings.TrimSpace(manifest.AgentDockHome) != "" {
+		coreHome = strings.TrimSpace(manifest.AgentDockHome)
 	}
 	if strings.TrimSpace(manifest.Version) == "" {
 		manifest.Version = "0.0.2"
 	}
 
-	origin := "http://127.0.0.1:" + itoa(manifest.ListenPort)
+	origin := "http://" + host + ":" + itoa(port)
+	mcpURL := strings.TrimSpace(manifest.LocalMCPURL)
+	if mcpURL == "" {
+		mcpURL = origin + "/mcp"
+	}
 	return RuntimeState{
 		RuntimeRoot: root,
 		CoreHome:    coreHome,
 		ConfigPath:  filepath.Join(coreHome, "config.toml"),
-		ListenPort:  manifest.ListenPort,
+		ListenPort:  port,
 		LocalOrigin: origin,
-		LocalMCPURL: origin + "/mcp",
+		LocalMCPURL: mcpURL,
 		Version:     manifest.Version,
 		Platform:    runtime.GOOS,
 		Arch:        runtime.GOARCH,

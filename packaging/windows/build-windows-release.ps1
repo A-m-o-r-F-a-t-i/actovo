@@ -74,10 +74,23 @@ try {
         Assert-NativeExit 'CUI shim build'
         & go build -trimpath -ldflags '-s -w -H=windowsgui' -o (Join-Path $payload 'actovo-tray-shim.exe') ./cmd/actovo-shim
         Assert-NativeExit 'GUI shim build'
-        $rid = if ($architecture -eq 'arm64') { 'win-arm64' } else { 'win-x64' }
-        & dotnet publish ./desktop/windows/control-panel/Actovo.Workbench.csproj -c Release -r $rid --self-contained true -o $panel
-        Assert-NativeExit 'WPF publish'
-        Copy-Item -LiteralPath (Join-Path $panel 'ACTOVO.Workbench.exe') -Destination (Join-Path $payload 'ACTOVO.Workbench.exe') -Force
+        $wailsDir = Join-Path $repository 'desktop\app'
+        $prevGoWork = $env:GOWORK
+        try {
+            $env:GOWORK = 'off'
+            Push-Location $wailsDir
+            try {
+                & wails build -platform "windows/$architecture" -o 'ACTOVO.Workbench.exe' -s
+                Assert-NativeExit "Wails desktop build ($architecture)"
+            } finally {
+                Pop-Location
+            }
+        } finally {
+            $env:GOWORK = $prevGoWork
+        }
+        $wailsExe = Join-Path $wailsDir 'build\bin\ACTOVO.Workbench.exe'
+        if (-not (Test-Path -LiteralPath $wailsExe -PathType Leaf)) { throw "Wails desktop binary is missing: $wailsExe" }
+        Copy-Item -LiteralPath $wailsExe -Destination (Join-Path $payload 'ACTOVO.Workbench.exe') -Force
         Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'assets\actovo.ico') -Destination (Join-Path $payload 'actovo.ico') -Force
         & python ./packaging/build-core-skill-bundle.py --output (Join-Path $payload 'share\actovo\core-skills')
         Assert-NativeExit 'Core Skill bundle'

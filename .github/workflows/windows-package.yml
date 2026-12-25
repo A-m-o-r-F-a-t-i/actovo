@@ -149,6 +149,22 @@ jobs:
         with:
           dotnet-version: '8.0.x'
 
+      - name: Setup Node.js and Wails CLI
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: desktop/app/frontend/package-lock.json
+
+      - name: Install Wails CLI and frontend dependencies
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.4
+          if ($LASTEXITCODE -ne 0) { throw 'Failed to install Wails CLI.' }
+          npm --prefix desktop/app/frontend ci
+          if ($LASTEXITCODE -ne 0) { throw 'Failed to install Wails frontend dependencies.' }
+
       - name: Resolve immutable build metadata
         id: metadata
         env:
