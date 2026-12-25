@@ -4,6 +4,7 @@ import (
 	"embed"
 	"log"
 	"os"
+	"strings"
 
 	"github.com/A-m-o-r-F-a-t-i/actovo-desktop/bridge"
 	"github.com/wailsapp/wails/v2"
@@ -22,6 +23,14 @@ func main() {
 		os.Exit(exitCode)
 	}
 
+	startHidden := false
+	for _, arg := range os.Args[1:] {
+		if strings.EqualFold(arg, "--background") {
+			startHidden = true
+			break
+		}
+	}
+
 	app := NewApp()
 
 	err := wails.Run(&options.App{
@@ -31,6 +40,7 @@ func main() {
 		MinWidth:         960,
 		MinHeight:        640,
 		Frameless:        true,
+		StartHidden:      startHidden,
 		BackgroundColour: &options.RGBA{R: 24, G: 24, B: 24, A: 255},
 		AssetServer: &assetserver.Options{
 			Assets: assets,

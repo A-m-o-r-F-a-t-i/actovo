@@ -47,6 +47,9 @@ type taskBackupState struct {
  * 返回值：进程退出码及是否已接管执行。
  */
 func MaybeRunTaskAdmin(args []string) (int, bool) {
+	if runtimeRoot, ok := parseFlagWithValue(args, "--run-core-task", "--runtime-root"); ok {
+		return runCoreTask(runtimeRoot), true
+	}
 	hasFlag := false
 	for _, arg := range args {
 		if strings.EqualFold(arg, "--task-admin") {
@@ -391,6 +394,51 @@ $task.Enabled = %s
 	return nil
 }
 
+func parseFlagWithValue(args []string, triggerFlag, valueFlag string) (string, bool) {
+	found := false
+	for _, arg := range args {
+		if strings.EqualFold(arg, triggerFlag) {
+			found = true
+			break
+		}
+	}
+	if !found {
+		return "", false
+	}
+	for i := 0; i < len(args)-1; i++ {
+		if strings.EqualFold(args[i], valueFlag) {
+			return strings.TrimSpace(args[i+1]), true
+		}
+	}
+	return "", true
+}
+
+func runCoreTask(runtimeRoot string) int {
+	if runtimeRoot == "" {
+		fmt.Fprintln(os.Stderr, "missing --runtime-root for --run-core-task")
+		return 2
+	}
+	binary := filepath.Join(runtimeRoot, "bin", "actovo-cli.exe")
+	if _, err := os.Stat(binary); err != nil {
+		fmt.Fprintf(os.Stderr, "core shim not found: %s\n", binary)
+		return 1
+	}
+	workDir := filepath.Join(os.Getenv("USERPROFILE"), "ACTOVO")
+	_ = os.MkdirAll(workDir, 0o755)
+	cmd := exec.Command(binary, "service", "launch-core", "--runtime-root", runtimeRoot)
+	cmd.Dir = workDir
+	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: 0x08000000}
+	if err := cmd.Run(); err != nil {
+		var exitErr *exec.ExitError
+		if errors.As(err, &exitErr) {
+			return exitErr.ExitCode()
+		}
+		fmt.Fprintln(os.Stderr, err.Error())
+		return 1
+	}
+	return 0
+}
+
 func createElevatedTask(req taskAdminRequest) error {
 	if strings.TrimSpace(req.LauncherPath) == "" {
 		return errors.New("launcher path is required for prepare-elevated")
@@ -399,6 +447,7 @@ func createElevatedTask(req taskAdminRequest) error {
 	if userID == "" {
 		userID = req.UserName
 	}
+	sddl := fmt.Sprintf("D:P(A;;GA;;;SY)(A;;GA;;;BA)(A;;GA;;;%s)", userID)
 	script := fmt.Sprintf(`
 $ErrorActionPreference = 'Stop'
 $svc = New-Object -ComObject Schedule.Service
@@ -409,7 +458,7 @@ $def.RegistrationInfo.Description = 'ACTOVO'
 $def.Principal.UserId = %s
 $def.Principal.LogonType = 3
 $def.Principal.RunLevel = 1
-$def.Settings.Enabled = $true
+$def.Settings.Enabled = $false
 $def.Settings.MultipleInstances = 2
 $def.Settings.DisallowStartIfOnBatteries = $false
 $def.Settings.StopIfGoingOnBatteries = $false
@@ -419,8 +468,10 @@ $trigger.UserId = %s
 $action = $def.Actions.Create(0)
 $action.Path = %s
 $action.Arguments = '--run-core-task --runtime-root ' + ('"' + %s + '"')
-$root.RegisterTaskDefinition(%s, $def, 6, $null, $null, 3) | Out-Null
-`, psQuote(userID), psQuote(userID), psQuote(req.LauncherPath), psQuote(req.RuntimeRoot), psQuote(req.TaskName))
+$task = $root.RegisterTaskDefinition(%s, $def, 6, $null, $null, 3)
+$task.Enabled = $false
+$task.SetSecurityDescriptor(%s, 0)
+`, psQuote(userID), psQuote(userID), psQuote(req.LauncherPath), psQuote(req.RuntimeRoot), psQuote(req.TaskName), psQuote(sddl))
 	out, err := runPowerShellHidden(script)
 	if err != nil {
 		return fmt.Errorf("failed to create elevated scheduled task: %w (%s)", err, out)
