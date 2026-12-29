@@ -7,12 +7,17 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
 	"time"
+
+	"github.com/A-m-o-r-F-a-t-i/actovo/internal/fs/atomicfile"
+	"github.com/A-m-o-r-F-a-t-i/actovo/internal/fs/securepath"
 )
+
+const SessionCheckpointFile = ".actovo-checkpoint.md"
+const maxSessionCheckpointBytes = 64 << 10
 
 // SessionCheckpoint 表示跨会话断点续传检查点（兼容 .actovo-checkpoint.md）。
 type SessionCheckpoint struct {
@@ -79,8 +84,11 @@ func SaveSessionCheckpoint(cp SessionCheckpoint) (string, error) {
 	rawMeta, _ := json.Marshal(cp)
 	fmt.Fprintf(&b, "<!-- actovo-checkpoint-json:%s -->\n", string(rawMeta))
 
-	path := filepath.Join(cp.WorkspaceRoot, ".actovo-checkpoint.md")
-	if err := os.WriteFile(path, []byte(b.String()), 0o600); err != nil {
+	if b.Len() > maxSessionCheckpointBytes {
+		return "", errors.New("session checkpoint exceeds 64 KiB")
+	}
+	path := filepath.Join(cp.WorkspaceRoot, SessionCheckpointFile)
+	if err := atomicfile.Write(path, []byte(b.String()), 0o600); err != nil {
 		return "", err
 	}
 	return path, nil
@@ -88,8 +96,7 @@ func SaveSessionCheckpoint(cp SessionCheckpoint) (string, error) {
 
 // LoadSessionCheckpoint 读取工作区最新的会话检查点。
 func LoadSessionCheckpoint(workspaceRoot string) (SessionCheckpoint, error) {
-	path := filepath.Join(workspaceRoot, ".actovo-checkpoint.md")
-	raw, err := os.ReadFile(path)
+	raw, err := securepath.ReadRegular(workspaceRoot, SessionCheckpointFile, maxSessionCheckpointBytes)
 	if err != nil {
 		return SessionCheckpoint{}, err
 	}
@@ -97,10 +104,11 @@ func LoadSessionCheckpoint(workspaceRoot string) (SessionCheckpoint, error) {
 	const prefix = "<!-- actovo-checkpoint-json:"
 	start := strings.LastIndex(text, prefix)
 	if start >= 0 {
-		rest := text[start+len(prefix):]
-		if end := strings.Index(rest, " -->"); end > 0 {
+		rest := strings.TrimSpace(text[start+len(prefix):])
+		if encoded, ok := strings.CutSuffix(rest, " -->"); ok {
 			var cp SessionCheckpoint
-			if err := json.Unmarshal([]byte(rest[:end]), &cp); err == nil {
+			if err := json.Unmarshal([]byte(encoded), &cp); err == nil {
+				cp.WorkspaceRoot = workspaceRoot
 				return cp, nil
 			}
 		}

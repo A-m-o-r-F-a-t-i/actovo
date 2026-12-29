@@ -3,14 +3,18 @@ package app
 import (
 	"context"
 	"errors"
+	"strings"
 
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/activity"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/config"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/recall"
+	toolcontract "github.com/A-m-o-r-F-a-t-i/actovo/internal/tool/contract"
 	"github.com/A-m-o-r-F-a-t-i/actovo/protocol/mcpcontract"
 )
 
 const recallQueryTasksTool = mcpcontract.ToolRecallQueryTasks
+const saveCheckpointTool = "save_session_checkpoint"
+const loadCheckpointTool = "load_session_checkpoint"
 
 func (r *Runtime) RecallRouter() *recall.Router { return r.recallRouter }
 
@@ -33,6 +37,8 @@ func recallToolSpecs() []ToolSpec {
 		{Name: "recall_read", Contract: recallAuthorityContract, Title: "Read Recall entry", Description: "Read an entry by path or use its entry ID and revision to resolve a citation.", Annotations: readOnlyToolAnnotations(false), Handler: typedToolHandler("recall_read", func(ctx context.Context, r *Runtime, request recall.ReadRequest) (Result, error) {
 			return recallAuthorityResult(r.recallRouter.Read(ctx, request))
 		})},
+		{Name: saveCheckpointTool, Contract: checkpointToolContract, Title: "Save session checkpoint", Description: "Save a Markdown handoff in this conversation's native workspace.", Annotations: mutatingToolAnnotations(true, false), Handler: typedToolHandler(saveCheckpointTool, saveSessionCheckpoint)},
+		{Name: loadCheckpointTool, Contract: checkpointToolContract, Title: "Load session checkpoint", Description: "Read the saved handoff in this conversation's native workspace.", Annotations: readOnlyToolAnnotations(false), Handler: typedToolHandler(loadCheckpointTool, loadSessionCheckpoint)},
 		{Name: "recall_write", Contract: recallAuthorityContract, Title: "Write Recall entry", Description: "Choose an action for an entry path. Use update_fact to update a single fact, or capture to submit an inbox proposal. Preview the change and use the current entry revision for updates.", Annotations: mutatingToolAnnotations(false, false), Handler: typedToolHandler("recall_write", func(ctx context.Context, r *Runtime, request recall.WriteRequest) (Result, error) {
 			callID := activity.FromContext(ctx).CallID
 			if request.Action == "capture" {
@@ -47,6 +53,63 @@ func recallToolSpecs() []ToolSpec {
 		{Name: "private_note_manage", Contract: recallAuthorityContract, Title: "Manage private notes", Description: "Search metadata, read explicitly selected pages, or update encrypted Recall private notes. Writes require the current revision, or zero for a new note.", Handler: typedToolHandler("private_note_manage", func(ctx context.Context, r *Runtime, request recall.PrivateRequest) (Result, error) {
 			return recallAuthorityResult(r.recallRouter.PrivateNote(ctx, request))
 		})},
+	}
+}
+
+func saveSessionCheckpoint(ctx context.Context, r *Runtime, input recall.SessionCheckpoint) (Result, error) {
+	root, err := r.nativeWorkspaceRoot(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if strings.TrimSpace(input.Summary) == "" {
+		return nil, toolError("INVALID_INPUT", "A checkpoint summary is required.", "validation")
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	input.WorkspaceRoot = root
+	if _, err := recall.SaveSessionCheckpoint(input); err != nil {
+		return nil, err
+	}
+	return Result{"path": recall.SessionCheckpointFile, "saved": true}, nil
+}
+
+func loadSessionCheckpoint(ctx context.Context, r *Runtime, _ struct{}) (Result, error) {
+	root, err := r.nativeWorkspaceRoot(ctx)
+	if err != nil {
+		return nil, err
+	}
+	cp, err := recall.LoadSessionCheckpoint(root)
+	if err != nil {
+		return nil, err
+	}
+	var result Result
+	if err := remarshal(cp, &result); err != nil {
+		return nil, err
+	}
+	delete(result, "workspace_root")
+	result["path"] = recall.SessionCheckpointFile
+	return result, nil
+}
+
+func checkpointToolContract(name string, _ config.Config) (ToolContract, bool) {
+	details := map[string]any{
+		"summary":        toolcontract.String("Session progress and important command results."),
+		"modified_files": toolcontract.StringArray("Files changed in this workspace."),
+		"pending_tasks":  toolcontract.StringArray("Remaining work."),
+		"key_decisions":  toolcontract.StringArray("Decisions and their context."),
+	}
+	path := toolcontract.String("Workspace-relative checkpoint file.")
+	switch name {
+	case saveCheckpointTool:
+		return newToolContract(name, toolcontract.InputObject(details, "summary"),
+			toolcontract.OutputObject(map[string]any{"path": path, "saved": toolcontract.Boolean("Checkpoint saved.")}, "path", "saved")), true
+	case loadCheckpointTool:
+		details["path"] = path
+		details["updated_at"] = toolcontract.String("Time the checkpoint was saved, in RFC3339.")
+		return newToolContract(name, toolcontract.InputObject(map[string]any{}), toolcontract.OutputObject(details, "path", "summary")), true
+	default:
+		return ToolContract{}, false
 	}
 }
 

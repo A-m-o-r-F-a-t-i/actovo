@@ -74,14 +74,14 @@ func queryStructuredData(ctx context.Context, r *Runtime, request office.Structu
 }
 
 func inspectWorkspaceGit(ctx context.Context, r *Runtime, request toolfile.GitInspectRequest) (Result, error) {
-	root, err := r.nativeAnalysisWorkspace(ctx)
+	root, err := r.nativeWorkspaceRoot(ctx)
 	if err != nil {
 		return nil, err
 	}
 	return toolfile.GitInspect(ctx, root, request)
 }
 
-func (r *Runtime) nativeAnalysisWorkspace(ctx context.Context) (string, error) {
+func (r *Runtime) nativeWorkspaceRoot(ctx context.Context) (string, error) {
 	root := r.ws.Root()
 	if id := activity.FromContext(ctx).WorkspaceID; id != "" {
 		selected, err := r.workspaceRegistry.Select(ctx, id, "")
@@ -100,7 +100,7 @@ func (r *Runtime) openAnalysisFile(ctx context.Context, path string) (*os.File, 
 	if err := workspace.ValidatePathSafety(path); err != nil {
 		return nil, "", err
 	}
-	root, err := r.nativeAnalysisWorkspace(ctx)
+	root, err := r.nativeWorkspaceRoot(ctx)
 	if err != nil {
 		return nil, "", err
 	}

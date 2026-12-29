@@ -59,7 +59,7 @@ var builtinBundles = []Bundle{
 	{
 		Name:        "recall",
 		Description: "Search, read, and update entries on the configured Recall authority.",
-		Tools:       []string{"recall_search", "recall_query_tasks", "recall_read", "recall_write", "recall_maintain", "private_note_manage"},
+		Tools:       []string{"recall_search", "recall_query_tasks", "recall_read", "recall_write", "recall_maintain", "private_note_manage", "save_session_checkpoint", "load_session_checkpoint"},
 	},
 	{
 		Name:        BundleArtifactPublishing,

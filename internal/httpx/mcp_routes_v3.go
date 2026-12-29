@@ -105,19 +105,20 @@ func (r *VirtualSliceRegistry) Set(cfg VirtualSliceConfig) {
 }
 
 var readOnlyToolWhitelist = map[string]bool{
-	"read_file":             true,
-	"list_dir":              true,
-	"search_files":          true,
-	"find_files":            true,
-	"git_inspect":           true,
-	"get_file_outline":      true,
-	"query_structured_data": true,
-	"workspace_context":     true,
-	"load_tool_bundle":      true,
-	"list_file_snapshots":   true,
-	"preview_snapshot_diff": true,
-	"recall_search":         true,
-	"recall_get":            true,
+	"read_file":               true,
+	"list_dir":                true,
+	"search_files":            true,
+	"find_files":              true,
+	"git_inspect":             true,
+	"load_session_checkpoint": true,
+	"get_file_outline":        true,
+	"query_structured_data":   true,
+	"workspace_context":       true,
+	"load_tool_bundle":        true,
+	"list_file_snapshots":     true,
+	"preview_snapshot_diff":   true,
+	"recall_search":           true,
+	"recall_get":              true,
 }
 
 // mcpScopedHandler 统一承载 /mcp/ro、/mcp/s/{slug} 与全局只读急停拦截。

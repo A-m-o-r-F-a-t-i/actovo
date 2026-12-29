@@ -52,7 +52,7 @@ func (r *Runtime) executionFacts(name string, args map[string]any, state executi
 	switch semanticName {
 	case "update_plan":
 		f.Management = true
-	case continueResultTool, deviceMCPList, deviceMCPSearch, deviceMCPDescribe, recallQueryTasksTool, "recall_search", "recall_read", toolfile.ToolFileOutline, toolfile.ToolStructuredQuery, toolfile.ToolGitInspect:
+	case continueResultTool, deviceMCPList, deviceMCPSearch, deviceMCPDescribe, recallQueryTasksTool, "recall_search", "recall_read", loadCheckpointTool, toolfile.ToolFileOutline, toolfile.ToolStructuredQuery, toolfile.ToolGitInspect:
 		f.ReadOnly = true
 	case "private_note_manage":
 		f.ReadOnly = f.Action == "read" || f.Action == "search" || f.Action == "status"
