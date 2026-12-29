@@ -44,6 +44,8 @@ Create `compound-tools.yaml` in the ACTOVO state directory and restart Core to e
 
 For a self-hosted FRP relay, set Core's `[server].oauth_server_url` to a URL with one HTTPS path prefix, such as `https://mcp.example.com/win`, and use a separate local administration port. Point the public HTTPS proxy at the frps HTTP virtual host port. Run `actovo tunnel frp --frps-host frps.example.com --public-url https://mcp.example.com/win --token-file frp-token.txt`. Use `--frpc` to select the installed client. The MCP address is `https://mcp.example.com/win/mcp`. Ctrl+C ends the tunnel session.
 
+Set `browser_executable` in `[runtime]` to a local Chromium executable and load the `browser` bundle to use `browser_inspect`. It starts an isolated profile for each inspection and returns an accessibility snapshot, console errors, and failed requests. To test one click, supply the element's `click_ref` and its `snapshot_digest` from a previous inspection of the same URL.
+
 Save knowledge drafts on your device from the Recall knowledge page. Submit a draft when you are ready to write it to the configured Recall authority.
 
 When a remote authority is unreachable, the knowledge page can show recent entry metadata for up to five minutes. The desktop Recall host page exports encrypted backups and transfer snapshots and verifies them before import into an empty destination.

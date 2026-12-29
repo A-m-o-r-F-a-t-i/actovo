@@ -52,12 +52,13 @@ type UpdateSettings struct {
 }
 
 type RuntimeSettings struct {
-	StateRoot     string `toml:"state_root,omitempty"`
-	WorkspaceRoot string `toml:"workspace_root,omitempty"`
-	ArtifactRoot  string `toml:"artifact_root,omitempty"`
-	ScratchRoot   string `toml:"scratch_root,omitempty"`
-	CacheRoot     string `toml:"cache_root,omitempty"`
-	LogLevel      string `toml:"log_level"`
+	StateRoot         string `toml:"state_root,omitempty"`
+	WorkspaceRoot     string `toml:"workspace_root,omitempty"`
+	ArtifactRoot      string `toml:"artifact_root,omitempty"`
+	ScratchRoot       string `toml:"scratch_root,omitempty"`
+	CacheRoot         string `toml:"cache_root,omitempty"`
+	LogLevel          string `toml:"log_level"`
+	BrowserExecutable string `toml:"browser_executable,omitempty"`
 }
 
 type ServerSettings struct {
@@ -401,6 +402,7 @@ func (service FileService) RuntimeConfig(settings FileSettings) (Config, error) 
 	}
 	runtime := Config{
 		SettingsFile: service.Path, AgentDockHome: stateRoot, AgentDockDefaultDir: settings.Runtime.WorkspaceRoot,
+		BrowserExecutable:     settings.Runtime.BrowserExecutable,
 		AllowElevated:         settings.Security.AllowElevated,
 		AgentDockArtifactRoot: settings.Runtime.ArtifactRoot, AgentDockScratchRoot: settings.Runtime.ScratchRoot,
 		AgentDockCacheRoot: settings.Runtime.CacheRoot, LogLevel: settings.Runtime.LogLevel,
@@ -462,6 +464,7 @@ func (service FileService) InitializeManaged(ctx context.Context, runtime Config
 		StateRoot: runtime.AgentDockHome, WorkspaceRoot: runtime.AgentDockDefaultDir,
 		ArtifactRoot: runtime.AgentDockArtifactRoot, ScratchRoot: runtime.AgentDockScratchRoot,
 		CacheRoot: runtime.AgentDockCacheRoot, LogLevel: runtime.LogLevel,
+		BrowserExecutable: runtime.BrowserExecutable,
 	}
 	settings.Server = ServerSettings{
 		Host: runtime.Host, Port: runtime.Port, Stdio: runtime.Stdio,

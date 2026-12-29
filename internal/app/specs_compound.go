@@ -39,6 +39,7 @@ func compoundToolSpec() ToolSpec {
 		Name: runCompoundTool, Title: "Run a local compound tool",
 		Description:    "List or run a locally configured sequence of workspace tools. Arguments and selected result fields are defined by the local operator.",
 		DefaultVisible: true,
+		Annotations:    mutatingToolAnnotations(true, true),
 		Availability: func(cfg config.Config) bool {
 			if cfg.AgentDockHome == "" {
 				return false

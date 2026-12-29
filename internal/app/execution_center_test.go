@@ -7,6 +7,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -18,10 +20,66 @@ import (
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/activity"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/config"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/permission"
+	"github.com/A-m-o-r-F-a-t-i/actovo/internal/tool/browser"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/tool/office"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/workspace"
 	"github.com/xuri/excelize/v2"
 )
+
+func TestChromiumAccessibilitySnapshotAndDiagnostics(t *testing.T) {
+	binary := os.Getenv("ACTOVO_TEST_CHROMIUM")
+	if binary == "" {
+		for _, candidate := range []string{"chromium", "chromium-browser", "google-chrome", "chrome",
+			filepath.Join(os.Getenv("ProgramFiles"), "Google", "Chrome", "Application", "chrome.exe")} {
+			if found, err := exec.LookPath(candidate); err == nil {
+				binary = found
+				break
+			}
+		}
+	}
+	if binary == "" {
+		t.Skip("没有可用的 Chromium")
+	}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/" {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", "text/html")
+		_, _ = io.WriteString(w, `<!doctype html><title>Browser fixture</title><h1>Local preview</h1>
+<button onclick="this.textContent='Saved'">Save preview</button>
+<img src="/missing.png?fixture=query-value"><script>console.error('preview fixture error')</script>`)
+	}))
+	defer server.Close()
+	request := browser.Request{URL: server.URL}
+	snapshot, err := browser.Inspect(t.Context(), binary, request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if snapshot.Title != "Browser fixture" || !strings.Contains(fmt.Sprint(snapshot.Console), "preview fixture error") ||
+		!strings.Contains(fmt.Sprint(snapshot.Failures), "/missing.png HTTP 404") ||
+		strings.Contains(fmt.Sprint(snapshot.Failures), "query-value") {
+		t.Fatalf("浏览器诊断不完整: %+v", snapshot)
+	}
+	for _, item := range snapshot.Elements {
+		if item.Role == "button" && item.Name == "Save preview" {
+			request.ClickRef = item.Ref
+		}
+	}
+	if request.ClickRef == 0 {
+		t.Fatalf("按钮没有可操作的无障碍引用: %+v", snapshot.Elements)
+	}
+	request.SnapshotDigest = snapshot.Digest
+	clicked, err := browser.Inspect(t.Context(), binary, request)
+	if err != nil || !strings.Contains(fmt.Sprint(clicked.Elements), "Saved") {
+		t.Fatalf("浏览器引用点击失败: %+v %v", clicked, err)
+	}
+	var result Result
+	if err := remarshal(clicked, &result); err != nil {
+		t.Fatal(err)
+	}
+	assertToolResultMatchestestOutputSchema(t, "browser_inspect", result)
+}
 
 func executionTestRuntime(t *testing.T) *Runtime {
 	t.Helper()

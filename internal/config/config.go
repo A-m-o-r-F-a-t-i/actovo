@@ -31,6 +31,7 @@ type Config struct {
 	AgentDockCacheRoot              string
 	CommandEnvFromEnv               map[string]string
 	WindowsCommandShell             string
+	BrowserExecutable               string
 	Host                            string
 	Port                            int
 	AdminPort                       int

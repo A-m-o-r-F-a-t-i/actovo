@@ -93,8 +93,8 @@ var outputContractCoverageInventory = map[string]outputContractCoverageEntry{
 	"recall_maintain":     {Variants: []string{"status", "versions"}},
 	"recall_query_tasks":  {Variants: []string{"success"}},
 	"private_note_manage": {Variants: []string{"search", "read", "write", "delete", "status"}},
-	// Browser 成功路径需要真实 Chromium；默认 CI 校验覆盖登记，browser_integration 再执行真实 runtime schema 校验。
-	"file_publish": {Variants: []string{"success"}},
+	"browser_inspect":     {Variants: []string{"success"}, IntegrationOnly: true},
+	"file_publish":        {Variants: []string{"success"}},
 }
 
 func TestOutputContractCoverageMatchesPublicTools(t *testing.T) {

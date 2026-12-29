@@ -44,6 +44,8 @@ Recall 索引卡片、文档、事实、工作流和演进记录。搜索结果�
 
 使用自有 FRP 时，把 Core 的 `[server].oauth_server_url` 配为带单段路径的 HTTPS 地址，例如 `https://mcp.example.com/win`，并启用独立的本机管理端口。让公网 HTTPS 反向代理将该域名的请求转发到 frps HTTP 虚拟主机端口。运行 `actovo tunnel frp --frps-host frps.example.com --public-url https://mcp.example.com/win --token-file frp-token.txt`，可用 `--frpc` 指向已安装的客户端。MCP URL 为 `https://mcp.example.com/win/mcp`，按 Ctrl+C 结束本次隧道。
 
+在 `[runtime]` 中设置 `browser_executable` 指向本机 Chromium 可执行文件，并加载 `browser` 工具包，即可使用 `browser_inspect`。每次检查使用独立浏览器配置，返回无障碍快照、控制台错误和失败请求。测试单次点击时，传入同一 URL 上一次快照的 `click_ref` 和 `snapshot_digest`。
+
 在 Recall 知识页可把草稿保存在本机。手动提交时，已配置的 Recall 主机会校验权限和修订号，再写入条目。
 
 远程 Recall 主机断开时，知识页可显示五分钟内的条目信息副本。桌面端主机管理页可导出加密备份和迁移快照，并在导入空数据目录前校验和预览。
