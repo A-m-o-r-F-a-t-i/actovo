@@ -3,9 +3,11 @@ package bridge
 
 import (
 	"encoding/json"
+	"net"
 	"os"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 )
 
@@ -107,7 +109,7 @@ func ResolveCoreHome() string {
 func DiscoverRuntimeState() RuntimeState {
 	root := ResolveRuntimeRoot()
 	coreHome := ResolveCoreHome()
-	manifest := RuntimeManifest{Host: "127.0.0.1", Port: DefaultListenPort, Version: "0.0.2"}
+	manifest := RuntimeManifest{Host: "127.0.0.1", Port: DefaultListenPort, Version: "0.0.3"}
 
 	if raw, err := os.ReadFile(filepath.Join(root, "runtime.json")); err == nil {
 		_ = json.Unmarshal(raw, &manifest)
@@ -127,10 +129,22 @@ func DiscoverRuntimeState() RuntimeState {
 		coreHome = strings.TrimSpace(manifest.AgentDockHome)
 	}
 	if strings.TrimSpace(manifest.Version) == "" {
-		manifest.Version = "0.0.2"
+		manifest.Version = "0.0.3"
 	}
 
-	origin := "http://" + host + ":" + itoa(port)
+	adminPort := manifest.AdminPort
+	if raw := os.Getenv("ACTOVO_ADMIN_PORT"); raw != "" {
+		if configured, err := strconv.Atoi(raw); err == nil && configured >= 0 && configured <= 65535 {
+			adminPort = configured
+			if adminPort == 0 {
+				adminPort = port
+			}
+		}
+	}
+	if adminPort < 1 || adminPort > 65535 {
+		adminPort = DefaultAdminPort
+	}
+	origin := "http://" + net.JoinHostPort(strings.Trim(host, "[]"), itoa(port))
 	mcpURL := strings.TrimSpace(manifest.LocalMCPURL)
 	if mcpURL == "" {
 		mcpURL = origin + "/mcp"
@@ -140,6 +154,7 @@ func DiscoverRuntimeState() RuntimeState {
 		CoreHome:    coreHome,
 		ConfigPath:  filepath.Join(coreHome, "config.toml"),
 		ListenPort:  port,
+		AdminPort:   adminPort,
 		LocalOrigin: origin,
 		LocalMCPURL: mcpURL,
 		Version:     manifest.Version,

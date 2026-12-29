@@ -2,6 +2,7 @@ package httpx
 
 import (
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -18,6 +19,7 @@ func TestPhase0OAuthClientSecretPostAndRFC7009RevokeAndRFC9207Iss(t *testing.T) 
 	t.Setenv("ACTOVO_OAUTH_PASSWORD", "")
 	t.Setenv("ACTOVO_OAUTH_TOKEN_SECRET", "phase0-token-signing-secret-32bytes!!")
 	cfg := oauthTestConfig(t)
+	cfg.AuthToken = "local-phase0-admin-token"
 	store := auth.NewOAuthStore()
 	pairing := auth.NewPairingCodeManager()
 
@@ -25,6 +27,12 @@ func TestPhase0OAuthClientSecretPostAndRFC7009RevokeAndRFC9207Iss(t *testing.T) 
 	registerOAuthRoutesWithPairing(mux, cfg, store, pairing)
 	adminMux := http.NewServeMux()
 	registerLocalOAuthAdminRoutes(adminMux, cfg, store, pairing)
+	localRequest := func(method, path string, body io.Reader) *http.Request {
+		req := httptest.NewRequest(method, "http://127.0.0.1:8766"+path, body)
+		req.RemoteAddr = "127.0.0.1:30000"
+		req.Header.Set("Authorization", "Bearer "+cfg.AuthToken)
+		return req
+	}
 
 	// 1. Root PRM (/.well-known/oauth-protected-resource) matches /mcp PRM
 	rootPRM := httptest.NewRecorder()
@@ -83,7 +91,7 @@ func TestPhase0OAuthClientSecretPostAndRFC7009RevokeAndRFC9207Iss(t *testing.T) 
 	}
 
 	// 4. Generate one-time pairing code via local admin API
-	pairReq := httptest.NewRequest(http.MethodPost, "/api/oauth/pairing-code", strings.NewReader(`{"scope":"mcp:write"}`))
+	pairReq := localRequest(http.MethodPost, "/api/oauth/pairing-code", strings.NewReader(`{"scope":"mcp:write"}`))
 	pairRec := httptest.NewRecorder()
 	adminMux.ServeHTTP(pairRec, pairReq)
 	if pairRec.Code != http.StatusOK {
@@ -172,9 +180,25 @@ func TestPhase0OAuthClientSecretPostAndRFC7009RevokeAndRFC9207Iss(t *testing.T) 
 
 	// Verify session appears in /api/oauth/sessions
 	sessRec := httptest.NewRecorder()
-	adminMux.ServeHTTP(sessRec, httptest.NewRequest(http.MethodGet, "/api/oauth/sessions", nil))
+	adminMux.ServeHTTP(sessRec, localRequest(http.MethodGet, "/api/oauth/sessions", nil))
 	if sessRec.Code != http.StatusOK || !strings.Contains(sessRec.Body.String(), "Claude Connector") {
 		t.Fatalf("sessions list=%d body=%s", sessRec.Code, sessRec.Body.String())
+	}
+	for _, tc := range []struct {
+		header string
+		value  string
+		status int
+	}{
+		{"Authorization", "", http.StatusUnauthorized},
+		{"X-Forwarded-Host", "public.example", http.StatusForbidden},
+	} {
+		req := localRequest(http.MethodGet, "/api/oauth/sessions", nil)
+		req.Header.Set(tc.header, tc.value)
+		rec := httptest.NewRecorder()
+		adminMux.ServeHTTP(rec, req)
+		if rec.Code != tc.status {
+			t.Fatalf("local OAuth session status=%d, want %d", rec.Code, tc.status)
+		}
 	}
 
 	// 7. RFC 7009 /oauth/revoke invalidates the token immediately

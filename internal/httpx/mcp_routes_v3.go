@@ -8,6 +8,8 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+
+	"github.com/A-m-o-r-F-a-t-i/actovo/internal/config"
 )
 
 // EmergencyReadOnlyState 控制 0.1 秒全局只读急停熔断开关。
@@ -274,11 +276,14 @@ type UndoStoreAPI interface {
 }
 
 // registerLocalUndoAndSafetyRoutes 注册本机管理端口的 Undo 历史抽屉与 0.1 秒急停只读接口。
-func registerLocalUndoAndSafetyRoutes(mux *http.ServeMux, undoStore UndoStoreAPI, emergencyRO *EmergencyReadOnlyState) {
+func registerLocalUndoAndSafetyRoutes(mux *http.ServeMux, cfg config.Config, undoStore UndoStoreAPI, emergencyRO *EmergencyReadOnlyState) {
 	if mux == nil {
 		return
 	}
-	mux.HandleFunc("/api/v1/runtime/read-only", func(w http.ResponseWriter, r *http.Request) {
+	register := func(path string, handler http.HandlerFunc) {
+		mux.HandleFunc(path, localAdminHandler(cfg, handler))
+	}
+	register("/api/v1/runtime/read-only", func(w http.ResponseWriter, r *http.Request) {
 		switch r.Method {
 		case http.MethodGet:
 			writeJSON(w, map[string]any{"read_only": emergencyRO.Enabled()})
@@ -286,7 +291,7 @@ func registerLocalUndoAndSafetyRoutes(mux *http.ServeMux, undoStore UndoStoreAPI
 			var req struct {
 				ReadOnly bool `json:"read_only"`
 			}
-			if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10)).Decode(&req); err != nil {
 				http.Error(w, "invalid json", http.StatusBadRequest)
 				return
 			}
@@ -300,7 +305,7 @@ func registerLocalUndoAndSafetyRoutes(mux *http.ServeMux, undoStore UndoStoreAPI
 	if undoStore == nil {
 		return
 	}
-	mux.HandleFunc("/api/v1/undo/entries", func(w http.ResponseWriter, r *http.Request) {
+	register("/api/v1/undo/entries", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet {
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 			return
@@ -313,7 +318,7 @@ func registerLocalUndoAndSafetyRoutes(mux *http.ServeMux, undoStore UndoStoreAPI
 		}
 		writeJSON(w, map[string]any{"entries": entries})
 	})
-	mux.HandleFunc("/api/v1/undo/entries/", func(w http.ResponseWriter, r *http.Request) {
+	register("/api/v1/undo/entries/", func(w http.ResponseWriter, r *http.Request) {
 		rest := strings.TrimPrefix(r.URL.Path, "/api/v1/undo/entries/")
 		parts := strings.Split(strings.Trim(rest, "/"), "/")
 		if len(parts) != 2 {
@@ -334,7 +339,10 @@ func registerLocalUndoAndSafetyRoutes(mux *http.ServeMux, undoStore UndoStoreAPI
 				Paths []string `json:"paths"`
 				Force bool     `json:"force"`
 			}
-			_ = json.NewDecoder(r.Body).Decode(&req)
+			if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<10)).Decode(&req); err != nil {
+				http.Error(w, "invalid json", http.StatusBadRequest)
+				return
+			}
 			entry, restored, err := undoStore.RollbackJSON(entryID, req.Paths, req.Force)
 			if err != nil {
 				http.Error(w, err.Error(), http.StatusConflict)

@@ -68,7 +68,7 @@ export function UndoHistoryView() {
     const res = await desktopApi.coreRequest(
       'POST',
       `/api/v1/undo/entries/${encodeURIComponent(entryId)}/rollback`,
-      JSON.stringify({ force }),
+      { force },
     );
     if (res.ok) {
       setStatusMsg('已成功撤销该批次文件修改。');

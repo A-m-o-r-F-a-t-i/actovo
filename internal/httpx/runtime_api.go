@@ -17,6 +17,22 @@ import (
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/runtimeapi"
 )
 
+// localAdminHandler 限制桌面管理接口的来源，并复用已配置的本机 Bearer Token。
+func localAdminHandler(cfg config.Config, handler http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		if !directLoopbackRequest(r) {
+			http.Error(w, "local management only", http.StatusForbidden)
+			return
+		}
+		if cfg.AuthToken != "" && !(auth.Bearer{Token: cfg.AuthToken}).Authorized(r) {
+			http.Error(w, "unauthorized", http.StatusUnauthorized)
+			return
+		}
+		handler(w, r)
+	}
+}
+
 func registerRuntimeAPI(mux *http.ServeMux, runtime runtimeapi.Runtime, cfg config.Config, oauthStore *auth.OAuthStore) {
 	h := runtimeAPIHandler(runtime, cfg, oauthStore)
 	if android, ok := runtime.(androidExecutorRuntime); ok {

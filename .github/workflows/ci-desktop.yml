@@ -13,7 +13,7 @@ jobs:
       run:
         working-directory: desktop/app/frontend
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -24,15 +24,26 @@ jobs:
       - run: npm run build
 
   wails-bridge-check:
-    runs-on: windows-latest
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: windows-latest
+            platform: windows/amd64
+            output: ACTOVO.exe
+          - runner: macos-latest
+            platform: darwin/universal
+            output: ACTOVO
     env:
       GOWORK: 'off'
     defaults:
       run:
         working-directory: desktop/app
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
         with:
           go-version-file: desktop/app/go.mod
           cache-dependency-path: desktop/app/go.sum
@@ -48,7 +59,7 @@ jobs:
           npm run build
       - run: go vet ./...
       - run: go test ./bridge/...
-      - name: Build Windows desktop
+      - name: Build Wails desktop
         run: |
           go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.4
-          wails build -platform windows/amd64 -o ACTOVO.exe -s
+          wails build -platform ${{ matrix.platform }} -o ${{ matrix.output }} -s

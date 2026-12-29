@@ -4,7 +4,8 @@ import type { ApprovalRequest } from '../types/actovo';
 
 interface ApprovalOverlayProps {
   queue: ApprovalRequest[];
-  onDecision: (requestId: string, decision: 'allow_once' | 'allow_dir' | 'deny', reason?: string) => void;
+  error: string;
+  onDecision: (requestId: string, decision: 'allow_once' | 'deny') => Promise<void>;
 }
 
 const ANTI_MISCLICK_MS = 350;
@@ -13,23 +14,32 @@ const ANTI_MISCLICK_MS = 350;
  * FIFO 审批队列卡片：
  * - 始终锁定队首审批请求，避免并发弹窗覆盖；
  * - 每次展示新卡片强制 350ms 冷却锁，防止误触批准；
- * - 高危（destructive）操作隐藏「本会话允许同目录」按钮。
+ * - 仅提交单次决策，权限范围由 Core 校验。
  */
-export function ApprovalOverlay({ queue, onDecision }: ApprovalOverlayProps) {
+export function ApprovalOverlay({ queue, error, onDecision }: ApprovalOverlayProps) {
   const current = queue[0] ?? null;
-  const [cooldownReady, setCooldownReady] = useState(false);
-  const [denyReason, setDenyReason] = useState('');
+  const currentId = current?.requestId;
+  const [readyId, setReadyId] = useState<string>();
+  const [submitting, setSubmitting] = useState(false);
+  const cooldownReady = Boolean(currentId && readyId === currentId);
 
   useEffect(() => {
-    if (!current) return;
-    setCooldownReady(false);
-    setDenyReason('');
-    const timer = window.setTimeout(() => setCooldownReady(true), ANTI_MISCLICK_MS);
+    if (!currentId) return;
+    const timer = window.setTimeout(() => setReadyId(currentId), ANTI_MISCLICK_MS);
     return () => window.clearTimeout(timer);
-  }, [current?.requestId]);
+  }, [currentId]);
 
   if (!current) return null;
 
+  const submit = async (decision: 'allow_once' | 'deny') => {
+    if (submitting || (decision === 'allow_once' && !cooldownReady)) return;
+    setSubmitting(true);
+    try {
+      await onDecision(current.requestId, decision);
+    } finally {
+      setSubmitting(false);
+    }
+  };
   const isDestructive = current.riskLevel === 'destructive';
   const riskBadge = isDestructive
     ? 'bg-red-500/15 text-red-400 border-red-500/30'
@@ -76,39 +86,23 @@ export function ApprovalOverlay({ queue, onDecision }: ApprovalOverlayProps) {
         </pre>
       )}
 
-      <input
-        type="text"
-        value={denyReason}
-        onChange={(e) => setDenyReason(e.target.value)}
-        placeholder="拒绝原因（可选）"
-        className="mb-3 h-8 w-full rounded-[7px] border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-2.5 text-[12px] text-[var(--text-primary)] outline-none"
-      />
+      {error && <p role="alert" className="mb-3 text-[12px] text-red-400">{error}</p>}
 
       <div className="flex items-center justify-end gap-2">
         <button
           type="button"
-          onClick={() => onDecision(current.requestId, 'deny', denyReason.trim() || undefined)}
+          disabled={submitting}
+          onClick={() => void submit('deny')}
           className="flex h-8 items-center gap-1 rounded-[7px] border border-[var(--border-subtle)] px-3 text-[12px] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
         >
           <X size={13} />
           拒绝
         </button>
 
-        {!isDestructive && (
-          <button
-            type="button"
-            disabled={!cooldownReady}
-            onClick={() => onDecision(current.requestId, 'allow_dir')}
-            className="flex h-8 items-center gap-1 rounded-[7px] border border-[var(--border-subtle)] px-3 text-[12px] text-[var(--text-primary)] hover:bg-[var(--bg-hover)] disabled:cursor-not-allowed disabled:opacity-45"
-          >
-            本会话允许同目录
-          </button>
-        )}
-
         <button
           type="button"
-          disabled={!cooldownReady}
-          onClick={() => onDecision(current.requestId, 'allow_once')}
+          disabled={submitting || !cooldownReady}
+          onClick={() => void submit('allow_once')}
           className="flex h-8 items-center gap-1 rounded-[7px] bg-[var(--accent-action)] px-3 text-[12px] font-medium text-white hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45"
         >
           <Check size={13} />

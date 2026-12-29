@@ -91,7 +91,10 @@ func registerLocalOAuthAdminRoutes(mux *http.ServeMux, cfg config.Config, store 
 	if mux == nil {
 		return
 	}
-	mux.HandleFunc("/api/oauth/pairing-code", func(w http.ResponseWriter, r *http.Request) {
+	register := func(path string, handler http.HandlerFunc) {
+		mux.HandleFunc(path, localAdminHandler(cfg, handler))
+	}
+	register("/api/oauth/pairing-code", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
 			w.Header().Set("Allow", http.MethodPost)
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
@@ -107,13 +110,19 @@ func registerLocalOAuthAdminRoutes(mux *http.ServeMux, cfg config.Config, store 
 			TTLSec int    `json:"ttl_sec"`
 		}
 		if r.Body != nil {
-			_ = json.NewDecoder(io.LimitReader(r.Body, 4<<10)).Decode(&req)
+			if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10)).Decode(&req); err != nil && !errors.Is(err, io.EOF) {
+				writeJSONStatus(w, http.StatusBadRequest, map[string]any{"error": "invalid JSON body"})
+				return
+			}
 		}
 		ttl := auth.DefaultPairingCodeTTL
 		if req.TTLSec >= 30 && req.TTLSec <= 600 {
 			ttl = time.Duration(req.TTLSec) * time.Second
 		}
-		var (entry auth.PairingCode; err error)
+		var (
+			entry auth.PairingCode
+			err   error
+		)
 		if strings.EqualFold(strings.TrimSpace(req.Format), "pin") {
 			entry, err = pairingCodes.GeneratePIN(req.Scope, ttl)
 		} else {
@@ -126,7 +135,7 @@ func registerLocalOAuthAdminRoutes(mux *http.ServeMux, cfg config.Config, store 
 		w.Header().Set("Cache-Control", "no-store")
 		writeJSON(w, entry)
 	})
-	mux.HandleFunc("/api/oauth/sessions", func(w http.ResponseWriter, r *http.Request) {
+	register("/api/oauth/sessions", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet {
 			w.Header().Set("Allow", http.MethodGet)
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
@@ -138,7 +147,7 @@ func registerLocalOAuthAdminRoutes(mux *http.ServeMux, cfg config.Config, store 
 		}
 		writeJSON(w, map[string]any{"sessions": store.ListSessions()})
 	})
-	mux.HandleFunc("/api/oauth/sessions/revoke", func(w http.ResponseWriter, r *http.Request) {
+	register("/api/oauth/sessions/revoke", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
 			w.Header().Set("Allow", http.MethodPost)
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
@@ -405,18 +414,18 @@ func setBearerChallenge(w http.ResponseWriter, cfg config.Config, r *http.Reques
 func oauthMetadata(cfg config.Config, r *http.Request) map[string]any {
 	issuer := issuerFor(cfg, r)
 	return map[string]any{
-		"issuer":                                     issuer,
-		"authorization_endpoint":                     issuer + "/oauth/authorize",
-		"token_endpoint":                             issuer + "/oauth/token",
-		"revocation_endpoint":                        issuer + "/oauth/revoke",
-		"registration_endpoint":                      issuer + "/register",
-		"response_types_supported":                   []string{"code"},
-		"grant_types_supported":                      []string{"authorization_code", "refresh_token"},
-		"code_challenge_methods_supported":           []string{"S256"},
-		"token_endpoint_auth_methods_supported":      []string{"none", "client_secret_post"},
-		"revocation_endpoint_auth_methods_supported": []string{"none", "client_secret_post"},
-		"resource_indicators_supported":              true,
-		"client_id_metadata_document_supported":      true,
+		"issuer":                                         issuer,
+		"authorization_endpoint":                         issuer + "/oauth/authorize",
+		"token_endpoint":                                 issuer + "/oauth/token",
+		"revocation_endpoint":                            issuer + "/oauth/revoke",
+		"registration_endpoint":                          issuer + "/register",
+		"response_types_supported":                       []string{"code"},
+		"grant_types_supported":                          []string{"authorization_code", "refresh_token"},
+		"code_challenge_methods_supported":               []string{"S256"},
+		"token_endpoint_auth_methods_supported":          []string{"none", "client_secret_post"},
+		"revocation_endpoint_auth_methods_supported":     []string{"none", "client_secret_post"},
+		"resource_indicators_supported":                  true,
+		"client_id_metadata_document_supported":          true,
 		"authorization_response_iss_parameter_supported": true,
 	}
 }
@@ -801,6 +810,7 @@ func newOAuthProtocolServer(cfg config.Config, store *auth.OAuthStore) *oauthser
 	return protocol
 }
 func oauthSigningKey() string { return os.Getenv("ACTOVO_OAUTH_TOKEN_SECRET") }
+
 // handleRevoke 实现 RFC 7009 OAuth 2.0 令牌吊销端点。
 func handleRevoke(w http.ResponseWriter, r *http.Request, cfg config.Config, store *auth.OAuthStore) {
 	if !cfg.OAuthEnabled {

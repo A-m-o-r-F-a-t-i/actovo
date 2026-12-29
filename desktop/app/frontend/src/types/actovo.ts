@@ -61,12 +61,13 @@ export interface PairingCodeState {
 }
 
 export interface OAuthSessionItem {
+  grant_id: string;
   client_id: string;
   client_name: string;
-  scope: string;
-  issued_at: string;
-  expires_at?: string;
-  redirect_host: string;
+  resource: string;
+  issued_at: number;
+  expires_at: number;
+  redirect_host?: string;
 }
 
 export interface ApprovalRequest {

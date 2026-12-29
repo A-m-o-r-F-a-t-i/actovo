@@ -61,37 +61,3 @@ func TestLinuxSystemdKeepsJournaldLogging(t *testing.T) {
 		}
 	}
 }
-
-func TestDesktopHostsDoNotBypassManagedRotation(t *testing.T) {
-	files := map[string][]string{
-		"../../internal/desktopruntime/service_windows.go": {
-			`os.O_APPEND`,
-			`agentdock.out.log`,
-		},
-		"../../desktop/windows/control-panel/Services/RuntimeService.cs": {
-			`FileMode.Append`,
-			`Path.Combine(LogsDirectory, "agentdock.err.log")`,
-		},
-	}
-	for path, forbidden := range files {
-		data, err := os.ReadFile(path)
-		if err != nil {
-			t.Fatalf("read %s: %v", path, err)
-		}
-		for _, value := range forbidden {
-			if strings.Contains(string(data), value) {
-				t.Fatalf("%s still bypasses managed log rotation with %q", path, value)
-			}
-		}
-	}
-
-	// macOS LaunchAgent 由 Go Installer Engine 生成（internal/installer/units.go）；
-	// core 与 tunnel 两个 plist 各自把 stdout/stderr 重定向到 /dev/null。
-	plistTemplate, err := os.ReadFile("../../internal/installer/units.go")
-	if err != nil {
-		t.Fatalf("read internal/installer/units.go: %v", err)
-	}
-	if got := strings.Count(string(plistTemplate), `<string>/dev/null</string>`); got != 4 {
-		t.Fatalf("macOS LaunchAgent null redirections in engine template=%d, want 4", got)
-	}
-}

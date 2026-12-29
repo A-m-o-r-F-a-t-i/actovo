@@ -6,6 +6,8 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/A-m-o-r-F-a-t-i/actovo/internal/config"
 )
 
 func TestPhase12ReadOnlyEndpointVirtualSliceProjectionAndObservability(t *testing.T) {
@@ -45,8 +47,15 @@ func TestPhase12ReadOnlyEndpointVirtualSliceProjectionAndObservability(t *testin
 
 	// 3. Emergency Read-Only kill switch blocks write tools on /mcp immediately
 	adminMux := http.NewServeMux()
-	registerLocalUndoAndSafetyRoutes(adminMux, nil, emergencyRO)
-	toggleReq := httptest.NewRequest(http.MethodPost, "/api/v1/runtime/read-only", strings.NewReader(`{"read_only":true}`))
+	registerLocalUndoAndSafetyRoutes(adminMux, config.Config{AuthToken: "local-read-only-token"}, nil, emergencyRO)
+	toggleReq := httptest.NewRequest(http.MethodPost, "http://127.0.0.1:8766/api/v1/runtime/read-only", strings.NewReader(`{"read_only":true}`))
+	toggleReq.RemoteAddr = "127.0.0.1:30000"
+	unauthed := httptest.NewRecorder()
+	adminMux.ServeHTTP(unauthed, toggleReq)
+	if unauthed.Code != http.StatusUnauthorized || emergencyRO.Enabled() {
+		t.Fatalf("unauthorized read-only toggle changed state: status=%d", unauthed.Code)
+	}
+	toggleReq.Header.Set("Authorization", "Bearer local-read-only-token")
 	toggleRec := httptest.NewRecorder()
 	adminMux.ServeHTTP(toggleRec, toggleReq)
 	if toggleRec.Code != http.StatusOK || !emergencyRO.Enabled() {

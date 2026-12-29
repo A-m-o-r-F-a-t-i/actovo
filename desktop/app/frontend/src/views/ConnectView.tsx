@@ -78,7 +78,7 @@ export function ConnectView() {
     const res = await desktopApi.coreRequest(
       'POST',
       '/api/oauth/pairing-code',
-      JSON.stringify({ scope: pairingScope, pin: false }),
+      { scope: pairingScope },
     );
     if (res.ok) {
       const data = JSON.parse(res.body) as { code: string; expires_at: string; ttl_seconds: number; scope: 'mcp:read' | 'mcp:write' };
@@ -91,12 +91,12 @@ export function ConnectView() {
     }
   };
 
-  const revokeSession = async (clientId?: string) => {
-    await desktopApi.coreRequest(
-      'POST',
-      '/api/oauth/sessions/revoke',
-      JSON.stringify(clientId ? { client_id: clientId } : { revoke_all: true }),
-    );
+  const revokeSession = async (grantId?: string) => {
+    const grantIds = grantId ? [grantId] : sessions.map((session) => session.grant_id);
+    for (const id of grantIds) {
+      const res = await desktopApi.coreRequest('POST', '/api/oauth/sessions/revoke', { grant_id: id });
+      if (!res.ok) break;
+    }
     await loadSessions();
   };
 
@@ -366,18 +366,18 @@ export function ConnectView() {
                 <div className="max-h-32 space-y-1.5 overflow-y-auto">
                   {sessions.map((s) => (
                     <div
-                      key={s.client_id}
+                      key={s.grant_id}
                       className="flex items-center justify-between rounded-[7px] border border-[var(--border-subtle)] bg-[var(--bg-content)] px-2.5 py-1.5 text-[12px]"
                     >
                       <div className="min-w-0 flex-1">
                         <div className="truncate font-medium text-[var(--text-primary)]">{s.client_name || s.client_id}</div>
                         <div className="truncate text-[11px] text-[var(--text-secondary)]">
-                          {s.redirect_host} · {s.scope || 'mcp:write'}
+                          {s.redirect_host || s.resource}
                         </div>
                       </div>
                       <button
                         type="button"
-                        onClick={() => void revokeSession(s.client_id)}
+                        onClick={() => void revokeSession(s.grant_id)}
                         className="ml-2 rounded p-1 text-red-400 hover:bg-red-500/10"
                         title="吊销该会话"
                       >

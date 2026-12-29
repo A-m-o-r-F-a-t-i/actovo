@@ -1,4 +1,4 @@
-﻿package httpx
+package httpx
 
 import (
 	"context"
@@ -96,7 +96,7 @@ func Serve(ctx context.Context, server *mcp.Server, runtime runtimeapi.Runtime, 
 
 	registerRuntimeAPI(managementTarget, runtime, cfg, oauthStore)
 	registerLocalOAuthAdminRoutes(managementTarget, cfg, oauthStore, pairingCodes)
-	registerLocalUndoAndSafetyRoutes(managementTarget, undoStore, emergencyRO)
+	registerLocalUndoAndSafetyRoutes(managementTarget, cfg, undoStore, emergencyRO)
 	registerObservabilityRoutes(managementTarget, observability)
 	if isolateAdminPort {
 		adminMux.HandleFunc("/healthz", healthzHandler)
@@ -132,7 +132,9 @@ func serveHTTPServers(ctx context.Context, publicServer, adminServer *http.Serve
 			return fmt.Errorf("listen interconnect on %s: %w", settings.Address, err)
 		}
 		secure := tls.NewListener(listener, &tls.Config{MinVersion: tls.VersionTLS12, Certificates: []tls.Certificate{certificate}})
-		requests.Go(func() error { return serveHTTPListener(running, newHTTPServer(settings.Address, interconnectHandler), secure) })
+		requests.Go(func() error {
+			return serveHTTPListener(running, newHTTPServer(settings.Address, interconnectHandler), secure)
+		})
 	}
 	return requests.Wait()
 }

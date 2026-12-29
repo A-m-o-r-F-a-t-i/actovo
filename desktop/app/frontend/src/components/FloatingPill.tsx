@@ -34,7 +34,7 @@ export function FloatingPill({ pendingApprovals, tunnelOnline, activeToolName }:
     const next = !readOnly;
     setReadOnly(next);
     try {
-      const res = await desktopApi.coreRequest('POST', '/api/v1/runtime/read-only', JSON.stringify({ read_only: next }));
+      const res = await desktopApi.coreRequest('POST', '/api/v1/runtime/read-only', { read_only: next });
       if (res.ok) {
         const parsed = JSON.parse(res.body) as { read_only?: boolean };
         setReadOnly(Boolean(parsed.read_only));

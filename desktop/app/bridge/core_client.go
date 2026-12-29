@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
+	"net"
 	"net/http"
 	"os"
 	"strings"
@@ -44,6 +46,9 @@ func NewCoreClient(state RuntimeState) *CoreClient {
 		state: state,
 		client: &http.Client{
 			Timeout: 8 * time.Second,
+			CheckRedirect: func(*http.Request, []*http.Request) error {
+				return http.ErrUseLastResponse
+			},
 		},
 	}
 }
@@ -128,22 +133,34 @@ func (c *CoreClient) Request(ctx context.Context, method, path, bodyJSON string)
 		return CoreResponse{OK: false, Error: "invalid_method"}
 	}
 
-	var reader io.Reader
-	if bodyJSON != "" {
-		reader = bytes.NewBufferString(bodyJSON)
+	send := func(origin string) (*http.Response, error) {
+		var reader io.Reader
+		if bodyJSON != "" {
+			reader = bytes.NewBufferString(bodyJSON)
+		}
+		req, err := http.NewRequestWithContext(ctx, method, origin+path, reader)
+		if err != nil {
+			return nil, err
+		}
+		if bodyJSON != "" {
+			req.Header.Set("Content-Type", "application/json")
+		}
+		if token := c.bearerToken(); token != "" {
+			req.Header.Set("Authorization", "Bearer "+token)
+		}
+		return c.client.Do(req)
 	}
-	req, err := http.NewRequestWithContext(ctx, method, c.state.LocalOrigin+path, reader)
-	if err != nil {
-		return CoreResponse{OK: false, Error: err.Error()}
+	origin := c.state.LocalOrigin
+	if c.state.AdminPort > 0 && c.state.AdminPort != c.state.ListenPort &&
+		(strings.HasPrefix(path, "/api/") || strings.HasPrefix(path, "/internal/runtime/")) {
+		origin = "http://127.0.0.1:" + itoa(c.state.AdminPort)
 	}
-	if bodyJSON != "" {
-		req.Header.Set("Content-Type", "application/json")
+	resp, err := send(origin)
+	var networkError *net.OpError
+	// 兼容没有独立管理监听器的旧安装。仅在连接尚未建立时回退，避免重复提交写请求。
+	if origin != c.state.LocalOrigin && errors.As(err, &networkError) && networkError.Op == "dial" {
+		resp, err = send(c.state.LocalOrigin)
 	}
-	if token := c.bearerToken(); token != "" {
-		req.Header.Set("Authorization", "Bearer "+token)
-	}
-
-	resp, err := c.client.Do(req)
 	if err != nil {
 		return CoreResponse{OK: false, Error: err.Error()}
 	}

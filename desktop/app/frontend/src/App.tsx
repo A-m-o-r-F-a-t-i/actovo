@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { desktopApi } from './api/client';
 import { ApprovalOverlay } from './components/ApprovalOverlay';
 import { AppTopBar } from './components/AppTopBar';
 import { CommandPalette } from './components/CommandPalette';
@@ -25,6 +26,50 @@ export default function App() {
   const goBack = useAppStore((s) => s.goBack);
   const goForward = useAppStore((s) => s.goForward);
   const [approvalQueue, setApprovalQueue] = useState<ApprovalRequest[]>([]);
+  const [approvalError, setApprovalError] = useState('');
+
+  useEffect(() => {
+    if (!desktopApi.isNativeShell() || !health.reachable) return;
+    let disposed = false;
+    let timer: number | undefined;
+    const refresh = async () => {
+      try {
+        const response = await desktopApi.coreRequest('GET', '/internal/runtime/approvals?status=pending&limit=200');
+        if (disposed || !response.ok) return;
+        const body = JSON.parse(response.body) as { approvals: {
+          approval_id: string; tool: string; operation: string; reason: string; summary?: string;
+          scope_description: string; created_at: string; expires_at: string; approval_reviewer?: string;
+        }[] };
+        const pending = body.approvals.filter((item) => !item.approval_reviewer || item.approval_reviewer === 'user');
+        pending.sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at) || a.approval_id.localeCompare(b.approval_id));
+        const current = pending[0];
+        let fixedRequest = '';
+        if (current) {
+          const detail = await desktopApi.coreRequest('GET', '/internal/runtime/approvals/' + encodeURIComponent(current.approval_id));
+          if (detail.ok) fixedRequest = (JSON.parse(detail.body) as { fixed_request?: string }).fixed_request ?? '';
+        }
+        if (disposed) return;
+        setApprovalQueue(pending.map((item) => ({
+          requestId: item.approval_id,
+          toolName: item.tool,
+          riskLevel: item.operation === 'read' ? 'read' : 'destructive',
+          summary: item.summary || item.reason,
+          commandOrPath: item.approval_id === current?.approval_id && fixedRequest ? fixedRequest : item.scope_description,
+          createdAt: item.created_at,
+          ttlSec: Math.max(0, Math.floor((Date.parse(item.expires_at) - Date.now()) / 1000)),
+        })));
+      } catch {
+        if (!disposed) setApprovalError('暂时无法读取审批请求。');
+      } finally {
+        if (!disposed) timer = window.setTimeout(() => void refresh(), 2000);
+      }
+    };
+    void refresh();
+    return () => {
+      disposed = true;
+      window.clearTimeout(timer);
+    };
+  }, [health.reachable]);
 
   useEffect(() => {
     void bootstrap();
@@ -56,8 +101,19 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [goBack, goForward, navigate, setCommandPaletteOpen, toggleSidebar]);
 
-  const handleApprovalDecision = (requestId: string) => {
-    setApprovalQueue((prev) => prev.filter((item) => item.requestId !== requestId));
+  const handleApprovalDecision = async (requestId: string, decision: 'allow_once' | 'deny') => {
+    setApprovalError('');
+    try {
+      const action = decision === 'deny' ? 'reject' : 'approve';
+      const response = await desktopApi.coreRequest('POST', '/internal/runtime/approvals/' + encodeURIComponent(requestId) + '/' + action, {});
+      if (!response.ok) {
+        setApprovalError('审批提交失败，请重试。');
+        return;
+      }
+      setApprovalQueue((previous) => previous.filter((item) => item.requestId !== requestId));
+    } catch {
+      setApprovalError('审批提交失败，请重试。');
+    }
   };
 
   return (
@@ -74,7 +130,7 @@ export default function App() {
         {primary === 'settings' && <SettingsView />}
       </div>
       <CommandPalette />
-      <ApprovalOverlay queue={approvalQueue} onDecision={handleApprovalDecision} />
+      <ApprovalOverlay queue={approvalQueue} error={approvalError} onDecision={handleApprovalDecision} />
       <FloatingPill pendingApprovals={approvalQueue.length} tunnelOnline={health.reachable} />
     </div>
   );
