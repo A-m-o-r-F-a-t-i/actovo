@@ -44,6 +44,8 @@ Recall 索引卡片、文档、事实、工作流和演进记录。搜索结果�
 
 使用自有 FRP 时，把 Core 的 `[server].oauth_server_url` 配为带单段路径的 HTTPS 地址，例如 `https://mcp.example.com/win`，并启用独立的本机管理端口。让公网 HTTPS 反向代理将该域名的请求转发到 frps HTTP 虚拟主机端口。运行 `actovo tunnel frp --frps-host frps.example.com --public-url https://mcp.example.com/win --token-file frp-token.txt`，可用 `--frpc` 指向已安装的客户端。MCP URL 为 `https://mcp.example.com/win/mcp`，按 Ctrl+C 结束本次隧道。
 
+使用 [OpenAI Secure MCP Tunnel](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels) 时，先安装 OpenAI 的 `tunnel-client`，并在 OpenAI 工作区创建隧道。运行 `actovo tunnel openai --tunnel-id <id> --mcp-server-url http://127.0.0.1:8765/mcp`，然后在 ChatGPT 连接设置中选择 **Tunnel**。后续执行 `actovo tunnel openai` 可复用配置，按 Ctrl+C 结束本机隧道进程。
+
 在 `[runtime]` 中设置 `browser_executable` 指向本机 Chromium 可执行文件，并加载 `browser` 工具包，即可使用 `browser_inspect`。每次检查使用独立浏览器配置，返回无障碍快照、控制台错误和失败请求。测试单次点击时，传入同一 URL 上一次快照的 `click_ref` 和 `snapshot_digest`。
 
 公网 HTTPS 隧道运行时，加载 `artifact-publishing` 工具包并调用 `expose_port`，即可为本机开发服务生成有时限的只读预览链接。持有链接即可访问。静态资源使用相对地址，或让应用按预览路径部署。用 `action: list` 查看链接，用 `action: stop` 和预览 ID 关闭链接。

@@ -609,6 +609,20 @@ func TestPhase0OAuthScopesHubAndReadOnlyResources(t *testing.T) {
 			if rec := call("/mcp", token.Access, ping); rec.Code != http.StatusUnauthorized {
 				t.Fatalf("专用令牌能够访问普通 MCP: %d", rec.Code)
 			}
+			if path == "/mcp/ro" {
+				rec := call(path, token.Access, `{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}`)
+				var list struct {
+					Result struct{ Tools []mcpsdk.Tool } `json:"result"`
+				}
+				if rec.Code != http.StatusOK || json.Unmarshal(rec.Body.Bytes(), &list) != nil || len(list.Result.Tools) == 0 {
+					t.Fatalf("只读工具目录未返回工具: %d %.700s", rec.Code, rec.Body.String())
+				}
+				for _, tool := range list.Result.Tools {
+					if tool.Annotations == nil || !tool.Annotations.ReadOnlyHint || !readOnlyToolWhitelist[tool.Name] {
+						t.Fatalf("只读工具目录暴露了不允许的工具: %s", tool.Name)
+					}
+				}
+			}
 			if path == mcp.HubDirectPath {
 				const listPayload = `{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}`
 				approved := records[0]

@@ -67,6 +67,7 @@ func (s *Server) observeDiscovery(next mcpsdk.MethodHandler) mcpsdk.MethodHandle
 						err = s.appendDirectTools(observed, listed)
 					}
 				}
+				filterScopedToolDirectory(observed, result)
 			}
 			summary := app.Result{}
 			if listed, ok := result.(*mcpsdk.ListToolsResult); ok {

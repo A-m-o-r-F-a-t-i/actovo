@@ -13,6 +13,7 @@ import (
 
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/config"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/mcp"
+	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 // EmergencyReadOnlyState 控制 MCP 写调用的准入和取消。
@@ -106,27 +107,32 @@ func (r *VirtualSliceRegistry) Set(cfg VirtualSliceConfig) {
 }
 
 var readOnlyToolWhitelist = map[string]bool{
-	"read_file":               true,
-	"list_dir":                true,
-	"search_files":            true,
-	"search_text":             true,
-	"continue_tool_result":    true,
-	"find_files":              true,
-	"git_inspect":             true,
-	"mcp_hub_search":          true,
-	"mcp_hub_describe":        true,
-	"load_session_checkpoint": true,
-	"get_file_outline":        true,
-	"query_structured_data":   true,
-	"read_office_document":    true,
-	"read_pdf_page":           true,
-	"workspace_context":       true,
-	"load_tool_bundle":        true,
-	"list_file_snapshots":     true,
-	"preview_snapshot_diff":   true,
-	"recall_search":           true,
-	"recall_get":              true,
-	"recall_read":             true,
+	"read_file":                 true,
+	"list_dir":                  true,
+	"search_files":              true,
+	"search_text":               true,
+	"continue_tool_result":      true,
+	"agentdock_context":         true,
+	"capability_load":           true,
+	"device_mcp_list_tools":     true,
+	"device_mcp_search_tools":   true,
+	"device_mcp_describe_tools": true,
+	"find_files":                true,
+	"git_inspect":               true,
+	"mcp_hub_search":            true,
+	"mcp_hub_describe":          true,
+	"load_session_checkpoint":   true,
+	"get_file_outline":          true,
+	"query_structured_data":     true,
+	"read_office_document":      true,
+	"read_pdf_page":             true,
+	"workspace_context":         true,
+	"load_tool_bundle":          true,
+	"list_file_snapshots":       true,
+	"preview_snapshot_diff":     true,
+	"recall_search":             true,
+	"recall_get":                true,
+	"recall_read":               true,
 }
 
 // mcpScopedHandler 统一承载 /mcp/ro、/mcp/s/{slug} 与全局只读急停拦截。
@@ -170,6 +176,15 @@ func mcpScopedHandler(
 					}
 				}
 			}
+		}
+		if readOnly || allowedTools != nil {
+			r = r.WithContext(mcp.WithToolDirectoryScope(r.Context(), func(tool *mcpsdk.Tool) bool {
+				if allowedTools != nil && !allowedTools[tool.Name] {
+					return false
+				}
+				return !readOnly || tool.Annotations != nil && tool.Annotations.ReadOnlyHint &&
+					(readOnlyToolWhitelist[tool.Name] || direct && mcp.HubDirectTool(tool.Name))
+			}))
 		}
 
 		if r.Method == http.MethodPost {

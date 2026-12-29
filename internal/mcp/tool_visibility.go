@@ -28,6 +28,30 @@ func HubDirectTool(name string) bool {
 
 type hubCatalogKey struct{}
 type hubDirectKey struct{}
+type toolDirectoryScopeKey struct{}
+
+func WithToolDirectoryScope(ctx context.Context, allow func(*mcpsdk.Tool) bool) context.Context {
+	if earlier, _ := ctx.Value(toolDirectoryScopeKey{}).(func(*mcpsdk.Tool) bool); earlier != nil {
+		current := allow
+		allow = func(tool *mcpsdk.Tool) bool { return earlier(tool) && current(tool) }
+	}
+	return context.WithValue(ctx, toolDirectoryScopeKey{}, allow)
+}
+
+func filterScopedToolDirectory(ctx context.Context, result mcpsdk.Result) {
+	allow, _ := ctx.Value(toolDirectoryScopeKey{}).(func(*mcpsdk.Tool) bool)
+	listed, ok := result.(*mcpsdk.ListToolsResult)
+	if allow == nil || !ok || listed == nil {
+		return
+	}
+	tools := make([]*mcpsdk.Tool, 0, len(listed.Tools))
+	for _, tool := range listed.Tools {
+		if tool != nil && allow(tool) {
+			tools = append(tools, tool)
+		}
+	}
+	listed.Tools = tools
+}
 
 func WithHubCatalog(ctx context.Context) context.Context {
 	return context.WithValue(ctx, hubCatalogKey{}, true)

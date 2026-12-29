@@ -44,6 +44,8 @@ Create `compound-tools.yaml` in the ACTOVO state directory and restart Core to e
 
 For a self-hosted FRP relay, set Core's `[server].oauth_server_url` to a URL with one HTTPS path prefix, such as `https://mcp.example.com/win`, and use a separate local administration port. Point the public HTTPS proxy at the frps HTTP virtual host port. Run `actovo tunnel frp --frps-host frps.example.com --public-url https://mcp.example.com/win --token-file frp-token.txt`. Use `--frpc` to select the installed client. The MCP address is `https://mcp.example.com/win/mcp`. Ctrl+C ends the tunnel session.
 
+To connect through [OpenAI Secure MCP Tunnel](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels), install the OpenAI `tunnel-client` and create a tunnel in your OpenAI workspace. Run `actovo tunnel openai --tunnel-id <id> --mcp-server-url http://127.0.0.1:8765/mcp`, then choose **Tunnel** in ChatGPT's connection settings. To reuse the configured profile, run `actovo tunnel openai`. Ctrl+C ends the local tunnel process.
+
 Set `browser_executable` in `[runtime]` to a local Chromium executable and load the `browser` bundle to use `browser_inspect`. It starts an isolated profile for each inspection and returns an accessibility snapshot, console errors, and failed requests. To test one click, supply the element's `click_ref` and its `snapshot_digest` from a previous inspection of the same URL.
 
 With an active HTTPS tunnel, load the `artifact-publishing` bundle and use `expose_port` to create a temporary read-only preview for a loopback development server. The URL is a capability link. Use relative asset URLs or configure the app to serve under the preview path. List active links with `action: list` and revoke a link with `action: stop` and its ID.
