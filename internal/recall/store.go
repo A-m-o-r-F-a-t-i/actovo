@@ -259,6 +259,9 @@ func (s *Store) initialize(ctx context.Context) error {
 			return err
 		}
 	}
+	if err := s.initializeSubstringSearch(ctx); err != nil {
+		return err
+	}
 	return s.recover(ctx)
 }
 
@@ -371,6 +374,12 @@ func (s *Store) Search(ctx context.Context, input SearchRequest) ([]Entry, error
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err
+	}
+	if s.embedding.model.Load() == nil {
+		substringQuery := columns + "snippet(entry_substrings,2,'[',']',' … ',24) FROM entry_substrings " +
+			"JOIN entries e ON e.id=entry_substrings.id" + metadata + cond +
+			" AND entry_substrings MATCH ? ORDER BY bm25(entry_substrings), e.revision DESC, e.id LIMIT ?"
+		return s.substringSearch(ctx, substringQuery, args[:len(args)-1], input, result, limit)
 	}
 	embeddingQuery := columns + "'',m.vector FROM entries e JOIN entry_embeddings m ON m.id=e.id AND m.revision=e.revision" +
 		metadata + cond + " AND m.model=? AND length(m.vector)>1 ORDER BY e.revision DESC LIMIT 4096"
@@ -767,6 +776,9 @@ func (s *Store) commit(ctx context.Context, pending pendingWrite) error {
 	if _, err := tx.ExecContext(ctx, "DELETE FROM entry_search WHERE id=?", entry.ID); err != nil {
 		return err
 	}
+	if _, err := tx.ExecContext(ctx, "DELETE FROM entry_substrings WHERE id=?", entry.ID); err != nil {
+		return err
+	}
 	if deleted {
 		if _, err := tx.ExecContext(ctx, "DELETE FROM entry_embeddings WHERE id=?", entry.ID); err != nil {
 			return err
@@ -780,6 +792,9 @@ func (s *Store) commit(ctx context.Context, pending pendingWrite) error {
 			return err
 		}
 		if _, err := tx.ExecContext(ctx, "INSERT INTO entry_search VALUES (?,?,?)", entry.ID, entry.Title, pending.Body); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, "INSERT INTO entry_substrings VALUES (?,?,?)", entry.ID, entry.Title, pending.Body); err != nil {
 			return err
 		}
 	}

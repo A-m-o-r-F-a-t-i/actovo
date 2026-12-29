@@ -188,6 +188,9 @@ func (s *Store) Reindex(ctx context.Context) error {
 	if _, err := tx.ExecContext(ctx, "DELETE FROM entry_search"); err != nil {
 		return err
 	}
+	if _, err := tx.ExecContext(ctx, "DELETE FROM entry_substrings"); err != nil {
+		return err
+	}
 	if _, err := tx.ExecContext(ctx, createEmbeddingTable); err != nil {
 		return err
 	}
@@ -200,6 +203,9 @@ func (s *Store) Reindex(ctx context.Context) error {
 			return err
 		}
 		if _, err := tx.ExecContext(ctx, "INSERT INTO entry_search VALUES (?,?,?)", entry.ID, entry.Title, string(content)); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, "INSERT INTO entry_substrings VALUES (?,?,?)", entry.ID, entry.Title, string(content)); err != nil {
 			return err
 		}
 	}

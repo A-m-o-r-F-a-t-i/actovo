@@ -30,3 +30,37 @@ func TestSessionCheckpointAndWikilinkExtraction(t *testing.T) {
 		t.Fatalf("ExtractWikilinks = %v, want [OAuth21 UndoStack]", links)
 	}
 }
+
+func TestRecallSubstringSearchMigratesExistingEntriesAndRespectsScope(t *testing.T) {
+	ctx := t.Context()
+	home := t.TempDir()
+	store, err := Open(ctx, home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, input := range []WriteRequest{
+		{Path: "auth.md", Scope: "global", Kind: "document", Title: "Auth", Content: "OAuth21 standards", Action: "create"},
+		{Path: "other.md", Scope: "project", Kind: "document", Title: "Similar", Content: "OAuth21 standards", Action: "create"},
+	} {
+		if _, err := store.Write(ctx, input, input.Path); err != nil {
+			_ = store.Close()
+			t.Fatal(err)
+		}
+	}
+	if _, err := store.db.ExecContext(ctx, "DROP TABLE entry_substrings"); err != nil {
+		_ = store.Close()
+		t.Fatal(err)
+	}
+	if err := store.Close(); err != nil {
+		t.Fatal(err)
+	}
+	store, err = Open(ctx, home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = store.Close() })
+	result, err := store.Search(ctx, SearchRequest{Query: "OAuth", Scope: "global", IncludeSnippet: true})
+	if err != nil || len(result) != 1 || result[0].Path != "auth.md" || result[0].Snippet == "" {
+		t.Fatalf("现有记录的部分词检索失败: %+v, %v", result, err)
+	}
+}
