@@ -1,7 +1,5 @@
-name: Cross-platform Signed Release
+name: Cross-platform Release
 
-# This workflow requires platform signing and registry credentials.
-# ACTOVO 0.0.1 uses the complete Workbench release workflow.
 on:
   workflow_dispatch:
     inputs:
@@ -260,19 +258,6 @@ jobs:
           $ErrorActionPreference = 'Stop'
           & .\scripts\test\test-install-windows.ps1 -InstallerPath $env:DOWNLOADED_INSTALLER
 
-      - name: Require Authenticode configuration
-        shell: pwsh
-        env:
-          WINDOWS_SIGNING_CERT_BASE64: ${{ secrets.WINDOWS_SIGNING_CERT_BASE64 }}
-          WINDOWS_SIGNING_CERT_PASSWORD: ${{ secrets.WINDOWS_SIGNING_CERT_PASSWORD }}
-        run: |
-          if ([string]::IsNullOrWhiteSpace($env:WINDOWS_SIGNING_CERT_BASE64)) {
-            throw 'WINDOWS_SIGNING_CERT_BASE64 is required for a formal release.'
-          }
-          if ([string]::IsNullOrWhiteSpace($env:WINDOWS_SIGNING_CERT_PASSWORD)) {
-            throw 'WINDOWS_SIGNING_CERT_PASSWORD is required for a formal release.'
-          }
-
       - name: Build
         shell: pwsh
         env:
@@ -310,21 +295,6 @@ jobs:
           & .\scripts\test\test-windows-current-binary-as-standard-user.ps1 `
             -BinaryPath .\dist\actovo-core.exe
 
-      - name: Authenticode sign and verify
-        shell: pwsh
-        env:
-          WINDOWS_SIGNING_CERT_BASE64: ${{ secrets.WINDOWS_SIGNING_CERT_BASE64 }}
-          WINDOWS_SIGNING_CERT_PASSWORD: ${{ secrets.WINDOWS_SIGNING_CERT_PASSWORD }}
-        run: |
-          .\packaging\windows\sign-windows.ps1 -Path @(
-            '.\dist\actovo-core.exe',
-            '.\dist\actovo-migrate.exe',
-            '.\dist\ACTOVO.exe',
-            '.\dist\actovo-arbiter.exe',
-            '.\dist\actovo-shim.exe',
-            '.\dist\actovo-tray-shim.exe'
-          )
-
       - name: Package
         shell: pwsh
         env:
@@ -351,7 +321,7 @@ jobs:
           if-no-files-found: error
 
   build-windows-setup:
-    name: Build signed Windows offline Setup ${{ matrix.goarch }}
+    name: Build Windows offline Setup ${{ matrix.goarch }}
     needs: build-windows
     runs-on: windows-latest
     strategy:
@@ -370,19 +340,6 @@ jobs:
           name: agentdock-windows-${{ matrix.goarch }}
           path: payload
 
-      - name: Require Authenticode configuration
-        shell: pwsh
-        env:
-          WINDOWS_SIGNING_CERT_BASE64: ${{ secrets.WINDOWS_SIGNING_CERT_BASE64 }}
-          WINDOWS_SIGNING_CERT_PASSWORD: ${{ secrets.WINDOWS_SIGNING_CERT_PASSWORD }}
-        run: |
-          if ([string]::IsNullOrWhiteSpace($env:WINDOWS_SIGNING_CERT_BASE64)) {
-            throw 'WINDOWS_SIGNING_CERT_BASE64 is required for a formal release.'
-          }
-          if ([string]::IsNullOrWhiteSpace($env:WINDOWS_SIGNING_CERT_PASSWORD)) {
-            throw 'WINDOWS_SIGNING_CERT_PASSWORD is required for a formal release.'
-          }
-
       - name: Download and verify cloudflared compatibility payload
         shell: pwsh
         run: |
@@ -397,11 +354,8 @@ jobs:
             throw "cloudflared Authenticode signature is invalid: $($signature.StatusMessage)"
           }
 
-      - name: Build and sign offline Setup
+      - name: Build offline Setup
         shell: pwsh
-        env:
-          WINDOWS_SIGNING_CERT_BASE64: ${{ secrets.WINDOWS_SIGNING_CERT_BASE64 }}
-          WINDOWS_SIGNING_CERT_PASSWORD: ${{ secrets.WINDOWS_SIGNING_CERT_PASSWORD }}
         run: |
           $ErrorActionPreference = 'Stop'
           $tag = '${{ github.event.inputs.tag || github.ref_name }}'
@@ -413,8 +367,7 @@ jobs:
             -AgentDockArchive '.\payload\actovo_windows_${{ matrix.goarch }}.zip' `
             -AgentDockChecksumFile '.\payload\actovo_windows_${{ matrix.goarch }}.zip.sha256' `
             -CloudflaredBinary '.\payload\cloudflared.exe' `
-            -OutputDirectory $outputDir `
-            -SignedBuild
+            -OutputDirectory $outputDir
 
       - name: Upload Setup artifact
         uses: actions/upload-artifact@v7
@@ -508,6 +461,8 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.event.inputs.tag || github.ref_name }}
+          prerelease: ${{ inputs.tag == 'v0.0.3' }}
+          make_latest: ${{ inputs.tag != 'v0.0.3' }}
           files: |
             dist/*.tar.gz
             dist/*.tar.gz.sha256
@@ -796,13 +751,19 @@ jobs:
             -OutFile $setup
           "PUBLISHED_SETUP=$setup" | Out-File -FilePath $env:GITHUB_ENV -Encoding ascii -Append
 
-      - name: Verify published Setup signature
+      - name: Verify published Setup checksum
         shell: pwsh
-        env:
-          WINDOWS_SIGNING_CERT_BASE64: ${{ secrets.WINDOWS_SIGNING_CERT_BASE64 }}
-          WINDOWS_SIGNING_CERT_PASSWORD: ${{ secrets.WINDOWS_SIGNING_CERT_PASSWORD }}
         run: |
-          .\packaging\windows\sign-windows.ps1 -Path $env:PUBLISHED_SETUP -VerifyOnly
+          $ErrorActionPreference = 'Stop'
+          $asset = Split-Path -Leaf $env:PUBLISHED_SETUP
+          $tag = $env:RELEASE_TAG
+          $checksumFile = "$env:PUBLISHED_SETUP.sha256"
+          Invoke-WebRequest -Uri "https://github.com/${{ github.repository }}/releases/download/$tag/$asset.sha256" -OutFile $checksumFile
+          $expected = ((Get-Content -LiteralPath $checksumFile -Raw).Trim() -split '\s+')[0]
+          $actual = (Get-FileHash -LiteralPath $env:PUBLISHED_SETUP -Algorithm SHA256).Hash
+          if ($expected -notmatch '^[0-9a-fA-F]{64}$' -or $actual -ne $expected) {
+            throw "SHA-256 校验失败：$asset"
+          }
 
       - name: Install and uninstall published Setup
         shell: powershell

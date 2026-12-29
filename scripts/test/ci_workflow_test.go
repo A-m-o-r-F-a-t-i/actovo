@@ -64,6 +64,26 @@ func TestConsolidatedWorkflowsValidateBuildsAndDependencies(t *testing.T) {
 	}
 }
 
+func TestReleaseVerifiesUnsignedWindowsSetup(t *testing.T) {
+	workflow := readWorkflow(t, "release.yml")
+	for _, forbidden := range []string{"WINDOWS_SIGNING_CERT_", "-SignedBuild", "sign-windows.ps1"} {
+		if strings.Contains(workflow, forbidden) {
+			t.Errorf("Windows release must not require %q", forbidden)
+		}
+	}
+	for _, required := range []string{
+		"prerelease: ${{ inputs.tag == 'v0.0.3' }}",
+		"Get-FileHash -LiteralPath $env:PUBLISHED_SETUP -Algorithm SHA256",
+		"Get-AuthenticodeSignature -LiteralPath $path",
+		"test-windows-setup-e2e.ps1",
+		"run-windows-installer-e2e-as-standard-user.ps1",
+	} {
+		if !strings.Contains(workflow, required) {
+			t.Errorf("release workflow is missing %q", required)
+		}
+	}
+}
+
 func TestFunnelFixtureRequiresExplicitTargetVersion(t *testing.T) {
 	source, err := os.ReadFile("test-windows-tailscale-funnel-lifecycle.ps1")
 	if err != nil {
