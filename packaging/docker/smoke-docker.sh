@@ -27,6 +27,25 @@ token = os.environ.get("ACTOVO_AUTH_TOKEN", "")
 attempts = int(os.environ.get("ACTOVO_SMOKE_ATTEMPTS", "10"))
 
 
+def read_mcp_response(response, request_id):
+    if response.headers.get_content_type() != "text/event-stream":
+        return json.load(response)
+
+    # SSE 可以先发送通知。只取与请求 ID 匹配的完整事件，避免等到流关闭。
+    data = []
+    for raw_line in response:
+        line = raw_line.decode("utf-8").rstrip("\r\n")
+        if line.startswith("data:"):
+            value = line[5:]
+            data.append(value[1:] if value.startswith(" ") else value)
+        elif not line and data:
+            message = json.loads("\n".join(data))
+            if isinstance(message, dict) and message.get("id") == request_id:
+                return message
+            data.clear()
+    raise RuntimeError(f"MCP stream closed before response {request_id}")
+
+
 def request(method, path, payload=None):
     data = None
     headers = {}
@@ -42,6 +61,8 @@ def request(method, path, payload=None):
     req = urllib.request.Request(base_url + path, data=data, headers=headers, method=method)
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
+            if payload is not None:
+                return resp.status, read_mcp_response(resp, payload["id"])
             body = resp.read().decode("utf-8")
             return resp.status, body
     except urllib.error.HTTPError as exc:
@@ -55,11 +76,12 @@ def mcp(method, params=None, request_id=1):
     payload = {"jsonrpc": "2.0", "id": request_id, "method": method}
     if params is not None:
         payload["params"] = params
-    _, body = request("POST", "/mcp", payload)
     try:
-        parsed = json.loads(body)
+        _, parsed = request("POST", "/mcp", payload)
     except json.JSONDecodeError as exc:
-        raise RuntimeError(f"MCP {method} returned non-JSON response: {body[:200]}") from exc
+        raise RuntimeError(f"MCP {method} returned malformed JSON: {exc}") from exc
+    if not isinstance(parsed, dict) or parsed.get("jsonrpc") != "2.0" or parsed.get("id") != request_id:
+        raise RuntimeError(f"MCP {method} returned an invalid response envelope")
     if "error" in parsed:
         raise RuntimeError(f"MCP {method} returned error: {parsed['error']}")
     if "result" not in parsed:
