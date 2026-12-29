@@ -21,6 +21,18 @@ type CoreResponse struct {
 	Error  string `json:"error,omitempty"`
 }
 
+// EnableReadOnly 通过本机管理面执行急停，并确认 Core 已切换到只读模式。
+func (c *CoreClient) EnableReadOnly(ctx context.Context) error {
+	response := c.Request(ctx, http.MethodPost, "/api/v1/runtime/read-only", `{"read_only":true}`)
+	var state struct {
+		ReadOnly bool `json:"read_only"`
+	}
+	if !response.OK || json.Unmarshal([]byte(response.Body), &state) != nil || !state.ReadOnly {
+		return errors.New("Core 未确认全局只读状态")
+	}
+	return nil
+}
+
 // HealthSnapshot 描述本机 Core 当前可达性与基础状态。
 type HealthSnapshot struct {
 	Reachable bool   `json:"reachable"`

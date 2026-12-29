@@ -140,7 +140,22 @@ func TestCoreClientUsesSeparateAdminListener(t *testing.T) {
 		w.WriteHeader(http.StatusNoContent)
 	}))
 	t.Cleanup(public.Close)
+	var confirmed atomic.Bool
+	confirmed.Store(true)
 	admin := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api/v1/runtime/read-only" {
+			var body struct {
+				ReadOnly bool `json:"read_only"`
+			}
+			if r.Method != http.MethodPost || r.Header.Get("Authorization") != "Bearer bridge-test-token" ||
+				json.NewDecoder(r.Body).Decode(&body) != nil || !body.ReadOnly {
+				t.Error("菜单栏急停请求缺少授权或只读参数")
+				w.WriteHeader(http.StatusBadRequest)
+				return
+			}
+			_ = json.NewEncoder(w).Encode(map[string]bool{"read_only": confirmed.Load()})
+			return
+		}
 		if r.URL.Path == "/internal/runtime/calls" {
 			if r.Method != http.MethodGet || r.URL.Query().Get("status") != "running" ||
 				r.URL.Query().Get("limit") != "1" || r.Header.Get("Authorization") != "Bearer bridge-test-token" {
@@ -178,5 +193,12 @@ func TestCoreClientUsesSeparateAdminListener(t *testing.T) {
 	}
 	if response := client.Request(context.Background(), http.MethodGet, "/internal/runtime/calls?status=running&limit=1", ""); !response.OK || !strings.Contains(response.Body, "workspace_context") {
 		t.Fatalf("状态窗未从独立管理端口收到运行中工具: %+v", response)
+	}
+	if err := client.EnableReadOnly(context.Background()); err != nil {
+		t.Fatalf("菜单栏急停未通过独立管理端口生效: %v", err)
+	}
+	confirmed.Store(false)
+	if err := client.EnableReadOnly(context.Background()); err == nil {
+		t.Fatal("Core 未确认只读状态时急停被标为成功")
 	}
 }

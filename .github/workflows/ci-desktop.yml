@@ -59,6 +59,11 @@ jobs:
           npm run build
       - run: go vet ./...
       - run: go test ./bridge/...
+      - name: Verify native ACTOVO menu bar
+        if: runner.os == 'macOS'
+        run: |
+          clang -fblocks -framework Cocoa tests/menubar-smoke.m -o "$RUNNER_TEMP/actovo-menubar-smoke"
+          "$RUNNER_TEMP/actovo-menubar-smoke"
       - name: Exercise Chromium accessibility through Core
         if: runner.os == 'Windows'
         working-directory: .

@@ -4,6 +4,7 @@ import (
 	"embed"
 	"log"
 	"os"
+	goruntime "runtime"
 	"strings"
 
 	"github.com/A-m-o-r-F-a-t-i/actovo-desktop/bridge"
@@ -12,7 +13,6 @@ import (
 	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
 	"github.com/wailsapp/wails/v2/pkg/options/mac"
 	"github.com/wailsapp/wails/v2/pkg/options/windows"
-	"github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
 //go:embed all:frontend/dist
@@ -38,24 +38,22 @@ func main() {
 	app.statusWindow = statusWindow
 
 	window := &options.App{
-		Title:            "ACTOVO",
-		Width:            1280,
-		Height:           820,
-		MinWidth:         960,
-		MinHeight:        640,
-		Frameless:        true,
-		StartHidden:      startHidden,
-		BackgroundColour: &options.RGBA{R: 24, G: 24, B: 24, A: 255},
+		Title:             "ACTOVO",
+		Width:             1280,
+		Height:            820,
+		MinWidth:          960,
+		MinHeight:         640,
+		Frameless:         true,
+		HideWindowOnClose: goruntime.GOOS == "darwin" && !statusWindow,
+		StartHidden:       startHidden,
+		BackgroundColour:  &options.RGBA{R: 24, G: 24, B: 24, A: 255},
 		AssetServer: &assetserver.Options{
 			Assets: assets,
 		},
 		SingleInstanceLock: &options.SingleInstanceLock{
 			UniqueId: "io.github.amorfati.actovo.desktop",
 			OnSecondInstanceLaunch: func(options.SecondInstanceData) {
-				if app.ctx != nil {
-					runtime.WindowUnminimise(app.ctx)
-					runtime.Show(app.ctx)
-				}
+				app.showWindow()
 			},
 		},
 		OnStartup:  app.startup,

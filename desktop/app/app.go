@@ -44,7 +44,11 @@ func NewApp() *App {
 
 func (a *App) startup(ctx context.Context) {
 	a.ctx = ctx
-	if goruntime.GOOS != "windows" || a.statusWindow {
+	if a.statusWindow {
+		return
+	}
+	startMenuBar(a)
+	if goruntime.GOOS != "windows" {
 		return
 	}
 	tray := filepath.Join(a.state.RuntimeRoot, "bin", "ACTOVO.exe")
@@ -63,11 +67,25 @@ func (a *App) startup(ctx context.Context) {
 }
 
 func (a *App) shutdown(context.Context) {
+	if !a.statusWindow {
+		stopMenuBar()
+	}
 	a.goal.Close()
 	a.tunnelMu.Lock()
 	defer a.tunnelMu.Unlock()
 	if a.frp != nil {
 		a.frp.Stop()
+	}
+}
+
+func (a *App) showWindow() {
+	if a.ctx == nil {
+		return
+	}
+	runtime.WindowUnminimise(a.ctx)
+	runtime.Show(a.ctx)
+	if goruntime.GOOS == "darwin" {
+		runtime.WindowShow(a.ctx)
 	}
 }
 
@@ -224,6 +242,10 @@ func (a *App) WindowToggleMaximise() {
 // WindowClose 关闭主窗口。
 func (a *App) WindowClose() {
 	if a.ctx != nil {
+		if goruntime.GOOS == "darwin" && !a.statusWindow {
+			runtime.WindowHide(a.ctx)
+			return
+		}
 		runtime.Quit(a.ctx)
 	}
 }
