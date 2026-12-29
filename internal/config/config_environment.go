@@ -25,7 +25,7 @@ func FromEnv() (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
-	adminPort, err := getenvInt("ACTOVO_ADMIN_PORT", 8766)
+	adminPort, err := runtimeAdminPort(port)
 	if err != nil {
 		return Config{}, err
 	}
@@ -92,15 +92,15 @@ func FromEnv() (Config, error) {
 		}
 	}
 	return Config{
-		ContextTimeoutMS:             contextTimeoutMS,
-		AgentDockHome:                strings.TrimSpace(os.Getenv("ACTOVO_HOME")),
-		AgentDockDefaultDir:          strings.TrimSpace(os.Getenv("ACTOVO_DEFAULT_DIR")),
-		AgentDockLegacyDefaultDir:    strings.TrimSpace(os.Getenv("ACTOVO_LEGACY_DEFAULT_DIR")),
-		AgentDockArtifactRoot:        strings.TrimSpace(os.Getenv("ACTOVO_ARTIFACT_ROOT")),
-		AgentDockScratchRoot:         strings.TrimSpace(os.Getenv("ACTOVO_SCRATCH_ROOT")),
-		AgentDockCacheRoot:           strings.TrimSpace(os.Getenv("ACTOVO_CACHE_ROOT")),
-		CommandEnvFromEnv:            commandEnvFromEnv,
-		WindowsCommandShell:          windowsCommandShell,
+		ContextTimeoutMS:                contextTimeoutMS,
+		AgentDockHome:                   strings.TrimSpace(os.Getenv("ACTOVO_HOME")),
+		AgentDockDefaultDir:             strings.TrimSpace(os.Getenv("ACTOVO_DEFAULT_DIR")),
+		AgentDockLegacyDefaultDir:       strings.TrimSpace(os.Getenv("ACTOVO_LEGACY_DEFAULT_DIR")),
+		AgentDockArtifactRoot:           strings.TrimSpace(os.Getenv("ACTOVO_ARTIFACT_ROOT")),
+		AgentDockScratchRoot:            strings.TrimSpace(os.Getenv("ACTOVO_SCRATCH_ROOT")),
+		AgentDockCacheRoot:              strings.TrimSpace(os.Getenv("ACTOVO_CACHE_ROOT")),
+		CommandEnvFromEnv:               commandEnvFromEnv,
+		WindowsCommandShell:             windowsCommandShell,
 		Host:                            getenv("ACTOVO_HOST", "127.0.0.1"),
 		Port:                            port,
 		AdminPort:                       adminPort,
@@ -124,6 +124,21 @@ func FromEnv() (Config, error) {
 		InstructionsFile:                strings.TrimSpace(os.Getenv("ACTOVO_INSTRUCTIONS_FILE")),
 		AgentsAutoLoadDisabled:          !agentsAutoLoad,
 	}, nil
+}
+
+func runtimeAdminPort(port int) (int, error) {
+	defaultPort := 8766
+	if port == defaultPort {
+		defaultPort++
+	}
+	adminPort, err := getenvInt("ACTOVO_ADMIN_PORT", defaultPort)
+	if err != nil {
+		return 0, err
+	}
+	if adminPort < 0 || adminPort > 65535 {
+		return 0, fmt.Errorf("ACTOVO_ADMIN_PORT must be between 0 and 65535")
+	}
+	return adminPort, nil
 }
 
 func splitCommaSeparated(value string) []string {

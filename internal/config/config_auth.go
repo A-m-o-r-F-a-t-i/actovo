@@ -69,6 +69,9 @@ func (c Config) ValidateAuth() error {
 		}
 	}
 	if serverURL.Scheme == "https" {
+		if !isLoopbackBindHost(serverURL.Hostname()) && (c.AdminPort <= 0 || c.AdminPort == c.Port) {
+			return errors.New("public OAuth requires a separate local administration port")
+		}
 		return nil
 	}
 	if serverURL.Scheme != "http" {

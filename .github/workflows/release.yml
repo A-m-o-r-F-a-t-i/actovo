@@ -490,32 +490,26 @@ jobs:
           (cd dist && shasum -a 256 package-manager-manifests.zip > package-manager-manifests.zip.sha256)
 
       - name: Publish release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ github.event.inputs.tag || github.ref_name }}
-          prerelease: ${{ inputs.tag == 'v0.0.3' }}
-          draft: false
-          make_latest: ${{ inputs.tag != 'v0.0.3' }}
-          files: |
-            dist/*.tar.gz
-            dist/*.tar.gz.sha256
-            dist/*.dmg
-            dist/*.dmg.sha256
-            dist/*.deb
-            dist/*.deb.sha256
-            dist/*.rpm
-            dist/*.rpm.sha256
-            dist/*.pkg
-            dist/*.pkg.sha256
-            dist/*.zip
-            dist/*.zip.sha256
-            dist/*.sh
-            dist/*.sh.sha256
-            dist/*.ps1
-            dist/*.ps1.sha256
-            dist/*.exe
-            dist/*.exe.sha256
-          generate_release_notes: true
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.tag }}
+          PRERELEASE: ${{ inputs.tag == 'v0.0.3' }}
+          MAKE_LATEST: ${{ inputs.tag != 'v0.0.3' }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          assets=(dist/*.{tar.gz,dmg,deb,rpm,pkg,zip,sh,ps1,exe}{,.sha256})
+          test "${#assets[@]}" -gt 0
+          if ! existing="$(gh release view "$RELEASE_TAG" --json id 2>&1)"; then
+            if [[ "$existing" != 'release not found' ]]; then
+              printf '%s\n' "$existing" >&2
+              exit 1
+            fi
+            gh release create "$RELEASE_TAG" --verify-tag --generate-notes --draft --prerelease="$PRERELEASE"
+          fi
+          gh release upload "$RELEASE_TAG" "${assets[@]}" --clobber
+          gh release edit "$RELEASE_TAG" --draft=false --prerelease="$PRERELEASE" --latest="$MAKE_LATEST"
 
   publish-container:
     name: Publish container (${{ matrix.variant }})

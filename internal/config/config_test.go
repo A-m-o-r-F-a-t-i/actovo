@@ -42,6 +42,48 @@ func TestSecurityAllowElevatedRequiresExplicitConfig(t *testing.T) {
 	}
 }
 
+func TestFileRuntimeConfigUsesSeparateAdminPort(t *testing.T) {
+	root := t.TempDir()
+	setTestUserHome(t, root)
+	service := FileService{Path: filepath.Join(root, "config.toml")}
+	for _, tc := range []struct {
+		name, config, override string
+		want                   int
+	}{
+		{"legacy settings", "[server]\nport = 8765\n", "", 8766},
+		{"public port uses admin default", "[server]\nport = 8766\n", "", 8767},
+		{"explicit local override", "[server]\nport = 8765\n", "0", 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("ACTOVO_ADMIN_PORT", tc.override)
+			settings, err := service.decode([]byte(tc.config))
+			if err != nil {
+				t.Fatal(err)
+			}
+			cfg, err := service.RuntimeConfig(settings)
+			if err != nil || cfg.AdminPort != tc.want {
+				t.Fatalf("管理端口为 %d，期望 %d：%v", cfg.AdminPort, tc.want, err)
+			}
+		})
+	}
+}
+
+func TestPublicOAuthRequiresIsolatedAdminPort(t *testing.T) {
+	t.Setenv("ACTOVO_OAUTH_PASSWORD", "test-oauth-password")
+	t.Setenv("ACTOVO_OAUTH_TOKEN_SECRET", strings.Repeat("t", 32))
+	cfg := Config{Host: "127.0.0.1", Port: 8765, OAuthEnabled: true, OAuthServerURL: "https://actovo.example.com"}
+	for _, port := range []int{0, cfg.Port} {
+		cfg.AdminPort = port
+		if err := cfg.ValidateAuth(); err == nil || !strings.Contains(err.Error(), "separate local administration port") {
+			t.Fatalf("公网 OAuth 管理端口 %d：%v", port, err)
+		}
+	}
+	cfg.AdminPort = 8766
+	if err := cfg.ValidateAuth(); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestNormalizeDefaultsToUserDirectories(t *testing.T) {
 	home := t.TempDir()
 	setTestUserHome(t, home)
@@ -305,7 +347,7 @@ func TestValidateAuthAllowsNoOAuthOrServerURLOnly(t *testing.T) {
 }
 
 func TestValidateAuthOAuthRequiresCompleteConfig(t *testing.T) {
-	base := Config{OAuthEnabled: true, OAuthServerURL: "https://agentdock.example.com"}
+	base := Config{AdminPort: 8766, OAuthEnabled: true, OAuthServerURL: "https://agentdock.example.com"}
 	t.Setenv("ACTOVO_OAUTH_PASSWORD", "strong-password")
 	t.Setenv("ACTOVO_OAUTH_TOKEN_SECRET", "0123456789abcdef0123456789abcdef")
 	if err := base.ValidateAuth(); err != nil {

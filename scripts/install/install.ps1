@@ -738,6 +738,12 @@ function Get-InteractiveDesktopUser {
     }
 }
 
+function Test-AgentDockAdministratorToken {
+    $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
+    $principal = [Security.Principal.WindowsPrincipal]::new($identity)
+    return $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+}
+
 function Start-ElevatedAgentDockTaskAction {
     param(
         [ValidateSet('prepare-elevated', 'prepare-standard', 'restore', 'remove')]
@@ -764,13 +770,17 @@ function Start-ElevatedAgentDockTaskAction {
     }
 
     try {
-        $process = Start-Process `
-            -FilePath $AdminLauncherPath `
-            -ArgumentList $arguments `
-            -Verb RunAs `
-            -WindowStyle Hidden `
-            -Wait `
-            -PassThru
+        $launch = @{
+            FilePath = $AdminLauncherPath
+            ArgumentList = $arguments
+            WindowStyle = 'Hidden'
+            PassThru = $true
+        }
+        # An existing administrator token can launch the fixed helper directly.
+        if (-not (Test-AgentDockAdministratorToken)) {
+            $launch.Verb = 'RunAs'
+        }
+        $process = Start-Process @launch
     } catch {
         # Windows or enterprise policy can reject RunAs before the UAC helper starts.
         # The main install flow decides whether that pre-start failure is safe to downgrade.
@@ -779,6 +789,7 @@ function Start-ElevatedAgentDockTaskAction {
             ErrorMessage = $_.Exception.Message
         }
     }
+    $process.WaitForExit()
     $succeeded = $process.ExitCode -eq 0
     return [pscustomobject]@{
         Started = $true

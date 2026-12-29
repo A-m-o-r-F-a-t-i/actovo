@@ -547,6 +547,10 @@ $managedTaskName = 'ACTOVO'
 $script:mockStartProcessMode = 'reject'
 $script:mockStartProcessFilePath = ''
 $script:mockStartProcessArguments = ''
+$script:mockStartProcessVerb = ''
+$script:mockProcessWaited = $false
+$script:mockAdministratorToken = $false
+function Test-AgentDockAdministratorToken { return $script:mockAdministratorToken }
 function Start-Process {
     param(
         [string] $FilePath,
@@ -559,10 +563,13 @@ function Start-Process {
 
     $script:mockStartProcessFilePath = $FilePath
     $script:mockStartProcessArguments = $ArgumentList
+    $script:mockStartProcessVerb = $Verb
     if ($script:mockStartProcessMode -eq 'reject') {
         throw 'simulated RunAs rejection'
     }
-    return [pscustomobject]@{ ExitCode = 23 }
+    return [pscustomobject]@{ ExitCode = 23 } | Add-Member -MemberType ScriptMethod -Name WaitForExit -Value {
+        $script:mockProcessWaited = $true
+    } -PassThru
 }
 '@
 $elevationProbeAssertions = @'
@@ -582,11 +589,13 @@ if ($result.Started -ne $false -or $result.ErrorMessage -notlike '*simulated Run
 }
 if ($script:mockStartProcessFilePath -notlike '*ACTOVO.exe' -or
     $script:mockStartProcessArguments -notlike '*--task-admin prepare-elevated --task-name ACTOVO*' -or
+    $script:mockStartProcessVerb -ne 'RunAs' -or
     $script:mockStartProcessArguments -like '*--script*') {
     throw "UAC must elevate the fixed AgentDock task helper instead of PowerShell: $script:mockStartProcessFilePath $script:mockStartProcessArguments"
 }
 
 $script:mockStartProcessMode = 'helper-error'
+$script:mockAdministratorToken = $true
 $helperResult = Start-ElevatedAgentDockTaskAction `
     -Action prepare-elevated `
     -BackupDirectory 'C:\Temp\ACTOVOBackup' `
@@ -595,7 +604,8 @@ $helperResult = Start-ElevatedAgentDockTaskAction `
     -RuntimeRoot 'C:\ACTOVO' `
     -TaskUser $taskUser
 if ($helperResult.Started -ne $true -or $helperResult.Succeeded -ne $false -or $helperResult.ExitCode -ne 23 -or
-    $helperResult.ErrorMessage -notlike '*administrator task action failed with exit code 23*') {
+    $helperResult.ErrorMessage -notlike '*administrator task action failed with exit code 23*' -or
+    $script:mockStartProcessVerb -or -not $script:mockProcessWaited) {
     throw "Elevated helper failure must report that the privileged transaction started before it failed: $($helperResult | Out-String)"
 }
 '@

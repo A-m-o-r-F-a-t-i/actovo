@@ -321,6 +321,10 @@ func (service FileService) RuntimeConfig(settings FileSettings) (Config, error) 
 	if settings.Product != "actovo" || settings.SchemaVersion != SettingsSchemaVersion || settings.Revision == 0 {
 		return Config{}, fmt.Errorf("unsupported settings schema or revision in %s", service.Path)
 	}
+	adminPort, err := runtimeAdminPort(settings.Server.Port)
+	if err != nil {
+		return Config{}, err
+	}
 	if settings.Execution.ContextTimeoutMS < 100 || settings.Execution.ContextTimeoutMS > 30000 {
 		return Config{}, errors.New("execution.context_timeout_ms must be in 100..30000")
 	}
@@ -406,7 +410,7 @@ func (service FileService) RuntimeConfig(settings FileSettings) (Config, error) 
 		AllowElevated:         settings.Security.AllowElevated,
 		AgentDockArtifactRoot: settings.Runtime.ArtifactRoot, AgentDockScratchRoot: settings.Runtime.ScratchRoot,
 		AgentDockCacheRoot: settings.Runtime.CacheRoot, LogLevel: settings.Runtime.LogLevel,
-		Host: settings.Server.Host, Port: settings.Server.Port, Stdio: settings.Server.Stdio,
+		Host: settings.Server.Host, Port: settings.Server.Port, AdminPort: adminPort, Stdio: settings.Server.Stdio,
 		OAuthEnabled: settings.Server.OAuthEnabled, OAuthServerURL: settings.Server.OAuthServerURL,
 		OAuthAccessTokenTTLSeconds: settings.Server.OAuthAccessTokenTTLSeconds, OAuthAccessTokenNeverExpires: settings.Server.OAuthAccessTokenNeverExpires,
 		MCPAppsEnabled: settings.Server.MCPAppsEnabled, TrustedProxyCIDRs: settings.Server.TrustedProxyCIDRs,

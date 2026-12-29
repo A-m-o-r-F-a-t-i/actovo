@@ -1,9 +1,11 @@
 # syntax=docker/dockerfile:1.7
 
-FROM golang:1.26.12-bookworm@sha256:d82c8c8dab5c865232fec0667bc1d1e7796800739ec1cac0c9ba88dd744adeb0 AS build
+FROM --platform=$BUILDPLATFORM golang:1.26.12-bookworm@sha256:d82c8c8dab5c865232fec0667bc1d1e7796800739ec1cac0c9ba88dd744adeb0 AS build
 
 ARG BUILD_COMMIT=unknown
 ARG BUILD_DATE=unknown
+ARG TARGETOS
+ARG TARGETARCH
 
 WORKDIR /src
 COPY go.mod go.sum go.work ./
@@ -11,10 +13,10 @@ COPY protocol ./protocol
 COPY cmd ./cmd
 COPY internal ./internal
 
-RUN CGO_ENABLED=0 go build -trimpath \
+RUN CGO_ENABLED=0 GOOS="$TARGETOS" GOARCH="$TARGETARCH" go build -trimpath \
       -ldflags="-s -w -X github.com/A-m-o-r-F-a-t-i/actovo/internal/buildinfo.Commit=${BUILD_COMMIT} -X github.com/A-m-o-r-F-a-t-i/actovo/internal/buildinfo.BuildDate=${BUILD_DATE}" \
       -o /out/actovo ./cmd/actovo
-RUN CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o /out/actovo-migrate ./cmd/actovo-migrate
+RUN CGO_ENABLED=0 GOOS="$TARGETOS" GOARCH="$TARGETARCH" go build -trimpath -ldflags='-s -w' -o /out/actovo-migrate ./cmd/actovo-migrate
 
 FROM node:22.17.0-bookworm-slim@sha256:b04ce4ae4e95b522112c2e5c52f781471a5cbc3b594527bcddedee9bc48c03a0 AS runtime-base
 

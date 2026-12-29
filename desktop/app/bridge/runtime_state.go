@@ -143,6 +143,9 @@ func DiscoverRuntimeState() RuntimeState {
 	}
 	if adminPort < 1 || adminPort > 65535 {
 		adminPort = DefaultAdminPort
+		if adminPort == port {
+			adminPort++
+		}
 	}
 	origin := "http://" + net.JoinHostPort(strings.Trim(host, "[]"), itoa(port))
 	mcpURL := strings.TrimSpace(manifest.LocalMCPURL)
