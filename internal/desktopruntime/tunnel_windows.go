@@ -147,7 +147,7 @@ func runCloudflaredOnce(ctx context.Context, runtime tunnelRuntime, logs *proces
 	}()
 
 	if runtime.mode == "quick" {
-		publicURL, readyErr := waitQuickTunnelURL(ctx, runtime, logCursors, quickTunnelProvisionAttemptTimeout)
+		publicURL, readyErr := waitQuickTunnelRegistration(ctx, runtime, logCursors, quickTunnelProvisionAttemptTimeout)
 		if readyErr != nil {
 			_ = command.Process.Kill()
 			_ = command.Wait()
@@ -450,7 +450,6 @@ func invalidateQuickTunnelAfterExit(ctx context.Context, runtime tunnelRuntime) 
 }
 
 const (
-	namedTunnelConnectedMarker    = "Registered tunnel connection"
 	namedTunnelInvalidTokenMarker = "Provided Tunnel token is not valid."
 )
 
@@ -476,7 +475,7 @@ func waitNamedTunnelReady(ctx context.Context, runtime tunnelRuntime, cursors tu
 			if bytes.Contains(data, []byte(namedTunnelInvalidTokenMarker)) {
 				return fmt.Errorf("Named Tunnel Token 无效: %s", tunnelLogSummary(runtime.files))
 			}
-			if bytes.Contains(data, []byte(namedTunnelConnectedMarker)) {
+			if bytes.Contains(data, []byte(tunnelConnectedMarker)) {
 				connected = true
 			}
 		}
@@ -521,7 +520,7 @@ func waitQuickTunnelReady(ctx context.Context, runtime tunnelRuntime, timeout ti
 	return fmt.Errorf("Quick Tunnel 未在 %s 内进入 ready: %s", timeout, tunnelLogSummary(runtime.files))
 }
 
-func waitQuickTunnelURL(ctx context.Context, runtime tunnelRuntime, cursors tunnelLogCursors, timeout time.Duration) (string, error) {
+func waitQuickTunnelRegistration(ctx context.Context, runtime tunnelRuntime, cursors tunnelLogCursors, timeout time.Duration) (string, error) {
 	deadline := time.Now().Add(timeout)
 	logs := []struct {
 		path   string
@@ -531,12 +530,11 @@ func waitQuickTunnelURL(ctx context.Context, runtime tunnelRuntime, cursors tunn
 		{path: runtime.files.stderrLog, cursor: cursors.stderr},
 	}
 	for time.Now().Before(deadline) {
+		var registration quickTunnelLogParser
 		for _, log := range logs {
 			data, err := readTunnelLogSince(log.path, log.cursor)
 			if err == nil {
-				if publicURL := findQuickTunnelURL(data); publicURL != "" {
-					return publicURL, nil
-				}
+				registration.read(data)
 			}
 		}
 		running, err := processRunningAtPath(runtime.manifest.CloudflaredBinary)
@@ -544,7 +542,10 @@ func waitQuickTunnelURL(ctx context.Context, runtime tunnelRuntime, cursors tunn
 			return "", err
 		}
 		if !running {
-			return "", fmt.Errorf("cloudflared 在生成临时地址前退出: %s", tunnelLogSummary(runtime.files))
+			return "", fmt.Errorf("cloudflared 在 Quick Tunnel 注册连接前退出: %s", tunnelLogSummary(runtime.files))
+		}
+		if registration.connected && registration.publicURL != "" {
+			return registration.publicURL, nil
 		}
 		select {
 		case <-ctx.Done():
@@ -552,7 +553,7 @@ func waitQuickTunnelURL(ctx context.Context, runtime tunnelRuntime, cursors tunn
 		case <-time.After(500 * time.Millisecond):
 		}
 	}
-	return "", fmt.Errorf("cloudflared 未在 %s 内生成 trycloudflare.com 临时地址: %s", timeout, tunnelLogSummary(runtime.files))
+	return "", fmt.Errorf("cloudflared 未在 %s 内获取临时地址并注册 Quick Tunnel 连接: %s", timeout, tunnelLogSummary(runtime.files))
 }
 
 func waitCloudflaredRunning(ctx context.Context, binaryPath string, timeout time.Duration) error {

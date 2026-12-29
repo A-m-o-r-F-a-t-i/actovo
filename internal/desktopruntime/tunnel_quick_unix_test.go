@@ -3,7 +3,6 @@
 package desktopruntime
 
 import (
-	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -39,7 +38,7 @@ func TestRunQuickTunnelWritesBackPublicURLAndRestartsCore(t *testing.T) {
 	cloudflared := filepath.Join(root, "fake-cloudflared")
 	serviceActionLog := filepath.Join(root, "service-actions.log")
 
-	// 假 cloudflared：输出 quick URL 成功行后立刻退出，驱动 scanner 走完回写链路。
+	// 首次只分配地址，随后模拟同一启动过程中成功注册 Cloudflare 边缘连接。
 	fakeCloudflared := "#!/bin/sh\n" +
 		`echo "2026-09-13T00:00:00Z INF +--------------------------------------------------------------------------------------------+"` + "\n" +
 		`echo "2026-09-13T00:00:00Z INF |  Your quick Tunnel has been created! Visit it at https://fresh.trycloudflare.com  |"` + "\n"
@@ -103,7 +102,20 @@ func TestRunQuickTunnelWritesBackPublicURLAndRestartsCore(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := runQuickTunnel(context.Background(), manifest, root, runtimeRoot, "http://127.0.0.1:18766", io.Discard); err != nil {
+	target := "http://127.0.0.1:18766"
+	if err := runQuickTunnel(t.Context(), manifest, root, runtimeRoot, target, io.Discard); err == nil {
+		t.Fatal("cloudflared exited without registering, want failure")
+	}
+	for _, path := range []string{filepath.Join(root, "quick-tunnel-url.txt"), serviceActionLog} {
+		if _, err := os.Stat(path); !os.IsNotExist(err) {
+			t.Fatalf("address assignment alone wrote %s: %v", path, err)
+		}
+	}
+	fakeCloudflared += `echo "2026-09-13T00:00:01Z INF Registered tunnel connection"` + "\n"
+	if err := os.WriteFile(cloudflared, []byte(fakeCloudflared), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := runQuickTunnel(t.Context(), manifest, root, runtimeRoot, target, io.Discard); err != nil {
 		t.Fatalf("runQuickTunnel: %v", err)
 	}
 

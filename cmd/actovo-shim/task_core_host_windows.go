@@ -62,7 +62,8 @@ func runTaskCoreHost(args []string) (int, error) {
 	if err != nil {
 		return 1, err
 	}
-	active, err := resolveActiveWithRecovery(runtimeRoot, store, layout)
+	// 计划任务要先启动试运行代次，安装器才能验证 Core 健康并提交事务。
+	active, err := resolveActiveWithRecovery(runtimeRoot, store, layout, true)
 	if err != nil {
 		return 1, err
 	}

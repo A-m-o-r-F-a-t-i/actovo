@@ -64,6 +64,20 @@ func TestConsolidatedWorkflowsValidateBuildsAndDependencies(t *testing.T) {
 	}
 }
 
+func TestReleaseVerifiesPublishedGHCRImages(t *testing.T) {
+	workflow := readWorkflow(t, "release.yml")
+	for _, required := range []string{
+		`image_repository="ghcr.io/${GITHUB_REPOSITORY,,}"`,
+		`export ACTOVO_TEST_RUNTIME_IMAGE="$image_repository:$RELEASE_TAG"`,
+		`export ACTOVO_TEST_DEV_IMAGE="$image_repository:dev-$RELEASE_TAG"`,
+		`./scripts/test/test-docker-images.sh`,
+	} {
+		if !strings.Contains(workflow, required) {
+			t.Errorf("published container verification is missing %q", required)
+		}
+	}
+}
+
 func TestReleaseVerifiesUnsignedWindowsSetup(t *testing.T) {
 	workflow := readWorkflow(t, "release.yml")
 	for _, forbidden := range []string{"WINDOWS_SIGNING_CERT_", "-SignedBuild", "sign-windows.ps1"} {

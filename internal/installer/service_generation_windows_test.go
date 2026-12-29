@@ -22,7 +22,7 @@ import (
 
 // This exercises the real Core and shim without installing Setup, registering a
 // task, or touching the user's runtime or credentials. The Core uses a temporary
-// runtime and an ephemeral loopback port.
+// runtime and ephemeral loopback ports.
 func TestWindowsInstallerControlsTrialThroughGenerationCore(t *testing.T) {
 	root := t.TempDir()
 	layout, err := updateengine.NewWindowsLayout(root)
@@ -53,6 +53,16 @@ func TestWindowsInstallerControlsTrialThroughGenerationCore(t *testing.T) {
 		t.Fatal(err)
 	}
 	port := listener.Addr().(*net.TCPAddr).Port
+	adminListener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		_ = listener.Close()
+		t.Fatal(err)
+	}
+	t.Setenv("ACTOVO_ADMIN_PORT", strconv.Itoa(adminListener.Addr().(*net.TCPAddr).Port))
+	if err := adminListener.Close(); err != nil {
+		_ = listener.Close()
+		t.Fatal(err)
+	}
 	if err := listener.Close(); err != nil {
 		t.Fatal(err)
 	}

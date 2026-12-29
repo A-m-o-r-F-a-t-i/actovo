@@ -257,10 +257,11 @@ func runQuickTunnel(ctx context.Context, manifest unixRuntimeManifest, root, run
 		if addressApplied {
 			continue
 		}
-		publicURL := quickURLParser.URL(line)
-		if publicURL == "" {
+		quickURLParser.observe(line)
+		if !quickURLParser.connected || quickURLParser.publicURL == "" {
 			continue
 		}
+		publicURL := quickURLParser.publicURL
 		_, _, core, err := loadCoreEnvironment(runtimeRoot)
 		if err != nil {
 			_ = command.Process.Kill()
@@ -286,7 +287,13 @@ func runQuickTunnel(ctx context.Context, manifest unixRuntimeManifest, root, run
 		_ = command.Process.Kill()
 		return err
 	}
-	return <-wait
+	if err := <-wait; err != nil {
+		return err
+	}
+	if !addressApplied {
+		return fmt.Errorf("cloudflared 在 Quick Tunnel 注册连接前退出")
+	}
+	return nil
 }
 
 func tunnelServiceActive(ctx context.Context, manifest unixRuntimeManifest) bool {

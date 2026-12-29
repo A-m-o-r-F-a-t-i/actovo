@@ -9,9 +9,10 @@ import (
 
 func TestFindQuickTunnelURL(t *testing.T) {
 	tests := []struct {
-		name string
-		log  string
-		want string
+		name      string
+		log       string
+		want      string
+		connected bool
 	}{
 		{
 			name: "cloudflared success output",
@@ -19,7 +20,8 @@ func TestFindQuickTunnelURL(t *testing.T) {
 				"2026-08-25T02:35:42Z INF Your quick Tunnel has been created! Visit it at:\n" +
 				"https://serves-chemical-remains-shows.trycloudflare.com\n" +
 				"2026-08-25T02:35:43Z INF Registered tunnel connection\n",
-			want: "https://serves-chemical-remains-shows.trycloudflare.com",
+			want:      "https://serves-chemical-remains-shows.trycloudflare.com",
+			connected: true,
 		},
 		{
 			name: "success marker and url on same line",
@@ -42,8 +44,10 @@ func TestFindQuickTunnelURL(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := findQuickTunnelURL([]byte(tt.log)); got != tt.want {
-				t.Fatalf("findQuickTunnelURL() = %q, want %q", got, tt.want)
+			var got quickTunnelLogParser
+			got.read([]byte(tt.log))
+			if got.publicURL != tt.want || got.connected != tt.connected {
+				t.Fatalf("quick tunnel log: URL %q, connected %t; want %q, %t", got.publicURL, got.connected, tt.want, tt.connected)
 			}
 		})
 	}
@@ -51,7 +55,7 @@ func TestFindQuickTunnelURL(t *testing.T) {
 
 func TestReadQuickTunnelLogSinceSkipsPreviousGeneration(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "cloudflared.err.log")
-	oldLog := "INF Your quick Tunnel has been created! Visit it at:\nhttps://old.trycloudflare.com\n"
+	oldLog := "INF Your quick Tunnel has been created! Visit it at:\nhttps://old.trycloudflare.com\nINF Registered tunnel connection\n"
 	if err := os.WriteFile(path, []byte(oldLog), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -77,8 +81,10 @@ func TestReadQuickTunnelLogSinceSkipsPreviousGeneration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := findQuickTunnelURL(data); got != "https://new.trycloudflare.com" {
-		t.Fatalf("findQuickTunnelURL(new generation) = %q", got)
+	var got quickTunnelLogParser
+	got.read(data)
+	if got.publicURL != "https://new.trycloudflare.com" || got.connected {
+		t.Fatalf("quick tunnel new generation: URL %q, connected %t", got.publicURL, got.connected)
 	}
 }
 
@@ -104,8 +110,10 @@ func TestReadQuickTunnelLogSinceReadsResetLogFromStart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := findQuickTunnelURL(data); got != "https://rotated.trycloudflare.com" {
-		t.Fatalf("findQuickTunnelURL(rotated generation) = %q", got)
+	var got quickTunnelLogParser
+	got.read(data)
+	if got.publicURL != "https://rotated.trycloudflare.com" || got.connected {
+		t.Fatalf("quick tunnel rotated generation: URL %q, connected %t", got.publicURL, got.connected)
 	}
 }
 

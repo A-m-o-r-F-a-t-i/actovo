@@ -862,7 +862,9 @@ jobs:
         env:
           RELEASE_TAG: ${{ github.event.inputs.tag || github.ref_name }}
           ACTOVO_TEST_BUILD: "false"
-          ACTOVO_TEST_RUNTIME_IMAGE: ghcr.io/${{ github.repository }}:${{ github.event.inputs.tag || github.ref_name }}
-          ACTOVO_TEST_DEV_IMAGE: ghcr.io/${{ github.repository }}:dev-${{ github.event.inputs.tag || github.ref_name }}
           ACTOVO_EXPECT_IMAGE_VERSION: ${{ github.event.inputs.tag || github.ref_name }}
-        run: ./scripts/test/test-docker-images.sh
+        run: |
+          image_repository="ghcr.io/${GITHUB_REPOSITORY,,}"
+          export ACTOVO_TEST_RUNTIME_IMAGE="$image_repository:$RELEASE_TAG"
+          export ACTOVO_TEST_DEV_IMAGE="$image_repository:dev-$RELEASE_TAG"
+          ./scripts/test/test-docker-images.sh

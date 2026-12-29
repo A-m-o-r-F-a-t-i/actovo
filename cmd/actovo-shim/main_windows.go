@@ -29,7 +29,7 @@ const (
 )
 
 func main() {
-	if len(os.Args) > 1 && strings.EqualFold(strings.TrimSpace(os.Args[1]), taskCoreHostFlag) {
+	if len(os.Args) > 1 && isTaskCoreHostFlag(os.Args[1]) {
 		code, err := runTaskCoreHost(os.Args[2:])
 		if err != nil {
 			fmt.Fprintln(os.Stderr, err)
@@ -55,6 +55,11 @@ func main() {
 		_, _ = fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
+}
+
+func isTaskCoreHostFlag(argument string) bool {
+	argument = strings.TrimSpace(argument)
+	return strings.EqualFold(argument, taskCoreHostFlag) || strings.EqualFold(argument, "--run-core-task")
 }
 
 func run() error {

@@ -5,9 +5,11 @@ package main
 import (
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/fs/processlock"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/updateengine"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -171,6 +173,37 @@ func TestInstallerTrialRequiresLiveMatchingOwner(t *testing.T) {
 	}
 	if got, err := resolveActiveWithRecovery(root, store, layout, true); err != nil || got.TransactionID != active.TransactionID {
 		t.Fatalf("live service host: %+v %v", got, err)
+	}
+	if err := os.MkdirAll(layout.BinDir(), 0700); err != nil {
+		t.Fatal(err)
+	}
+	self, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	helper, err := os.ReadFile(self)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(layout.TrayShim(), helper, 0700); err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.CommandContext(t.Context(), layout.TrayShim(), "-test.run=^TestScheduledTaskHostHelper$", "--", "--run-core-task", "--runtime-root", root)
+	if output, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("scheduled task could not select the trial generation: %v\n%s", err, output)
+	}
+}
+
+func TestScheduledTaskHostHelper(t *testing.T) {
+	if len(os.Args) < 6 || os.Args[2] != "--" {
+		t.Skip("scheduled task helper only")
+	}
+	if !isTaskCoreHostFlag(os.Args[3]) {
+		t.Fatalf("scheduled task flag %q does not use the native host", os.Args[3])
+	}
+	code, err := runTaskCoreHost(os.Args[4:])
+	if code != 1 || !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("expected to reach the trial Core path check, got code %d and %v", code, err)
 	}
 }
 
