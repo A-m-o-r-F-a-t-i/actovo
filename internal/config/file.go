@@ -127,6 +127,7 @@ type PeerEndpoint struct {
 }
 
 type RecallSettings struct {
+	CaptureTaskCompletion    bool                        `toml:"capture_task_completion,omitempty"`
 	AuthorityCertificateFile string                      `toml:"authority_certificate_file,omitempty"`
 	TaskDirectory            RecallTaskDirectorySettings `toml:"task_directory"`
 	Snapshots                RecallSnapshotSettings      `toml:"snapshots"`

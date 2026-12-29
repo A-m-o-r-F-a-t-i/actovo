@@ -6,11 +6,13 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"sync"
 	"testing"
 
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/activity"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/config"
+	"github.com/A-m-o-r-F-a-t-i/actovo/internal/recall"
 )
 
 func scopeHost(id string) context.Context {
@@ -125,6 +127,39 @@ func TestExecutionCompletedTaskClearsContinuation(t *testing.T) {
 	view, err := r.PeerConversation(t.Context(), conversation)
 	if err != nil || view.ID != conversation || view.CanInsert || view.TaskID != "" || view.ThreadID != "" {
 		t.Fatalf("terminated conversation was not available for read-only inspection: %#v, %v", view, err)
+	}
+}
+
+func TestExecutionCompletedTaskSubmitsLocalRecallDraft(t *testing.T) {
+	cfg := config.Config{AgentDockDefaultDir: t.TempDir(), AgentDockHome: t.TempDir(),
+		Recall: config.RecallSettings{Mode: "host", CaptureTaskCompletion: true}}
+	r, err := NewRuntime(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = r.Close() })
+	ctx := scopeHost("recall-complete")
+	taskID := scopeTask(t, r, ctx, "Recall completion")
+	for _, args := range []map[string]any{
+		{"action": "checkpoint", "completed_step_ids": []string{"verify"}, "summary": "Verified"},
+		{"action": "final_review", "status": "pass", "summary": "Verification passed", "verified": []string{"fixture verified", "Exact test fixture checked"}},
+	} {
+		if _, err := r.Call(ctx, "task_manage", args); err != nil {
+			t.Fatal(err)
+		}
+	}
+	result, err := r.Call(ctx, "task_manage", map[string]any{"action": "complete"})
+	if err != nil || result["recall_capture"] != "pending_review" {
+		t.Fatalf("任务完成未提交 Recall 草稿: %+v, %v", result, err)
+	}
+	inbox, err := r.recallRouter.Inbox(t.Context(), recall.CaptureRequest{Action: "list"}, "")
+	if err != nil || len(inbox.Inbox) != 1 || inbox.Inbox[0].State != "pending" {
+		t.Fatalf("任务收件箱草稿错误: %+v, %v", inbox.Inbox, err)
+	}
+	item, err := r.recallRouter.Inbox(t.Context(), recall.CaptureRequest{Action: "read", ID: inbox.Inbox[0].ID}, "")
+	if err != nil || item.Capture == nil || item.Capture.Draft.Metadata == nil || item.Capture.Draft.Metadata.Task != taskID ||
+		!strings.Contains(item.Capture.Draft.Content, "Exact test fixture checked") {
+		t.Fatalf("任务草稿缺少来源或已验证事实: %+v, %v", item.Capture, err)
 	}
 }
 func TestExecutionTwentyConcurrentCallsPerConversation(t *testing.T) {

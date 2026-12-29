@@ -8,6 +8,7 @@ import (
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/activity"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/config"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/recall"
+	"github.com/A-m-o-r-F-a-t-i/actovo/internal/taskstate"
 	toolcontract "github.com/A-m-o-r-F-a-t-i/actovo/internal/tool/contract"
 	"github.com/A-m-o-r-F-a-t-i/actovo/protocol/mcpcontract"
 )
@@ -17,6 +18,24 @@ const saveCheckpointTool = "save_session_checkpoint"
 const loadCheckpointTool = "load_session_checkpoint"
 
 func (r *Runtime) RecallRouter() *recall.Router { return r.recallRouter }
+
+func (r *Runtime) captureTaskCompletion(ctx context.Context, task taskstate.Task) error {
+	if task.FinalReview == nil || task.Completion == nil {
+		return errors.New("missing task completion review")
+	}
+	var body strings.Builder
+	body.WriteString(task.FinalReview.Summary)
+	if len(task.FinalReview.VerifiedFacts) > 0 {
+		body.WriteString("\n\n## Verified facts\n\n- ")
+		body.WriteString(strings.Join(task.FinalReview.VerifiedFacts, "\n- "))
+	}
+	draft := recall.WriteRequest{
+		Action: "create", Path: "task-completions/" + task.ID + ".md", Kind: "document", Scope: "task",
+		Title: task.Title, Content: body.String(), Metadata: &recall.EntryMetadata{Task: task.ID, Workspace: task.WorkspaceID},
+	}
+	_, err := r.recallRouter.Inbox(ctx, recall.CaptureRequest{Action: "submit", Draft: &draft}, "task-completion:"+task.Completion.ID)
+	return err
+}
 
 func recallToolSpecs() []ToolSpec {
 	return []ToolSpec{

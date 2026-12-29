@@ -131,5 +131,11 @@ func (s *Service) manageLegacy(ctx context.Context, request ManageRequest) (Resu
 		return nil, taskToolError(err)
 	}
 	result := Result{"action": input.Action, "task_id": task.ID, "task_summary": compactTaskSummary(task), "state_dir": s.tasks.Root()}
+	if input.Action == "complete" && s.captureCompletion != nil {
+		result["recall_capture"] = "pending_review"
+		if err := s.captureCompletion(ctx, task); err != nil {
+			result["recall_capture"] = "unavailable"
+		}
+	}
 	return result, nil
 }
