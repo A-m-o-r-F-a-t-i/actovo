@@ -50,17 +50,17 @@ func writeTailscaleFixture(t *testing.T, path string, value any) {
 	}
 }
 
-func reserveTailscaleE2EPort(t *testing.T) int {
+func reserveTailscaleE2EPorts(t *testing.T) (mcpPort, adminPort int) {
 	t.Helper()
-	listener, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
+	for _, port := range []*int{&mcpPort, &adminPort} {
+		listener, err := net.Listen("tcp", "127.0.0.1:0")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer listener.Close()
+		*port = listener.Addr().(*net.TCPAddr).Port
 	}
-	port := listener.Addr().(*net.TCPAddr).Port
-	if err := listener.Close(); err != nil {
-		t.Fatal(err)
-	}
-	return port
+	return mcpPort, adminPort
 }
 
 func loopbackFunnelHTTPClient(t *testing.T, localOrigin string) *http.Client {
@@ -98,7 +98,8 @@ func TestTailscaleRealCoreAndFakeCLILifecycle(t *testing.T) {
 	original := testServeWithHandlers(true, map[string]*tailscaleHTTPHandler{"/other": {Proxy: "http://127.0.0.1:9000"}})
 	writeTailscaleFixture(t, fixturePath, map[string]any{"config": original})
 	t.Setenv("FAKE_TAILSCALE_STATE", fixturePath)
-	port := reserveTailscaleE2EPort(t)
+	port, adminPort := reserveTailscaleE2EPorts(t)
+	t.Setenv("ACTOVO_ADMIN_PORT", strconv.Itoa(adminPort))
 	home, workspace := filepath.Join(root, "home"), filepath.Join(root, "workspace")
 	if err := os.MkdirAll(workspace, 0o700); err != nil {
 		t.Fatal(err)
