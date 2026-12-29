@@ -11,6 +11,7 @@ func buildToolSpecs() []ToolSpec {
 	specs = append(specs, officeToolSpecs()...)
 	specs = append(specs, compoundToolSpec())
 	specs = append(specs, browserToolSpec())
+	specs = append(specs, portExposureToolSpec())
 	specs = append(specs, continueResultToolSpec())
 	specs = append(specs, commandToolSpecs()...)
 	specs = append(specs, commandSessionToolSpecs()...)

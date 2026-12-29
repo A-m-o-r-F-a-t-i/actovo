@@ -46,6 +46,8 @@ For a self-hosted FRP relay, set Core's `[server].oauth_server_url` to a URL wit
 
 Set `browser_executable` in `[runtime]` to a local Chromium executable and load the `browser` bundle to use `browser_inspect`. It starts an isolated profile for each inspection and returns an accessibility snapshot, console errors, and failed requests. To test one click, supply the element's `click_ref` and its `snapshot_digest` from a previous inspection of the same URL.
 
+With an active HTTPS tunnel, load the `artifact-publishing` bundle and use `expose_port` to create a temporary read-only preview for a loopback development server. The URL is a capability link. Use relative asset URLs or configure the app to serve under the preview path. List active links with `action: list` and revoke a link with `action: stop` and its ID.
+
 Save knowledge drafts on your device from the Recall knowledge page. Submit a draft when you are ready to write it to the configured Recall authority.
 
 When a remote authority is unreachable, the knowledge page can show recent entry metadata for up to five minutes. The desktop Recall host page exports encrypted backups and transfer snapshots and verifies them before import into an empty destination.

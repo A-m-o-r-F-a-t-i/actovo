@@ -5,10 +5,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"os"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -20,6 +22,90 @@ import (
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/permission"
 	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
+
+func TestDevelopmentPreviewMCPToolForwardsAndRevokes(t *testing.T) {
+	development := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/assets/demo.js" || r.Header.Get("Authorization") != "" ||
+			r.Header.Get("Cookie") != "" || r.Header.Get("X-HTTP-Method-Override") != "" {
+			http.Error(w, "unexpected upstream request", http.StatusBadRequest)
+			return
+		}
+		w.Header().Set("Set-Cookie", "preview-test=upstream")
+		_, _ = io.WriteString(w, "dev-server-response")
+	}))
+	defer development.Close()
+	_, portText, err := net.SplitHostPort(development.Listener.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	port, err := strconv.Atoi(portText)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg := testConfig(t)
+	cfg.OAuthServerURL = "https://preview.example/win"
+	cfg.AdminPort = 8766
+	rt, err := app.NewRuntime(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rt.Close()
+	permissions, err := rt.RuntimePermissions(t.Context(), activity.Binding{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	policy := permissions["policy"].(permission.Policy)
+	if _, err := rt.RuntimePermissionsUpdate(activity.WithLocalManagement(t.Context()), permission.Change{
+		Scope: "global", Mode: permission.Full, ConfirmFull: true, ExpectedRevision: policy.Revision,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	ctx := activity.WithSource(t.Context(), activity.Source{Principal: "preview-fixture", Namespace: "test"})
+	if _, err := rt.Call(ctx, "expose_port", map[string]any{"action": "start", "local_port": cfg.AdminPort}); err == nil {
+		t.Fatal("管理端口被错误暴露")
+	}
+	result, err := rt.Call(ctx, "expose_port", map[string]any{"action": "start", "local_port": port, "ttl_seconds": 120})
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := json.Marshal(result["preview"])
+	if err != nil {
+		t.Fatal(err)
+	}
+	var info struct {
+		ID        string `json:"id"`
+		PublicURL string `json:"public_url"`
+	}
+	if json.Unmarshal(raw, &info) != nil || info.ID == "" || !strings.HasPrefix(info.PublicURL, cfg.OAuthServerURL+"/preview/") {
+		t.Fatalf("预览工具未返回公网地址: %+v", result)
+	}
+	mux := http.NewServeMux()
+	mux.Handle("/preview/", rt.PublicPreviewHandler())
+	handler := mountPublicPrefix(cfg, mux)
+	request := func(method string) *httptest.ResponseRecorder {
+		t.Helper()
+		req := httptest.NewRequest(method, info.PublicURL+"assets/demo.js", nil)
+		req.Header.Set("Authorization", "Bearer fixture")
+		req.Header.Set("Cookie", "session=fixture")
+		req.Header.Set("X-HTTP-Method-Override", "DELETE")
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		return rec
+	}
+	if rec := request(http.MethodGet); rec.Code != http.StatusOK || rec.Body.String() != "dev-server-response" ||
+		rec.Header().Get("Set-Cookie") != "" || !strings.Contains(rec.Header().Get("Content-Security-Policy"), "sandbox") {
+		t.Fatalf("预览没有正确隔离或转发: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := request(http.MethodPost); rec.Code != http.StatusMethodNotAllowed {
+		t.Fatalf("预览允许写入: %d", rec.Code)
+	}
+	if result, err := rt.Call(ctx, "expose_port", map[string]any{"action": "stop", "id": info.ID}); err != nil || result["stopped"] != true {
+		t.Fatalf("关闭预览失败: %+v %v", result, err)
+	}
+	if rec := request(http.MethodGet); rec.Code != http.StatusNotFound {
+		t.Fatalf("结束后的预览仍可访问: %d", rec.Code)
+	}
+}
 
 func TestPhase0OAuthClientSecretPostAndRFC7009RevokeAndRFC9207Iss(t *testing.T) {
 	t.Setenv("ACTOVO_OAUTH_PASSWORD", "")

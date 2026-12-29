@@ -46,6 +46,8 @@ Recall 索引卡片、文档、事实、工作流和演进记录。搜索结果�
 
 在 `[runtime]` 中设置 `browser_executable` 指向本机 Chromium 可执行文件，并加载 `browser` 工具包，即可使用 `browser_inspect`。每次检查使用独立浏览器配置，返回无障碍快照、控制台错误和失败请求。测试单次点击时，传入同一 URL 上一次快照的 `click_ref` 和 `snapshot_digest`。
 
+公网 HTTPS 隧道运行时，加载 `artifact-publishing` 工具包并调用 `expose_port`，即可为本机开发服务生成有时限的只读预览链接。持有链接即可访问。静态资源使用相对地址，或让应用按预览路径部署。用 `action: list` 查看链接，用 `action: stop` 和预览 ID 关闭链接。
+
 在 Recall 知识页可把草稿保存在本机。手动提交时，已配置的 Recall 主机会校验权限和修订号，再写入条目。
 
 远程 Recall 主机断开时，知识页可显示五分钟内的条目信息副本。桌面端主机管理页可导出加密备份和迁移快照，并在导入空数据目录前校验和预览。

@@ -83,6 +83,9 @@ func Serve(ctx context.Context, server *mcp.Server, runtime runtimeapi.Runtime, 
 	publicMux.HandleFunc("/artifacts/public/", func(w http.ResponseWriter, r *http.Request) {
 		publicArtifactStore.ServeHTTP(w, r, "/artifacts/public/")
 	})
+	if provider, ok := runtime.(interface{ PublicPreviewHandler() http.Handler }); ok {
+		publicMux.Handle("/preview/", provider.PublicPreviewHandler())
+	}
 	registerOAuthRoutesWithPairing(publicMux, cfg, oauthStore, pairingCodes)
 	emergencyRO := &EmergencyReadOnlyState{}
 	if target, ok := runtime.(interface{ SetEmergencyReadOnly(bool) }); ok {

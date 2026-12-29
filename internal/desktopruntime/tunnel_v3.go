@@ -8,7 +8,6 @@ import (
 	"net/url"
 	"os"
 	"os/signal"
-	"strconv"
 	"strings"
 	"sync"
 	"syscall"
@@ -136,77 +135,4 @@ func RegisterTunnelExitCleanup(ctx context.Context, cleanup func()) func() {
 			close(done)
 		}
 	}
-}
-
-// ExposedPort 描述 expose_port 工具管理的临时本地端口映射条目。
-type ExposedPort struct {
-	ID        string    `json:"id"`
-	LocalPort int       `json:"local_port"`
-	PublicURL string    `json:"public_url"`
-	ExpiresAt time.Time `json:"expires_at"`
-	Active    bool      `json:"active"`
-}
-
-// PortExposureManager 管理本地开发服务器临时端口暴露与 TTL 自动回收。
-type PortExposureManager struct {
-	mu      sync.Mutex
-	entries map[string]ExposedPort
-}
-
-func NewPortExposureManager() *PortExposureManager {
-	return &PortExposureManager{entries: map[string]ExposedPort{}}
-}
-
-func (m *PortExposureManager) Expose(localPort int, publicBaseURL string, ttl time.Duration) (ExposedPort, error) {
-	if localPort <= 0 || localPort > 65535 {
-		return ExposedPort{}, errors.New("invalid local_port")
-	}
-	if ttl <= 0 {
-		ttl = 30 * time.Minute
-	}
-	if ttl > 4*time.Hour {
-		ttl = 4 * time.Hour
-	}
-	id := "port_" + strconv.Itoa(localPort)
-	base := strings.TrimRight(strings.TrimSpace(publicBaseURL), "/")
-	if base == "" {
-		base = "127.0.0.1:" + strconv.Itoa(localPort)
-	} else {
-		base = fmt.Sprintf("%s/preview/%d", base, localPort)
-	}
-	entry := ExposedPort{
-		ID:        id,
-		LocalPort: localPort,
-		PublicURL: base,
-		ExpiresAt: time.Now().UTC().Add(ttl),
-		Active:    true,
-	}
-	m.mu.Lock()
-	m.entries[id] = entry
-	m.mu.Unlock()
-	return entry, nil
-}
-
-func (m *PortExposureManager) Stop(id string) bool {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	if _, ok := m.entries[id]; !ok {
-		return false
-	}
-	delete(m.entries, id)
-	return true
-}
-
-func (m *PortExposureManager) ListActive(now time.Time) []ExposedPort {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	out := make([]ExposedPort, 0, len(m.entries))
-	for id, e := range m.entries {
-		if now.After(e.ExpiresAt) {
-			delete(m.entries, id)
-			continue
-		}
-		out = append(out, e)
-	}
-	return out
 }

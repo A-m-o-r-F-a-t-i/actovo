@@ -61,7 +61,7 @@ func (c Config) ValidateAuth() error {
 			return fmt.Errorf("ACTOVO_SERVER_URL requires HTTPS and a single unescaped path prefix: %q", c.OAuthServerURL)
 		}
 		switch strings.ToLower(prefix) {
-		case "/mcp", "/oauth", "/context", "/healthz", "/register", "/artifacts", "/api", "/internal":
+		case "/mcp", "/oauth", "/context", "/healthz", "/register", "/artifacts", "/preview", "/api", "/internal":
 			return fmt.Errorf("ACTOVO_SERVER_URL uses a reserved route prefix %q", prefix)
 		}
 		if c.AdminPort == 0 || c.AdminPort == c.Port {

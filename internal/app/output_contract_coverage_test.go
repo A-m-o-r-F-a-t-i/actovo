@@ -95,6 +95,7 @@ var outputContractCoverageInventory = map[string]outputContractCoverageEntry{
 	"private_note_manage": {Variants: []string{"search", "read", "write", "delete", "status"}},
 	"browser_inspect":     {Variants: []string{"success"}, IntegrationOnly: true},
 	"file_publish":        {Variants: []string{"success"}},
+	"expose_port":         {Variants: []string{"start", "list", "stop"}},
 }
 
 func TestOutputContractCoverageMatchesPublicTools(t *testing.T) {

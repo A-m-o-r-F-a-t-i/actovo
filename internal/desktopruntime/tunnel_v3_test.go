@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/A-m-o-r-F-a-t-i/actovo/internal/publicpreview"
 )
 
 func TestFRPPublicRoutesAndCoreIssuer(t *testing.T) {
@@ -59,15 +61,22 @@ func TestRenderFRPCConfigAndPortExposureManager(t *testing.T) {
 		t.Fatalf("unexpected frpc config:\n%s", toml)
 	}
 
-	mgr := NewPortExposureManager()
-	entry, err := mgr.Expose(3000, "https://tunnel.example.internal", 10*time.Minute)
-	if err != nil || !strings.HasSuffix(entry.PublicURL, "/preview/3000") {
+	mgr := publicpreview.New(8765, 8766)
+	defer mgr.Close()
+	entry, err := mgr.Expose("owner", 3000, "https://tunnel.example.internal", 10*time.Minute)
+	if err != nil || !strings.HasSuffix(entry.PublicURL, "/preview/"+entry.ID+"/") || len(entry.ID) != 48 {
 		t.Fatalf("Expose failed: %+v err=%v", entry, err)
 	}
-	if len(mgr.ListActive(time.Now().UTC())) != 1 {
+	if len(mgr.List("owner")) != 1 || len(mgr.List("another")) != 0 || mgr.Stop("another", entry.ID) {
 		t.Fatal("expected 1 active exposed port")
 	}
-	if !mgr.Stop(entry.ID) || len(mgr.ListActive(time.Now().UTC())) != 0 {
+	if !mgr.Stop("owner", entry.ID) || len(mgr.List("owner")) != 0 {
 		t.Fatal("Stop did not remove exposed port")
+	}
+	if _, err := mgr.Expose("owner", 3000, "https://tunnel.example.internal", time.Nanosecond); err != nil {
+		t.Fatal(err)
+	}
+	if len(mgr.List("owner")) != 0 {
+		t.Fatal("expired preview remained visible")
 	}
 }

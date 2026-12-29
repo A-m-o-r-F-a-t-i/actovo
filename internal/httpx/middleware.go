@@ -49,6 +49,10 @@ func (r *statusRecorder) Write(data []byte) (int, error) {
 func loggingMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		started := time.Now()
+		logPath := r.URL.Path
+		if prefix, _, found := strings.Cut(logPath, "/preview/"); found {
+			logPath = prefix + "/preview/{id}"
+		}
 		tracked := r.URL.Path == "/mcp" || r.URL.Path == "/context"
 		if tracked {
 			candidate := ""
@@ -72,7 +76,7 @@ func loggingMiddleware(next http.Handler) http.Handler {
 			if status == 0 && !panicked {
 				status = http.StatusOK
 			}
-			attrs := []any{"method", r.Method, "path", r.URL.Path, "status", status, "bytes", recorder.bytes, "duration_ms", time.Since(started).Milliseconds(), "remote", r.RemoteAddr}
+			attrs := []any{"method", r.Method, "path", logPath, "status", status, "bytes", recorder.bytes, "duration_ms", time.Since(started).Milliseconds(), "remote", r.RemoteAddr}
 			if tracked {
 				trace := requesttrace.Read(r.Context())
 				attrs = append(attrs, "request_id", trace.RequestID, "call_id", trace.CallID, "stage", trace.Stage,

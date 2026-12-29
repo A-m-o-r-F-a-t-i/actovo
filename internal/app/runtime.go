@@ -20,6 +20,7 @@ import (
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/peer"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/permission"
 	pluginregistry "github.com/A-m-o-r-F-a-t-i/actovo/internal/plugin"
+	"github.com/A-m-o-r-F-a-t-i/actovo/internal/publicpreview"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/recall"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/snapshot"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/taskstate"
@@ -87,6 +88,7 @@ type Runtime struct {
 	files                *toolfile.Service
 	mcpToolReview        *toolmcp.QuarantineStore
 	undo                 *snapshot.UndoStore
+	publicPreview        *publicpreview.Manager
 	dynamicMCP           *toolmcp.Service
 	plugins              *toolplugin.Service
 	media                *toolmedia.Service
@@ -198,7 +200,8 @@ func NewRuntime(cfg config.Config) (*Runtime, error) {
 		structuredSnapshots: map[string]*structuredOutputSnapshot{}, structuredCursors: map[string]structuredOutputCursor{},
 		workspaceRegistry: workspaceRegistry, workspaceTools: toolworkspace.New(workspaceRegistry),
 		cfg: cfg, ws: ws, skills: skills, activity: activityStore,
-		toolNames: toolNames, toolValidators: toolValidators, toolOutputValidators: toolOutputValidators,
+		publicPreview: newPublicPreview(cfg),
+		toolNames:     toolNames, toolValidators: toolValidators, toolOutputValidators: toolOutputValidators,
 		commandCtx: commandCtx, commandCancel: commandCancel,
 		commandSettlementCtx: commandSettlementCtx, commandSettlementCancel: commandSettlementCancel,
 	}
@@ -438,6 +441,9 @@ func (r *Runtime) Close() error {
 			}
 		}
 		r.cancelPendingOnClose()
+		if r.publicPreview != nil {
+			r.publicPreview.Close()
+		}
 		if commandCancel != nil {
 			commandCancel()
 		}

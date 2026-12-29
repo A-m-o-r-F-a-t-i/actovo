@@ -75,7 +75,7 @@ var builtinBundles = []Bundle{
 	{
 		Name:        BundleArtifactPublishing,
 		Description: "Publish a local file or directory as a signed ACTOVO artifact.",
-		Tools:       []string{"file_publish"},
+		Tools:       []string{"file_publish", "expose_port"},
 	},
 }
 
