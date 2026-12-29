@@ -45,18 +45,16 @@ type Authority struct {
 
 type Entry struct {
 	EntryMetadata
-	ID           string    `json:"id"`
-	Path         string    `json:"path"`
-	Kind         string    `json:"kind"`
-	Scope        string    `json:"scope"`
-	Title        string    `json:"title"`
-	Revision     uint64    `json:"revision"`
-	UpdatedAt    time.Time `json:"updated_at"`
-	Citation     string    `json:"citation"`
-	Snippet      string    `json:"snippet,omitempty"`
-	Content      string    `json:"content,omitempty"`
-	SupersededBy string    `json:"superseded_by,omitempty"`
-	Confidence   float64   `json:"confidence,omitempty"`
+	ID        string    `json:"id"`
+	Path      string    `json:"path"`
+	Kind      string    `json:"kind"`
+	Scope     string    `json:"scope"`
+	Title     string    `json:"title"`
+	Revision  uint64    `json:"revision"`
+	UpdatedAt time.Time `json:"updated_at"`
+	Citation  string    `json:"citation"`
+	Snippet   string    `json:"snippet,omitempty"`
+	Content   string    `json:"content,omitempty"`
 }
 
 type EntryMetadata struct {
@@ -298,6 +296,9 @@ func (s *Store) Search(ctx context.Context, input SearchRequest) ([]Entry, error
 	cond := "WHERE (? = '' OR e.scope=?) AND (? = '' OR ? = 'all' OR (" + kindColumn + ")=?)"
 	kind := canonicalEntryKind(input.Kind)
 	args := []any{input.Scope, input.Scope, kind, kind, kind}
+	if !input.IncludeSuperseded {
+		cond += " AND COALESCE(json_extract(CAST(v.version_json AS TEXT), '$.superseded_by'), '') = ''"
+	}
 	access, _ := restrictedEntries(ctx)
 	kinds := slices.Clone(access.kinds)
 	for i, allowed := range kinds {
@@ -673,6 +674,9 @@ func normalizeWriteMetadata(input *WriteRequest) error {
 		return nil
 	}
 	metadata := *input.Metadata
+	if len(metadata.SupersededBy) > 128 || !(metadata.Confidence >= 0 && metadata.Confidence <= 1) {
+		return errors.New("invalid Recall supersession or confidence metadata")
+	}
 	tags, err := normalizeEntryTags(metadata.Tags)
 	if err != nil {
 		return err

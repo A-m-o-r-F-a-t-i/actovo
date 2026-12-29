@@ -66,6 +66,9 @@ func TestPhase12ReadOnlyEndpointVirtualSliceProjectionAndObservability(t *testin
 	obsMux := http.NewServeMux()
 	registerObservabilityRoutes(obsMux, collector)
 	obsMux.HandleFunc("/ping", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
+	obsMux.HandleFunc("/protected", func(w http.ResponseWriter, r *http.Request) {
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
+	})
 	wrapped := collector.Middleware(obsMux)
 
 	pingRec := httptest.NewRecorder()
@@ -74,11 +77,21 @@ func TestPhase12ReadOnlyEndpointVirtualSliceProjectionAndObservability(t *testin
 		t.Fatalf("expected valid W3C traceparent header, got %q", pingRec.Header().Get("traceparent"))
 	}
 
+	protectedRec := httptest.NewRecorder()
+	wrapped.ServeHTTP(protectedRec, httptest.NewRequest(http.MethodGet, "/protected", nil))
+	if protectedRec.Code != http.StatusUnauthorized {
+		t.Fatalf("observability changed the protected route status: %d", protectedRec.Code)
+	}
+
 	sumRec := httptest.NewRecorder()
 	obsMux.ServeHTTP(sumRec, httptest.NewRequest(http.MethodGet, "/api/observability/summary", nil))
 	var summary map[string]any
 	if err := json.Unmarshal(sumRec.Body.Bytes(), &summary); err != nil || summary["total_calls"] == nil {
 		t.Fatalf("invalid observability summary: %s", sumRec.Body.String())
+	}
+
+	if summary["total_errors"] != float64(1) {
+		t.Fatalf("observability did not record the unauthorized response: %s", sumRec.Body.String())
 	}
 
 	metricsRec := httptest.NewRecorder()

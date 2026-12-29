@@ -13,10 +13,10 @@ import (
 )
 
 type routeMetric struct {
-	calls     atomic.Int64
-	errors    atomic.Int64
-	totalMs   atomic.Int64
-	maxMs     atomic.Int64
+	calls   atomic.Int64
+	errors  atomic.Int64
+	totalMs atomic.Int64
+	maxMs   atomic.Int64
 }
 
 // ObservabilityCollector 采集本机 HTTP/MCP 延迟、错误率、截断与审批计数，并透传 W3C traceparent。
@@ -47,8 +47,11 @@ func (c *ObservabilityCollector) Middleware(next http.Handler) http.Handler {
 		}
 		w.Header().Set("traceparent", traceparent)
 		started := time.Now()
-		rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
+		rec := &statusRecorder{ResponseWriter: w}
 		next.ServeHTTP(rec, r)
+		if rec.status == 0 {
+			rec.status = http.StatusOK
+		}
 		c.Record(r.URL.Path, rec.status, time.Since(started))
 	})
 }

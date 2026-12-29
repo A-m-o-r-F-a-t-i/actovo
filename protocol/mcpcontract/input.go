@@ -41,9 +41,10 @@ func InputSchema(name string) (map[string]any, bool) {
 	case ToolRecallSearch:
 		props = map[string]any{
 			"query": stringField, "scope": enumProperty("Entry scope.", RecallEntryScopes()...),
-			"kind":            enumProperty("Type of indexed Recall entry.", append([]string{"all"}, RecallIndexedKinds()...)...),
-			"max_results":     boundedIntegerProperty("Maximum number of entries.", 1, 100),
-			"include_snippet": booleanField,
+			"kind":               enumProperty("Type of indexed Recall entry.", append([]string{"all"}, RecallIndexedKinds()...)...),
+			"max_results":        boundedIntegerProperty("Maximum number of entries.", 1, 100),
+			"include_snippet":    booleanField,
+			"include_superseded": booleanProperty("Include entries that have been superseded."),
 		}
 		metadata := recallMetadataProperties()
 		for _, field := range []string{"tags", "workspace", "project", "task", "agent"} {
@@ -96,7 +97,9 @@ func InputSchema(name string) (map[string]any, bool) {
 
 func recallMetadataProperties() map[string]any {
 	properties := map[string]any{
-		"summary": map[string]any{"type": "string", "maxLength": 2048},
+		"summary":       map[string]any{"type": "string", "maxLength": 2048},
+		"superseded_by": map[string]any{"type": "string", "maxLength": 128},
+		"confidence":    map[string]any{"type": "number", "minimum": 0, "maximum": 1},
 		"tags": map[string]any{
 			"type": "array", "maxItems": 32,
 			"items": map[string]any{"type": "string", "minLength": 1, "maxLength": 96},

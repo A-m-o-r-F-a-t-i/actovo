@@ -116,7 +116,8 @@ func TestRuntimeOutputContractRecallReadMaintain(t *testing.T) {
 		"metadata": map[string]any{
 			"summary": "Calibration findings", "tags": []string{" Lab ", "Calibration"},
 			"workspace": "bench", "project": "meter", "task": "calibrate", "agent": "reviewer",
-			"facts": map[string]string{"gain": "1"},
+			"facts":         map[string]string{"gain": "1"},
+			"superseded_by": "devices/replacement.md", "confidence": 0.75,
 		},
 	})
 	if err != nil {
@@ -126,6 +127,13 @@ func TestRuntimeOutputContractRecallReadMaintain(t *testing.T) {
 	createdRevision := modelObject(created["write"])["store_revision"]
 	entryID := stringArg(modelObject(modelObject(created["write"])["entry"]), "id")
 	taskID := activityTask(t, runtime)
+	defaultSearch, err := runtime.Call(t.Context(), "recall_search", map[string]any{"query": "Contract"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if entries, _ := assertToolResultMatchestestOutputSchema(t, "recall_search", defaultSearch)["entries"].([]any); len(entries) != 0 {
+		t.Fatalf("default search returned a superseded entry: %#v", entries)
+	}
 	calls := []struct {
 		name string
 		args map[string]any
@@ -134,7 +142,7 @@ func TestRuntimeOutputContractRecallReadMaintain(t *testing.T) {
 		{name: "recall_maintain", args: map[string]any{"action": "status"}},
 		{name: "recall_maintain", args: map[string]any{"action": "versions", "path": path}},
 		{name: "recall_search", args: map[string]any{
-			"query": "Contract", "include_snippet": true, "scope": "project", "kind": "fact",
+			"query": "Contract", "include_snippet": true, "include_superseded": true, "scope": "project", "kind": "fact",
 			"tags": []string{"lab", "CALIBRATION"}, "workspace": "bench", "project": "meter",
 			"task": "calibrate", "agent": "reviewer", "updated_from": from.Format(time.RFC3339Nano),
 		}},
@@ -157,6 +165,9 @@ func TestRuntimeOutputContractRecallReadMaintain(t *testing.T) {
 				entry := modelObject(normalized["entry"])
 				if entry["path"] != path || entry["content"] != content || stringArg(entry, "citation") == "" {
 					t.Fatalf("read returned an incomplete entry: %#v", entry)
+				}
+				if entry["superseded_by"] != "devices/replacement.md" || entry["confidence"] != 0.75 {
+					t.Fatalf("read lost supersession metadata: %#v", entry)
 				}
 			case "recall_search":
 				entries, _ := normalized["entries"].([]any)
