@@ -38,6 +38,7 @@ func TestOAuthTLSMCPDiscoveryReadRefreshAndCoreRestart(t *testing.T) {
 	defer server.Close()
 	cfg.OAuthServerURL = server.URL
 	cfg.AuthToken = "isolated-static-token-not-used-for-oauth"
+	cfg.OAuthAllowedRedirectHosts = []string{"client.example"}
 	fixture := filepath.Join(cfg.AgentDockDefaultDir, "oauth-read-fixture.txt")
 	if err := os.WriteFile(fixture, []byte("oauth-read-flow-verified"), 0600); err != nil {
 		t.Fatal(err)
@@ -144,14 +145,24 @@ func TestOAuthTLSMCPDiscoveryReadRefreshAndCoreRestart(t *testing.T) {
 		t.Helper()
 		payload := map[string]any{"jsonrpc": "2.0", "id": id, "method": method, "params": params}
 		body, _ := json.Marshal(payload)
-		_, data := request("POST", "/mcp", "application/json", string(body), access, 200)
+		resp, data := request("POST", "/mcp", "application/json", string(body), access, 200)
+		if strings.Contains(strings.ToLower(resp.Header.Get("Content-Type")), "text/event-stream") {
+			for _, line := range strings.Split(string(data), "\n") {
+				if strings.HasPrefix(line, "data:") {
+					candidate := strings.TrimSpace(strings.TrimPrefix(line, "data:"))
+					if candidate != "" {
+						data = []byte(candidate)
+					}
+				}
+			}
+		}
 		var result struct {
 			ID     int             `json:"id"`
 			Error  json.RawMessage `json:"error"`
 			Result json.RawMessage `json:"result"`
 		}
 		if json.Unmarshal(data, &result) != nil || result.ID != id || (len(result.Error) > 0 && string(result.Error) != "null") || len(result.Result) == 0 {
-			t.Fatalf("MCP %s returned invalid RPC result", method)
+			t.Fatalf("MCP %s returned invalid RPC result: %s", method, string(data))
 		}
 		return result.Result
 	}

@@ -45,41 +45,46 @@ type Authority struct {
 
 type Entry struct {
 	EntryMetadata
-	ID        string    `json:"id"`
-	Path      string    `json:"path"`
-	Kind      string    `json:"kind"`
-	Scope     string    `json:"scope"`
-	Title     string    `json:"title"`
-	Revision  uint64    `json:"revision"`
-	UpdatedAt time.Time `json:"updated_at"`
-	Citation  string    `json:"citation"`
-	Snippet   string    `json:"snippet,omitempty"`
-	Content   string    `json:"content,omitempty"`
+	ID           string    `json:"id"`
+	Path         string    `json:"path"`
+	Kind         string    `json:"kind"`
+	Scope        string    `json:"scope"`
+	Title        string    `json:"title"`
+	Revision     uint64    `json:"revision"`
+	UpdatedAt    time.Time `json:"updated_at"`
+	Citation     string    `json:"citation"`
+	Snippet      string    `json:"snippet,omitempty"`
+	Content      string    `json:"content,omitempty"`
+	SupersededBy string    `json:"superseded_by,omitempty"`
+	Confidence   float64   `json:"confidence,omitempty"`
 }
 
 type EntryMetadata struct {
-	Summary   string            `json:"summary,omitempty"`
-	Tags      []string          `json:"tags,omitempty"`
-	Workspace string            `json:"workspace,omitempty"`
-	Project   string            `json:"project,omitempty"`
-	Task      string            `json:"task,omitempty"`
-	Agent     string            `json:"agent,omitempty"`
-	Facts     map[string]string `json:"facts,omitempty"`
+	Summary      string            `json:"summary,omitempty"`
+	Tags         []string          `json:"tags,omitempty"`
+	Workspace    string            `json:"workspace,omitempty"`
+	Project      string            `json:"project,omitempty"`
+	Task         string            `json:"task,omitempty"`
+	Agent        string            `json:"agent,omitempty"`
+	Facts        map[string]string `json:"facts,omitempty"`
+	SupersededBy string            `json:"superseded_by,omitempty"`
+	Confidence   float64           `json:"confidence,omitempty"`
 }
 
 type SearchRequest struct {
-	Query          string     `json:"query"`
-	Scope          string     `json:"scope,omitempty"`
-	Kind           string     `json:"kind,omitempty"`
-	MaxResults     int        `json:"max_results,omitempty"`
-	IncludeSnippet bool       `json:"include_snippet,omitempty"`
-	Tags           []string   `json:"tags,omitempty"`
-	Workspace      string     `json:"workspace,omitempty"`
-	Project        string     `json:"project,omitempty"`
-	Task           string     `json:"task,omitempty"`
-	Agent          string     `json:"agent,omitempty"`
-	UpdatedFrom    *time.Time `json:"updated_from,omitempty"`
-	UpdatedTo      *time.Time `json:"updated_to,omitempty"`
+	Query             string     `json:"query"`
+	Scope             string     `json:"scope,omitempty"`
+	Kind              string     `json:"kind,omitempty"`
+	MaxResults        int        `json:"max_results,omitempty"`
+	IncludeSnippet    bool       `json:"include_snippet,omitempty"`
+	IncludeSuperseded bool       `json:"include_superseded,omitempty"`
+	Tags              []string   `json:"tags,omitempty"`
+	Workspace         string     `json:"workspace,omitempty"`
+	Project           string     `json:"project,omitempty"`
+	Task              string     `json:"task,omitempty"`
+	Agent             string     `json:"agent,omitempty"`
+	UpdatedFrom       *time.Time `json:"updated_from,omitempty"`
+	UpdatedTo         *time.Time `json:"updated_to,omitempty"`
 }
 
 type ReadRequest struct {

@@ -1,10 +1,12 @@
-import { Blocks, MessageSquareText, Network, Plug, Settings } from 'lucide-react';
+import { Blocks, History, KanbanSquare, MessageSquareText, Network, Plug, Settings } from 'lucide-react';
 import { BrandIcon } from './BrandIcon';
 import { useAppStore } from '../store/useAppStore';
 import type { PrimaryRoute } from '../types/actovo';
 
 const PRIMARY_ITEMS: Array<{ id: PrimaryRoute; label: string; icon: typeof MessageSquareText }> = [
   { id: 'tasks', label: '任务', icon: MessageSquareText },
+  { id: 'kanban', label: 'Worktree 看板与隔离区', icon: KanbanSquare },
+  { id: 'undo', label: '撤销历史', icon: History },
   { id: 'extensions', label: '扩展', icon: Blocks },
   { id: 'devices', label: '设备互联与 Recall', icon: Network },
   { id: 'connect', label: 'MCP 接入', icon: Plug },

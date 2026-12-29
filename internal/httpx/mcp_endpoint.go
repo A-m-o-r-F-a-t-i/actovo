@@ -118,9 +118,44 @@ func prepareMCPRequestBody(w http.ResponseWriter, r *http.Request) bool {
 		})
 		return false
 	}
+	if err := validateMCPHeaderBodyConsistency(r, payload); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return false
+	}
 	r.Body = io.NopCloser(bytes.NewReader(body))
 	r.ContentLength = int64(len(body))
 	return true
+}
+
+// validateMCPHeaderBodyConsistency 校验 Mcp-Method、Mcp-Name、MCP-Protocol-Version
+// 请求头与 JSON-RPC Body 一致，防止反代路由层与后端网关出现鉴权绕过。
+func validateMCPHeaderBodyConsistency(r *http.Request, payload json.RawMessage) error {
+	headerMethod := strings.TrimSpace(r.Header.Get("Mcp-Method"))
+	headerName := strings.TrimSpace(r.Header.Get("Mcp-Name"))
+	headerVersion := strings.TrimSpace(r.Header.Get("MCP-Protocol-Version"))
+	if headerMethod == "" && headerName == "" && headerVersion == "" {
+		return nil
+	}
+	var envelope struct {
+		Method string `json:"method"`
+		Params struct {
+			Name            string `json:"name"`
+			ProtocolVersion string `json:"protocolVersion"`
+		} `json:"params"`
+	}
+	if err := json.Unmarshal(payload, &envelope); err != nil {
+		return nil
+	}
+	if headerMethod != "" && envelope.Method != "" && headerMethod != envelope.Method {
+		return errors.New("Mcp-Method header does not match JSON-RPC method")
+	}
+	if headerName != "" && envelope.Params.Name != headerName {
+		return errors.New("Mcp-Name header does not match JSON-RPC params.name")
+	}
+	if headerVersion != "" && envelope.Method == "initialize" && envelope.Params.ProtocolVersion != "" && headerVersion != envelope.Params.ProtocolVersion {
+		return errors.New("MCP-Protocol-Version header does not match initialize protocolVersion")
+	}
+	return nil
 }
 func requestPublicBaseURL(cfg config.Config, r *http.Request) string {
 	configured := strings.TrimRight(strings.TrimSpace(cfg.OAuthServerURL), "/")

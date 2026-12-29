@@ -55,14 +55,13 @@ try {
     $signature = Get-AuthenticodeSignature -LiteralPath $CloudflaredBinary
     if ($signature.Status -ne [Management.Automation.SignatureStatus]::Valid) { throw 'The official cloudflared payload has an invalid Authenticode signature.' }
     if ($SignedBuild -and ([string]::IsNullOrWhiteSpace($env:WINDOWS_SIGNING_CERT_BASE64) -or [string]::IsNullOrWhiteSpace($env:WINDOWS_SIGNING_CERT_PASSWORD))) { throw 'SignedBuild requires both Windows signing secrets.' }
-    if (-not $SignedBuild) { Write-Host 'AgentDock payloads are explicitly unsigned; cloudflared signature verification remains required.' }
+    if (-not $SignedBuild) { Write-Host 'ACTOVO payloads are explicitly unsigned; cloudflared signature verification remains required.' }
 
     $helperRoot = Join-Path $outputRoot 'wsl-helper'
     & (Join-Path $PSScriptRoot 'build-wsl-helper-payload.ps1') -OutputDirectory $helperRoot
     foreach ($architecture in $Architectures | Select-Object -Unique) {
         $payload = Join-Path $outputRoot "payload-$architecture"
-        $panel = Join-Path $outputRoot "control-panel-$architecture"
-        New-Item -ItemType Directory -Force -Path $payload,$panel | Out-Null
+        New-Item -ItemType Directory -Force -Path $payload | Out-Null
         $env:CGO_ENABLED = '0'; $env:GOOS = 'windows'; $env:GOARCH = $architecture
         & go build -trimpath -ldflags $ldflags -o (Join-Path $payload 'actovo-core.exe') ./cmd/actovo
         Assert-NativeExit 'Core build'

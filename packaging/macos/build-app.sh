@@ -2,9 +2,8 @@
 set -euo pipefail
 
 ROOT_DIR="${0:A:h:h:h}"
-SOURCE_DIR="$ROOT_DIR/desktop/macos/ActovoApp/Sources"
-LOCALIZATION_DIR="$ROOT_DIR/desktop/macos/ActovoApp/Resources"
-LOGIN_HELPER_SOURCE="$ROOT_DIR/desktop/macos/AgentDockLoginHelper/main.swift"
+WAILS_APP_DIR="$ROOT_DIR/desktop/app"
+LOGIN_HELPER_SOURCE="$ROOT_DIR/desktop/macos/ActovoLoginHelper/main.swift"
 OUTPUT_DIR="${ACTOVO_MACOS_APP_OUTPUT_DIR:-$ROOT_DIR/dist/macos-app}"
 ARCH_LIST="${ACTOVO_MACOS_ARCHES:-$(uname -m)}"
 OFFLINE_PAYLOAD_DIR="${ACTOVO_MACOS_OFFLINE_PAYLOAD_DIR:-}"

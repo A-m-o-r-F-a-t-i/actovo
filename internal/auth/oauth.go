@@ -68,13 +68,27 @@ type OAuthGrant struct {
 }
 
 type OAuthClientRegistration struct {
-	ClientName   string   `json:"client_name,omitempty"`
-	RedirectURIs []string `json:"redirect_uris"`
-	GrantTypes   []string `json:"grant_types"`
-	IssuedAt     int64    `json:"issued_at"`
-	LastUsedAt   int64    `json:"last_used_at,omitempty"`
-	Lifecycle    string   `json:"lifecycle,omitempty"`
-	PendingUntil int64    `json:"pending_until,omitempty"`
+	ClientName              string   `json:"client_name,omitempty"`
+	RedirectURIs            []string `json:"redirect_uris"`
+	GrantTypes              []string `json:"grant_types"`
+	TokenEndpointAuthMethod string   `json:"token_endpoint_auth_method,omitempty"`
+	ClientSecretHash        string   `json:"client_secret_hash,omitempty"`
+	IsCIMD                  bool     `json:"is_cimd,omitempty"`
+	IssuedAt                int64    `json:"issued_at"`
+	LastUsedAt              int64    `json:"last_used_at,omitempty"`
+	Lifecycle               string   `json:"lifecycle,omitempty"`
+	PendingUntil            int64    `json:"pending_until,omitempty"`
+}
+
+type OAuthSessionSummary struct {
+	GrantID      string `json:"grant_id"`
+	ClientID     string `json:"client_id"`
+	ClientName   string `json:"client_name"`
+	Resource     string `json:"resource"`
+	RedirectHost string `json:"redirect_host,omitempty"`
+	IssuedAt     int64  `json:"issued_at"`
+	LastUsedAt   int64  `json:"last_used_at"`
+	ExpiresAt    int64  `json:"expires_at"`
 }
 
 type oauthState struct {
@@ -345,13 +359,20 @@ func validStoredGrant(grantID string, grant OAuthGrant, now int64) bool {
 }
 
 func validStoredClient(clientID string, registration OAuthClientRegistration, now int64) bool {
-	if !strings.HasPrefix(clientID, shortClientPrefix) {
-		return false
-	}
-	raw := strings.TrimPrefix(clientID, shortClientPrefix)
-	decoded, err := base64.RawURLEncoding.DecodeString(raw)
-	if err != nil || len(decoded) != 24 || base64.RawURLEncoding.EncodeToString(decoded) != raw {
-		return false
+	if registration.IsCIMD {
+		parsed, err := url.Parse(clientID)
+		if err != nil || !strings.EqualFold(parsed.Scheme, "https") || parsed.Host == "" {
+			return false
+		}
+	} else {
+		if !strings.HasPrefix(clientID, shortClientPrefix) {
+			return false
+		}
+		raw := strings.TrimPrefix(clientID, shortClientPrefix)
+		decoded, err := base64.RawURLEncoding.DecodeString(raw)
+		if err != nil || len(decoded) != 24 || base64.RawURLEncoding.EncodeToString(decoded) != raw {
+			return false
+		}
 	}
 	if len(registration.RedirectURIs) == 0 || len(registration.GrantTypes) == 0 {
 		return false
@@ -376,35 +397,58 @@ func validStoredClient(clientID string, registration OAuthClientRegistration, no
 }
 
 func (s *OAuthStore) RegisterClient(clientName string, redirectURIs, grantTypes []string) (string, error) {
+	clientID, _, err := s.RegisterClientWithAuthMethod(clientName, redirectURIs, grantTypes, "none")
+	return clientID, err
+}
+
+func (s *OAuthStore) RegisterClientWithAuthMethod(clientName string, redirectURIs, grantTypes []string, authMethod string) (string, string, error) {
+	authMethod = strings.TrimSpace(authMethod)
+	if authMethod == "" {
+		authMethod = "none"
+	}
+	if authMethod != "none" && authMethod != "client_secret_post" {
+		return "", "", fmt.Errorf("%w: unsupported token_endpoint_auth_method %q", ErrOAuthClientMetadata, authMethod)
+	}
+	var clientSecret, secretHash string
+	if authMethod == "client_secret_post" {
+		var err error
+		clientSecret, err = RandomToken(32)
+		if err != nil {
+			return "", "", fmt.Errorf("generate OAuth client secret: %w", err)
+		}
+		secretHash = hashOAuthToken(clientSecret)
+	}
 	now := time.Now()
 	registration := OAuthClientRegistration{
-		ClientName:   strings.TrimSpace(clientName),
-		RedirectURIs: uniqueNonEmptyStrings(redirectURIs),
-		GrantTypes:   uniqueNonEmptyStrings(grantTypes),
-		IssuedAt:     now.Unix(),
-		LastUsedAt:   now.Unix(),
-		Lifecycle:    oauthClientPending,
-		PendingUntil: now.Add(oauthPendingClientTTL).Unix(),
+		ClientName:              strings.TrimSpace(clientName),
+		RedirectURIs:            uniqueNonEmptyStrings(redirectURIs),
+		GrantTypes:              uniqueNonEmptyStrings(grantTypes),
+		TokenEndpointAuthMethod: authMethod,
+		ClientSecretHash:        secretHash,
+		IssuedAt:                now.Unix(),
+		LastUsedAt:              now.Unix(),
+		Lifecycle:               oauthClientPending,
+		PendingUntil:            now.Add(oauthPendingClientTTL).Unix(),
 	}
 	if len(registration.RedirectURIs) == 0 {
-		return "", fmt.Errorf("%w: at least one redirect URI is required", ErrOAuthClientMetadata)
+		return "", "", fmt.Errorf("%w: at least one redirect URI is required", ErrOAuthClientMetadata)
 	}
 	if len(registration.GrantTypes) == 0 {
-		return "", fmt.Errorf("%w: at least one grant type is required", ErrOAuthClientMetadata)
+		return "", "", fmt.Errorf("%w: at least one grant type is required", ErrOAuthClientMetadata)
 	}
 	if len(registration.ClientName) > 200 {
-		return "", fmt.Errorf("%w: client name exceeds 200 bytes", ErrOAuthClientMetadata)
+		return "", "", fmt.Errorf("%w: client name exceeds 200 bytes", ErrOAuthClientMetadata)
 	}
 	encoded, err := json.Marshal(registration)
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 	if len(encoded)+len(shortClientPrefix)+32+4 > maxPendingOAuthBytes {
-		return "", fmt.Errorf("%w: registration metadata exceeds pending pool byte budget", ErrOAuthClientMetadata)
+		return "", "", fmt.Errorf("%w: registration metadata exceeds pending pool byte budget", ErrOAuthClientMetadata)
 	}
 	randomValue, err := RandomToken(24)
 	if err != nil {
-		return "", fmt.Errorf("generate OAuth client ID: %w", err)
+		return "", "", fmt.Errorf("generate OAuth client ID: %w", err)
 	}
 	clientID := shortClientPrefix + randomValue
 
@@ -421,7 +465,7 @@ func (s *OAuthStore) RegisterClient(clientName string, redirectURIs, grantTypes 
 		s.grants = previousGrants
 		s.codes = previousCodes
 		s.accessIndex = previousAccessIndex
-		return "", &OAuthCapacityError{Pool: "pending registrations", RetryAfter: retry}
+		return "", "", &OAuthCapacityError{Pool: "pending registrations", RetryAfter: retry}
 	}
 	s.clients[clientID] = registration
 	if err := s.persistStateLocked(); err != nil {
@@ -429,9 +473,113 @@ func (s *OAuthStore) RegisterClient(clientName string, redirectURIs, grantTypes 
 		s.grants = previousGrants
 		s.codes = previousCodes
 		s.accessIndex = previousAccessIndex
-		return "", err
+		return "", "", err
 	}
-	return clientID, nil
+	return clientID, clientSecret, nil
+}
+
+// UpsertCIMDClient 缓存并持久化通过 Client ID Metadata Document 解析出的客户端元数据。
+func (s *OAuthStore) UpsertCIMDClient(clientID, clientName string, redirectURIs, grantTypes []string, authMethod string) error {
+	clientID = strings.TrimSpace(clientID)
+	authMethod = strings.TrimSpace(authMethod)
+	if authMethod == "" {
+		authMethod = "none"
+	}
+	now := time.Now()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	existing, exists := s.clients[clientID]
+	lifecycle := oauthClientPending
+	pendingUntil := now.Add(oauthPendingClientTTL).Unix()
+	issuedAt := now.Unix()
+	if exists {
+		lifecycle = existing.Lifecycle
+		pendingUntil = existing.PendingUntil
+		if existing.IssuedAt > 0 {
+			issuedAt = existing.IssuedAt
+		}
+	}
+	s.clients[clientID] = OAuthClientRegistration{
+		ClientName:              strings.TrimSpace(clientName),
+		RedirectURIs:            uniqueNonEmptyStrings(redirectURIs),
+		GrantTypes:              uniqueNonEmptyStrings(grantTypes),
+		TokenEndpointAuthMethod: authMethod,
+		IsCIMD:                  true,
+		IssuedAt:                issuedAt,
+		LastUsedAt:              now.Unix(),
+		Lifecycle:               lifecycle,
+		PendingUntil:            pendingUntil,
+	}
+	return s.persistStateLocked()
+}
+
+// ValidateClientSecret 以常量时间校验 client_secret_post 客户端的密钥哈希。
+func (s *OAuthStore) ValidateClientSecret(clientID, secret string) bool {
+	if strings.TrimSpace(secret) == "" {
+		return false
+	}
+	registration, ok := s.clientRegistration(clientID)
+	if !ok || registration.TokenEndpointAuthMethod != "client_secret_post" || registration.ClientSecretHash == "" {
+		return false
+	}
+	return ConstantTimeEqual(hashOAuthToken(secret), registration.ClientSecretHash)
+}
+
+// ListSessions 返回当前所有未吊销且未过期的 OAuth 授权会话摘要，供本地管理面展示与吊销。
+func (s *OAuthStore) ListSessions() []OAuthSessionSummary {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	now := time.Now().Unix()
+	s.pruneExpiredGrantsLocked(now)
+	sessions := make([]OAuthSessionSummary, 0, len(s.grants))
+	for grantID, grant := range s.grants {
+		if grant.Revoked {
+			continue
+		}
+		reg := s.clients[grant.ClientID]
+		redirectHost := ""
+		if len(reg.RedirectURIs) > 0 {
+			if parsed, err := url.Parse(reg.RedirectURIs[0]); err == nil {
+				redirectHost = parsed.Host
+			}
+		}
+		clientName := reg.ClientName
+		if clientName == "" {
+			clientName = grant.ClientID
+		}
+		sessions = append(sessions, OAuthSessionSummary{
+			GrantID:      grantID,
+			ClientID:     grant.ClientID,
+			ClientName:   clientName,
+			Resource:     grant.Resource,
+			RedirectHost: redirectHost,
+			IssuedAt:     grant.AccessIssuedAt,
+			LastUsedAt:   reg.LastUsedAt,
+			ExpiresAt:    grant.ExpiresAt,
+		})
+	}
+	return sessions
+}
+
+// RevokeToken 实现 RFC 7009 令牌吊销，按 token_type_hint 优先匹配 Access 或 Refresh Token。
+func (s *OAuthStore) RevokeToken(token, tokenTypeHint string) error {
+	token = strings.TrimSpace(token)
+	if token == "" {
+		return nil
+	}
+	if tokenTypeHint == "refresh_token" {
+		if claims, ok := s.verifyRefreshToken(token); ok {
+			return s.RevokeGrant(claims.GrantID, s.refreshTTL)
+		}
+		return s.revokeByAccess(token)
+	}
+	if err := s.revokeByAccess(token); err != nil {
+		return err
+	}
+	if claims, ok := s.verifyRefreshToken(token); ok {
+		return s.RevokeGrant(claims.GrantID, s.refreshTTL)
+	}
+	return nil
 }
 
 func (s *OAuthStore) PruneExpiredClients(now time.Time) (int, error) {

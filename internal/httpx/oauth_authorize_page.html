@@ -329,13 +329,13 @@
 
     <section class="panel" aria-labelledby="page-title">
       <h1 id="page-title">连接到 ACTOVO</h1>
-      <p class="subtitle">确认下方应用后，输入服务端密码完成连接。</p>
+      <p class="subtitle">确认下方应用与权限范围后，输入 ACTOVO 桌面端生成的一次性配对码完成连接。</p>
 
       <div class="requester" aria-label="请求连接的应用">
         <span class="requester-mark" aria-hidden="true">{{.ClientInitial}}</span>
         <span class="requester-copy">
           <span class="requester-name">{{.ClientName}}</span>
-          <span class="requester-meta">验证后返回 {{.RedirectHost}}</span>
+          <span class="requester-meta">验证后返回 {{.RedirectHost}} · {{.TargetScopeLabel}}</span>
         </span>
       </div>
 
@@ -349,7 +349,7 @@
       </div>
       {{end}}
 
-      <form method="post" action="/oauth/authorize" autocomplete="on">
+      <form method="post" action="/oauth/authorize" autocomplete="off">
         <input type="hidden" name="response_type" value="{{.ResponseType}}">
         <input type="hidden" name="client_id" value="{{.ClientID}}">
         <input type="hidden" name="redirect_uri" value="{{.RedirectURI}}">
@@ -358,13 +358,13 @@
         <input type="hidden" name="resource" value="{{.Resource}}">
         <input type="hidden" name="state" value="{{.State}}">
 
-        <label for="password">ACTOVO 服务端密码</label>
-        <input id="password" type="password" name="password" placeholder="请输入服务端密码" autocomplete="current-password" enterkeyhint="go" required autofocus{{if .Error}} aria-invalid="true" aria-describedby="password-error"{{end}}>
+        <label for="password">一次性配对码{{if .UseStaticPassword}}（或服务端密码）{{end}}</label>
+        <input id="password" type="password" name="password" placeholder="输入 XXXX-XXXX 配对码或 6 位 PIN" autocomplete="one-time-code" enterkeyhint="go" required autofocus{{if .Error}} aria-invalid="true" aria-describedby="password-error"{{end}}>
         <button type="submit">验证并连接</button>
         <a class="cancel" href="{{.CancelURL}}">拒绝并返回</a>
       </form>
 
-      <p class="note"><strong>请确认这是你刚刚发起的连接。</strong> 密码只会提交到当前 ACTOVO 服务。</p>
+      <p class="note"><strong>请确认这是你刚刚发起的连接。</strong> 配对码仅 2 分钟内单次有效，且只会提交到当前 ACTOVO 服务。</p>
     </section>
   </main>
 </body>

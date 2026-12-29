@@ -93,6 +93,9 @@ func (w *Workspace) resolve(raw string, mustExist bool) (Path, error) {
 	if raw == "" {
 		raw = "."
 	}
+	if err := ValidatePathSafety(raw); err != nil {
+		return Path{}, err
+	}
 	if strings.Contains(raw, string(rune(0))) {
 		return Path{}, errors.New("path contains invalid byte")
 	}

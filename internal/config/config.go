@@ -30,25 +30,29 @@ type Config struct {
 	AgentDockCacheRoot           string
 	CommandEnvFromEnv            map[string]string
 	WindowsCommandShell          string
-	Host                         string
-	Port                         int
-	AuthToken                    string
-	OAuthEnabled                 bool
-	OAuthServerURL               string
-	OAuthAccessTokenTTLSeconds   int64
-	OAuthAccessTokenNeverExpires bool
-	LogLevel                     string
-	MCPAppsEnabled               bool
-	ACPEnabled                   bool
-	ACPProfiles                  []ACPProfile
-	ACPDefaultProfile            string
-	ACPMaxPrompts                int
-	ACPInteractionMS             int
-	Stdio                        bool
-	TrustedProxyCIDRs            []string
-	InstructionsFile             string
-	Instructions                 string
-	AgentsAutoLoadDisabled       bool
+	Host                            string
+	Port                            int
+	AdminPort                       int
+	AuthToken                       string
+	OAuthEnabled                    bool
+	OAuthServerURL                  string
+	OAuthAccessTokenTTLSeconds      int64
+	OAuthAccessTokenNeverExpires    bool
+	OAuthAllowedRedirectHosts       []string
+	OAuthAllowStaticPasswordConsent bool
+	LogLevel                        string
+	MCPAppsEnabled                  bool
+	ACPEnabled                      bool
+	ACPProfiles                     []ACPProfile
+	ACPDefaultProfile               string
+	ACPMaxPrompts                   int
+	ACPInteractionMS                int
+	Stdio                           bool
+	TrustedProxyCIDRs               []string
+	TrustedHosts                    []string
+	InstructionsFile                string
+	Instructions                    string
+	AgentsAutoLoadDisabled          bool
 }
 
 // ACPProfile 表示一个可独立运行、独立持久化会话的 ACP 实例。

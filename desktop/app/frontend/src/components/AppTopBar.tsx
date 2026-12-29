@@ -13,6 +13,8 @@ import { useAppStore } from '../store/useAppStore';
 
 const PRIMARY_TITLES = {
   tasks: '任务',
+  kanban: 'Worktree 看板',
+  undo: '撤销历史',
   extensions: '扩展',
   devices: '设备互联与 Recall',
   connect: 'MCP 接入',
@@ -27,8 +29,13 @@ const SUB_TITLES: Record<string, string> = {
   cua: 'CUA',
   graph: '连接图',
   recall: 'Recall',
+  'chatgpt-web': 'ChatGPT Web',
+  'claude-web': 'Claude Web',
+  'gemini-web': 'Gemini Web',
+  'meta-muse': 'Meta Muse',
   codex: 'Codex',
   'claude-code': 'Claude Code',
+  cursor: 'Cursor',
   'generic-mcp': '通用 MCP',
   'agent-prompt': '配置提示词',
   general: '常规',

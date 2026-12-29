@@ -1,4 +1,4 @@
-package httpx
+﻿package httpx
 
 import (
 	"context"
@@ -19,6 +19,7 @@ import (
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/publicartifacts"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/recall"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/runtimeapi"
+	"github.com/A-m-o-r-F-a-t-i/actovo/internal/snapshot"
 	"golang.org/x/sync/errgroup"
 )
 
@@ -32,24 +33,31 @@ func Serve(ctx context.Context, server *mcp.Server, runtime runtimeapi.Runtime, 
 		}
 		oauthStore = persistentStore
 	}
-	mux := http.NewServeMux()
+	pairingCodes := auth.NewPairingCodeManager()
+	publicMux := http.NewServeMux()
+	adminMux := http.NewServeMux()
 	interconnect := http.NewServeMux()
+	isolateAdminPort := cfg.AdminPort > 0 && cfg.AdminPort != cfg.Port
+	managementTarget := publicMux
+	if isolateAdminPort {
+		managementTarget = adminMux
+	}
 	if provider, ok := runtime.(interface{ PeerMonitor() *peer.Service }); ok && provider.PeerMonitor() != nil {
 		monitor := provider.PeerMonitor()
-		monitor.Register(mux)
+		monitor.Register(managementTarget)
 		monitor.Register(interconnect)
-		registerLocalPeerRoutes(mux, monitor, cfg)
+		registerLocalPeerRoutes(managementTarget, monitor, cfg)
 	}
 	if router, ok := runtime.(interface{ RecallRouter() *recall.Router }); ok {
 		authority := router.RecallRouter()
 		if authority != nil {
-			authority.Register(mux)
+			authority.Register(managementTarget)
 			authority.Register(interconnect)
-			registerLocalRecallRoutes(mux, authority, cfg)
+			registerLocalRecallRoutes(managementTarget, authority, cfg)
 		}
 	}
 	if cfg.SettingsFile != "" {
-		registerSettingsRoutes(mux, cfg)
+		registerSettingsRoutes(managementTarget, cfg)
 	}
 	publicArtifactStore := publicartifacts.New(cfg.AgentDockHome, cfg.OAuthServerURL, cfg.Port)
 	if err := publicArtifactStore.EnsureSecret(); err != nil {
@@ -58,46 +66,74 @@ func Serve(ctx context.Context, server *mcp.Server, runtime runtimeapi.Runtime, 
 	if err := publicArtifactStore.Cleanup(time.Now().UTC()); err != nil {
 		return fmt.Errorf("clean public artifacts: %w", err)
 	}
-	slog.Info("http server configured", "host", cfg.Host, "port", cfg.Port, "auth_required", authRequired, "endpoint", "/mcp")
-	mux.HandleFunc("/", statusPageHandler(server, cfg))
-	mux.HandleFunc("/healthz", func(w http.ResponseWriter, _ *http.Request) {
+	slog.Info("http server configured", "host", cfg.Host, "port", cfg.Port, "admin_port", cfg.AdminPort, "admin_isolated", isolateAdminPort, "auth_required", authRequired, "endpoint", "/mcp")
+	healthzHandler := func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("content-type", "application/json")
 		writeJSON(w, map[string]any{"ok": true, "version": buildinfo.Version})
-	})
-	mux.HandleFunc("/.well-known/mcp.json", func(w http.ResponseWriter, r *http.Request) {
+	}
+	publicMux.HandleFunc("/", statusPageHandler(server, cfg))
+	publicMux.HandleFunc("/healthz", healthzHandler)
+	publicMux.HandleFunc("/.well-known/mcp.json", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, serverCard(cfg, r))
 	})
-	mux.HandleFunc("/.well-known/mcp/server-card.json", func(w http.ResponseWriter, r *http.Request) {
+	publicMux.HandleFunc("/.well-known/mcp/server-card.json", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, serverCard(cfg, r))
 	})
-	mux.HandleFunc("/artifacts/public/", func(w http.ResponseWriter, r *http.Request) {
+	publicMux.HandleFunc("/artifacts/public/", func(w http.ResponseWriter, r *http.Request) {
 		publicArtifactStore.ServeHTTP(w, r, "/artifacts/public/")
 	})
-	registerOAuthRoutes(mux, cfg, oauthStore)
-	mux.HandleFunc("/context", agentDockContextHandler(server, cfg, oauthStore))
-	registerRuntimeAPI(mux, runtime, cfg, oauthStore)
-	mux.HandleFunc("/mcp", mcpEndpointHandler(server, cfg, oauthStore))
+	registerOAuthRoutesWithPairing(publicMux, cfg, oauthStore, pairingCodes)
+	emergencyRO := &EmergencyReadOnlyState{}
+	slices := NewVirtualSliceRegistry()
+	observability := NewObservabilityCollector()
+	undoStore := snapshot.NewUndoStore(cfg.AgentDockHome, snapshot.DefaultUndoHistoryLimit)
+
+	baseMCP := mcpEndpointHandler(server, cfg, oauthStore)
+	publicMux.HandleFunc("/context", agentDockContextHandler(server, cfg, oauthStore))
+	publicMux.HandleFunc("/mcp", mcpScopedHandler(baseMCP, false, slices, emergencyRO))
+	publicMux.HandleFunc("/mcp/ro", mcpScopedHandler(baseMCP, true, slices, emergencyRO))
+	publicMux.HandleFunc("/mcp/s/", mcpScopedHandler(baseMCP, false, slices, emergencyRO))
+
+	registerRuntimeAPI(managementTarget, runtime, cfg, oauthStore)
+	registerLocalOAuthAdminRoutes(managementTarget, cfg, oauthStore, pairingCodes)
+	registerLocalUndoAndSafetyRoutes(managementTarget, undoStore, emergencyRO)
+	registerObservabilityRoutes(managementTarget, observability)
+	if isolateAdminPort {
+		adminMux.HandleFunc("/healthz", healthzHandler)
+	}
 
 	addr := fmt.Sprintf("%s:%d", cfg.Host, cfg.Port)
-	httpServer := newHTTPServer(addr, loggingMiddleware(mux))
-	if cfg.Interconnect.Address == "" {
-		return serveHTTP(ctx, httpServer)
+	httpServer := newHTTPServer(addr, observability.Middleware(loggingMiddleware(dnsRebindingProtectionMiddleware(cfg, publicMux))))
+
+	var adminServer *http.Server
+	if isolateAdminPort {
+		adminAddr := fmt.Sprintf("127.0.0.1:%d", cfg.AdminPort)
+		adminServer = newHTTPServer(adminAddr, observability.Middleware(loggingMiddleware(dnsRebindingProtectionMiddleware(cfg, adminMux))))
 	}
-	return serveWithInterconnect(ctx, httpServer, interconnect, cfg.Interconnect)
+	return serveHTTPServers(ctx, httpServer, adminServer, interconnect, cfg.Interconnect)
 }
-func serveWithInterconnect(ctx context.Context, local *http.Server, handler http.Handler, settings config.InterconnectSettings) error {
-	certificate, err := tls.LoadX509KeyPair(settings.TLSCertificateFile, settings.TLSKeyFile)
-	if err != nil {
-		return fmt.Errorf("load interconnect TLS key pair: %w", err)
+
+func serveHTTPServers(ctx context.Context, publicServer, adminServer *http.Server, interconnectHandler http.Handler, settings config.InterconnectSettings) error {
+	if adminServer == nil && settings.Address == "" {
+		return serveHTTP(ctx, publicServer)
 	}
-	listener, err := net.Listen("tcp", settings.Address)
-	if err != nil {
-		return fmt.Errorf("listen interconnect on %s: %w", settings.Address, err)
-	}
-	secure := tls.NewListener(listener, &tls.Config{MinVersion: tls.VersionTLS12, Certificates: []tls.Certificate{certificate}})
 	requests, running := errgroup.WithContext(ctx)
-	requests.Go(func() error { return serveHTTPListener(running, newHTTPServer(settings.Address, handler), secure) })
-	requests.Go(func() error { return serveHTTP(running, local) })
+	requests.Go(func() error { return serveHTTP(running, publicServer) })
+	if adminServer != nil {
+		requests.Go(func() error { return serveHTTP(running, adminServer) })
+	}
+	if settings.Address != "" {
+		certificate, err := tls.LoadX509KeyPair(settings.TLSCertificateFile, settings.TLSKeyFile)
+		if err != nil {
+			return fmt.Errorf("load interconnect TLS key pair: %w", err)
+		}
+		listener, err := net.Listen("tcp", settings.Address)
+		if err != nil {
+			return fmt.Errorf("listen interconnect on %s: %w", settings.Address, err)
+		}
+		secure := tls.NewListener(listener, &tls.Config{MinVersion: tls.VersionTLS12, Certificates: []tls.Certificate{certificate}})
+		requests.Go(func() error { return serveHTTPListener(running, newHTTPServer(settings.Address, interconnectHandler), secure) })
+	}
 	return requests.Wait()
 }
 

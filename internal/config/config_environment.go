@@ -25,7 +25,15 @@ func FromEnv() (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
+	adminPort, err := getenvInt("ACTOVO_ADMIN_PORT", 8766)
+	if err != nil {
+		return Config{}, err
+	}
 	oauthEnabled, err := getenvBool("ACTOVO_OAUTH_ENABLED", false)
+	if err != nil {
+		return Config{}, err
+	}
+	oauthAllowStaticPasswordConsent, err := getenvBool("ACTOVO_OAUTH_ALLOW_STATIC_PASSWORD_CONSENT", false)
 	if err != nil {
 		return Config{}, err
 	}
@@ -93,24 +101,28 @@ func FromEnv() (Config, error) {
 		AgentDockCacheRoot:           strings.TrimSpace(os.Getenv("ACTOVO_CACHE_ROOT")),
 		CommandEnvFromEnv:            commandEnvFromEnv,
 		WindowsCommandShell:          windowsCommandShell,
-		Host:                         getenv("ACTOVO_HOST", "127.0.0.1"),
-		Port:                         port,
-		AuthToken:                    os.Getenv("ACTOVO_AUTH_TOKEN"),
-		OAuthEnabled:                 oauthEnabled,
-		OAuthServerURL:               os.Getenv("ACTOVO_SERVER_URL"),
-		OAuthAccessTokenTTLSeconds:   oauthAccessTokenTTLSeconds,
-		OAuthAccessTokenNeverExpires: oauthAccessTokenNeverExpires,
-		LogLevel:                     getenv("ACTOVO_LOG_LEVEL", "info"),
-		MCPAppsEnabled:               mcpAppsEnabled,
-		ACPEnabled:                   acpEnabled,
-		ACPProfiles:                  acpProfiles,
-		ACPDefaultProfile:            acpDefaultProfile,
-		ACPMaxPrompts:                acpMaxPrompts,
-		ACPInteractionMS:             acpInteractionMS,
-		Stdio:                        stdio,
-		TrustedProxyCIDRs:            splitCommaSeparated(os.Getenv("ACTOVO_TRUSTED_PROXY_CIDRS")),
-		InstructionsFile:             strings.TrimSpace(os.Getenv("ACTOVO_INSTRUCTIONS_FILE")),
-		AgentsAutoLoadDisabled:       !agentsAutoLoad,
+		Host:                            getenv("ACTOVO_HOST", "127.0.0.1"),
+		Port:                            port,
+		AdminPort:                       adminPort,
+		AuthToken:                       os.Getenv("ACTOVO_AUTH_TOKEN"),
+		OAuthEnabled:                    oauthEnabled,
+		OAuthServerURL:                  os.Getenv("ACTOVO_SERVER_URL"),
+		OAuthAccessTokenTTLSeconds:      oauthAccessTokenTTLSeconds,
+		OAuthAccessTokenNeverExpires:    oauthAccessTokenNeverExpires,
+		OAuthAllowedRedirectHosts:       splitCommaSeparated(os.Getenv("ACTOVO_OAUTH_ALLOWED_REDIRECT_HOSTS")),
+		OAuthAllowStaticPasswordConsent: oauthAllowStaticPasswordConsent,
+		LogLevel:                        getenv("ACTOVO_LOG_LEVEL", "info"),
+		MCPAppsEnabled:                  mcpAppsEnabled,
+		ACPEnabled:                      acpEnabled,
+		ACPProfiles:                     acpProfiles,
+		ACPDefaultProfile:               acpDefaultProfile,
+		ACPMaxPrompts:                   acpMaxPrompts,
+		ACPInteractionMS:                acpInteractionMS,
+		Stdio:                           stdio,
+		TrustedProxyCIDRs:               splitCommaSeparated(os.Getenv("ACTOVO_TRUSTED_PROXY_CIDRS")),
+		TrustedHosts:                    splitCommaSeparated(os.Getenv("ACTOVO_TRUSTED_HOSTS")),
+		InstructionsFile:                strings.TrimSpace(os.Getenv("ACTOVO_INSTRUCTIONS_FILE")),
+		AgentsAutoLoadDisabled:          !agentsAutoLoad,
 	}, nil
 }
 

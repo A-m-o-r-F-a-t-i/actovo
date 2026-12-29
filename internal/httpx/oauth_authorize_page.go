@@ -30,17 +30,23 @@ type authorizePageData struct {
 	ClientName          string
 	ClientInitial       string
 	RedirectHost        string
+	TargetScopeLabel    string
+	UseStaticPassword   bool
 	CancelURL           string
 }
 
 // 不设置 form-action。Chromium 会把表单提交后的整条 HTTP 重定向链都纳入该指令校验，
-// 而 OAuth 客户端的已注册 callback 仍可能继续跳转到另一个来源。AgentDock 无法也不应枚举
+// 而 OAuth 客户端的已注册 callback 仍可能继续跳转到另一个来源。ACTOVO 无法也不应枚举
 // 客户端 callback 后续的导航目标；真正的 redirect_uri 安全边界由服务端注册信息校验负责。
 // 授权页本身没有脚本，表单 action 固定为同源 /oauth/authorize，其余 CSP 继续禁止外部资源、
 // base URL 改写和第三方嵌入。
 const authorizationPageCSP = "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'"
 
 func writeAuthorizeForm(w http.ResponseWriter, values url.Values, errorText, clientName string) {
+	writeAuthorizeFormWithMode(w, values, errorText, clientName, false)
+}
+
+func writeAuthorizeFormWithMode(w http.ResponseWriter, values url.Values, errorText, clientName string, allowStaticPassword bool) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Pragma", "no-cache")
@@ -51,8 +57,14 @@ func writeAuthorizeForm(w http.ResponseWriter, values url.Values, errorText, cli
 	w.Header().Set("Content-Security-Policy", authorizationPageCSP)
 
 	message := ""
-	if errorText != "" {
-		message = "密码不正确，请重试。"
+	switch errorText {
+	case "":
+	case "pairing_code_locked":
+		message = "配对码连续输入错误次数过多已锁定，请在 ACTOVO 桌面端重新生成。"
+	case "invalid_pairing_code":
+		message = "配对码不正确或已过期，请在 ACTOVO 桌面端获取最新配对码后重试。"
+	default:
+		message = "验证码或密码不正确，请重试。"
 	}
 	redirectHost := "已注册的应用"
 	if parsed, err := url.Parse(values.Get("redirect_uri")); err == nil && parsed.Host != "" {
@@ -66,6 +78,11 @@ func writeAuthorizeForm(w http.ResponseWriter, values url.Values, errorText, cli
 	if runes := []rune(clientName); len(runes) > 0 {
 		clientInitial = string(runes[0])
 	}
+	resource := strings.TrimSpace(values.Get("resource"))
+	scopeLabel := "读写权限 (/mcp)"
+	if strings.HasSuffix(resource, "/mcp/ro") {
+		scopeLabel = "只读权限 (/mcp/ro)"
+	}
 	cancelValues := url.Values{"error": {"access_denied"}}
 	if state := values.Get("state"); state != "" {
 		cancelValues.Set("state", state)
@@ -76,12 +93,14 @@ func writeAuthorizeForm(w http.ResponseWriter, values url.Values, errorText, cli
 		RedirectURI:         values.Get("redirect_uri"),
 		CodeChallenge:       values.Get("code_challenge"),
 		CodeChallengeMethod: values.Get("code_challenge_method"),
-		Resource:            values.Get("resource"),
+		Resource:            resource,
 		State:               values.Get("state"),
 		Error:               message,
 		ClientName:          clientName,
 		ClientInitial:       clientInitial,
 		RedirectHost:        redirectHost,
+		TargetScopeLabel:    scopeLabel,
+		UseStaticPassword:   allowStaticPassword,
 		CancelURL:           auth.AppendQuery(values.Get("redirect_uri"), cancelValues),
 	}
 	if err := authorizePageTemplate.Execute(w, data); err != nil {

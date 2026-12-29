@@ -9,13 +9,17 @@ import (
 	"strings"
 )
 
-// DefaultListenPort 为 ACTOVO Core 默认本机监听端口。
+// DefaultListenPort 为 ACTOVO Core 默认对外 MCP 监听端口。
 const DefaultListenPort = 8765
+
+// DefaultAdminPort 为 ACTOVO Core 默认仅回环管理端口。
+const DefaultAdminPort = 8766
 
 // RuntimeManifest 对应 runtime.json 中桌面端所需的最小字段。
 type RuntimeManifest struct {
 	Host          string `json:"host"`
 	Port          int    `json:"port"`
+	AdminPort     int    `json:"admin_port"`
 	ListenPort    int    `json:"listen_port"`
 	LocalMCPURL   string `json:"local_mcp_url"`
 	AgentDockHome string `json:"agentdock_home"`
@@ -29,6 +33,7 @@ type RuntimeState struct {
 	CoreHome    string `json:"core_home"`
 	ConfigPath  string `json:"config_path"`
 	ListenPort  int    `json:"listen_port"`
+	AdminPort   int    `json:"admin_port"`
 	LocalOrigin string `json:"local_origin"`
 	LocalMCPURL string `json:"local_mcp_url"`
 	Version     string `json:"version"`

@@ -42,7 +42,7 @@ func TestOAuthCapacityErrorMapping(t *testing.T) {
 
 func TestOAuthRegisterCapacityHTTP(t *testing.T) {
 	store := auth.NewOAuthStore()
-	cfg := config.Config{OAuthEnabled: true}
+	cfg := config.Config{OAuthEnabled: true, OAuthAllowedRedirectHosts: []string{"client.example"}}
 	metadata := `{"client_name":"quota","redirect_uris":["https://client.example/cb"],"token_endpoint_auth_method":"none","grant_types":["authorization_code"]}`
 	accepted := 0
 	for range 1025 {

@@ -1,11 +1,20 @@
-export type PrimaryRoute = 'tasks' | 'extensions' | 'devices' | 'connect' | 'settings';
+export type PrimaryRoute = 'tasks' | 'kanban' | 'undo' | 'extensions' | 'devices' | 'connect' | 'settings';
 
 export type ExtensionSection = 'plugins' | 'skills' | 'mcp' | 'agents' | 'cua';
 
 export type DeviceMode = 'tasks' | 'graph' | 'recall';
 export type RecallSection = 'library' | 'tasks' | 'inbox' | 'host';
 
-export type ConnectClient = 'codex' | 'claude-code' | 'generic-mcp' | 'agent-prompt';
+export type ConnectClient =
+  | 'chatgpt-web'
+  | 'claude-web'
+  | 'gemini-web'
+  | 'meta-muse'
+  | 'codex'
+  | 'claude-code'
+  | 'cursor'
+  | 'generic-mcp'
+  | 'agent-prompt';
 
 export type SettingsSection =
   | 'general'
@@ -27,11 +36,85 @@ export interface RuntimeState {
   core_home: string;
   config_path: string;
   listen_port: number;
+  admin_port?: number;
   local_origin: string;
   local_mcp_url: string;
   version: string;
   platform: string;
   arch: string;
+}
+
+export interface TunnelStatus {
+  provider: 'cloudflared' | 'tailscale_funnel' | 'frp' | 'ssh_reverse' | 'secure_relay' | 'none';
+  active: boolean;
+  publicUrl: string;
+  latencyMs: number;
+  uptimeSec: number;
+  lastError?: string;
+}
+
+export interface PairingCodeState {
+  code: string;
+  expiresAt: string;
+  ttlSeconds: number;
+  scope: 'mcp:read' | 'mcp:write';
+}
+
+export interface OAuthSessionItem {
+  client_id: string;
+  client_name: string;
+  scope: string;
+  issued_at: string;
+  expires_at?: string;
+  redirect_host: string;
+}
+
+export interface ApprovalRequest {
+  requestId: string;
+  toolName: string;
+  riskLevel: 'read' | 'write' | 'destructive';
+  summary: string;
+  commandOrPath: string;
+  diffPreview?: string;
+  createdAt: string;
+  ttlSec: number;
+}
+
+export interface FileSnapshotFileItem {
+  path: string;
+  existed_before: boolean;
+  action: 'create' | 'modify' | 'delete' | 'move';
+  move_from?: string;
+}
+
+export interface FileSnapshotEntry {
+  id: string;
+  workspace_root: string;
+  operation: string;
+  timestamp: string;
+  undone: boolean;
+  files: FileSnapshotFileItem[];
+}
+
+export interface QuarantineToolItem {
+  server_id: string;
+  tool_name: string;
+  definition_sha256: string;
+  last_seen_hash: string;
+  status: 'pending' | 'approved' | 'drifted';
+  updated_at: string;
+}
+
+export type KanbanColumn = 'backlog' | 'running' | 'waiting_approval' | 'review_diff' | 'done';
+
+export interface KanbanTaskItem {
+  id: string;
+  title: string;
+  column: KanbanColumn;
+  branch?: string;
+  worktreePath?: string;
+  diffSummary?: string;
+  updatedAt: string;
 }
 
 export interface HealthSnapshot {

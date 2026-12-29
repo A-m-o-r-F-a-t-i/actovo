@@ -22,6 +22,7 @@ func TestOAuthDynamicRegistrationAuthorizationCodeAndRefreshFlow(t *testing.T) {
 	t.Setenv("ACTOVO_OAUTH_PASSWORD", "")
 	t.Setenv("ACTOVO_OAUTH_TOKEN_SECRET", "token-signing-secret")
 	cfg := oauthTestConfig(t)
+	cfg.OAuthAllowedRedirectHosts = []string{"client.example"}
 	store := auth.NewOAuthStore()
 	resource := cfg.OAuthServerURL + "/mcp"
 
@@ -211,7 +212,7 @@ func TestOAuthAuthorizePasswordGate(t *testing.T) {
 	if getResponse.Code != http.StatusOK ||
 		!strings.Contains(page, `type="password"`) ||
 		!strings.Contains(page, "连接到 ACTOVO") ||
-		!strings.Contains(page, "ACTOVO 服务端密码") ||
+		!strings.Contains(page, "一次性配对码") ||
 		!strings.Contains(page, ">验证并连接</button>") ||
 		!strings.Contains(page, oauthTestRedirect) {
 		t.Fatalf("GET authorize status=%d body=%s", getResponse.Code, page)
@@ -227,7 +228,7 @@ func TestOAuthAuthorizePasswordGate(t *testing.T) {
 	wrongResponse := httptest.NewRecorder()
 	handleAuthorizeForTest(wrongResponse, formAuthorizeRequest(wrongValues), cfg, store)
 	if wrongResponse.Code != http.StatusOK ||
-		!strings.Contains(wrongResponse.Body.String(), "密码不正确，请重试。") ||
+		!strings.Contains(wrongResponse.Body.String(), "验证码或密码不正确，请重试。") ||
 		!strings.Contains(wrongResponse.Body.String(), `aria-invalid="true"`) {
 		t.Fatalf("wrong password status=%d body=%s", wrongResponse.Code, wrongResponse.Body.String())
 	}

@@ -1,0 +1,89 @@
+package httpx
+
+import (
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+)
+
+func TestPhase12ReadOnlyEndpointVirtualSliceProjectionAndObservability(t *testing.T) {
+	okMCP := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"jsonrpc":"2.0","id":1,"result":{"content":"ok","extra":"drop-me","meta":"keep-me"}}`))
+	})
+
+	slices := NewVirtualSliceRegistry()
+	slices.Set(VirtualSliceConfig{Slug: "docs", ReadOnly: false, AllowedTools: []string{"read_file"}})
+	emergencyRO := &EmergencyReadOnlyState{}
+
+	// 1. /mcp/ro blocks non-read-only tools
+	roHandler := mcpScopedHandler(okMCP, true, slices, emergencyRO)
+	writeReq := httptest.NewRequest(http.MethodPost, "/mcp/ro", strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"run_command","arguments":{}}}`))
+	writeRec := httptest.NewRecorder()
+	roHandler.ServeHTTP(writeRec, writeReq)
+	if writeRec.Code != http.StatusForbidden || !strings.Contains(writeRec.Body.String(), "READ_ONLY_MODE") {
+		t.Fatalf("/mcp/ro should block write tool, got status=%d body=%s", writeRec.Code, writeRec.Body.String())
+	}
+
+	// 2. /mcp/s/docs blocks tools outside slice allowlist, allows read_file with _fields projection
+	sliceHandler := mcpScopedHandler(okMCP, false, slices, emergencyRO)
+	blockedSliceReq := httptest.NewRequest(http.MethodPost, "/mcp/s/docs", strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"edit_file","arguments":{}}}`))
+	blockedSliceRec := httptest.NewRecorder()
+	sliceHandler.ServeHTTP(blockedSliceRec, blockedSliceReq)
+	if blockedSliceRec.Code != http.StatusForbidden || !strings.Contains(blockedSliceRec.Body.String(), "SLICE_FORBIDDEN") {
+		t.Fatalf("/mcp/s/docs should block edit_file, got status=%d body=%s", blockedSliceRec.Code, blockedSliceRec.Body.String())
+	}
+
+	projReq := httptest.NewRequest(http.MethodPost, "/mcp/s/docs", strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"read_file","arguments":{"_fields":["content","meta"]}}}`))
+	projRec := httptest.NewRecorder()
+	sliceHandler.ServeHTTP(projRec, projReq)
+	if projRec.Code != http.StatusOK || strings.Contains(projRec.Body.String(), "drop-me") || !strings.Contains(projRec.Body.String(), "keep-me") {
+		t.Fatalf("_fields projection failed: status=%d body=%s", projRec.Code, projRec.Body.String())
+	}
+
+	// 3. Emergency Read-Only kill switch blocks write tools on /mcp immediately
+	adminMux := http.NewServeMux()
+	registerLocalUndoAndSafetyRoutes(adminMux, nil, emergencyRO)
+	toggleReq := httptest.NewRequest(http.MethodPost, "/api/v1/runtime/read-only", strings.NewReader(`{"read_only":true}`))
+	toggleRec := httptest.NewRecorder()
+	adminMux.ServeHTTP(toggleRec, toggleReq)
+	if toggleRec.Code != http.StatusOK || !emergencyRO.Enabled() {
+		t.Fatalf("emergency read-only toggle failed: status=%d body=%s", toggleRec.Code, toggleRec.Body.String())
+	}
+
+	rwHandler := mcpScopedHandler(okMCP, false, slices, emergencyRO)
+	killedReq := httptest.NewRequest(http.MethodPost, "/mcp", strings.NewReader(`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"edit_file","arguments":{}}}`))
+	killedRec := httptest.NewRecorder()
+	rwHandler.ServeHTTP(killedRec, killedReq)
+	if killedRec.Code != http.StatusForbidden {
+		t.Fatalf("emergency read-only did not block edit_file: status=%d", killedRec.Code)
+	}
+
+	// 4. Observability middleware propagates traceparent and exposes /api/observability/summary & /metrics
+	collector := NewObservabilityCollector()
+	obsMux := http.NewServeMux()
+	registerObservabilityRoutes(obsMux, collector)
+	obsMux.HandleFunc("/ping", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
+	wrapped := collector.Middleware(obsMux)
+
+	pingRec := httptest.NewRecorder()
+	wrapped.ServeHTTP(pingRec, httptest.NewRequest(http.MethodGet, "/ping", nil))
+	if !validTraceparent(pingRec.Header().Get("traceparent")) {
+		t.Fatalf("expected valid W3C traceparent header, got %q", pingRec.Header().Get("traceparent"))
+	}
+
+	sumRec := httptest.NewRecorder()
+	obsMux.ServeHTTP(sumRec, httptest.NewRequest(http.MethodGet, "/api/observability/summary", nil))
+	var summary map[string]any
+	if err := json.Unmarshal(sumRec.Body.Bytes(), &summary); err != nil || summary["total_calls"] == nil {
+		t.Fatalf("invalid observability summary: %s", sumRec.Body.String())
+	}
+
+	metricsRec := httptest.NewRecorder()
+	obsMux.ServeHTTP(metricsRec, httptest.NewRequest(http.MethodGet, "/metrics", nil))
+	if metricsRec.Code != http.StatusOK || !strings.Contains(metricsRec.Body.String(), "actovo_http_requests_total") {
+		t.Fatalf("invalid /metrics output: status=%d body=%s", metricsRec.Code, metricsRec.Body.String())
+	}
+}

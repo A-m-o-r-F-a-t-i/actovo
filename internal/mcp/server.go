@@ -12,6 +12,7 @@ import (
 	"maps"
 	"net/http"
 	"sort"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -24,6 +25,11 @@ import (
 	toolcore "github.com/A-m-o-r-F-a-t-i/actovo/internal/tool/core"
 	sdkjsonrpc "github.com/modelcontextprotocol/go-sdk/jsonrpc"
 	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
+)
+
+var (
+	progressHeartbeatInitialDelay = 5 * time.Second
+	progressHeartbeatInterval     = 10 * time.Second
 )
 
 type Server struct {
@@ -75,19 +81,62 @@ func NewServer(runtime *app.Runtime, cfg config.Config) *Server {
 		runtime.OnMCPCatalogChanged(server.refreshBuiltinToolDirectory)
 		server.refreshPresentation()
 	}
-	server.httpHandler = mcpsdk.NewStreamableHTTPHandler(
+	// 仅在显式配置公网 URL 且启用认证时放宽 SDK 的 localhost Host 校验。
+	// 反代或 Tunnel 会保留公网 Host，入口仍由静态 Token 或 OAuth resource 绑定保护。
+	disableLocalhost := cfg.OAuthServerURL != "" && cfg.AuthRequired()
+	sseHandler := mcpsdk.NewStreamableHTTPHandler(
 		func(*http.Request) *mcpsdk.Server { return server.sdk },
 		&mcpsdk.StreamableHTTPOptions{
-			// 仅在显式配置公网 URL 且启用认证时放宽 SDK 的 localhost Host 校验。
-			// 反代或 Tunnel 会保留公网 Host，入口仍由静态 Token 或 OAuth resource 绑定保护。
-			DisableLocalhostProtection:   cfg.OAuthServerURL != "" && cfg.AuthRequired(),
+			DisableLocalhostProtection:   disableLocalhost,
+			Stateless:                    true,
+			JSONResponse:                 false,
+			MaxRequestBodyBytes:          1 << 20,
+			PropagateRequestCancellation: true,
+		},
+	)
+	jsonHandler := mcpsdk.NewStreamableHTTPHandler(
+		func(*http.Request) *mcpsdk.Server { return server.sdk },
+		&mcpsdk.StreamableHTTPOptions{
+			DisableLocalhostProtection:   disableLocalhost,
 			Stateless:                    true,
 			JSONResponse:                 true,
 			MaxRequestBodyBytes:          1 << 20,
 			PropagateRequestCancellation: true,
 		},
 	)
+	server.httpHandler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if acceptsEventStream(r) {
+			sseHandler.ServeHTTP(w, r)
+			return
+		}
+		// go-sdk v1.7.0 在 JSONResponse 模式下仍校验 Accept 同时包含 application/json 与 text/event-stream，
+		// 对显式声明仅接受 application/json 的客户端补齐头后走 JSON 响应分支。
+		if acceptsJSONOnly(r) {
+			cloned := r.Clone(r.Context())
+			cloned.Header = r.Header.Clone()
+			cloned.Header.Set("Accept", "application/json, text/event-stream")
+			jsonHandler.ServeHTTP(w, cloned)
+			return
+		}
+		jsonHandler.ServeHTTP(w, r)
+	})
 	return server
+}
+
+func acceptsJSONOnly(r *http.Request) bool {
+	if r == nil {
+		return false
+	}
+	accept := strings.ToLower(r.Header.Get("Accept"))
+	return strings.Contains(accept, "application/json") && !strings.Contains(accept, "text/event-stream")
+}
+
+func acceptsEventStream(r *http.Request) bool {
+	if r == nil {
+		return false
+	}
+	accept := strings.ToLower(r.Header.Get("Accept"))
+	return strings.Contains(accept, "text/event-stream")
 }
 
 func (s *Server) WorkspaceContext(ctx context.Context) (app.Result, error) {
@@ -297,7 +346,9 @@ func (s *Server) callTool(ctx context.Context, name string, request *mcpsdk.Call
 	ctx, pendingResponse := app.BeginToolResponse(ctx)
 	defer s.runtime.FinishToolResponse(ctx, pendingResponse, false)
 	slog.Info("tool started", "tool", name, "request_id", requesttrace.ID(ctx))
+	stopHeartbeat := startProgressHeartbeat(ctx, request, name, started)
 	result, err := s.runtime.Call(ctx, name, arguments)
+	stopHeartbeat()
 	finishedAttrs := []any{"tool", name, "request_id", requesttrace.ID(ctx), "call_id", requesttrace.Read(ctx).CallID, "duration_ms", time.Since(started).Milliseconds(), "ok", err == nil}
 	if err != nil {
 		finishedAttrs = append(finishedAttrs, "error", err)

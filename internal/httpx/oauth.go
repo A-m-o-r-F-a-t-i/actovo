@@ -45,11 +45,18 @@ var authorizationParameterNames = []string{
 }
 
 func registerOAuthRoutes(mux *http.ServeMux, cfg config.Config, store *auth.OAuthStore) {
+	registerOAuthRoutesWithPairing(mux, cfg, store, nil)
+}
+
+func registerOAuthRoutesWithPairing(mux *http.ServeMux, cfg config.Config, store *auth.OAuthStore, pairingCodes *auth.PairingCodeManager) {
 	if !cfg.OAuthEnabled {
 		return
 	}
 	mux.HandleFunc("/.well-known/oauth-authorization-server", func(w http.ResponseWriter, r *http.Request) {
 		writeOAuthMetadata(w, r, oauthMetadata(cfg, r))
+	})
+	mux.HandleFunc("/.well-known/oauth-protected-resource", func(w http.ResponseWriter, r *http.Request) {
+		writeOAuthMetadata(w, r, protectedResourceMetadata(cfg, r))
 	})
 	mux.HandleFunc("/.well-known/oauth-protected-resource/mcp", func(w http.ResponseWriter, r *http.Request) {
 		writeOAuthMetadata(w, r, protectedResourceMetadata(cfg, r))
@@ -70,10 +77,100 @@ func registerOAuthRoutes(mux *http.ServeMux, cfg config.Config, store *auth.OAut
 			http.Error(w, "too many authorization attempts", http.StatusTooManyRequests)
 			return
 		}
-		handleAuthorize(w, r, cfg, store)
+		handleAuthorizeWithPairing(w, r, cfg, store, pairingCodes)
 	})
 	mux.HandleFunc("/oauth/token", func(w http.ResponseWriter, r *http.Request) {
 		handleToken(w, r, cfg, store)
+	})
+	mux.HandleFunc("/oauth/revoke", func(w http.ResponseWriter, r *http.Request) {
+		handleRevoke(w, r, cfg, store)
+	})
+}
+
+func registerLocalOAuthAdminRoutes(mux *http.ServeMux, cfg config.Config, store *auth.OAuthStore, pairingCodes *auth.PairingCodeManager) {
+	if mux == nil {
+		return
+	}
+	mux.HandleFunc("/api/oauth/pairing-code", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			w.Header().Set("Allow", http.MethodPost)
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		if pairingCodes == nil {
+			http.Error(w, "pairing code manager unavailable", http.StatusServiceUnavailable)
+			return
+		}
+		var req struct {
+			Scope  string `json:"scope"`
+			Format string `json:"format"`
+			TTLSec int    `json:"ttl_sec"`
+		}
+		if r.Body != nil {
+			_ = json.NewDecoder(io.LimitReader(r.Body, 4<<10)).Decode(&req)
+		}
+		ttl := auth.DefaultPairingCodeTTL
+		if req.TTLSec >= 30 && req.TTLSec <= 600 {
+			ttl = time.Duration(req.TTLSec) * time.Second
+		}
+		var (entry auth.PairingCode; err error)
+		if strings.EqualFold(strings.TrimSpace(req.Format), "pin") {
+			entry, err = pairingCodes.GeneratePIN(req.Scope, ttl)
+		} else {
+			entry, err = pairingCodes.Generate(req.Scope, ttl)
+		}
+		if err != nil {
+			writeJSONStatus(w, http.StatusInternalServerError, map[string]any{"error": err.Error()})
+			return
+		}
+		w.Header().Set("Cache-Control", "no-store")
+		writeJSON(w, entry)
+	})
+	mux.HandleFunc("/api/oauth/sessions", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet {
+			w.Header().Set("Allow", http.MethodGet)
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		if store == nil {
+			writeJSON(w, map[string]any{"sessions": []any{}})
+			return
+		}
+		writeJSON(w, map[string]any{"sessions": store.ListSessions()})
+	})
+	mux.HandleFunc("/api/oauth/sessions/revoke", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			w.Header().Set("Allow", http.MethodPost)
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		if store == nil {
+			http.Error(w, "OAuth store unavailable", http.StatusServiceUnavailable)
+			return
+		}
+		var req struct {
+			GrantID string `json:"grant_id"`
+			Token   string `json:"token"`
+		}
+		if err := json.NewDecoder(io.LimitReader(r.Body, 4<<10)).Decode(&req); err != nil {
+			writeJSONStatus(w, http.StatusBadRequest, map[string]any{"error": "invalid JSON body"})
+			return
+		}
+		if strings.TrimSpace(req.GrantID) != "" {
+			if err := store.RevokeGrant(req.GrantID, oauthRefreshTokenTTL); err != nil {
+				writeJSONStatus(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
+				return
+			}
+		} else if strings.TrimSpace(req.Token) != "" {
+			if err := store.RevokeToken(req.Token, ""); err != nil {
+				writeJSONStatus(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
+				return
+			}
+		} else {
+			writeJSONStatus(w, http.StatusBadRequest, map[string]any{"error": "grant_id or token is required"})
+			return
+		}
+		writeJSON(w, map[string]any{"ok": true})
 	})
 }
 
@@ -108,7 +205,7 @@ func handleRegister(w http.ResponseWriter, r *http.Request, cfg config.Config, s
 		writeJSONStatus(w, http.StatusBadRequest, map[string]any{"error": "invalid_client_metadata", "error_description": "content-type must be application/json"})
 		return
 	}
-	metadata, err := decodeClientRegistration(w, r)
+	metadata, err := decodeClientRegistration(w, r, cfg)
 	if err != nil {
 		errorCode := "invalid_client_metadata"
 		description := "client metadata is invalid"
@@ -119,7 +216,7 @@ func handleRegister(w http.ResponseWriter, r *http.Request, cfg config.Config, s
 		writeJSONStatus(w, http.StatusBadRequest, map[string]any{"error": errorCode, "error_description": description})
 		return
 	}
-	clientID, err := store.RegisterClient(metadata.ClientName, metadata.RedirectURIs, metadata.GrantTypes)
+	clientID, clientSecret, err := store.RegisterClientWithAuthMethod(metadata.ClientName, metadata.RedirectURIs, metadata.GrantTypes, metadata.TokenEndpointAuthMethod)
 	if err != nil {
 		writeOAuthRegistrationError(w, err)
 		return
@@ -128,9 +225,13 @@ func handleRegister(w http.ResponseWriter, r *http.Request, cfg config.Config, s
 		"client_id":                  clientID,
 		"client_id_issued_at":        time.Now().Unix(),
 		"redirect_uris":              metadata.RedirectURIs,
-		"token_endpoint_auth_method": "none",
+		"token_endpoint_auth_method": metadata.TokenEndpointAuthMethod,
 		"grant_types":                metadata.GrantTypes,
 		"response_types":             metadata.ResponseTypes,
+	}
+	if clientSecret != "" {
+		response["client_secret"] = clientSecret
+		response["client_secret_expires_at"] = 0
 	}
 	if metadata.ClientName != "" {
 		response["client_name"] = metadata.ClientName
@@ -150,7 +251,7 @@ func writeOAuthRegistrationError(w http.ResponseWriter, err error) {
 		writeJSONStatus(w, http.StatusInternalServerError, map[string]any{"error": "server_error"})
 	}
 }
-func decodeClientRegistration(w http.ResponseWriter, r *http.Request) (clientRegistrationMetadata, error) {
+func decodeClientRegistration(w http.ResponseWriter, r *http.Request, cfg config.Config) (clientRegistrationMetadata, error) {
 	body := http.MaxBytesReader(w, r.Body, 1<<20)
 	data, err := io.ReadAll(body)
 	if err != nil {
@@ -168,7 +269,7 @@ func decodeClientRegistration(w http.ResponseWriter, r *http.Request) (clientReg
 		return metadata, errors.New("client_name exceeds 200 characters")
 	}
 	method := strings.TrimSpace(metadata.TokenEndpointAuthMethod)
-	if method != "none" {
+	if method != "none" && method != "client_secret_post" {
 		return metadata, fmt.Errorf("token_endpoint_auth_method %q is not supported", method)
 	}
 	if len(metadata.RedirectURIs) == 0 || len(metadata.RedirectURIs) > 10 {
@@ -178,7 +279,7 @@ func decodeClientRegistration(w http.ResponseWriter, r *http.Request) (clientReg
 	redirectURIs := make([]string, 0, len(metadata.RedirectURIs))
 	for _, raw := range metadata.RedirectURIs {
 		redirectURI := strings.TrimSpace(raw)
-		if !validOAuthRedirectURI(redirectURI) {
+		if !validOAuthRedirectURIForConfig(redirectURI, cfg) {
 			return metadata, fmt.Errorf("%w: %q", errInvalidOAuthRedirectURI, redirectURI)
 		}
 		if _, exists := seenRedirects[redirectURI]; exists {
@@ -209,7 +310,7 @@ func decodeClientRegistration(w http.ResponseWriter, r *http.Request) (clientReg
 		return metadata, err
 	}
 	metadata.RedirectURIs = redirectURIs
-	metadata.TokenEndpointAuthMethod = "none"
+	metadata.TokenEndpointAuthMethod = method
 	metadata.GrantTypes = grantTypes
 	metadata.ResponseTypes = responseTypes
 	return metadata, nil
@@ -282,6 +383,7 @@ func protectedResourceMetadata(cfg config.Config, r *http.Request) map[string]an
 		"resource":                 issuer + "/mcp",
 		"authorization_servers":    []string{issuer},
 		"bearer_methods_supported": []string{"header"},
+		"scopes_supported":         []string{"mcp:read", "mcp:write"},
 	}
 }
 func setBearerChallenge(w http.ResponseWriter, cfg config.Config, r *http.Request, invalidToken bool) {
@@ -303,15 +405,19 @@ func setBearerChallenge(w http.ResponseWriter, cfg config.Config, r *http.Reques
 func oauthMetadata(cfg config.Config, r *http.Request) map[string]any {
 	issuer := issuerFor(cfg, r)
 	return map[string]any{
-		"issuer":                                issuer,
-		"authorization_endpoint":                issuer + "/oauth/authorize",
-		"token_endpoint":                        issuer + "/oauth/token",
-		"registration_endpoint":                 issuer + "/register",
-		"response_types_supported":              []string{"code"},
-		"grant_types_supported":                 []string{"authorization_code", "refresh_token"},
-		"code_challenge_methods_supported":      []string{"S256"},
-		"token_endpoint_auth_methods_supported": []string{"none"},
-		"resource_indicators_supported":         true,
+		"issuer":                                     issuer,
+		"authorization_endpoint":                     issuer + "/oauth/authorize",
+		"token_endpoint":                             issuer + "/oauth/token",
+		"revocation_endpoint":                        issuer + "/oauth/revoke",
+		"registration_endpoint":                      issuer + "/register",
+		"response_types_supported":                   []string{"code"},
+		"grant_types_supported":                      []string{"authorization_code", "refresh_token"},
+		"code_challenge_methods_supported":           []string{"S256"},
+		"token_endpoint_auth_methods_supported":      []string{"none", "client_secret_post"},
+		"revocation_endpoint_auth_methods_supported": []string{"none", "client_secret_post"},
+		"resource_indicators_supported":              true,
+		"client_id_metadata_document_supported":      true,
+		"authorization_response_iss_parameter_supported": true,
 	}
 }
 func issuerFor(cfg config.Config, r *http.Request) string {
@@ -326,6 +432,10 @@ func issuerFor(cfg config.Config, r *http.Request) string {
 	return scheme + "://" + r.Host
 }
 func handleAuthorize(w http.ResponseWriter, r *http.Request, cfg config.Config, codes *auth.OAuthStore) {
+	handleAuthorizeWithPairing(w, r, cfg, codes, nil)
+}
+
+func handleAuthorizeWithPairing(w http.ResponseWriter, r *http.Request, cfg config.Config, codes *auth.OAuthStore, pairingCodes *auth.PairingCodeManager) {
 	if !cfg.OAuthEnabled {
 		http.NotFound(w, r)
 		return
@@ -343,7 +453,7 @@ func handleAuthorize(w http.ResponseWriter, r *http.Request, cfg config.Config, 
 			http.Error(w, "content-type must be application/x-www-form-urlencoded", http.StatusBadRequest)
 			return
 		}
-		if len(r.URL.Query()["password"]) != 0 {
+		if len(r.URL.Query()["password"]) != 0 || len(r.URL.Query()["pairing_code"]) != 0 {
 			http.Error(w, "password must be supplied in the request body", http.StatusBadRequest)
 			return
 		}
@@ -362,7 +472,7 @@ func handleAuthorize(w http.ResponseWriter, r *http.Request, cfg config.Config, 
 	values := r.URL.Query()
 	if r.Method == http.MethodPost {
 		values = r.PostForm
-		if len(values["password"]) > 1 {
+		if len(values["password"]) > 1 || len(values["pairing_code"]) > 1 {
 			http.Error(w, "password must not be repeated", http.StatusBadRequest)
 			return
 		}
@@ -373,10 +483,14 @@ func handleAuthorize(w http.ResponseWriter, r *http.Request, cfg config.Config, 
 	}
 	clientID := values.Get("client_id")
 	registration, registered := codes.ClientRegistration(clientID)
+	if !registered && isCIMDClientID(clientID) {
+		registration, registered = defaultCIMDResolver.Resolve(r.Context(), clientID, cfg, codes)
+	}
 	redirectURI, redirectAllowed := registeredOAuthRedirect(registration, values.Get("redirect_uri"))
 	challenge := values.Get("code_challenge")
 	method := values.Get("code_challenge_method")
 	state := values.Get("state")
+	issuer := issuerFor(cfg, r)
 	if !registered || !redirectAllowed || !containsString(registration.GrantTypes, "authorization_code") {
 		http.Error(w, "invalid client_id or redirect_uri", http.StatusBadRequest)
 		return
@@ -384,36 +498,38 @@ func handleAuthorize(w http.ResponseWriter, r *http.Request, cfg config.Config, 
 	if duplicated := repeatedOAuthParameter(values, []string{
 		"response_type", "code_challenge", "code_challenge_method", "state",
 	}); duplicated != "" {
-		redirectOAuthError(w, r, redirectURI, state, "invalid_request")
+		redirectOAuthErrorWithIssuer(w, r, redirectURI, state, "invalid_request", issuer)
 		return
 	}
 	responseType := values.Get("response_type")
 	if responseType != "code" {
-		redirectOAuthError(w, r, redirectURI, state, "unsupported_response_type")
+		redirectOAuthErrorWithIssuer(w, r, redirectURI, state, "unsupported_response_type", issuer)
 		return
 	}
 	if !auth.ValidPKCEChallenge(challenge) || method != "S256" {
-		redirectOAuthError(w, r, redirectURI, state, "invalid_request")
+		redirectOAuthErrorWithIssuer(w, r, redirectURI, state, "invalid_request", issuer)
 		return
 	}
-	expectedResource := issuerFor(cfg, r) + "/mcp"
+	expectedResource := issuer + "/mcp"
+	readOnlyResource := issuer + "/mcp/ro"
 	resourceValues := values["resource"]
 	if len(resourceValues) > 1 {
-		redirectOAuthError(w, r, redirectURI, state, "invalid_target")
+		redirectOAuthErrorWithIssuer(w, r, redirectURI, state, "invalid_target", issuer)
 		return
 	}
 	resource := expectedResource
 	if len(resourceValues) == 1 {
 		resource = strings.TrimSpace(resourceValues[0])
 	}
-	if resource == "" || !auth.EquivalentResourceURI(resource, expectedResource) {
-		redirectOAuthError(w, r, redirectURI, state, "invalid_target")
+	switch {
+	case auth.EquivalentResourceURI(resource, expectedResource):
+		resource = expectedResource
+	case auth.EquivalentResourceURI(resource, readOnlyResource):
+		resource = readOnlyResource
+	default:
+		redirectOAuthErrorWithIssuer(w, r, redirectURI, state, "invalid_target", issuer)
 		return
 	}
-	// AgentDock 只暴露当前 issuer 下唯一的 MCP protected resource。客户端省略
-	// RFC 8707 resource 时直接绑定到这个固定资源；显式提供时仍必须严格匹配。
-	// 同时把请求规范化，确保授权码内始终保存实际绑定的 protected resource。
-	resource = expectedResource
 	values.Set("resource", resource)
 	if r.Method == http.MethodGet {
 		r.URL.RawQuery = values.Encode()
@@ -422,19 +538,66 @@ func handleAuthorize(w http.ResponseWriter, r *http.Request, cfg config.Config, 
 		r.Form.Set("resource", resource)
 	}
 	loginPassword := auth.ConfiguredLoginValue()
-	if loginPassword != "" && r.Method == http.MethodGet {
-		writeAuthorizeForm(w, values, "", registration.ClientName)
+	allowStaticFallback := (cfg.OAuthAllowStaticPasswordConsent || pairingCodes == nil) && loginPassword != ""
+	requiresConsent := pairingCodes != nil || loginPassword != ""
+	if requiresConsent && r.Method == http.MethodGet {
+		writeAuthorizeFormWithMode(w, values, "", registration.ClientName, allowStaticFallback)
 		return
 	}
-	if loginPassword != "" && !auth.ConstantTimeEqual(r.PostForm.Get("password"), loginPassword) {
-		writeAuthorizeForm(w, values, "invalid password", registration.ClientName)
-		return
+	if requiresConsent && r.Method == http.MethodPost {
+		submitted := r.PostForm.Get("pairing_code")
+		if submitted == "" {
+			submitted = r.PostForm.Get("password")
+		}
+		verified := false
+		if pairingCodes != nil {
+			if _, ok := pairingCodes.VerifyAndConsume(submitted); ok {
+				verified = true
+			}
+		}
+		if !verified && allowStaticFallback && auth.ConstantTimeEqual(submitted, loginPassword) {
+			verified = true
+		}
+		if !verified {
+			errCode := "invalid_pairing_code"
+			if pairingCodes != nil && pairingCodes.Locked() {
+				errCode = "pairing_code_locked"
+			} else if pairingCodes == nil {
+				errCode = "invalid password"
+			}
+			writeAuthorizeFormWithMode(w, values, errCode, registration.ClientName, allowStaticFallback)
+			return
+		}
 	}
 	protocol := newOAuthProtocolServer(cfg, codes)
-	if err := protocol.HandleAuthorizeRequest(w, r); err != nil {
+	issWriter := &issRedirectResponseWriter{ResponseWriter: w, issuer: issuer}
+	if err := protocol.HandleAuthorizeRequest(issWriter, r); err != nil {
 		slog.Warn("OAuth authorize request failed", "error", err)
 	}
 }
+
+// issRedirectResponseWriter 在 RFC 9207 授权回调 302 Location 中附加 iss 参数。
+type issRedirectResponseWriter struct {
+	http.ResponseWriter
+	issuer string
+}
+
+func (w *issRedirectResponseWriter) WriteHeader(statusCode int) {
+	if statusCode >= 300 && statusCode < 400 && w.issuer != "" {
+		if loc := w.Header().Get("Location"); loc != "" {
+			if parsed, err := url.Parse(loc); err == nil {
+				q := parsed.Query()
+				if q.Get("iss") == "" {
+					q.Set("iss", w.issuer)
+					parsed.RawQuery = q.Encode()
+					w.Header().Set("Location", parsed.String())
+				}
+			}
+		}
+	}
+	w.ResponseWriter.WriteHeader(statusCode)
+}
+
 func repeatedOAuthParameter(values url.Values, names []string) string {
 	for _, name := range names {
 		if len(values[name]) > 1 {
@@ -456,9 +619,15 @@ func registeredOAuthRedirect(registration auth.OAuthClientRegistration, requeste
 	return "", false
 }
 func redirectOAuthError(w http.ResponseWriter, r *http.Request, redirectURI, state, code string) {
+	redirectOAuthErrorWithIssuer(w, r, redirectURI, state, code, "")
+}
+func redirectOAuthErrorWithIssuer(w http.ResponseWriter, r *http.Request, redirectURI, state, code, issuer string) {
 	values := url.Values{"error": []string{code}}
 	if state != "" {
 		values.Set("state", state)
+	}
+	if issuer != "" {
+		values.Set("iss", issuer)
 	}
 	http.Redirect(w, r, auth.AppendQuery(redirectURI, values), http.StatusFound)
 }
@@ -632,25 +801,98 @@ func newOAuthProtocolServer(cfg config.Config, store *auth.OAuthStore) *oauthser
 	return protocol
 }
 func oauthSigningKey() string { return os.Getenv("ACTOVO_OAUTH_TOKEN_SECRET") }
+// handleRevoke 实现 RFC 7009 OAuth 2.0 令牌吊销端点。
+func handleRevoke(w http.ResponseWriter, r *http.Request, cfg config.Config, store *auth.OAuthStore) {
+	if !cfg.OAuthEnabled {
+		http.NotFound(w, r)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Pragma", "no-cache")
+	if r.Method != http.MethodPost {
+		w.Header().Set("Allow", http.MethodPost)
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	mediaType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	if err != nil || mediaType != "application/x-www-form-urlencoded" {
+		writeJSONStatus(w, http.StatusBadRequest, map[string]any{"error": "invalid_request"})
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, oauthFormBodyLimit)
+	if err := r.ParseForm(); err != nil {
+		writeJSONStatus(w, http.StatusBadRequest, map[string]any{"error": "invalid_request"})
+		return
+	}
+	token := strings.TrimSpace(r.PostForm.Get("token"))
+	if token == "" {
+		writeJSONStatus(w, http.StatusBadRequest, map[string]any{"error": "invalid_request", "error_description": "token is required"})
+		return
+	}
+	clientID := strings.TrimSpace(r.PostForm.Get("client_id"))
+	if clientID != "" {
+		reg, ok := store.ClientRegistration(clientID)
+		if ok && reg.TokenEndpointAuthMethod == "client_secret_post" {
+			if !store.ValidateClientSecret(clientID, r.PostForm.Get("client_secret")) {
+				writeJSONStatus(w, http.StatusUnauthorized, map[string]any{"error": "invalid_client"})
+				return
+			}
+		}
+	}
+	_ = store.RevokeToken(token, strings.TrimSpace(r.PostForm.Get("token_type_hint")))
+	w.WriteHeader(http.StatusOK)
+}
+
 func validOAuthRedirectURI(raw string) bool {
+	return validOAuthRedirectURIForConfig(raw, config.Config{})
+}
+
+func validOAuthRedirectURIForConfig(raw string, cfg config.Config) bool {
 	parsed, err := url.Parse(raw)
 	if err != nil || parsed.Scheme == "" || parsed.Host == "" || parsed.User != nil || parsed.Fragment != "" || parsed.Opaque != "" {
 		return false
 	}
+	hostname := strings.ToLower(parsed.Hostname())
+	isLoopback := hostname == "localhost"
+	if !isLoopback {
+		if ip := net.ParseIP(hostname); ip != nil && ip.IsLoopback() {
+			isLoopback = true
+		}
+	}
 	switch strings.ToLower(parsed.Scheme) {
-	case "https":
-		return true
 	case "http":
-		hostname := strings.ToLower(parsed.Hostname())
-		if hostname == "localhost" {
+		return isLoopback
+	case "https":
+		if isLoopback {
 			return true
 		}
-		ip := net.ParseIP(hostname)
-		return ip != nil && ip.IsLoopback()
+		if isBuiltinTrustedOAuthRedirect(hostname, parsed.Path) {
+			return true
+		}
+		for _, allowed := range cfg.OAuthAllowedRedirectHosts {
+			if strings.EqualFold(strings.TrimSpace(allowed), hostname) {
+				return true
+			}
+		}
+		return false
 	default:
 		return false
 	}
 }
+
+func isBuiltinTrustedOAuthRedirect(hostname, path string) bool {
+	switch hostname {
+	case "claude.ai":
+		return path == "/api/mcp/auth_callback"
+	case "chatgpt.com", "platform.openai.com":
+		return path == "/connector_platform_oauth_redirect"
+	case "oauth-redirect.googleusercontent.com", "gemini.google.com":
+		return true
+	default:
+		return false
+	}
+}
+
 func validClientAuthentication(r *http.Request, grantType string, store *auth.OAuthStore) bool {
 	return clientAuthenticationFailureReason(r, grantType, store) == ""
 }
@@ -661,12 +903,17 @@ func clientAuthenticationFailureReason(r *http.Request, grantType string, store 
 	if err := r.ParseForm(); err != nil {
 		return "form_parse_failed"
 	}
-	if len(r.PostForm["client_secret"]) != 0 {
-		return "client_secret_present"
-	}
 	clientID := strings.TrimSpace(r.PostForm.Get("client_id"))
-	if !store.ValidateClientID(clientID) {
+	registration, ok := store.ClientRegistration(clientID)
+	if !ok {
 		return "client_id_unregistered"
+	}
+	if registration.TokenEndpointAuthMethod == "client_secret_post" {
+		if len(r.PostForm["client_secret"]) != 1 || !store.ValidateClientSecret(clientID, r.PostForm.Get("client_secret")) {
+			return "client_secret_invalid"
+		}
+	} else if len(r.PostForm["client_secret"]) != 0 {
+		return "client_secret_present"
 	}
 	if !store.ClientAllowsGrant(clientID, grantType) {
 		return "grant_not_allowed"

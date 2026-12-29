@@ -56,6 +56,8 @@ func runServer(ctx context.Context, args []string, stderr io.Writer) error {
 	flags.StringVar(&cfg.LogLevel, "log-level", cfg.LogLevel, "log level: debug, info, warn, error")
 	flags.BoolVar(&cfg.MCPAppsEnabled, "mcp-apps-enabled", cfg.MCPAppsEnabled, "expose optional MCP Apps UI resources and metadata")
 	flags.BoolVar(&cfg.Stdio, "stdio", cfg.Stdio, "serve JSON-RPC over stdio")
+	var allowElevated bool
+	flags.BoolVar(&allowElevated, "allow-elevated", false, "allow starting Actovo Core with Administrator/root privileges")
 	if err := flags.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return nil
@@ -64,6 +66,9 @@ func runServer(ctx context.Context, args []string, stderr io.Writer) error {
 	}
 	if flags.NArg() != 0 {
 		return fmt.Errorf("未知命令或参数：%s", flags.Arg(0))
+	}
+	if err := checkElevatedPrivilege(allowElevated); err != nil {
+		return err
 	}
 	if len(args) == 0 && managed {
 		path, err := config.ResolveSettingsFile("")
@@ -83,6 +88,9 @@ func runServer(ctx context.Context, args []string, stderr io.Writer) error {
 }
 
 func serveConfigured(ctx context.Context, cfg config.Config, stderr io.Writer) error {
+	if err := checkElevatedPrivilege(false); err != nil {
+		return err
+	}
 	completeConfig := traceStartupPhase(stderr, "configuration")
 	err := cfg.Normalize()
 	completeConfig(err)

@@ -415,8 +415,8 @@ func TestOAuthMetadataUsesPublicPKCEClients(t *testing.T) {
 
 	metadata := oauthMetadata(cfg, httptest.NewRequest(http.MethodGet, "/.well-known/oauth-authorization-server", nil))
 	methods, ok := metadata["token_endpoint_auth_methods_supported"].([]string)
-	if !ok || len(methods) != 1 || methods[0] != "none" {
-		t.Fatalf("auth methods = %#v, want none", metadata["token_endpoint_auth_methods_supported"])
+	if !ok || !containsString(methods, "none") || !containsString(methods, "client_secret_post") {
+		t.Fatalf("auth methods = %#v, want none and client_secret_post", metadata["token_endpoint_auth_methods_supported"])
 	}
 	if supported, ok := metadata["resource_indicators_supported"].(bool); !ok || !supported {
 		t.Fatalf("resource_indicators_supported = %#v", metadata["resource_indicators_supported"])
