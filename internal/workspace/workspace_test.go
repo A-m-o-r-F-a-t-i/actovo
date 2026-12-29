@@ -2,10 +2,73 @@ package workspace
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 )
+
+func TestTaskWorktreeIsolatesChangesAndPreservesDirtyFiles(t *testing.T) {
+	git, err := exec.LookPath("git")
+	if err != nil {
+		t.Skip("Git 未安装")
+	}
+	parent, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	root := filepath.Join(parent, "repo")
+	if err := os.Mkdir(root, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	gitRun := func(args ...string) {
+		t.Helper()
+		cmd := exec.CommandContext(t.Context(), git, append([]string{"-C", root}, args...)...)
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %s (%v)", args, out, err)
+		}
+	}
+	gitRun("init")
+	const baseline = "before\n"
+	if err := os.WriteFile(filepath.Join(root, "file.txt"), []byte(baseline), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	gitRun("add", "file.txt")
+	gitRun("-c", "user.name=ACTOVO Test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false", "commit", "-m", "initial")
+	worktree, err := CreateTaskWorktree(t.Context(), root, "tsk_fixture", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(worktree.Path, "file.txt")
+	initialContents, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte("isolated work\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	diff, err := DiffTaskWorktree(t.Context(), worktree)
+	if err != nil || !strings.Contains(diff, "+isolated work") || worktree.BaseCommit == "" {
+		t.Fatalf("任务 Diff 错误: %q, %v", diff, err)
+	}
+	original, err := os.ReadFile(filepath.Join(root, "file.txt"))
+	if err != nil || strings.TrimSpace(string(original)) != strings.TrimSpace(baseline) {
+		t.Fatalf("任务修改出现在主工作区: %q, %v", original, err)
+	}
+	if err := CleanupTaskWorktree(t.Context(), worktree); err == nil {
+		t.Fatal("清理接受了含未提交修改的任务 Worktree")
+	}
+	if contents, err := os.ReadFile(path); err != nil || string(contents) != "isolated work\n" {
+		t.Fatalf("清理破坏了任务文件: %q, %v", contents, err)
+	}
+	if err := os.WriteFile(path, initialContents, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := CleanupTaskWorktree(t.Context(), worktree); err != nil {
+		t.Fatalf("清理干净 Worktree: %v", err)
+	}
+}
 
 func TestResolveExistingAllowsAbsolutePath(t *testing.T) {
 	root := t.TempDir()

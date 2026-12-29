@@ -14,6 +14,7 @@ import (
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/activity"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/config"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/permission"
+	"github.com/A-m-o-r-F-a-t-i/actovo/internal/workspace"
 )
 
 func executionTestRuntime(t *testing.T) *Runtime {
@@ -163,6 +164,77 @@ func TestGitInspectReadsRepositoryDuringEmergencyReadOnly(t *testing.T) {
 		if _, err := r.Call(ctx, "git_inspect", args); err == nil {
 			t.Fatalf("接受了受限的 Git 参数: %v", args)
 		}
+	}
+}
+
+func TestTaskWorktreeBindsIsolatedWorkspaceAndReviewsExactCommit(t *testing.T) {
+	git, err := exec.LookPath("git")
+	if err != nil {
+		t.Skip("Git 未安装")
+	}
+	parent := t.TempDir()
+	root := filepath.Join(parent, "repo")
+	if err := os.Mkdir(root, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	runGit := func(dir string, args ...string) {
+		t.Helper()
+		cmd := exec.CommandContext(t.Context(), git, append([]string{"-C", dir}, args...)...)
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %s (%v)", args, out, err)
+		}
+	}
+	commit := func(dir, message string) {
+		t.Helper()
+		runGit(dir, "add", "sample.txt")
+		runGit(dir, "-c", "user.name=ACTOVO Test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false", "commit", "-m", message)
+	}
+	runGit(root, "init")
+	if err := os.WriteFile(filepath.Join(root, "sample.txt"), []byte("before\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	commit(root, "initial")
+	r, err := newUnrestrictedTestRuntime(config.Config{AgentDockDefaultDir: root, AgentDockHome: filepath.Join(parent, "state")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = r.Close() })
+	ctx := scopeHost("worktree-task")
+	base, err := r.workspaceRegistry.Register(ctx, workspace.RegisterInput{Root: root, Name: "Main"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	taskID := scopeTask(t, r, ctx, "Isolated task")
+	if _, err := r.tasks.SetWorkspace(taskID, base.ID); err != nil {
+		t.Fatal(err)
+	}
+	created, err := r.Call(ctx, worktreeTaskTool, map[string]any{"action": "create"})
+	if err != nil || created["binding_updated"] != true {
+		t.Fatalf("创建隔离任务工作区: %+v, %v", created, err)
+	}
+	assertToolResultMatchestestOutputSchema(t, worktreeTaskTool, created)
+	wt := created["worktree"].(workspace.TaskWorktree)
+	if err := os.WriteFile(filepath.Join(wt.Path, "sample.txt"), []byte("isolated\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	read, err := r.Call(ctx, "read_file", map[string]any{"path": "sample.txt"})
+	if err != nil || !strings.Contains(stringArg(read, "content"), "isolated") {
+		t.Fatalf("后续读取未进入隔离工作区: %+v, %v", read, err)
+	}
+	commit(wt.Path, "isolated change")
+	review, err := r.Call(ctx, worktreeTaskTool, map[string]any{"action": "diff"})
+	if err != nil || review["dirty"] != false || !strings.Contains(stringArg(review, "diff"), "+isolated") {
+		t.Fatalf("隔离任务审阅失败: %+v, %v", review, err)
+	}
+	if _, err := r.Call(ctx, worktreeTaskTool, map[string]any{"action": "merge", "reviewed_commit": wt.BaseCommit}); err == nil {
+		t.Fatal("合并接受了与审阅结果不同的提交")
+	}
+	if _, err := r.Call(ctx, worktreeTaskTool, map[string]any{"action": "merge", "reviewed_commit": review["head_commit"]}); err != nil {
+		t.Fatal(err)
+	}
+	cleaned, err := r.Call(ctx, worktreeTaskTool, map[string]any{"action": "cleanup"})
+	if err != nil || cleaned["binding_updated"] != true || cleaned["task_workspace_id"] != base.ID {
+		t.Fatalf("清理未恢复主工作区: %+v, %v", cleaned, err)
 	}
 }
 

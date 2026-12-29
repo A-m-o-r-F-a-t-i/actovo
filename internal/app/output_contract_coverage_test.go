@@ -30,6 +30,7 @@ var outputContractCoverageInventory = map[string]outputContractCoverageEntry{
 	"git_inspect":               {Variants: []string{"status", "diff", "log", "branches", "show", "blame"}},
 	"save_session_checkpoint":   {Variants: []string{"success"}},
 	"load_session_checkpoint":   {Variants: []string{"success"}},
+	"worktree_task":             {Variants: []string{"create", "diff", "merge", "cleanup"}},
 	"apply_patch":               {Variants: []string{"success"}},
 	"exec_command":              {Variants: []string{"success"}},
 	"list_sessions":             {Variants: []string{"success"}},

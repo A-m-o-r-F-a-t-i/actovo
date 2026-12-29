@@ -50,6 +50,8 @@ func (r *Runtime) executionFacts(name string, args map[string]any, state executi
 		semanticName, f.Action = "workspace_manage", action
 	}
 	switch semanticName {
+	case worktreeTaskTool:
+		f.ReadOnly = f.Action == "diff"
 	case "update_plan":
 		f.Management = true
 	case continueResultTool, deviceMCPList, deviceMCPSearch, deviceMCPDescribe, recallQueryTasksTool, "recall_search", "recall_read", loadCheckpointTool, toolfile.ToolFileOutline, toolfile.ToolStructuredQuery, toolfile.ToolGitInspect:

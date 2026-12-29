@@ -88,6 +88,9 @@ func (r *Runtime) commitConversationState(ctx context.Context, p *preparedExecut
 		return
 	}
 	action := taskLifecycleAction(p.spec.Name, stringArg(p.args, "action"))
+	if p.spec.Name == worktreeTaskTool {
+		action = stringArg(p.args, "action")
+	}
 	if isTaskLifecycleTool(p.spec.Name) && (action == "complete" || action == "cancel") {
 		if err := r.conversations.ClearTask(ctx, stringArg(result, "task_id")); err != nil {
 			result["binding_warning"] = "Task lifecycle succeeded, but clearing continuation bindings failed: " + err.Error()
@@ -130,6 +133,11 @@ func (r *Runtime) commitConversationState(ctx context.Context, p *preparedExecut
 		}
 		if remarshal(result["workspace"], &selected) == nil && selected.ID != "" {
 			next.WorkspaceID, change = selected.ID, true
+		}
+	}
+	if p.spec.Name == worktreeTaskTool && (action == "create" || action == "cleanup") && scope.TaskID == stringArg(result, "task_id") {
+		if workspaceID := stringArg(result, "task_workspace_id"); workspaceID != "" {
+			next.WorkspaceID, change = workspaceID, true
 		}
 	}
 	if !change {

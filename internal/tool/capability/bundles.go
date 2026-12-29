@@ -34,7 +34,7 @@ var builtinBundles = []Bundle{
 	{
 		Name:        BundleTaskLifecycle,
 		Description: "Resume or create durable tasks and record recovery checkpoints and completion.",
-		Tools:       []string{"task__list", "task__get", "task__create", "task__resume", "task__set_current", "task__checkpoint", "task__block", "task__final_review", "task__complete", "task__archive", "task__thread_list", "task__thread_get", "task__thread_create", "task__thread_switch"},
+		Tools:       []string{"task__list", "task__get", "task__create", "task__resume", "task__set_current", "task__checkpoint", "task__block", "task__final_review", "task__complete", "task__archive", "task__thread_list", "task__thread_get", "task__thread_create", "task__thread_switch", "worktree_task"},
 	},
 	{
 		Name:        BundleWorkspaceManagement,
