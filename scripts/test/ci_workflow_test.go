@@ -72,8 +72,10 @@ func TestReleaseVerifiesUnsignedWindowsSetup(t *testing.T) {
 		}
 	}
 	for _, required := range []string{
-		"prerelease: ${{ inputs.tag == 'v0.0.3' }}",
-		"make_latest: ${{ inputs.tag != 'v0.0.3' }}",
+		"PRERELEASE: ${{ inputs.tag == 'v0.0.3' }}",
+		"MAKE_LATEST: ${{ inputs.tag != 'v0.0.3' }}",
+		`gh release upload "$RELEASE_TAG" "${assets[@]}" --clobber`,
+		`gh release edit "$RELEASE_TAG" --draft=false --prerelease="$PRERELEASE" --latest="$MAKE_LATEST"`,
 		"type=raw,value=${{ matrix.latest_tag }},priority=100,enable=${{ inputs.tag != 'v0.0.3' }}",
 		"- name: Download and validate exact installer bytes\n        shell: pwsh",
 		"Get-FileHash -LiteralPath $env:PUBLISHED_SETUP -Algorithm SHA256",
