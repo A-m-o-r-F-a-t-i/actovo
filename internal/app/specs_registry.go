@@ -9,6 +9,7 @@ func buildToolSpecs() []ToolSpec {
 	specs = append(specs, insertionToolSpecs()...)
 	specs = append(specs, fileToolSpecs()...)
 	specs = append(specs, officeToolSpecs()...)
+	specs = append(specs, compoundToolSpec())
 	specs = append(specs, continueResultToolSpec())
 	specs = append(specs, commandToolSpecs()...)
 	specs = append(specs, commandSessionToolSpecs()...)

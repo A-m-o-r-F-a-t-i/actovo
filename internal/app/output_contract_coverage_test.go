@@ -31,6 +31,7 @@ var outputContractCoverageInventory = map[string]outputContractCoverageEntry{
 	"read_office_document":      {Variants: []string{"success"}},
 	"edit_office_document":      {Variants: []string{"success"}},
 	"read_pdf_page":             {Variants: []string{"success"}},
+	"run_compound_tool":         {Variants: []string{"success"}},
 	"git_inspect":               {Variants: []string{"status", "diff", "log", "branches", "show", "blame"}},
 	"save_session_checkpoint":   {Variants: []string{"success"}},
 	"load_session_checkpoint":   {Variants: []string{"success"}},

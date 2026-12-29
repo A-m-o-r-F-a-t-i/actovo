@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -118,6 +119,63 @@ func TestWorkspaceAnalysisToolsAreReadOnlyAndConfined(t *testing.T) {
 	}
 	if _, err := r.Call(ctx, "find_files", map[string]any{"query": "outside", "path": filepath.Dir(outside)}); err == nil {
 		t.Fatal("文件名检索访问了工作区外的目录")
+	}
+}
+
+func TestCompoundToolRunsConfiguredStepsAndStopsOnFailure(t *testing.T) {
+	root := t.TempDir()
+	home := filepath.Join(root, ".actovo")
+	if err := os.Mkdir(home, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	cfg := config.Config{AgentDockDefaultDir: root, AgentDockHome: home}
+	if err := cfg.Normalize(); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "sample.go"), []byte("package sample\nfunc Read() {}\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	configPath := filepath.Join(home, compoundFilename)
+	const recipes = `recipes:
+  - name: inspect
+    steps:
+      - tool: find_files
+        arguments: {query: sample.go}
+        fields: [paths]
+      - tool: get_file_outline
+        arguments: {path: sample.go}
+        fields: [symbols]
+  - name: missing
+    steps:
+      - tool: get_file_outline
+        arguments: {path: missing.go}
+      - tool: read_file
+        arguments: {path: sample.go}
+`
+	if err := os.WriteFile(configPath, []byte(recipes), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	r, err := NewRuntime(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close()
+	ctx := t.Context()
+	list, err := r.Call(ctx, runCompoundTool, nil)
+	if err != nil || fmt.Sprint(list["recipes"]) != "[inspect missing]" {
+		t.Fatalf("读取复合工具目录: %v %v", list, err)
+	}
+	assertToolResultMatchestestOutputSchema(t, runCompoundTool, list)
+	result, err := r.Call(ctx, runCompoundTool, map[string]any{"name": "inspect"})
+	if err != nil || result["state"] != "completed" || !strings.Contains(fmt.Sprint(result["steps"]), "sample.go") ||
+		!strings.Contains(fmt.Sprint(result["steps"]), "Read") {
+		t.Fatalf("执行复合工具: %v %v", result, err)
+	}
+	assertToolResultMatchestestOutputSchema(t, runCompoundTool, result)
+	_, err = r.Call(ctx, runCompoundTool, map[string]any{"name": "missing"})
+	var failure *ToolError
+	if !errors.As(err, &failure) || failure.Code != "COMPOUND_STEP_FAILED" {
+		t.Fatalf("复合工具未因第一步失败停止: %v", err)
 	}
 }
 
