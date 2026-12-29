@@ -23,28 +23,10 @@ type TunnelStatus struct {
 
 // ControlTunnel 通过安装包自带的 CLI 管理隧道，允许 Core 在配置变更时重启。
 func ControlTunnel(ctx context.Context, state RuntimeState, action, provider string) (TunnelStatus, error) {
-	binary := filepath.Join(state.RuntimeRoot, "bin", "actovo-cli.exe")
-	switch state.Platform {
-	case "windows":
-	case "darwin":
-		executable, err := os.Executable()
-		if err != nil {
-			return TunnelStatus{}, err
-		}
-		binary = filepath.Join(filepath.Dir(executable), "..", "Helpers", "actovo")
-	case "linux":
-		home, err := os.UserHomeDir()
-		if err != nil {
-			return TunnelStatus{}, err
-		}
-		binary = filepath.Join(home, ".local", "bin", "actovo")
-	default:
-		return TunnelStatus{}, fmt.Errorf("当前平台不支持管理本机隧道")
+	binary, err := tunnelCLI(state)
+	if err != nil {
+		return TunnelStatus{}, err
 	}
-	if state.RuntimeRoot == "" || !filepath.IsAbs(binary) || !fileExists(binary) {
-		return TunnelStatus{}, fmt.Errorf("找不到 ACTOVO 安装包自带的隧道管理程序")
-	}
-
 	timeout := 2 * time.Minute
 	if action == "status" {
 		timeout = 10 * time.Second
@@ -65,6 +47,32 @@ func ControlTunnel(ctx context.Context, state RuntimeState, action, provider str
 		return out, err
 	}
 	return controlTunnel(state.Platform, action, provider, run)
+}
+
+func tunnelCLI(state RuntimeState) (string, error) {
+	binary := filepath.Join(state.RuntimeRoot, "bin", "actovo-cli.exe")
+	switch state.Platform {
+	case "windows":
+	case "darwin":
+		executable, err := os.Executable()
+		if err != nil {
+			return "", err
+		}
+		binary = filepath.Join(filepath.Dir(executable), "..", "Helpers", "actovo")
+	case "linux":
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return "", err
+		}
+		binary = filepath.Join(home, ".local", "bin", "actovo")
+	default:
+		return "", fmt.Errorf("当前平台不支持管理本机隧道")
+	}
+	if state.RuntimeRoot == "" || !filepath.IsAbs(binary) || !fileExists(binary) {
+		return "", fmt.Errorf("找不到 ACTOVO 安装包自带的隧道管理程序")
+	}
+
+	return binary, nil
 }
 
 func controlTunnel(platform, action, provider string, run func(string, ...string) ([]byte, error)) (TunnelStatus, error) {

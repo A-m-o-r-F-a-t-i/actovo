@@ -28,20 +28,23 @@ func runFRPTunnel(ctx context.Context, args []string, stdout, stderr io.Writer) 
 	flags.IntVar(&cfg.LocalPort, "core-port", 8765, "本机 Core 公网接口端口")
 	flags.StringVar(&cfg.PublicBaseURL, "public-url", "", "Core 配置的公网 HTTPS 地址，包含单段路径前缀")
 	tokenFile := flags.String("token-file", "", "FRP 认证令牌文件")
+	stopOnStdinClose := flags.Bool("stop-on-stdin-close", false, "父进程关闭标准输入时结束隧道")
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
 	if flags.NArg() != 0 {
 		return errors.New("FRP 命令只接受选项参数")
 	}
-	publicURL, err := url.Parse(strings.TrimSpace(cfg.PublicBaseURL))
-	if err != nil || publicURL.Scheme != "https" || publicURL.Hostname() == "" {
-		return errors.New("FRP 需要有效的公网 HTTPS 地址")
+	runCtx, cancel := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
+	defer cancel()
+	if *stopOnStdinClose {
+		go func() {
+			_, _ = io.Copy(io.Discard, os.Stdin)
+			cancel()
+		}()
 	}
-	cfg.PublicBaseURL = strings.TrimSuffix(publicURL.String(), "/")
-	cfg.PathPrefix = strings.TrimSuffix(publicURL.Path, "/")
-	if cfg.PathPrefix == "" || cfg.PathPrefix != "/"+path.Base(cfg.PathPrefix) {
-		return errors.New("FRP 公网地址必须配置单段路径前缀")
+	if err := validateForwardedOAuthURL(&cfg); err != nil {
+		return err
 	}
 	if *tokenFile != "" {
 		info, err := os.Stat(*tokenFile)
@@ -58,7 +61,7 @@ func runFRPTunnel(ctx context.Context, args []string, stdout, stderr io.Writer) 
 	if err != nil {
 		return err
 	}
-	if err := verifyFRPCore(ctx, cfg); err != nil {
+	if err := verifyForwardedOAuthIssuer(runCtx, cfg); err != nil {
 		return err
 	}
 	configFile, err := os.CreateTemp("", "actovo-frpc-*.toml")
@@ -70,8 +73,6 @@ func runFRPTunnel(ctx context.Context, args []string, stdout, stderr io.Writer) 
 	if err = errors.Join(err, configFile.Close()); err != nil {
 		return err
 	}
-	runCtx, cancel := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
-	defer cancel()
 	cmd := exec.CommandContext(runCtx, *frpc, "-c", configFile.Name())
 	cmd.Stdout, cmd.Stderr = stdout, stderr
 	err = cmd.Run()
@@ -81,7 +82,26 @@ func runFRPTunnel(ctx context.Context, args []string, stdout, stderr io.Writer) 
 	return err
 }
 
-func verifyFRPCore(ctx context.Context, cfg TunnelProviderConfig) error {
+func validateForwardedOAuthURL(cfg *TunnelProviderConfig) error {
+	publicURL, err := url.Parse(strings.TrimSpace(cfg.PublicBaseURL))
+	if err != nil || publicURL.Scheme != "https" || publicURL.Hostname() == "" ||
+		publicURL.User != nil || publicURL.ForceQuery || publicURL.RawQuery != "" || publicURL.Fragment != "" {
+		return errors.New("反向隧道需要有效的公网 HTTPS 地址")
+	}
+	prefix := strings.TrimSuffix(publicURL.Path, "/")
+	if len(prefix) < 2 || prefix == "/." || prefix == "/.." || prefix != "/"+path.Base(prefix) ||
+		publicURL.RawPath != "" {
+		return errors.New("反向隧道公网地址必须配置单段路径前缀")
+	}
+	cfg.PublicBaseURL = strings.TrimSuffix(publicURL.String(), "/")
+	cfg.PathPrefix = prefix
+	return nil
+}
+
+func verifyForwardedOAuthIssuer(ctx context.Context, cfg TunnelProviderConfig) error {
+	if cfg.LocalPort < 1 || cfg.LocalPort > 65535 {
+		return errors.New("本机 Core 公网接口端口无效")
+	}
 	metadataURL := fmt.Sprintf("http://127.0.0.1:%d/.well-known/oauth-authorization-server%s", cfg.LocalPort, cfg.PathPrefix)
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, metadataURL, nil)
 	if err != nil {
@@ -104,7 +124,7 @@ func verifyFRPCore(ctx context.Context, cfg TunnelProviderConfig) error {
 	}
 	if res.StatusCode != http.StatusOK || json.NewDecoder(io.LimitReader(res.Body, 64<<10)).Decode(&metadata) != nil ||
 		metadata.Issuer != cfg.PublicBaseURL {
-		return errors.New("本机 Core 的 OAuth issuer 与 FRP 公网地址不一致")
+		return errors.New("本机 Core 的 OAuth issuer 与隧道公网地址不一致")
 	}
 	return nil
 }

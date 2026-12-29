@@ -42,7 +42,9 @@ Recall 索引卡片、文档、事实、工作流和演进记录。搜索结果�
 
 在 ACTOVO 状态目录创建 `compound-tools.yaml` 并重启 Core，可启用 `run_compound_tool`。该文件接受 YAML 或 JSON，顶层 `recipes` 列表的每项填写 `name` 和 `steps`。每步填写 `tool`、固定的 `arguments` 和需要返回的 `fields`，例如 `{tool: git_inspect, arguments: {action: status}, fields: [status]}`。省略调用参数 `name` 可列出配方。每一步沿用当前会话的权限和审批，出错、等待审批或命令转入后台时返回已执行步骤。
 
-使用自有 FRP 时，把 Core 的 `[server].oauth_server_url` 配为带单段路径的 HTTPS 地址，例如 `https://mcp.example.com/win`，并启用独立的本机管理端口。让公网 HTTPS 反向代理将该域名的请求转发到 frps HTTP 虚拟主机端口。运行 `actovo tunnel frp --frps-host frps.example.com --public-url https://mcp.example.com/win --token-file frp-token.txt`，可用 `--frpc` 指向已安装的客户端。MCP URL 为 `https://mcp.example.com/win/mcp`，按 Ctrl+C 结束本次隧道。
+使用自有 FRP 时，把 Core 的 `[server].oauth_server_url` 配为带单段路径的 HTTPS 地址，例如 `https://mcp.example.com/win`，并启用独立的本机管理端口。让公网 HTTPS 反向代理将该域名的请求转发到 frps HTTP 虚拟主机端口。将 `frpc` 加入 PATH 后，在工作台的「连接 → 自定义 FRP」启动隧道，也可运行 `actovo tunnel frp --frps-host frps.example.com --public-url https://mcp.example.com/win --token-file frp-token.txt`。命令行支持 `--frpc` 指定已安装的客户端。MCP URL 为 `https://mcp.example.com/win/mcp`。关闭工作台或在命令行按 Ctrl+C，可结束对应的隧道会话。
+
+使用 SSH 反向隧道时，沿用相同的 Core 设置，再运行 `actovo tunnel ssh --destination deploy@mcp.example.com --remote-port 18765 --public-url https://mcp.example.com/win`。SSH 主机须已记录在 `known_hosts`。配置该主机的 HTTPS 反向代理，把 `/win/`、`/.well-known/oauth-authorization-server/win` 及 `/.well-known/oauth-protected-resource/win/` 转发到 `http://127.0.0.1:18765`，保留原请求路径。每台设备使用独立路径前缀及远端端口。
 
 使用 [OpenAI Secure MCP Tunnel](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels) 时，先安装 OpenAI 的 `tunnel-client`，并在 OpenAI 工作区创建隧道。运行 `actovo tunnel openai --tunnel-id <id> --mcp-server-url http://127.0.0.1:8765/mcp`，然后在 ChatGPT 连接设置中选择 **Tunnel**。后续执行 `actovo tunnel openai` 可复用配置，按 Ctrl+C 结束本机隧道进程。
 

@@ -1,9 +1,11 @@
 package desktopruntime
 
 import (
+	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -36,12 +38,33 @@ func TestFRPPublicRoutesAndCoreIssuer(t *testing.T) {
 		!strings.Contains(raw, `locations = ["/win/", "/.well-known/oauth-authorization-server/win", "/.well-known/oauth-protected-resource/win/"]`) {
 		t.Fatalf("FRP 配置缺少 OAuth 发现路由: %v %s", err, raw)
 	}
-	if err := verifyFRPCore(t.Context(), cfg); err != nil {
+	if err := verifyForwardedOAuthIssuer(t.Context(), cfg); err != nil {
 		t.Fatal(err)
 	}
+	t.Run("SSH 只转发 Core 公网端口到远端回环", func(t *testing.T) {
+		args := []string{"--destination", "deploy@mcp.example.test", "--remote-port", "18765",
+			"--core-port", localPort, "--public-url", issuer}
+		var options []string
+		run := func(sshArgs ...string) error {
+			options = sshArgs
+			return nil
+		}
+		err := startSSHTunnel(t.Context(), args, io.Discard, run)
+		if err != nil || !slices.Equal(options, []string{"-F", "none", "-N", "-T", "-p", "22",
+			"-o", "ExitOnForwardFailure=yes", "-o", "StrictHostKeyChecking=yes",
+			"-o", "ServerAliveInterval=15", "-o", "ServerAliveCountMax=3",
+			"-R", "127.0.0.1:18765:127.0.0.1:" + localPort, "--", "deploy@mcp.example.test"}) {
+			t.Fatalf("SSH 反向转发参数错误: %v %v", err, options)
+		}
+		options = nil
+		args[7] = "https://wrong.example.test/win"
+		if err := startSSHTunnel(t.Context(), args, io.Discard, run); err == nil || options != nil {
+			t.Fatalf("issuer 不一致时仍尝试启动 SSH: %v %v", err, options)
+		}
+	})
 	cfg.PublicBaseURL = "https://wrong.example.test/win"
-	if err := verifyFRPCore(t.Context(), cfg); err == nil {
-		t.Fatal("FRP 接受了公网 issuer 不匹配的 Core")
+	if err := verifyForwardedOAuthIssuer(t.Context(), cfg); err == nil {
+		t.Fatal("反向隧道接受了公网 issuer 不匹配的 Core")
 	}
 }
 

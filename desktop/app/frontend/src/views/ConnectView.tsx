@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Check, Copy, Globe, KeyRound, Lock, RefreshCw, ShieldOff, Terminal, Trash2 } from 'lucide-react';
-import { desktopApi } from '../api/client';
+import { defaultFRPOptions, desktopApi } from '../api/client';
 import { useAppStore } from '../store/useAppStore';
 import type { ConnectClient, OAuthSessionItem, PairingCodeState, TunnelStatus } from '../types/actovo';
 
@@ -26,7 +26,8 @@ export function ConnectView() {
   const runtime = useAppStore((s) => s.runtime);
 
   const [copiedField, setCopiedField] = useState<string | null>(null);
-  const [tunnelProvider, setTunnelProvider] = useState<'cloudflare' | 'tailscale'>('cloudflare');
+  const [tunnelProvider, setTunnelProvider] = useState<'cloudflare' | 'tailscale' | 'frp'>('cloudflare');
+  const [frpOptions, setFRPOptions] = useState(defaultFRPOptions);
   const [tunnel, setTunnel] = useState<TunnelStatus | null>(null);
   const [tunnelPending, setTunnelPending] = useState(false);
   const [tunnelError, setTunnelError] = useState('');
@@ -48,9 +49,10 @@ export function ConnectView() {
     setTunnelPending(true);
     setTunnelError('');
     try {
-      const result = await desktopApi.controlTunnel(action, tunnelProvider);
+      const result = await desktopApi.controlTunnel(action, tunnelProvider, frpOptions);
       setTunnel(result);
       if (action === 'status' && result.provider === 'tailscale') setTunnelProvider('tailscale');
+      if (action === 'status' && result.provider === 'frp') setTunnelProvider('frp');
     } catch (error) {
       setTunnelError(error instanceof Error ? error.message : String(error));
     } finally {
@@ -77,6 +79,22 @@ export function ConnectView() {
     void loadSessions();
     if (desktopApi.isNativeShell()) void controlTunnel('status');
   }, []);
+
+  useEffect(() => {
+    if (tunnel?.provider !== 'frp' || !tunnel.running || tunnelPending) return;
+    let active = true;
+    const timer = window.setInterval(() => {
+      void desktopApi.controlTunnel('status').then((status) => {
+        if (active) setTunnel(status);
+      }).catch((error) => {
+        if (active) setTunnelError(String(error));
+      });
+    }, 5000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [tunnel?.provider, tunnel?.running, tunnelPending]);
 
   useEffect(() => {
     if (!pairing) {
@@ -237,7 +255,7 @@ export function ConnectView() {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-[13px] font-semibold text-[var(--text-primary)]">公网隧道与对外 MCP 端点</span>
               <div className="flex items-center gap-1.5 text-[12px]">
-                {(['cloudflare', 'tailscale'] as const).filter((p) => p === 'cloudflare' || runtime?.platform === 'windows').map((p) => (
+                {(['cloudflare', 'tailscale', 'frp'] as const).filter((p) => p !== 'tailscale' || runtime?.platform === 'windows').map((p) => (
                   <button
                     key={p}
                     type="button"
@@ -248,11 +266,33 @@ export function ConnectView() {
                         : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]'
                     }`}
                   >
-                    {p === 'cloudflare' ? 'Cloudflare Tunnel' : 'Tailscale Funnel'}
+                    {{ cloudflare: 'Cloudflare Tunnel', tailscale: 'Tailscale Funnel', frp: '自定义 FRP' }[p]}
                   </button>
                 ))}
               </div>
             </div>
+
+            {tunnelProvider === 'frp' && (
+              <fieldset disabled={tunnelPending || tunnel?.running} className="grid grid-cols-2 gap-2 text-[12px]">
+                {([
+                  ['server_host', 'frps 地址'], ['server_port', 'frps 控制端口'],
+                  ['public_url', '公网 HTTPS 地址（含路径前缀）'], ['token_file', '认证令牌文件（可选）'],
+                ] as const).map(([key, label]) => (
+                  <label key={key} className="flex min-w-0 flex-col gap-1 text-[var(--text-secondary)]">
+                    {label}
+                    <input
+                      type={key === 'server_port' ? 'number' : 'text'}
+                      value={frpOptions[key]}
+                      onChange={(e) => {
+                        const value = key === 'server_port' ? Number(e.target.value) : e.target.value;
+                        setFRPOptions((current) => ({ ...current, [key]: value }));
+                      }}
+                      className="min-w-0 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-content)] px-2 py-1 text-[var(--text-primary)]"
+                    />
+                  </label>
+                ))}
+              </fieldset>
+            )}
 
             <div className="flex flex-wrap items-center gap-2 text-[12px]">
               <span role="status">{tunnel?.ready ? '公网端点已就绪' : tunnel?.running ? '隧道正在连接' : '隧道未连接'}</span>

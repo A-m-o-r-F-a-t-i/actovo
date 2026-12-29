@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -20,6 +21,24 @@ func TestRevealInFileManagerRejectsInvalidTargets(t *testing.T) {
 	err := RevealInFileManager(filepath.Join(t.TempDir(), "missing.txt"))
 	if !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("应返回文件不存在: %v", err)
+	}
+}
+
+func TestDesktopFRPUsesInstalledCorePortAndParentLifetime(t *testing.T) {
+	options := FRPOptions{ServerHost: "frps.example.test", ServerPort: 7000,
+		PublicURL: "https://mcp.example.test/win/", TokenFile: "local-token.txt"}
+	args, publicURL, err := frpCommandArgs(18765, options)
+	if err != nil || publicURL.String() != "https://mcp.example.test/win" || !slices.Equal(args, []string{
+		"tunnel", "frp", "--stop-on-stdin-close", "--frps-host", "frps.example.test", "--frps-port", "7000",
+		"--core-port", "18765", "--public-url", "https://mcp.example.test/win", "--token-file", "local-token.txt",
+	}) {
+		t.Fatalf("错误的 FRP 启动参数: %v %v %v", args, publicURL, err)
+	}
+	for _, invalid := range []string{"http://mcp.example.test/win", "https://mcp.example.test/win/nested"} {
+		options.PublicURL = invalid
+		if _, _, err := frpCommandArgs(18765, options); err == nil {
+			t.Fatalf("接受了无效的 FRP 公网地址 %q", invalid)
+		}
 	}
 }
 

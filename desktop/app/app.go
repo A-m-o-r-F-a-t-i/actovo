@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	"fmt"
+	"sync"
 
 	"github.com/A-m-o-r-F-a-t-i/actovo-desktop/bridge"
 	"github.com/wailsapp/wails/v2/pkg/runtime"
@@ -13,6 +15,8 @@ type App struct {
 	state      bridge.RuntimeState
 	prefsStore *bridge.UIPrefsStore
 	core       *bridge.CoreClient
+	tunnelMu   sync.Mutex
+	frp        *bridge.FRPTunnel
 }
 
 /**
@@ -30,6 +34,14 @@ func NewApp() *App {
 
 func (a *App) startup(ctx context.Context) {
 	a.ctx = ctx
+}
+
+func (a *App) shutdown(context.Context) {
+	a.tunnelMu.Lock()
+	defer a.tunnelMu.Unlock()
+	if a.frp != nil {
+		a.frp.Stop()
+	}
 }
 
 // GetRuntimeState 返回本机 ACTOVO 运行时路径与连接信息。
@@ -74,10 +86,42 @@ func (a *App) CopyText(text string) error {
 }
 
 // ControlTunnel 管理当前安装的公网隧道。
-func (a *App) ControlTunnel(action, provider string) (bridge.TunnelStatus, error) {
+func (a *App) ControlTunnel(action, provider string, frp bridge.FRPOptions) (bridge.TunnelStatus, error) {
 	ctx := a.ctx
 	if ctx == nil {
 		ctx = context.Background()
+	}
+	a.tunnelMu.Lock()
+	defer a.tunnelMu.Unlock()
+	if a.frp != nil {
+		switch action {
+		case "status":
+			return a.frp.Status(ctx), nil
+		case "stop":
+			a.frp.Stop()
+			a.frp = nil
+			return bridge.TunnelStatus{Provider: "frp", Mode: "custom"}, nil
+		case "start":
+			current := a.frp.Status(ctx)
+			if current.Running {
+				return current, fmt.Errorf("请先停止当前运行的隧道")
+			}
+			a.frp = nil
+		}
+	}
+	if action == "start" && provider == "frp" {
+		current, err := bridge.ControlTunnel(ctx, a.state, "status", "")
+		if err != nil {
+			return current, err
+		}
+		if current.Running {
+			return current, fmt.Errorf("请先停止当前运行的隧道")
+		}
+		a.frp, err = bridge.StartFRPTunnel(a.state, frp)
+		if err != nil {
+			return bridge.TunnelStatus{}, err
+		}
+		return a.frp.Status(ctx), nil
 	}
 	return bridge.ControlTunnel(ctx, a.state, action, provider)
 }

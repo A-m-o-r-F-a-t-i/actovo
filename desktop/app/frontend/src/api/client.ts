@@ -3,13 +3,22 @@ import { version } from '../../package.json';
 
 export const desktopVersion = version;
 
+export interface FRPOptions {
+  server_host: string;
+  server_port: number;
+  public_url: string;
+  token_file: string;
+}
+
+export const defaultFRPOptions: FRPOptions = { server_host: '', server_port: 7000, public_url: '', token_file: '' };
+
 interface WailsAppBindings {
   GetRuntimeState: () => Promise<RuntimeState>;
   GetUIPreferences: () => Promise<UIPreferences>;
   SaveUIPreferences: (prefs: UIPreferences) => Promise<UIPreferences>;
   CheckCoreHealth: () => Promise<HealthSnapshot>;
   CoreRequest: (method: string, path: string, bodyJSON: string) => Promise<CoreResponse>;
-  ControlTunnel: (action: 'status' | 'start' | 'stop', provider: string) => Promise<TunnelStatus>;
+  ControlTunnel: (action: 'status' | 'start' | 'stop', provider: string, options: FRPOptions) => Promise<TunnelStatus>;
   CopyText: (text: string) => Promise<void>;
   OpenURL: (url: string) => Promise<void>;
   RevealInFileManager: (path: string) => Promise<void>;
@@ -103,10 +112,10 @@ export const desktopApi = {
     return { ok: false, status: 0, body: '', error: 'preview_mode' };
   },
 
-  async controlTunnel(action: 'status' | 'start' | 'stop', provider = ''): Promise<TunnelStatus> {
+  async controlTunnel(action: 'status' | 'start' | 'stop', provider = '', options = defaultFRPOptions): Promise<TunnelStatus> {
     const app = bindings();
     if (!app) throw new Error('浏览器预览模式无法管理本机隧道');
-    return app.ControlTunnel(action, provider);
+    return app.ControlTunnel(action, provider, options);
   },
 
   async copyText(text: string): Promise<boolean> {

@@ -58,6 +58,8 @@ func RunTunnelCommand(ctx context.Context, args []string, stdout, stderr io.Writ
 	switch args[0] {
 	case "frp":
 		return runFRPTunnel(ctx, args[1:], stdout, stderr)
+	case "ssh":
+		return runSSHTunnel(ctx, args[1:], stdout, stderr)
 	case "openai":
 		return runOpenAITunnel(ctx, args[1:], stdout, stderr)
 	case "launch":
@@ -228,5 +230,5 @@ func parseCommandBoolean(command, value string) (bool, error) {
 }
 
 func tunnelCommandUsageError() error {
-	return errors.New("用法：actovo tunnel <launch|status|verify|repair|start|stop|restart|regenerate|configure|autostart> --runtime-root <目录>，或 actovo tunnel <frp|openai> --help")
+	return errors.New("用法：actovo tunnel <launch|status|verify|repair|start|stop|restart|regenerate|configure|autostart> --runtime-root <目录>，或 actovo tunnel <frp|ssh|openai> --help")
 }
