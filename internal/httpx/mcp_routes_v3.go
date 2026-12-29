@@ -116,6 +116,8 @@ var readOnlyToolWhitelist = map[string]bool{
 	"load_session_checkpoint": true,
 	"get_file_outline":        true,
 	"query_structured_data":   true,
+	"read_office_document":    true,
+	"read_pdf_page":           true,
 	"workspace_context":       true,
 	"load_tool_bundle":        true,
 	"list_file_snapshots":     true,

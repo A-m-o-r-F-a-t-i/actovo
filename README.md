@@ -16,6 +16,8 @@ ACTOVO connects MCP clients to devices. Core executes authorized tool calls and 
 
 Core offers 19 tools by default. Use `load_tool_bundle` for task lifecycle and Recall tools. The `workspace_context` tool selects and reads the current workspace. When a result includes a delivery cursor, use `continue_tool_result` to read the frozen result.
 
+Load the `office` bundle to read and edit XLSX cells or DOCX paragraphs. Copy the revision returned by `read_office_document` into `expected_revision` when editing. Saved edits appear in the workspace undo history. `read_pdf_page` uses Poppler's `pdftotext` and `pdftoppm` on the Core PATH. OCR for scanned pages also uses Tesseract.
+
 The updater uses the stable channel by default. To opt into prereleases, set `update.channel` to `"prerelease"` in `config.toml`, then run `actovo update --check`.
 
 ## Device tasks and Recall

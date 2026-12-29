@@ -3,6 +3,7 @@ package snapshot
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
@@ -16,6 +17,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/fs/atomicfile"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/fs/securepath"
@@ -91,7 +93,10 @@ func (s *UndoStore) Record(conversationID, callID, workspaceRoot, operation stri
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return s.recordLocked(conversationID, callID, workspaceRoot, operation, files)
+}
 
+func (s *UndoStore) recordLocked(conversationID, callID, workspaceRoot, operation string, files []UndoFileInput) (UndoEntry, error) {
 	if err := os.MkdirAll(s.blobsDir, 0o700); err != nil {
 		return UndoEntry{}, fmt.Errorf("create undo blobs dir: %w", err)
 	}
@@ -152,6 +157,48 @@ func (s *UndoStore) Record(conversationID, callID, workspaceRoot, operation stri
 		return UndoEntry{}, err
 	}
 	return entry, nil
+}
+
+// ReplaceFile 提交已核对的工作区文件，同时将原始内容写入撤销历史。
+func (s *UndoStore) ReplaceFile(ctx context.Context, conversationID, callID, workspaceRoot, operation, relative string, before, after []byte) (UndoEntry, bool, error) {
+	if s == nil || len(before) > maxUndoFileBytes || len(after) > maxUndoFileBytes {
+		return UndoEntry{}, false, errors.New("document replacement requires a supported undo snapshot")
+	}
+	if _, err := undoRelativePath(workspaceRoot, filepath.Join(workspaceRoot, relative)); err != nil || !filepath.IsLocal(relative) || relative == "." {
+		return UndoEntry{}, false, errors.New("document replacement requires a relative workspace file")
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	root, err := openUndoRoot(workspaceRoot)
+	if err != nil {
+		return UndoEntry{}, false, err
+	}
+	defer root.Close()
+	current, exists, err := readUndoTarget(root, relative)
+	if err != nil {
+		return UndoEntry{}, false, err
+	}
+	if !exists || !bytes.Equal(current, before) {
+		return UndoEntry{}, false, errors.New("document changed after inspection")
+	}
+	if bytes.Equal(before, after) {
+		return UndoEntry{}, false, nil
+	}
+	info, err := root.Lstat(relative)
+	if err != nil {
+		return UndoEntry{}, false, err
+	}
+	if err := ctx.Err(); err != nil {
+		return UndoEntry{}, false, err
+	}
+	if err := restoreUndoFile(ctx, root, relative, before, after, info.Mode().Perm(), true, true); err != nil {
+		return UndoEntry{}, false, err
+	}
+	entry, err := s.recordLocked(conversationID, callID, workspaceRoot, operation, []UndoFileInput{{
+		Path: filepath.Join(workspaceRoot, relative), ExistedBefore: true, BeforeContent: before,
+		AfterContent: after, Action: "modify", BeforeMode: info.Mode(),
+	}})
+	return entry, true, err
 }
 
 func (s *UndoStore) List(workspaceRoot string, limit int) ([]UndoEntry, error) {
@@ -221,6 +268,10 @@ func (s *UndoStore) PreviewDiff(entryID string) (string, error) {
 			return "", err
 		}
 		fmt.Fprintf(&b, "--- %s (before: %s)\n+++ %s (current)\n", f.Path, f.Action, f.Path)
+		if !utf8.Valid(before) || !utf8.Valid(current) || bytes.IndexByte(before, 0) >= 0 || bytes.IndexByte(current, 0) >= 0 {
+			fmt.Fprintf(&b, "Binary content: %d → %d bytes\n", len(before), len(current))
+			continue
+		}
 		b.WriteString(simpleLineDiff(string(before), string(current)))
 	}
 	return b.String(), nil
@@ -332,7 +383,7 @@ func (s *UndoStore) Rollback(entryID string, targetPaths []string, force bool) (
 				}
 			}
 		default:
-			err = restoreUndoFile(root, step.source, current, step.before, item.BeforeMode, exists, item.ExistedBefore)
+			err = restoreUndoFile(context.Background(), root, step.source, current, step.before, item.BeforeMode, exists, item.ExistedBefore)
 		}
 		if err != nil {
 			return *entry, restored, fmt.Errorf("restore %s: %w", destination, err)
@@ -408,7 +459,7 @@ func (s *UndoStore) readUndoBlob(item UndoFileItem) ([]byte, error) {
 	return data, err
 }
 
-func restoreUndoFile(root *os.Root, path string, expected, data []byte, mode os.FileMode, exists, restore bool) error {
+func restoreUndoFile(ctx context.Context, root *os.Root, path string, expected, data []byte, mode os.FileMode, exists, restore bool) error {
 	dir := filepath.Dir(path)
 	var temporary string
 	if restore {
@@ -428,6 +479,9 @@ func restoreUndoFile(root *os.Root, path string, expected, data []byte, mode os.
 		if err := errors.Join(writeErr, file.Chmod(mode), file.Sync(), file.Close()); err != nil {
 			return err
 		}
+	}
+	if err := ctx.Err(); err != nil {
+		return err
 	}
 	if !exists {
 		if restore {
@@ -450,6 +504,9 @@ func restoreUndoFile(root *os.Root, path string, expected, data []byte, mode os.
 	current, present, err := readUndoTarget(root, backup)
 	if err != nil || !present || !bytes.Equal(current, expected) {
 		return revert(errors.Join(errors.New("undo target changed before replacement"), err))
+	}
+	if err := ctx.Err(); err != nil {
+		return revert(err)
 	}
 	if restore {
 		if err := root.Link(temporary, path); err != nil {

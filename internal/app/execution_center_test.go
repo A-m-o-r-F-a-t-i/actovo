@@ -1,8 +1,11 @@
 package app
 
 import (
+	"archive/zip"
+	"bytes"
 	"context"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -14,7 +17,9 @@ import (
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/activity"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/config"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/permission"
+	"github.com/A-m-o-r-F-a-t-i/actovo/internal/tool/office"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/workspace"
+	"github.com/xuri/excelize/v2"
 )
 
 func executionTestRuntime(t *testing.T) *Runtime {
@@ -105,6 +110,168 @@ func TestWorkspaceAnalysisToolsAreReadOnlyAndConfined(t *testing.T) {
 	}
 	if _, err := r.Call(ctx, "get_file_outline", map[string]any{"path": outside}); err == nil {
 		t.Fatal("符号大纲读取了工作区外的文件")
+	}
+}
+
+func TestOfficeEditsPreserveWorkbookAndWordFormattingWithUndo(t *testing.T) {
+	r, ctx := profileRuntime(t, permission.DefaultSettings(), permission.Full)
+	root := r.cfg.AgentDockDefaultDir
+	book := excelize.NewFile()
+	t.Cleanup(func() { _ = book.Close() })
+	style, err := book.NewStyle(&excelize.Style{Font: &excelize.Font{Bold: true}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	setup := []error{
+		book.SetCellInt("Sheet1", "A1", 3), book.SetCellStyle("Sheet1", "A1", "A1", style),
+		book.SetCellFormula("Sheet1", "B1", "=A1*2"),
+		book.SaveAs(filepath.Join(root, "test.xlsx")),
+	}
+	for _, err := range setup {
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	const wordMain = `<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:tbl><w:tr><w:tc><w:p><w:r><w:rPr><w:b/></w:rPr><w:t>Hello</w:t></w:r><w:r><w:t xml:space="preserve"> world</w:t></w:r></w:p></w:tc></w:tr></w:tbl></w:body></w:document>`
+	var word bytes.Buffer
+	archive := zip.NewWriter(&word)
+	for part, content := range map[string]string{"word/document.xml": wordMain, "word/styles.xml": "<styles/>"} {
+		file, err := archive.Create(part)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := io.WriteString(file, content); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := archive.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "test.docx"), word.Bytes(), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, test := range []struct {
+		file    string
+		read    map[string]any
+		edit    map[string]any
+		inspect func(string)
+	}{
+		{"test.xlsx", map[string]any{"sheet": "Sheet1", "range": "A1:B1"}, map[string]any{
+			"sheet": "Sheet1", "cells": []any{map[string]any{"cell": "A1", "number": 5}},
+		}, func(path string) {
+			modified, err := excelize.OpenFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer modified.Close()
+			value, valErr := modified.GetCellValue("Sheet1", "A1")
+			formula, formErr := modified.GetCellFormula("Sheet1", "B1")
+			actualStyle, styleErr := modified.GetCellStyle("Sheet1", "A1")
+			if valErr != nil || formErr != nil || styleErr != nil || value != "5" || strings.TrimPrefix(formula, "=") != "A1*2" || actualStyle != style {
+				t.Fatalf("XLSX 编辑丢失值、公式或样式: %q %q %d, %v %v %v", value, formula, actualStyle, valErr, formErr, styleErr)
+			}
+		}},
+		{"test.docx", map[string]any{}, map[string]any{
+			"paragraphs": []any{map[string]any{"paragraph": 1, "old": "Hello world", "text": "你好"}},
+		}, func(path string) {
+			modified, err := zip.OpenReader(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer modified.Close()
+			document, err := modified.Open("word/document.xml")
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer document.Close()
+			body, err := io.ReadAll(document)
+			if err != nil || !bytes.Contains(body, []byte(`<w:rPr><w:b/></w:rPr><w:t>你好</w:t>`)) {
+				t.Fatalf("DOCX 跨运行替换丢失格式: %s, %v", body, err)
+			}
+		}},
+	} {
+		t.Run(test.file, func(t *testing.T) {
+			path := filepath.Join(root, test.file)
+			original, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			test.read["path"], test.edit["path"] = test.file, test.file
+			before, err := r.Call(ctx, office.ToolReadDocument, test.read)
+			if err != nil {
+				t.Fatal(err)
+			}
+			assertToolResultMatchestestOutputSchema(t, office.ToolReadDocument, before)
+			test.edit["expected_revision"] = before["revision"]
+			r.SetEmergencyReadOnly(true)
+			if _, err := r.Call(ctx, office.ToolEditDocument, test.edit); err == nil {
+				t.Fatal("急停期间允许编辑 Office 文档")
+			}
+			r.SetEmergencyReadOnly(false)
+			edited, err := r.Call(ctx, office.ToolEditDocument, test.edit)
+			if err != nil || edited["changed"] != true || stringArg(edited, "undo_id") == "" {
+				t.Fatalf("Office 编辑未写入撤销快照: %+v, %v", edited, err)
+			}
+			assertToolResultMatchestestOutputSchema(t, office.ToolEditDocument, edited)
+			test.inspect(path)
+			if _, err := r.Call(ctx, office.ToolEditDocument, test.edit); err == nil {
+				t.Fatal("过期的 Office 文档修订仍可修改")
+			}
+			undoID := stringArg(edited, "undo_id")
+			if preview, err := r.UndoStore().PreviewDiff(undoID); err != nil || !strings.Contains(preview, "Binary content") {
+				t.Fatalf("二进制文档撤销无法预览: %q, %v", preview, err)
+			}
+			if _, _, err := r.UndoStore().Rollback(undoID, nil, false); err != nil {
+				t.Fatal(err)
+			}
+			restored, err := os.ReadFile(path)
+			if err != nil || !bytes.Equal(restored, original) {
+				t.Fatalf("Office 撤销未恢复原始文件: %v", err)
+			}
+		})
+	}
+}
+
+func TestPDFReadToolReturnsPageTextAndPNG(t *testing.T) {
+	for _, binary := range []string{"pdftotext", "pdftoppm"} {
+		if _, err := exec.LookPath(binary); err != nil {
+			t.Skipf("缺少 PDF 测试工具 %s", binary)
+		}
+	}
+	r := executionTestRuntime(t)
+	stream := "BT /F1 24 Tf 24 120 Td (ACTOVO PDF page) Tj ET"
+	objects := []string{
+		"<< /Type /Catalog /Pages 2 0 R >>",
+		"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+		"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 320 180] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>",
+		"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+		fmt.Sprintf("<< /Length %d >>\nstream\n%s\nendstream", len(stream), stream),
+	}
+	var pdf bytes.Buffer
+	pdf.WriteString("%PDF-1.4\n")
+	offsets := []int{}
+	for index, body := range objects {
+		offsets = append(offsets, pdf.Len())
+		fmt.Fprintf(&pdf, "%d 0 obj\n%s\nendobj\n", index+1, body)
+	}
+	xref := pdf.Len()
+	fmt.Fprintf(&pdf, "xref\n0 %d\n0000000000 65535 f \n", len(objects)+1)
+	for _, offset := range offsets {
+		fmt.Fprintf(&pdf, "%010d 00000 n \n", offset)
+	}
+	fmt.Fprintf(&pdf, "trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n", len(objects)+1, xref)
+	if err := os.WriteFile(filepath.Join(r.cfg.AgentDockDefaultDir, "test.pdf"), pdf.Bytes(), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	r.SetEmergencyReadOnly(true)
+	result, err := r.Call(t.Context(), office.ToolReadPDF, map[string]any{"path": "test.pdf", "page": 1, "render": true})
+	if err != nil || result["text"] != "ACTOVO PDF page" || result["text_source"] != "embedded" ||
+		result["_mcp_image_mime_type"] != "image/png" || !strings.HasPrefix(stringArg(result, "_mcp_image_base64"), "iVBORw0KGgo") {
+		t.Fatalf("PDF 文本或 PNG 预览不匹配: text=%v source=%v mime=%v err=%v", result["text"], result["text_source"], result["_mcp_image_mime_type"], err)
+	}
+	assertToolResultMatchestestOutputSchema(t, office.ToolReadPDF, result)
+	if _, err := r.Call(t.Context(), office.ToolReadPDF, map[string]any{"path": "test.pdf", "page": 2}); err == nil {
+		t.Fatal("PDF 工具接受了超出文档范围的页码")
 	}
 }
 

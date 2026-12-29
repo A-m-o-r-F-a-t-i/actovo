@@ -22,5 +22,7 @@ jobs:
         run: go vet ./...
       - name: Build Core CLI
         run: go build ./cmd/actovo
+      - name: Install PDF test tools
+        run: sudo apt-get update && sudo apt-get install -y poppler-utils
       - name: Go test with race detector
         run: go test -race ./... -count=1 -timeout=12m

@@ -566,7 +566,7 @@ func toolEnvelope(name string, structured any, err error) map[string]any {
 		}
 		return appendMCPCatalog(map[string]any{"isError": true, "structuredContent": payload, "content": []map[string]any{{"type": "text", "text": toolResultText(name, payload)}}}, name)
 	}
-	if name == "view_image" {
+	if name == "view_image" || name == "read_pdf_page" {
 		payload := asMap(structured)
 		if data, _ := payload["_mcp_image_base64"].(string); data != "" {
 			mimeType, _ := payload["_mcp_image_mime_type"].(string)

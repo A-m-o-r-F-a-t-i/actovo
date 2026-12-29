@@ -16,6 +16,8 @@ ACTOVO 将 MCP 客户端连接到设备。Core 执行获准的工具调用并记
 
 Core 默认提供 19 个工具。用 `load_tool_bundle` 加载任务生命周期和 Recall 工具。通过 `workspace_context` 选择工作区并读取规则。结果带有交付游标时，用 `continue_tool_result` 继续读取同一次调用已经保留的结果。
 
+加载 `office` 工具包可读写 XLSX 单元格和 DOCX 段落。编辑时把 `read_office_document` 返回的修订号填入 `expected_revision`，保存后的修改可在工作区撤销记录中恢复。`read_pdf_page` 从 Core 的 PATH 调用 Poppler 的 `pdftotext` 和 `pdftoppm`。扫描页 OCR 还需要 Tesseract。
+
 更新器默认查找正式版。要接收预发布，请在 `config.toml` 中将 `update.channel` 设为 `"prerelease"`，再运行 `actovo update --check`。
 
 ## 设备任务与 Recall

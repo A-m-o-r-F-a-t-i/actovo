@@ -97,11 +97,15 @@ func (r *Runtime) nativeWorkspaceRoot(ctx context.Context) (string, error) {
 }
 
 func (r *Runtime) openAnalysisFile(ctx context.Context, path string) (*os.File, string, error) {
-	if err := workspace.ValidatePathSafety(path); err != nil {
-		return nil, "", err
-	}
 	root, err := r.nativeWorkspaceRoot(ctx)
 	if err != nil {
+		return nil, "", err
+	}
+	return openWorkspaceAnalysisFile(root, path)
+}
+
+func openWorkspaceAnalysisFile(root, path string) (*os.File, string, error) {
+	if err := workspace.ValidatePathSafety(path); err != nil {
 		return nil, "", err
 	}
 	if filepath.IsAbs(path) {

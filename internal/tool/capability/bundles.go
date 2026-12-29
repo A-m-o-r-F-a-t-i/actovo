@@ -17,6 +17,7 @@ const (
 	BundleSystemManagement    = "system-management"
 	BundleArtifactPublishing  = "artifact-publishing"
 	BundleWorkspaceAnalysis   = "workspace-analysis"
+	BundleOffice              = "office"
 )
 
 type Bundle struct {
@@ -50,6 +51,11 @@ var builtinBundles = []Bundle{
 		Name:        BundleWorkspaceAnalysis,
 		Description: "Read source symbols, query structured data, and inspect Git within the selected workspace.",
 		Tools:       []string{"get_file_outline", "query_structured_data", "git_inspect"},
+	},
+	{
+		Name:        BundleOffice,
+		Description: "Read and edit Office documents and inspect PDF pages in the selected workspace.",
+		Tools:       []string{"read_office_document", "edit_office_document", "read_pdf_page"},
 	},
 	{
 		Name:        "android-device",

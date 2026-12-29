@@ -223,6 +223,18 @@ func TestToolEnvelopeMCPImageStripsInternalBase64FromStructuredContent(t *testin
 	}
 }
 
+func TestPDFEnvelopeKeepsTextAndLayoutWithImagePreview(t *testing.T) {
+	response := toolEnvelope("read_pdf_page", map[string]any{
+		"text": "ACTOVO PDF page", "layout": []string{"ACTOVO PDF page"},
+		"_mcp_image_base64": "abc123", "_mcp_image_mime_type": "image/png",
+	}, nil)
+	content := response["content"].([]map[string]any)
+	structured := response["structuredContent"].(map[string]any)
+	if len(content) != 1 || content[0]["type"] != "image" || structured["text"] != "ACTOVO PDF page" || structured["layout"] == nil || structured["_mcp_image_base64"] != nil {
+		t.Fatalf("PDF 响应未保留独立的文字和图像内容: %#v", response)
+	}
+}
+
 func TestToolEnvelopePassesThroughDynamicMCPContent(t *testing.T) {
 	response := toolEnvelope("mcp_tool_call", map[string]any{
 		"ok":   true,

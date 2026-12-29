@@ -2,6 +2,9 @@ package file
 
 import (
 	"context"
+	"path/filepath"
+
+	"github.com/A-m-o-r-F-a-t-i/actovo/internal/activity"
 
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/snapshot"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/workspace"
@@ -20,6 +23,17 @@ type Service struct {
 // SetUndoStore 绑定当前 Core 的持久化撤销历史。
 func (svc *Service) SetUndoStore(store *snapshot.UndoStore) {
 	svc.undo = store
+}
+
+// ReplaceWorkspaceFile 使用文件工具共用的路径锁提交二进制文档及撤销记录。
+func (svc *Service) ReplaceWorkspaceFile(ctx context.Context, root, relative, operation string, before, after []byte) (snapshot.UndoEntry, bool, error) {
+	release, err := acquirePatchPaths(ctx, []string{filepath.Join(root, relative)})
+	if err != nil {
+		return snapshot.UndoEntry{}, false, err
+	}
+	defer release()
+	binding := activity.FromContext(ctx)
+	return svc.undo.ReplaceFile(ctx, binding.ConversationID, binding.CallID, root, operation, relative, before, after)
 }
 
 func New(ws *workspace.Workspace, resolveSkillResource SkillResourceResolver, commandEnv CommandEnv) *Service {
