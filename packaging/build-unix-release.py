@@ -41,6 +41,9 @@ def linux_packages(stage: Path, output: Path, version: str, arch: str) -> list[P
         shutil.copy2(stage/'bin/actovo', package/'usr/bin/actovo')
         shutil.copy2(stage/'bin/actovo-migrate', package/'usr/bin/actovo-migrate')
         shutil.copytree(stage/'share/actovo', package/'usr/share/actovo')
+        service = package/'usr/lib/systemd/user/actovo.service'
+        service.parent.mkdir(parents=True)
+        shutil.copy2(ROOT/'packaging/linux/actovo.service', service)
         documentation = package/'usr/share/doc/actovo-workbench'
         documentation.mkdir(parents=True)
         shutil.copy2(ROOT/'LICENSE', documentation/'copyright')
@@ -90,6 +93,7 @@ cp -a "{package}/usr/." "%{{buildroot}}/usr/"
 /usr/bin/actovo-migrate
 /usr/share/actovo
 /usr/share/doc/actovo-workbench
+/usr/lib/systemd/user/actovo.service
 ''', encoding='utf-8')
         run('rpmbuild','-bb','--define',f'_topdir {rpmtop}','--target',rpmarch,str(spec))
         built = list((rpmtop/'RPMS').rglob('*.rpm'))

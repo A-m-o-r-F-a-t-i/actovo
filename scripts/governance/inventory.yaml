@@ -133,6 +133,11 @@ scripts:
     owner: release
     public_contract: false
     notes: 原生Linux/macOS载荷、Debian/RPM元数据与实际版本校验，不启动服务。
+  - path: packaging/release-manifests.py
+    class: packaging
+    owner: release
+    public_contract: false
+    notes: 从已核验的发行资产生成 Homebrew、WinGet、Scoop 与 AUR 清单。
   - path: scripts/release/publish-workbench.py
     class: ci
     owner: release

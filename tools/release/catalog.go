@@ -20,7 +20,7 @@ type Artifact struct {
 	PublicContract bool   `json:"public_contract"`
 }
 
-func verifyDist(dir string, stdout io.Writer) error {
+func verifyDist(dir string, desktopPreview bool, stdout io.Writer) error {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return err
@@ -32,22 +32,18 @@ func verifyDist(dir string, stdout io.Writer) error {
 		}
 	}
 	var missing []string
+	required := 0
 	for _, artifact := range ReleaseCatalog() {
-		if !artifact.Required {
+		if !artifact.Required || (desktopPreview && artifact.Platform == "android") {
 			continue
 		}
+		required++
 		if !present[artifact.Name] {
 			missing = append(missing, artifact.Name)
 		}
 	}
 	if len(missing) > 0 {
 		return fmt.Errorf("dist missing required artifacts: %s", strings.Join(missing, ", "))
-	}
-	required := 0
-	for _, artifact := range ReleaseCatalog() {
-		if artifact.Required {
-			required++
-		}
 	}
 	fmt.Fprintf(stdout, "release dist verified: %d required artifacts present\n", required)
 	return nil

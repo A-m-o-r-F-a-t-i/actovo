@@ -15,136 +15,70 @@ permissions:
 jobs:
   build-linux:
     name: Build Linux ${{ matrix.goarch }}
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
       matrix:
-        goarch: [amd64, arm64]
+        include:
+          - goarch: amd64
+            runner: ubuntu-24.04
+          - goarch: arm64
+            runner: ubuntu-24.04-arm
     steps:
-      - name: Checkout
-        uses: actions/checkout@v5
+      - uses: actions/checkout@v5
         with:
-          ref: ${{ github.event.inputs.tag || github.ref }}
-
-      - name: Setup Go
-        uses: actions/setup-go@v6
+          ref: ${{ inputs.tag }}
+      - uses: actions/setup-go@v6
         with:
           go-version-file: go.mod
-          cache: true
-
-      - name: Build and package
-        env:
-          CGO_ENABLED: '0'
-          GOOS: linux
-          GOARCH: ${{ matrix.goarch }}
+      - name: Install Linux package tools
+        run: sudo apt-get update && sudo apt-get install -y rpm
+      - name: Build native Linux release and verify Alpine runtime
+        run: |
+          python3 packaging/build-unix-release.py --os linux --arch "${{ matrix.goarch }}" \
+            --commit "$(git rev-parse HEAD)" --output dist/release --headless-output dist/release --verify-musl
+      - name: Install and remove native Linux packages
         run: |
           set -euo pipefail
-          asset="actovo_linux_${GOARCH}.tar.gz"
-          build_date="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-          source_commit="$(git rev-parse HEAD)"
-          mkdir -p dist/bin
-          go build -trimpath \
-            -ldflags="-s -w -X github.com/A-m-o-r-F-a-t-i/actovo/internal/buildinfo.Commit=${source_commit} -X github.com/A-m-o-r-F-a-t-i/actovo/internal/buildinfo.BuildDate=${build_date}" \
-            -o dist/bin/actovo ./cmd/actovo
-          go build -trimpath -ldflags='-s -w' -o dist/bin/actovo-migrate ./cmd/actovo-migrate
-          python3 packaging/build-core-skill-bundle.py --output dist/share/actovo/core-skills
-          cp LICENSE NOTICE THIRD_PARTY_NOTICES.md dist/share/actovo/
-          tar -C dist -czf "$asset" bin/actovo bin/actovo-migrate share/actovo
-          shasum -a 256 "$asset" > "$asset.sha256"
-
-      - name: Build native Linux packages
-        env:
-          ARCH: ${{ matrix.goarch }}
-        run: |
-          set -euo pipefail
-          go install github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.45.0
-          workspace="$PWD"
-          work="$(mktemp -d)"
-          mkdir "$work/payload"
-          tar -xzf "actovo_linux_$ARCH.tar.gz" -C "$work/payload"
-          cp packaging/linux/nfpm.yaml packaging/linux/actovo.service "$work/"
-          export ACTOVO_PACKAGE_VERSION="$(go run ./tools/release version)"
-          export ACTOVO_PACKAGE_ARCH="$ARCH"
-          (
-            cd "$work"
-            for packager in deb rpm; do
-              "$(go env GOPATH)/bin/nfpm" package --packager "$packager" --target "$workspace/actovo_linux_$ARCH.$packager"
-            done
-          )
-          dpkg-deb --contents "actovo_linux_$ARCH.deb" | grep -F './usr/bin/actovo'
-          sudo apt-get update
-          sudo apt-get install -y rpm
-          rpm -qlp "actovo_linux_$ARCH.rpm" | grep -Fx '/usr/bin/actovo'
-          if [ "$ARCH" = amd64 ]; then
-            sudo dpkg -i "actovo_linux_$ARCH.deb"
-            /usr/bin/actovo version | grep -F "v$ACTOVO_PACKAGE_VERSION"
-            sudo dpkg -r actovo
-            sudo rpm -i --nodeps "actovo_linux_$ARCH.rpm"
-            /usr/bin/actovo version | grep -F "v$ACTOVO_PACKAGE_VERSION"
-            sudo rpm -e actovo
-          fi
-          shasum -a 256 "actovo_linux_$ARCH.deb" > "actovo_linux_$ARCH.deb.sha256"
-          shasum -a 256 "actovo_linux_$ARCH.rpm" > "actovo_linux_$ARCH.rpm.sha256"
-
-      - name: Upload artifact
-        uses: actions/upload-artifact@v7
+          version="$(go run ./tools/release version)"
+          sudo dpkg -i dist/release/*.deb
+          /usr/bin/actovo version | grep -F "v$version"
+          sudo dpkg -r actovo-workbench
+          sudo rpm -i --nodeps dist/release/*.rpm
+          /usr/bin/actovo version | grep -F "v$version"
+          sudo rpm -e actovo-workbench
+      - uses: actions/upload-artifact@v7
         with:
           name: actovo-linux-${{ matrix.goarch }}
-          path: |
-            actovo_linux_${{ matrix.goarch }}.tar.gz
-            actovo_linux_${{ matrix.goarch }}.tar.gz.sha256
-            actovo_linux_${{ matrix.goarch }}.deb
-            actovo_linux_${{ matrix.goarch }}.deb.sha256
-            actovo_linux_${{ matrix.goarch }}.rpm
-            actovo_linux_${{ matrix.goarch }}.rpm.sha256
+          path: dist/release/*
           if-no-files-found: error
 
   build-macos:
     name: Build macOS ${{ matrix.goarch }}
-    runs-on: macos-latest
+    runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
       matrix:
-        goarch: [amd64, arm64]
+        include:
+          - goarch: amd64
+            runner: macos-15-intel
+          - goarch: arm64
+            runner: macos-15
     steps:
-      - name: Checkout
-        uses: actions/checkout@v5
+      - uses: actions/checkout@v5
         with:
-          ref: ${{ github.event.inputs.tag || github.ref }}
-
-      - name: Setup Go
-        uses: actions/setup-go@v6
+          ref: ${{ inputs.tag }}
+      - uses: actions/setup-go@v6
         with:
           go-version-file: go.mod
-          cache: true
-
-      - name: Build and package
-        env:
-          CGO_ENABLED: '0'
-          GOOS: darwin
-          GOARCH: ${{ matrix.goarch }}
+      - name: Build native macOS release
         run: |
-          set -euo pipefail
-          asset="actovo_darwin_${GOARCH}.tar.gz"
-          build_date="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-          source_commit="$(git rev-parse HEAD)"
-          mkdir -p dist/bin
-          go build -trimpath \
-            -ldflags="-s -w -X github.com/A-m-o-r-F-a-t-i/actovo/internal/buildinfo.Commit=${source_commit} -X github.com/A-m-o-r-F-a-t-i/actovo/internal/buildinfo.BuildDate=${build_date}" \
-            -o dist/bin/actovo ./cmd/actovo
-          go build -trimpath -ldflags='-s -w' -o dist/bin/actovo-migrate ./cmd/actovo-migrate
-          python3 packaging/build-core-skill-bundle.py --output dist/share/actovo/core-skills
-          cp LICENSE NOTICE THIRD_PARTY_NOTICES.md dist/share/actovo/
-          tar -C dist -czf "$asset" bin/actovo bin/actovo-migrate share/actovo
-          shasum -a 256 "$asset" > "$asset.sha256"
-
-      - name: Upload artifact
-        uses: actions/upload-artifact@v7
+          python3 packaging/build-unix-release.py --os darwin --arch "${{ matrix.goarch }}" \
+            --commit "$(git rev-parse HEAD)" --output dist/release --headless-output dist/release
+      - uses: actions/upload-artifact@v7
         with:
           name: actovo-macos-${{ matrix.goarch }}
-          path: |
-            actovo_darwin_${{ matrix.goarch }}.tar.gz
-            actovo_darwin_${{ matrix.goarch }}.tar.gz.sha256
+          path: dist/release/*
           if-no-files-found: error
 
   build-macos-app:
@@ -347,6 +281,7 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $asset = "actovo_windows_$env:GOARCH.zip"
           python .\packaging\build-core-skill-bundle.py --output dist\share\actovo\core-skills
+          Copy-Item -LiteralPath @('LICENSE', 'NOTICE', 'THIRD_PARTY_NOTICES.md') -Destination dist\share\actovo -Force
           Copy-Item .\packaging\windows\assets\actovo.ico dist\actovo.ico -Force
           # v0.8.2/v0.8.3 updater 将 manage-windows.ps1 视为桌面归档必需项。
           # 当前运行时不再调用它；这里只保留 Release 契约，迁移成功后会从安装目录清理。
@@ -354,6 +289,17 @@ jobs:
           Compress-Archive -Path dist\actovo-core.exe, dist\actovo-migrate.exe, dist\ACTOVO.exe, dist\actovo-arbiter.exe, dist\actovo-shim.exe, dist\actovo-tray-shim.exe, dist\actovo.ico, dist\manage-windows.ps1, dist\share, dist\wsl-helper -DestinationPath $asset -Force
           $hash = (Get-FileHash -LiteralPath $asset -Algorithm SHA256).Hash.ToLowerInvariant()
           [IO.File]::WriteAllText("$asset.sha256", "$hash  $asset`n", [Text.UTF8Encoding]::new($false))
+          $version = ('${{ inputs.tag }}').TrimStart('v')
+          $core = 'dist\core-payload'
+          New-Item -ItemType Directory -Path $core | Out-Null
+          Copy-Item -LiteralPath dist\actovo-core.exe -Destination "$core\actovo.exe"
+          Copy-Item -LiteralPath dist\actovo-migrate.exe -Destination $core
+          Copy-Item -LiteralPath dist\share -Destination $core -Recurse
+          Copy-Item -LiteralPath packaging\core\config.example.toml,dist\actovo.ico -Destination "$core\share\actovo"
+          $coreAsset = "ACTOVO-Core-windows-$env:GOARCH-v$version.zip"
+          Compress-Archive -LiteralPath @("$core\actovo.exe", "$core\actovo-migrate.exe", "$core\share") -DestinationPath $coreAsset
+          $coreHash = (Get-FileHash -LiteralPath $coreAsset -Algorithm SHA256).Hash.ToLowerInvariant()
+          [IO.File]::WriteAllText("$coreAsset.sha256", "$coreHash  $coreAsset`n", [Text.UTF8Encoding]::new($false))
 
       - name: Upload artifact
         uses: actions/upload-artifact@v7
@@ -362,6 +308,8 @@ jobs:
           path: |
             actovo_windows_${{ matrix.goarch }}.zip
             actovo_windows_${{ matrix.goarch }}.zip.sha256
+            ACTOVO-Core-windows-${{ matrix.goarch }}-v*.zip
+            ACTOVO-Core-windows-${{ matrix.goarch }}-v*.zip.sha256
           if-no-files-found: error
 
   build-windows-setup:
@@ -405,19 +353,35 @@ jobs:
           $tag = '${{ github.event.inputs.tag || github.ref_name }}'
           $version = $tag.TrimStart('v')
           $outputDir = Join-Path $PWD 'dist'
+          $architecture = '${{ matrix.goarch }}'
+          $coreAsset = ".\payload\ACTOVO-Core-windows-$architecture-v$version.zip"
+          $expected = ((Get-Content -LiteralPath "$coreAsset.sha256" -Raw).Trim() -split '\s+')[0]
+          if ($expected -ne (Get-FileHash -LiteralPath $coreAsset -Algorithm SHA256).Hash) {
+            throw 'Core archive SHA-256 mismatch'
+          }
+          $corePayload = Join-Path $env:RUNNER_TEMP "actovo-core-$architecture"
+          Expand-Archive -LiteralPath $coreAsset -DestinationPath $corePayload
           & .\packaging\windows\build-windows-offline-setup.ps1 `
             -Version $version `
-            -Architecture '${{ matrix.goarch }}' `
+            -Architecture $architecture `
             -AgentDockArchive '.\payload\actovo_windows_${{ matrix.goarch }}.zip' `
             -AgentDockChecksumFile '.\payload\actovo_windows_${{ matrix.goarch }}.zip.sha256' `
             -CloudflaredBinary '.\payload\cloudflared.exe' `
-            -OutputDirectory $outputDir
+            -OutputDirectory $outputDir `
+            -CorePayloadDirectory $corePayload `
+            -CoreOutputDirectory $outputDir
+          $coreSetup = Join-Path $outputDir "ACTOVO-Core-Setup-windows-$architecture-v$version.exe"
+          $hash = (Get-FileHash -LiteralPath $coreSetup -Algorithm SHA256).Hash.ToLowerInvariant()
+          [IO.File]::WriteAllText("$coreSetup.sha256", "$hash  $(Split-Path -Leaf $coreSetup)`n", [Text.UTF8Encoding]::new($false))
 
       - name: Upload Setup artifact
         uses: actions/upload-artifact@v7
         with:
           name: actovo-windows-setup-${{ matrix.goarch }}
-          path: dist/ACTOVO-Setup-windows-${{ matrix.goarch }}-v*.exe
+          path: |
+            dist/ACTOVO-Setup-windows-${{ matrix.goarch }}-v*.exe
+            dist/ACTOVO-Core-Setup-windows-${{ matrix.goarch }}-v*.exe
+            dist/ACTOVO-Core-Setup-windows-${{ matrix.goarch }}-v*.exe.sha256
           if-no-files-found: error
 
   publish:
@@ -490,7 +454,11 @@ jobs:
               shasum -a 256 "$file" > "$file.sha256"
             done
           )
-          go run ./tools/release verify-dist dist
+          if [ "$RELEASE_TAG" = "v0.0.3" ]; then
+            go run ./tools/release verify-dist dist --desktop-preview
+          else
+            go run ./tools/release verify-dist dist
+          fi
 
       - name: Validate macOS release assets
         shell: bash
@@ -536,6 +504,8 @@ jobs:
             dist/*.deb.sha256
             dist/*.rpm
             dist/*.rpm.sha256
+            dist/*.pkg
+            dist/*.pkg.sha256
             dist/*.zip
             dist/*.zip.sha256
             dist/*.sh
