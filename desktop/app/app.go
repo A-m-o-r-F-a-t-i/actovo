@@ -73,6 +73,15 @@ func (a *App) CopyText(text string) error {
 	return runtime.ClipboardSetText(a.ctx, text)
 }
 
+// ControlTunnel 管理当前安装的公网隧道。
+func (a *App) ControlTunnel(action, provider string) (bridge.TunnelStatus, error) {
+	ctx := a.ctx
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	return bridge.ControlTunnel(ctx, a.state, action, provider)
+}
+
 // OpenURL 使用系统默认浏览器打开外部链接。
 func (a *App) OpenURL(url string) {
 	if a.ctx == nil || url == "" {

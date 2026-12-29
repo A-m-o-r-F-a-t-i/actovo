@@ -52,6 +52,15 @@ func TestPrepareCoreEnvironmentKeepsMissingOptionalAgent(t *testing.T) {
 	if len(config.ACPProfiles) != 1 || config.ACPProfiles[0].Command != command || !config.ACPProfiles[0].Enabled {
 		t.Fatalf("optional agent settings changed: %#v", config.ACPProfiles)
 	}
+	if !config.OAuthEnabled || config.OAuthServerURL != "http://127.0.0.1:18765" {
+		t.Fatalf("纯本机模式应使用回环 OAuth 发行者，实际状态: %t，地址: %s", config.OAuthEnabled, config.OAuthServerURL)
+	}
+	if err := config.ValidateAuth(); err != nil {
+		t.Fatalf("本机 OAuth 配置无效: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(root, "server-url.txt")); !os.IsNotExist(err) {
+		t.Fatalf("本机 OAuth 发行者不得写入公网地址文件: %v", err)
+	}
 }
 
 func TestEffectiveOAuthAccessTokenTTL(t *testing.T) {

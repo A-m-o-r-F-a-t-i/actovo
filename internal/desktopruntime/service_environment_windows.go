@@ -133,7 +133,10 @@ func platformPrepareCoreEnvironment(runtimeRoot string) error {
 	if err != nil {
 		return err
 	}
-	if serverURL != "" {
+	if serverURL == "" {
+		// 仅本机运行时也需要 OAuth 发行者，供桌面工作台生成配对码。
+		serverURL = "http://127.0.0.1:" + strconv.Itoa(settings.Port)
+	} else {
 		serverURL, err = normalizeHTTPSOrigin(serverURL)
 		if err != nil {
 			return err
@@ -141,19 +144,19 @@ func platformPrepareCoreEnvironment(runtimeRoot string) error {
 		if err := writeRuntimeText(filepath.Join(root, "server-url.txt"), serverURL); err != nil {
 			return err
 		}
-		oauthPassword, passwordErr := readOrCreateProtectedText(filepath.Join(root, "oauth-password.dpapi"), "agentdock.oauth.password.v1", 12, "OAuth 密码")
-		if passwordErr != nil {
-			return passwordErr
-		}
-		oauthSecret, secretErr := readOrCreateProtectedText(filepath.Join(root, "oauth-token-secret.dpapi"), "agentdock.oauth.secret.v1", 32, "OAuth 签名密钥")
-		if secretErr != nil {
-			return secretErr
-		}
-		managed["ACTOVO_SERVER_URL"] = serverURL
-		managed["ACTOVO_OAUTH_ENABLED"] = "true"
-		managed["ACTOVO_OAUTH_PASSWORD"] = oauthPassword
-		managed["ACTOVO_OAUTH_TOKEN_SECRET"] = oauthSecret
 	}
+	oauthPassword, err := readOrCreateProtectedText(filepath.Join(root, "oauth-password.dpapi"), "agentdock.oauth.password.v1", 12, "OAuth 密码")
+	if err != nil {
+		return err
+	}
+	oauthSecret, err := readOrCreateProtectedText(filepath.Join(root, "oauth-token-secret.dpapi"), "agentdock.oauth.secret.v1", 32, "OAuth 签名密钥")
+	if err != nil {
+		return err
+	}
+	managed["ACTOVO_SERVER_URL"] = serverURL
+	managed["ACTOVO_OAUTH_ENABLED"] = "true"
+	managed["ACTOVO_OAUTH_PASSWORD"] = oauthPassword
+	managed["ACTOVO_OAUTH_TOKEN_SECRET"] = oauthSecret
 	oauthAccessTokenTTL := effectiveOAuthAccessTokenTTL(settings.OAuthAccessTokenTTL, inheritedOAuthAccessTokenTTL)
 	if oauthAccessTokenTTL != "" {
 		managed["ACTOVO_OAUTH_ACCESS_TOKEN_TTL"] = oauthAccessTokenTTL

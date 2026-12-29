@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Check, Copy, Globe, KeyRound, Lock, RefreshCw, ShieldOff, Terminal, Trash2 } from 'lucide-react';
 import { desktopApi } from '../api/client';
 import { useAppStore } from '../store/useAppStore';
-import type { ConnectClient, OAuthSessionItem, PairingCodeState } from '../types/actovo';
+import type { ConnectClient, OAuthSessionItem, PairingCodeState, TunnelStatus } from '../types/actovo';
 
 const WEB_CLIENTS: Array<{ id: ConnectClient; label: string; hint: string }> = [
   { id: 'chatgpt-web', label: 'ChatGPT Web / Connectors', hint: 'OAuth 2.1 + PKCE，支持 /mcp 与 /mcp/ro' },
@@ -26,7 +26,10 @@ export function ConnectView() {
   const runtime = useAppStore((s) => s.runtime);
 
   const [copiedField, setCopiedField] = useState<string | null>(null);
-  const [tunnelProvider, setTunnelProvider] = useState<'cloudflared' | 'tailscale_funnel' | 'frp'>('cloudflared');
+  const [tunnelProvider, setTunnelProvider] = useState<'cloudflare' | 'tailscale'>('cloudflare');
+  const [tunnel, setTunnel] = useState<TunnelStatus | null>(null);
+  const [tunnelPending, setTunnelPending] = useState(false);
+  const [tunnelError, setTunnelError] = useState('');
   const [publicBase, setPublicBase] = useState('');
   const [pairingScope, setPairingScope] = useState<'mcp:write' | 'mcp:read'>('mcp:write');
   const [pairing, setPairing] = useState<PairingCodeState | null>(null);
@@ -35,10 +38,25 @@ export function ConnectView() {
   const [loadingSessions, setLoadingSessions] = useState(false);
 
   const localOrigin = runtime?.local_origin ?? 'http://127.0.0.1:8765';
-  const activeOrigin = publicBase.trim() ? publicBase.trim().replace(/\/+$/, '') : localOrigin;
+  const isWebClient = WEB_CLIENTS.some((c) => c.id === client);
+  const publicOrigin = publicBase.trim() || (tunnel?.ready ? tunnel.public_url : '');
+  const activeOrigin = isWebClient && publicOrigin ? publicOrigin.replace(/\/+$/, '') : localOrigin;
   const endpointRW = `${activeOrigin}/mcp`;
   const endpointRO = `${activeOrigin}/mcp/ro`;
-  const isWebClient = WEB_CLIENTS.some((c) => c.id === client);
+
+  const controlTunnel = async (action: 'status' | 'start' | 'stop') => {
+    setTunnelPending(true);
+    setTunnelError('');
+    try {
+      const result = await desktopApi.controlTunnel(action, tunnelProvider);
+      setTunnel(result);
+      if (action === 'status' && result.provider === 'tailscale') setTunnelProvider('tailscale');
+    } catch (error) {
+      setTunnelError(error instanceof Error ? error.message : String(error));
+    } finally {
+      setTunnelPending(false);
+    }
+  };
 
   const loadSessions = async () => {
     setLoadingSessions(true);
@@ -57,6 +75,7 @@ export function ConnectView() {
 
   useEffect(() => {
     void loadSessions();
+    if (desktopApi.isNativeShell()) void controlTunnel('status');
   }, []);
 
   useEffect(() => {
@@ -218,7 +237,7 @@ export function ConnectView() {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-[13px] font-semibold text-[var(--text-primary)]">公网隧道与对外 MCP 端点</span>
               <div className="flex items-center gap-1.5 text-[12px]">
-                {(['cloudflared', 'tailscale_funnel', 'frp'] as const).map((p) => (
+                {(['cloudflare', 'tailscale'] as const).filter((p) => p === 'cloudflare' || runtime?.platform === 'windows').map((p) => (
                   <button
                     key={p}
                     type="button"
@@ -229,10 +248,24 @@ export function ConnectView() {
                         : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]'
                     }`}
                   >
-                    {p === 'cloudflared' ? 'Cloudflare Tunnel' : p === 'tailscale_funnel' ? 'Tailscale Funnel' : '自定义 FRP'}
+                    {p === 'cloudflare' ? 'Cloudflare Tunnel' : 'Tailscale Funnel'}
                   </button>
                 ))}
               </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 text-[12px]">
+              <span role="status">{tunnel?.ready ? '公网端点已就绪' : tunnel?.running ? '隧道正在连接' : '隧道未连接'}</span>
+              <button type="button" className="rounded px-2 py-1 hover:bg-[var(--bg-hover)] disabled:opacity-50"
+                disabled={tunnelPending || !desktopApi.isNativeShell()}
+                onClick={() => void controlTunnel(tunnel?.running ? 'stop' : 'start')}>
+                {tunnel?.running ? '停止隧道' : '启动隧道'}
+              </button>
+              <button type="button" className="rounded px-2 py-1 hover:bg-[var(--bg-hover)] disabled:opacity-50"
+                disabled={tunnelPending || !desktopApi.isNativeShell()} onClick={() => void controlTunnel('status')}>
+                刷新状态
+              </button>
+              {(tunnelError || tunnel?.diagnostic) && <p role="alert" className="basis-full">{tunnelError || tunnel?.diagnostic}</p>}
             </div>
 
             {isWebClient && (

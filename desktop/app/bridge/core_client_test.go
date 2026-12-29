@@ -6,8 +6,44 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 )
+
+func TestTunnelControlUsesInstalledRuntimeCommands(t *testing.T) {
+	t.Run("configure quick tunnel from local mode", func(t *testing.T) {
+		var calls []string
+		run := func(action string, options ...string) ([]byte, error) {
+			calls = append(calls, strings.Join(append([]string{action}, options...), " "))
+			switch len(calls) {
+			case 1:
+				return []byte(`{"provider":"none","mode":"local"}`), nil
+			case 2:
+				return nil, nil
+			default:
+				return []byte(`{"provider":"cloudflare","mode":"quick","running":true,"ready":true,"public_url":"https://test.example"}`), nil
+			}
+		}
+		status, err := controlTunnel("windows", "start", "cloudflare", run)
+		if err != nil || !status.Ready || status.PublicURL != "https://test.example" {
+			t.Fatalf("公网隧道状态错误: %+v, %v", status, err)
+		}
+		if got := strings.Join(calls, "; "); got != "status; configure --provider cloudflare --mode quick; status" {
+			t.Fatalf("隧道命令错误: %s", got)
+		}
+	})
+	t.Run("protect a different running provider", func(t *testing.T) {
+		run := func(action string, _ ...string) ([]byte, error) {
+			if action != "status" {
+				t.Fatalf("不得替换运行中的公网隧道，收到 %s", action)
+			}
+			return []byte(`{"provider":"tailscale","mode":"funnel","running":true}`), nil
+		}
+		if _, err := controlTunnel("windows", "start", "cloudflare", run); err == nil {
+			t.Fatal("预期拒绝替换运行中的隧道")
+		}
+	})
+}
 
 func TestCoreClientUsesSeparateAdminListener(t *testing.T) {
 	t.Setenv("ACTOVO_AUTH_TOKEN", "bridge-test-token")

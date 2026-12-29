@@ -45,12 +45,12 @@ export interface RuntimeState {
 }
 
 export interface TunnelStatus {
-  provider: 'cloudflared' | 'tailscale_funnel' | 'frp' | 'ssh_reverse' | 'secure_relay' | 'none';
-  active: boolean;
-  publicUrl: string;
-  latencyMs: number;
-  uptimeSec: number;
-  lastError?: string;
+  provider: string;
+  mode: string;
+  running: boolean;
+  ready: boolean;
+  public_url?: string;
+  diagnostic?: string;
 }
 
 export interface PairingCodeState {

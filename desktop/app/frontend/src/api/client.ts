@@ -1,4 +1,4 @@
-import type { CoreResponse, HealthSnapshot, RuntimeState, UIPreferences } from '../types/actovo';
+import type { CoreResponse, HealthSnapshot, RuntimeState, TunnelStatus, UIPreferences } from '../types/actovo';
 
 interface WailsAppBindings {
   GetRuntimeState: () => Promise<RuntimeState>;
@@ -6,6 +6,7 @@ interface WailsAppBindings {
   SaveUIPreferences: (prefs: UIPreferences) => Promise<UIPreferences>;
   CheckCoreHealth: () => Promise<HealthSnapshot>;
   CoreRequest: (method: string, path: string, bodyJSON: string) => Promise<CoreResponse>;
+  ControlTunnel: (action: 'status' | 'start' | 'stop', provider: string) => Promise<TunnelStatus>;
   CopyText: (text: string) => Promise<void>;
   OpenURL: (url: string) => Promise<void>;
   WindowMinimise: () => Promise<void>;
@@ -96,6 +97,12 @@ export const desktopApi = {
     const payload = body === undefined ? '' : JSON.stringify(body);
     if (app) return app.CoreRequest(method, path, payload);
     return { ok: false, status: 0, body: '', error: 'preview_mode' };
+  },
+
+  async controlTunnel(action: 'status' | 'start' | 'stop', provider = ''): Promise<TunnelStatus> {
+    const app = bindings();
+    if (!app) throw new Error('浏览器预览模式无法管理本机隧道');
+    return app.ControlTunnel(action, provider);
   },
 
   async copyText(text: string): Promise<boolean> {
