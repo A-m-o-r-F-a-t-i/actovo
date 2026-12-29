@@ -84,10 +84,14 @@ func runtimeAPIHandler(runtime runtimeapi.Runtime, cfg config.Config, oauthStore
 			return
 		}
 		staticOK := cfg.AuthToken != "" && authorizer.Authorized(r)
-		principal, oauthOK := oauthExecutionPrincipal(r, cfg, oauthStore)
+		principal, readOnly, oauthOK := oauthExecutionCredential(r, cfg, oauthStore)
 		if authRequired && !staticOK && !oauthOK {
 			setBearerChallenge(w, cfg, r, strings.TrimSpace(r.Header.Get("Authorization")) != "")
 			writeRuntimeAPIError(w, http.StatusUnauthorized, "UNAUTHORIZED", "unauthorized")
+			return
+		}
+		if !staticOK && readOnly && r.Method != http.MethodGet {
+			writeRuntimeAPIError(w, http.StatusForbidden, "READ_ONLY_MODE", "OAuth token grants read access only")
 			return
 		}
 

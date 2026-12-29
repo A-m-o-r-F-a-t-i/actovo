@@ -61,6 +61,7 @@ export interface PairingCodeState {
 }
 
 export interface OAuthSessionItem {
+  scope?: string;
   grant_id: string;
   client_id: string;
   client_name: string;

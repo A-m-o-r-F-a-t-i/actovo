@@ -121,6 +121,11 @@ func registerLocalOAuthAdminRoutes(mux *http.ServeMux, cfg config.Config, store 
 				return
 			}
 		}
+		req.Scope = strings.TrimSpace(req.Scope)
+		if req.Scope != "" && req.Scope != "mcp:read" && req.Scope != "mcp:write" {
+			writeJSONStatus(w, http.StatusBadRequest, map[string]any{"error": "invalid pairing scope"})
+			return
+		}
 		ttl := auth.DefaultPairingCodeTTL
 		if req.TTLSec >= 30 && req.TTLSec <= 600 {
 			ttl = time.Duration(req.TTLSec) * time.Second
@@ -396,7 +401,7 @@ func protectedResourceMetadata(cfg config.Config, r *http.Request) map[string]an
 	issuer := issuerFor(cfg, r)
 	path := oauthMCPResourcePath(strings.TrimPrefix(r.URL.Path, "/.well-known/oauth-protected-resource"))
 	scopes := []string{"mcp:read"}
-	if path != "/mcp/ro" {
+	if path != "/mcp/ro" && path != mcp.HubDirectPath {
 		scopes = append(scopes, "mcp:write")
 	}
 	return map[string]any{
@@ -587,8 +592,12 @@ func handleAuthorizeWithPairing(w http.ResponseWriter, r *http.Request, cfg conf
 		}
 		verified := false
 		if pairingCodes != nil {
-			if _, ok := pairingCodes.VerifyAndConsume(submitted); ok {
+			if entry, ok := pairingCodes.VerifyAndConsume(submitted); ok {
 				verified = true
+				if entry.Scope == "mcp:read" {
+					r.PostForm.Set("scope", "mcp:read")
+					r.Form.Set("scope", "mcp:read")
+				}
 			}
 		}
 		if !verified && allowStaticFallback && auth.ConstantTimeEqual(submitted, loginPassword) {
@@ -603,6 +612,15 @@ func handleAuthorizeWithPairing(w http.ResponseWriter, r *http.Request, cfg conf
 			}
 			writeAuthorizeFormWithMode(w, values, errCode, registration.ClientName, allowStaticFallback)
 			return
+		}
+	}
+	if resource == readOnlyResource || resource == directResource {
+		if r.Method == http.MethodPost {
+			r.PostForm.Set("scope", "mcp:read")
+			r.Form.Set("scope", "mcp:read")
+		} else {
+			values.Set("scope", "mcp:read")
+			r.URL.RawQuery = values.Encode()
 		}
 	}
 	protocol := newOAuthProtocolServer(cfg, codes)
@@ -725,7 +743,7 @@ func parseOAuthTokenForm(r *http.Request) error {
 	if len(r.URL.Query()["resource"]) != 0 {
 		return errors.New("parameter resource must be supplied in the request body")
 	}
-	singleValueFields := []string{"grant_type", "code", "redirect_uri", "client_id", "code_verifier", "refresh_token", "client_secret", "resource"}
+	singleValueFields := []string{"grant_type", "code", "redirect_uri", "client_id", "code_verifier", "refresh_token", "client_secret", "resource", "scope"}
 	for _, name := range singleValueFields {
 		if len(r.URL.Query()[name]) != 0 {
 			return fmt.Errorf("parameter %s must be supplied in the request body", name)
@@ -737,35 +755,39 @@ func parseOAuthTokenForm(r *http.Request) error {
 	return nil
 }
 func authorizedOAuth(r *http.Request, cfg config.Config, store *auth.OAuthStore) bool {
-	if !cfg.OAuthEnabled {
-		return false
-	}
-	issuer := issuerFor(cfg, r)
-	resource := issuer + "/mcp"
-	ctx := auth.WithOAuthRequest(r.Context(), issuer, resource, "")
-	_, err := newOAuthProtocolServer(cfg, store).ValidationBearerToken(r.WithContext(ctx))
-	return err == nil
+	_, _, ok := oauthExecutionCredential(r, cfg, store)
+	return ok
 }
 
 // oauthExecutionPrincipal is stable across access-token refreshes and scoped
 // to the authenticated OAuth client/user rather than an untrusted chat ID.
 func oauthExecutionPrincipal(r *http.Request, cfg config.Config, store *auth.OAuthStore) (string, bool) {
+	principal, _, ok := oauthExecutionCredential(r, cfg, store)
+	return principal, ok
+}
+
+func oauthExecutionCredential(r *http.Request, cfg config.Config, store *auth.OAuthStore) (string, bool, bool) {
 	if !cfg.OAuthEnabled || store == nil {
-		return "", false
+		return "", false, false
 	}
 	issuer := issuerFor(cfg, r)
 	resourcePath := oauthMCPResourcePath(r.URL.Path)
 	ctx := auth.WithOAuthRequest(r.Context(), issuer, issuer+resourcePath, "")
 	token, err := newOAuthProtocolServer(cfg, store).ValidationBearerToken(r.WithContext(ctx))
 	if err != nil || token == nil {
-		return "", false
+		return "", false, false
 	}
+	scopes := strings.Fields(token.GetScope())
+	readOnly := containsString(scopes, "mcp:read") && !containsString(scopes, "mcp:write")
 	principal := []string{"oauth", token.GetClientID(), token.GetUserID()}
 	if resourcePath != "/mcp" {
 		principal = append(principal, resourcePath)
 	}
+	if readOnly {
+		principal = append(principal, "read-only")
+	}
 	raw, _ := json.Marshal(principal)
-	return string(raw), true
+	return string(raw), readOnly, true
 }
 
 func newOAuthProtocolServer(cfg config.Config, store *auth.OAuthStore) *oauthserver.Server {

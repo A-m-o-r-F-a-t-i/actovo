@@ -109,6 +109,8 @@ var readOnlyToolWhitelist = map[string]bool{
 	"read_file":               true,
 	"list_dir":                true,
 	"search_files":            true,
+	"search_text":             true,
+	"continue_tool_result":    true,
 	"find_files":              true,
 	"git_inspect":             true,
 	"mcp_hub_search":          true,
@@ -124,6 +126,7 @@ var readOnlyToolWhitelist = map[string]bool{
 	"preview_snapshot_diff":   true,
 	"recall_search":           true,
 	"recall_get":              true,
+	"recall_read":             true,
 }
 
 // mcpScopedHandler 统一承载 /mcp/ro、/mcp/s/{slug} 与全局只读急停拦截。

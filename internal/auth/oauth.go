@@ -49,6 +49,7 @@ type OAuthCode struct {
 	RedirectURI string
 	Challenge   string
 	Resource    string
+	Scope       string
 	GrantID     string
 	Redeemed    bool
 	ExpiresAt   time.Time
@@ -57,6 +58,7 @@ type OAuthCode struct {
 type OAuthGrant struct {
 	ClientID           string `json:"client_id"`
 	Resource           string `json:"resource"`
+	Scope              string `json:"scope,omitempty"`
 	AccessTokenHash    string `json:"access_token_hash,omitempty"`
 	AccessIssuedAt     int64  `json:"access_issued_at,omitempty"`
 	AccessExpiresAt    int64  `json:"access_expires_at,omitempty"`
@@ -85,6 +87,7 @@ type OAuthSessionSummary struct {
 	ClientID     string `json:"client_id"`
 	ClientName   string `json:"client_name"`
 	Resource     string `json:"resource"`
+	Scope        string `json:"scope,omitempty"`
 	RedirectHost string `json:"redirect_host,omitempty"`
 	IssuedAt     int64  `json:"issued_at"`
 	LastUsedAt   int64  `json:"last_used_at"`
@@ -552,6 +555,7 @@ func (s *OAuthStore) ListSessions() []OAuthSessionSummary {
 			ClientID:     grant.ClientID,
 			ClientName:   clientName,
 			Resource:     grant.Resource,
+			Scope:        grant.Scope,
 			RedirectHost: redirectHost,
 			IssuedAt:     grant.AccessIssuedAt,
 			LastUsedAt:   reg.LastUsedAt,

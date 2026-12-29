@@ -220,6 +220,77 @@ func TestPhase0OAuthClientSecretPostAndRFC7009RevokeAndRFC9207Iss(t *testing.T) 
 		t.Fatalf("invalid token response: %s", goodTokenRec.Body.String())
 	}
 
+	readCode, err := pairing.Generate("mcp:read", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	readAuth := cloneValues(authForm)
+	readAuth.Set("password", readCode.Code)
+	readAuth.Set("scope", "mcp:write")
+	readAuthReq := httptest.NewRequest(http.MethodPost, "/oauth/authorize", strings.NewReader(readAuth.Encode()))
+	readAuthReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	readAuthRec := httptest.NewRecorder()
+	mux.ServeHTTP(readAuthRec, readAuthReq)
+	readLocation, err := url.Parse(readAuthRec.Header().Get("Location"))
+	if err != nil || readAuthRec.Code != http.StatusFound || readLocation.Query().Get("code") == "" {
+		t.Fatalf("只读配对授权失败: %d", readAuthRec.Code)
+	}
+	readToken := cloneValues(goodTokenForm)
+	readToken.Set("code", readLocation.Query().Get("code"))
+	readTokenReq := httptest.NewRequest(http.MethodPost, "/oauth/token", strings.NewReader(readToken.Encode()))
+	readTokenReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	readTokenRec := httptest.NewRecorder()
+	mux.ServeHTTP(readTokenRec, readTokenReq)
+	var readTokenResponse struct {
+		Access  string `json:"access_token"`
+		Refresh string `json:"refresh_token"`
+		Scope   string `json:"scope"`
+	}
+	if readTokenRec.Code != http.StatusOK || json.Unmarshal(readTokenRec.Body.Bytes(), &readTokenResponse) != nil ||
+		readTokenResponse.Access == "" || readTokenResponse.Refresh == "" || readTokenResponse.Scope != "mcp:read" {
+		t.Fatalf("只读配对令牌签发失败: %d scope=%q", readTokenRec.Code, readTokenResponse.Scope)
+	}
+	runtime, err := app.NewRuntime(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer runtime.Close()
+	protected := mcpEndpointHandler(mcp.NewServer(runtime, cfg), cfg, store)
+	for _, tc := range []struct {
+		payload string
+		status  int
+	}{
+		{`{"jsonrpc":"2.0","id":1,"method":"ping"}`, http.StatusOK},
+		{`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"apply_patch","arguments":{}}}`, http.StatusForbidden},
+	} {
+		req := newMCPRequest(http.MethodPost, "/mcp", strings.NewReader(tc.payload))
+		req.Header.Set("Authorization", "Bearer "+readTokenResponse.Access)
+		rec := httptest.NewRecorder()
+		protected.ServeHTTP(rec, req)
+		if rec.Code != tc.status {
+			t.Fatalf("只读配对访问状态=%d，期望 %d: %s", rec.Code, tc.status, rec.Body.String())
+		}
+	}
+	refresh := url.Values{
+		"grant_type": {"refresh_token"}, "refresh_token": {readTokenResponse.Refresh},
+		"client_id": {reg.ClientID}, "client_secret": {reg.ClientSecret},
+		"scope": {"mcp:write"},
+	}
+	refreshRequest := func(form url.Values) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodPost, "/oauth/token", strings.NewReader(form.Encode()))
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, req)
+		return rec
+	}
+	if rec := refreshRequest(refresh); rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "invalid_scope") {
+		t.Fatalf("刷新流程未拒绝扩大权限: %d", rec.Code)
+	}
+	refresh.Del("scope")
+	if rec := refreshRequest(refresh); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"scope":"mcp:read"`) {
+		t.Fatalf("拒绝扩大权限后无法按原权限刷新: %d", rec.Code)
+	}
+
 	// Verify session appears in /api/oauth/sessions
 	sessRec := httptest.NewRecorder()
 	adminMux.ServeHTTP(sessRec, localRequest(http.MethodGet, "/api/oauth/sessions", nil))

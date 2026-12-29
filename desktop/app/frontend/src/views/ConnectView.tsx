@@ -406,6 +406,7 @@ export function ConnectView() {
                         <div className="truncate font-medium text-[var(--text-primary)]">{s.client_name || s.client_id}</div>
                         <div className="truncate text-[11px] text-[var(--text-secondary)]">
                           {s.redirect_host || s.resource}
+                          {s.scope && ` · ${s.scope === 'mcp:read' ? '只读' : s.scope === 'mcp:write' ? '读写' : s.scope}`}
                         </div>
                       </div>
                       <button

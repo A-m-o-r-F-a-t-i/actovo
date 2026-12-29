@@ -68,10 +68,11 @@ func mcpEndpointHandler(server *mcp.Server, cfg config.Config, oauthStore *auth.
 	authorizer := auth.Bearer{Token: cfg.AuthToken}
 	authRequired := cfg.AuthRequired()
 	transport := server.HTTPHandler()
+	readOnlyTransport := mcpScopedHandler(transport, true, nil, nil)
 	return func(w http.ResponseWriter, r *http.Request) {
 		requesttrace.Stage(r.Context(), "authentication")
 		staticOK := cfg.AuthToken != "" && authorizer.Authorized(r)
-		principal, oauthOK := oauthExecutionPrincipal(r, cfg, oauthStore)
+		principal, readOnly, oauthOK := oauthExecutionCredential(r, cfg, oauthStore)
 		if authRequired && !staticOK && !oauthOK {
 			server.ObserveClientRequest(clientCredentialDigest(r), false)()
 			setBearerChallenge(w, cfg, r, strings.TrimSpace(r.Header.Get("Authorization")) != "")
@@ -93,9 +94,14 @@ func mcpEndpointHandler(server *mcp.Server, cfg config.Config, oauthStore *auth.
 		sourceCtx := activity.WithSource(r.Context(), activity.Source{Principal: principal, Namespace: "mcp:http"})
 		ctx := requestmeta.WithBaseURL(sourceCtx, requestPublicBaseURL(cfg, r))
 		requesttrace.Stage(ctx, "mcp_dispatch")
+		if oauthOK && readOnly && !staticOK {
+			readOnlyTransport(w, r.WithContext(ctx))
+			return
+		}
 		transport.ServeHTTP(w, r.WithContext(ctx))
 	}
 }
+
 const maxMCPRequestBytes = 1 << 20
 
 func prepareMCPRequestBody(w http.ResponseWriter, r *http.Request) bool {

@@ -89,16 +89,21 @@ func (h *activityHTTP) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	bearer := auth.Bearer{Token: h.config.AuthToken}
-	if h.config.AuthRequired() && !(h.config.AuthToken != "" && bearer.Authorized(r)) && !authorizedOAuth(r, h.config, h.oauth) {
+	staticOK := h.config.AuthToken != "" && bearer.Authorized(r)
+	principal, readOnly, oauthOK := oauthExecutionCredential(r, h.config, h.oauth)
+	if h.config.AuthRequired() && !staticOK && !oauthOK {
 		writeRuntimeAPIError(w, http.StatusUnauthorized, "UNAUTHORIZED", "unauthorized")
+		return
+	}
+	if !staticOK && readOnly && r.Method != http.MethodGet {
+		writeRuntimeAPIError(w, http.StatusForbidden, "READ_ONLY_MODE", "OAuth token grants read access only")
 		return
 	}
 	if h.runtime == nil || h.runtime.ActivityJournal() == nil {
 		writeRuntimeAPIError(w, http.StatusServiceUnavailable, "ACTIVITY_UNAVAILABLE", "activity service is unavailable")
 		return
 	}
-	principal, oauthOK := oauthExecutionPrincipal(r, h.config, h.oauth)
-	if h.config.AuthToken != "" && bearer.Authorized(r) {
+	if staticOK {
 		principal = "http:static"
 	} else if !oauthOK {
 		principal = "http:local"

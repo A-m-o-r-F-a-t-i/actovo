@@ -48,6 +48,7 @@ func (s *OAuthStore) storeAuthorizationCode(raw string, info gooauth2.TokenInfo)
 		RedirectURI: strings.TrimSpace(info.GetRedirectURI()),
 		Challenge:   strings.TrimSpace(info.GetCodeChallenge()),
 		Resource:    resource,
+		Scope:       strings.TrimSpace(info.GetScope()),
 		GrantID:     strings.TrimSpace(info.GetUserID()),
 		ExpiresAt:   info.GetCodeCreateAt().Add(info.GetCodeExpiresIn()),
 	}
@@ -117,9 +118,13 @@ func (s *OAuthStore) storeGrantTokens(info gooauth2.TokenInfo) error {
 	defer s.mu.Unlock()
 	s.pruneExpiredGrantsLocked(time.Now().Unix())
 	previous, exists := s.grants[grantID]
+	scope := strings.TrimSpace(info.GetScope())
 	if exists {
 		if previous.Revoked || previous.ClientID != clientID || !EquivalentResourceURI(previous.Resource, resource) {
 			return oautherrors.ErrInvalidGrant
+		}
+		if scope != previous.Scope {
+			return oautherrors.ErrInvalidScope
 		}
 		if refresh != "" && generation != previous.CurrentGeneration+1 {
 			return oautherrors.ErrInvalidRefreshToken
@@ -136,6 +141,7 @@ func (s *OAuthStore) storeGrantTokens(info gooauth2.TokenInfo) error {
 	grant := OAuthGrant{
 		ClientID:           clientID,
 		Resource:           resource,
+		Scope:              scope,
 		AccessTokenHash:    hashOAuthToken(access),
 		AccessIssuedAt:     accessIssuedAt.Unix(),
 		AccessExpiresAt:    accessExpiresAt,
@@ -319,6 +325,7 @@ func (s *OAuthStore) revokeCodeFamilyLocked(code OAuthCode) error {
 	grant := previous
 	grant.ClientID = code.ClientID
 	grant.Resource = code.Resource
+	grant.Scope = code.Scope
 	grant.Revoked = true
 	if grant.ExpiresAt < now.Add(s.refreshTTL).Unix() {
 		grant.ExpiresAt = now.Add(s.refreshTTL).Unix()
@@ -349,6 +356,7 @@ func tokenInfoForCode(raw string, code OAuthCode) gooauth2.TokenInfo {
 	info.SetCodeExpiresIn(5 * time.Minute)
 	info.SetCodeChallenge(code.Challenge)
 	info.SetCodeChallengeMethod(gooauth2.CodeChallengeS256)
+	info.SetScope(code.Scope)
 	info.SetExtension(url.Values{oauthResourceExtension: []string{code.Resource}})
 	return info
 }
@@ -359,6 +367,7 @@ func tokenInfoForGrant(grantID string, grant OAuthGrant, access, refresh string,
 	info.SetUserID(grantID)
 	info.SetAccess(access)
 	info.SetRefresh(refresh)
+	info.SetScope(grant.Scope)
 	info.SetExtension(url.Values{oauthResourceExtension: []string{grant.Resource}})
 
 	accessIssuedAt := time.Unix(grant.AccessIssuedAt, 0)
