@@ -25,6 +25,7 @@ type authorizePageData struct {
 	CodeChallenge       string
 	CodeChallengeMethod string
 	Resource            string
+	Scope               string
 	State               string
 	Error               string
 	ClientName          string
@@ -33,12 +34,13 @@ type authorizePageData struct {
 	TargetScopeLabel    string
 	UseStaticPassword   bool
 	CancelURL           string
+	Action              string
 }
 
 // 不设置 form-action。Chromium 会把表单提交后的整条 HTTP 重定向链都纳入该指令校验，
 // 而 OAuth 客户端的已注册 callback 仍可能继续跳转到另一个来源。ACTOVO 无法也不应枚举
 // 客户端 callback 后续的导航目标；真正的 redirect_uri 安全边界由服务端注册信息校验负责。
-// 授权页本身没有脚本，表单 action 固定为同源 /oauth/authorize，其余 CSP 继续禁止外部资源、
+// 授权页本身没有脚本，表单 action 使用同源授权路径，其余 CSP 继续禁止外部资源、
 // base URL 改写和第三方嵌入。
 const authorizationPageCSP = "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'"
 
@@ -47,6 +49,10 @@ func writeAuthorizeForm(w http.ResponseWriter, values url.Values, errorText, cli
 }
 
 func writeAuthorizeFormWithMode(w http.ResponseWriter, values url.Values, errorText, clientName string, allowStaticPassword bool) {
+	writeAuthorizeFormAt(w, values, errorText, clientName, allowStaticPassword, "/oauth/authorize")
+}
+
+func writeAuthorizeFormAt(w http.ResponseWriter, values url.Values, errorText, clientName string, allowStaticPassword bool, action string) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Pragma", "no-cache")
@@ -80,8 +86,8 @@ func writeAuthorizeFormWithMode(w http.ResponseWriter, values url.Values, errorT
 	}
 	resource := strings.TrimSpace(values.Get("resource"))
 	scopeLabel := "读写权限 (/mcp)"
-	if strings.HasSuffix(resource, "/mcp/ro") {
-		scopeLabel = "只读权限 (/mcp/ro)"
+	if strings.HasSuffix(resource, "/mcp/ro") || strings.HasSuffix(resource, "/mcp/hub/direct") || values.Get("scope") == "mcp:read" {
+		scopeLabel = "只读权限"
 	}
 	cancelValues := url.Values{"error": {"access_denied"}}
 	if state := values.Get("state"); state != "" {
@@ -94,6 +100,7 @@ func writeAuthorizeFormWithMode(w http.ResponseWriter, values url.Values, errorT
 		CodeChallenge:       values.Get("code_challenge"),
 		CodeChallengeMethod: values.Get("code_challenge_method"),
 		Resource:            resource,
+		Scope:               values.Get("scope"),
 		State:               values.Get("state"),
 		Error:               message,
 		ClientName:          clientName,
@@ -102,6 +109,7 @@ func writeAuthorizeFormWithMode(w http.ResponseWriter, values url.Values, errorT
 		TargetScopeLabel:    scopeLabel,
 		UseStaticPassword:   allowStaticPassword,
 		CancelURL:           auth.AppendQuery(values.Get("redirect_uri"), cancelValues),
+		Action:              action,
 	}
 	if err := authorizePageTemplate.Execute(w, data); err != nil {
 		slog.Warn("write OAuth authorization form failed", "error", err)

@@ -349,13 +349,14 @@
       </div>
       {{end}}
 
-      <form method="post" action="/oauth/authorize" autocomplete="off">
+          <form method="post" action="{{.Action}}" autocomplete="off">
         <input type="hidden" name="response_type" value="{{.ResponseType}}">
         <input type="hidden" name="client_id" value="{{.ClientID}}">
         <input type="hidden" name="redirect_uri" value="{{.RedirectURI}}">
         <input type="hidden" name="code_challenge" value="{{.CodeChallenge}}">
         <input type="hidden" name="code_challenge_method" value="{{.CodeChallengeMethod}}">
         <input type="hidden" name="resource" value="{{.Resource}}">
+        <input type="hidden" name="scope" value="{{.Scope}}">
         <input type="hidden" name="state" value="{{.State}}">
 
         <label for="password">一次性配对码{{if .UseStaticPassword}}（或服务端密码）{{end}}</label>

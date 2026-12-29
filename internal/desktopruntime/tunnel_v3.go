@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"os"
 	"os/signal"
 	"strconv"
@@ -63,7 +64,7 @@ func VerifyPublicEndpoint(ctx context.Context, publicBaseURL string) FunnelVerif
 
 // RenderFRPCConfig 生成支持路径前缀的多主机 frpc TOML 配置（如 /win、/mac、/nas）。
 func RenderFRPCConfig(cfg TunnelProviderConfig, proxyName string) (string, error) {
-	if strings.TrimSpace(cfg.ServerAddr) == "" || cfg.ServerPort <= 0 || cfg.LocalPort <= 0 {
+	if strings.TrimSpace(cfg.ServerAddr) == "" || cfg.ServerPort <= 0 || cfg.ServerPort > 65535 || cfg.LocalPort <= 0 || cfg.LocalPort > 65535 {
 		return "", errors.New("frp requires server_addr, server_port, and local_port")
 	}
 	if strings.TrimSpace(proxyName) == "" {
@@ -72,6 +73,15 @@ func RenderFRPCConfig(cfg TunnelProviderConfig, proxyName string) (string, error
 	prefix := strings.TrimSpace(cfg.PathPrefix)
 	if prefix != "" && !strings.HasPrefix(prefix, "/") {
 		prefix = "/" + prefix
+	}
+	var domain string
+	if cfg.PublicBaseURL != "" {
+		publicURL, err := url.Parse(cfg.PublicBaseURL)
+		if err != nil || publicURL.Scheme != "https" || publicURL.Hostname() == "" || publicURL.User != nil ||
+			publicURL.RawQuery != "" || publicURL.Fragment != "" || strings.TrimSuffix(publicURL.Path, "/") != prefix {
+			return "", errors.New("frp requires a public HTTPS URL matching its path prefix")
+		}
+		domain = publicURL.Hostname()
 	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "serverAddr = %q\n", cfg.ServerAddr)
@@ -84,8 +94,15 @@ func RenderFRPCConfig(cfg TunnelProviderConfig, proxyName string) (string, error
 	b.WriteString("type = \"http\"\n")
 	b.WriteString("localIP = \"127.0.0.1\"\n")
 	fmt.Fprintf(&b, "localPort = %d\n", cfg.LocalPort)
+	if domain != "" {
+		fmt.Fprintf(&b, "customDomains = [%q]\n", domain)
+	}
 	if prefix != "" {
-		fmt.Fprintf(&b, "locations = [%q]\n", prefix)
+		if domain == "" {
+			fmt.Fprintf(&b, "locations = [%q]\n", prefix)
+		} else {
+			fmt.Fprintf(&b, "locations = [%q, %q, %q]\n", prefix+"/", "/.well-known/oauth-authorization-server"+prefix, "/.well-known/oauth-protected-resource"+prefix+"/")
+		}
 	}
 	return b.String(), nil
 }

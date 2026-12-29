@@ -6,10 +6,13 @@ import (
 	"net"
 	"net/url"
 	"os"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
 )
+
+var publicPathPrefix = regexp.MustCompile(`^/[a-zA-Z0-9][a-zA-Z0-9_-]{0,31}$`)
 
 func (c Config) AuthRequired() bool {
 	return c.AuthToken != "" || c.OAuthEnabled
@@ -52,8 +55,18 @@ func (c Config) ValidateAuth() error {
 	if serverURL.User != nil || serverURL.RawQuery != "" || serverURL.Fragment != "" {
 		return fmt.Errorf("ACTOVO_SERVER_URL must not contain user info, a query, or a fragment: %q", c.OAuthServerURL)
 	}
-	if serverURL.Path != "" && serverURL.Path != "/" {
-		return fmt.Errorf("ACTOVO_SERVER_URL must be an origin without a path: %q", c.OAuthServerURL)
+	prefix := strings.TrimSuffix(serverURL.Path, "/")
+	if prefix != "" {
+		if serverURL.RawPath != "" || !publicPathPrefix.MatchString(prefix) || serverURL.Scheme != "https" {
+			return fmt.Errorf("ACTOVO_SERVER_URL requires HTTPS and a single unescaped path prefix: %q", c.OAuthServerURL)
+		}
+		switch strings.ToLower(prefix) {
+		case "/mcp", "/oauth", "/context", "/healthz", "/register", "/artifacts", "/api", "/internal":
+			return fmt.Errorf("ACTOVO_SERVER_URL uses a reserved route prefix %q", prefix)
+		}
+		if c.AdminPort == 0 || c.AdminPort == c.Port {
+			return errors.New("a public URL path prefix requires a separate local administration port")
+		}
 	}
 	if serverURL.Scheme == "https" {
 		return nil

@@ -42,6 +42,8 @@ Recall 索引卡片、文档、事实、工作流和演进记录。搜索结果�
 
 在 ACTOVO 状态目录创建 `compound-tools.yaml` 并重启 Core，可启用 `run_compound_tool`。该文件接受 YAML 或 JSON，顶层 `recipes` 列表的每项填写 `name` 和 `steps`。每步填写 `tool`、固定的 `arguments` 和需要返回的 `fields`，例如 `{tool: git_inspect, arguments: {action: status}, fields: [status]}`。省略调用参数 `name` 可列出配方。每一步沿用当前会话的权限和审批，出错、等待审批或命令转入后台时返回已执行步骤。
 
+使用自有 FRP 时，把 Core 的 `[server].oauth_server_url` 配为带单段路径的 HTTPS 地址，例如 `https://mcp.example.com/win`，并启用独立的本机管理端口。让公网 HTTPS 反向代理将该域名的请求转发到 frps HTTP 虚拟主机端口。运行 `actovo tunnel frp --frps-host frps.example.com --public-url https://mcp.example.com/win --token-file frp-token.txt`，可用 `--frpc` 指向已安装的客户端。MCP URL 为 `https://mcp.example.com/win/mcp`，按 Ctrl+C 结束本次隧道。
+
 在 Recall 知识页可把草稿保存在本机。手动提交时，已配置的 Recall 主机会校验权限和修订号，再写入条目。
 
 远程 Recall 主机断开时，知识页可显示五分钟内的条目信息副本。桌面端主机管理页可导出加密备份和迁移快照，并在导入空数据目录前校验和预览。

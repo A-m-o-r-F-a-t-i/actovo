@@ -23,20 +23,26 @@ import (
 // The persistent store and runtime are then recreated at the same origin, as on
 // a Core restart. Only the isolated fixture file is read; no real user data is used.
 func TestOAuthTLSMCPDiscoveryReadRefreshAndCoreRestart(t *testing.T) {
+	t.Run("origin", func(t *testing.T) { testOAuthTLSMCPFlow(t, "") })
+	t.Run("public path prefix", func(t *testing.T) { testOAuthTLSMCPFlow(t, "/win") })
+}
+
+func testOAuthTLSMCPFlow(t *testing.T, prefix string) {
 	const password = "isolated-consent-password"
 	t.Setenv("ACTOVO_OAUTH_PASSWORD", password)
 	t.Setenv("ACTOVO_OAUTH_TOKEN_SECRET", "isolated-integration-signing-secret")
 	cfg := oauthTestConfig(t)
-	var active atomic.Pointer[http.ServeMux]
+	var active atomic.Pointer[http.Handler]
 	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if mux := active.Load(); mux != nil {
-			mux.ServeHTTP(w, r)
+			(*mux).ServeHTTP(w, r)
 		} else {
 			w.WriteHeader(503)
 		}
 	}))
 	defer server.Close()
-	cfg.OAuthServerURL = server.URL
+	cfg.OAuthServerURL = server.URL + prefix
+	cfg.AdminPort = 8766
 	cfg.AuthToken = "isolated-static-token-not-used-for-oauth"
 	cfg.OAuthAllowedRedirectHosts = []string{"client.example"}
 	fixture := filepath.Join(cfg.AgentDockDefaultDir, "oauth-read-fixture.txt")
@@ -61,7 +67,8 @@ func TestOAuthTLSMCPDiscoveryReadRefreshAndCoreRestart(t *testing.T) {
 		mux := http.NewServeMux()
 		registerOAuthRoutes(mux, cfg, store)
 		mux.HandleFunc("/mcp", mcpEndpointHandler(mcp.NewServer(runtime, cfg), cfg, store))
-		active.Store(mux)
+		handler := mountPublicPrefix(cfg, mux)
+		active.Store(&handler)
 	}
 	restart()
 	defer func() { runtime.Close() }()
@@ -70,7 +77,14 @@ func TestOAuthTLSMCPDiscoveryReadRefreshAndCoreRestart(t *testing.T) {
 	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 	request := func(method, path, contentType, body, access string, expected int) (*http.Response, []byte) {
 		t.Helper()
-		req, err := http.NewRequestWithContext(context.Background(), method, server.URL+path, strings.NewReader(body))
+		publicPath := prefix + path
+		for _, metadataPath := range []string{oauthIssuerMetadataPath, oauthResourceMetadataPath} {
+			if strings.HasPrefix(path, metadataPath) {
+				publicPath = metadataPath + prefix + strings.TrimPrefix(path, metadataPath)
+				break
+			}
+		}
+		req, err := http.NewRequestWithContext(context.Background(), method, server.URL+publicPath, strings.NewReader(body))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -100,11 +114,15 @@ func TestOAuthTLSMCPDiscoveryReadRefreshAndCoreRestart(t *testing.T) {
 	}
 	unauth, _ := request("GET", "/mcp", "", "", "", 401)
 	metadata, err := auth.BearerResourceMetadata(unauth.Header.Values("WWW-Authenticate"))
-	if err != nil || metadata != server.URL+"/.well-known/oauth-protected-resource/mcp" {
+	if err != nil || metadata != server.URL+"/.well-known/oauth-protected-resource"+prefix+"/mcp" {
 		t.Fatalf("invalid discovery: %v", err)
 	}
 	request("GET", "/.well-known/oauth-protected-resource/mcp", "", "", "", 200)
-	request("GET", "/.well-known/oauth-authorization-server", "", "", "", 200)
+	_, discovered := request("GET", "/.well-known/oauth-authorization-server", "", "", "", 200)
+	if !strings.Contains(string(discovered), `"issuer":"`+cfg.OAuthServerURL+`"`) {
+		t.Fatalf("公开授权发行方与配置不一致: %s", discovered)
+	}
+	request("GET", "/internal/runtime/permissions", "", "", "", 404)
 	_, registered := request("POST", "/register", "application/json", `{"client_name":"Isolated OAuth integration","redirect_uris":["https://client.example/callback"],"token_endpoint_auth_method":"none","grant_types":["authorization_code","refresh_token"],"response_types":["code"]}`, "", 201)
 	var registration struct {
 		ClientID string `json:"client_id"`
@@ -115,10 +133,11 @@ func TestOAuthTLSMCPDiscoveryReadRefreshAndCoreRestart(t *testing.T) {
 	values := url.Values{
 		"response_type": {"code"}, "client_id": {registration.ClientID}, "redirect_uri": {oauthTestRedirect},
 		"code_challenge": {oauthTestChallenge}, "code_challenge_method": {"S256"},
-		"resource": {server.URL + "/mcp"}, "state": {"integration-state"},
+		"resource": {cfg.OAuthServerURL + "/mcp"}, "state": {"integration-state"},
 	}
 	_, page := request("GET", "/oauth/authorize?"+values.Encode(), "", "", "", 200)
-	if !strings.Contains(string(page), `type="password"`) {
+	if !strings.Contains(string(page), `type="password"`) ||
+		!strings.Contains(string(page), `action="`+prefix+`/oauth/authorize"`) {
 		t.Fatal("normal authorization consent was bypassed")
 	}
 	values.Set("password", password)
@@ -131,7 +150,7 @@ func TestOAuthTLSMCPDiscoveryReadRefreshAndCoreRestart(t *testing.T) {
 		t.Fatal("redirect binding changed")
 	}
 	form := url.Values{"grant_type": {"authorization_code"}, "client_id": {registration.ClientID}, "redirect_uri": {oauthTestRedirect},
-		"code": {callback.Query().Get("code")}, "code_verifier": {oauthTestVerifier}, "resource": {server.URL + "/mcp"}}
+		"code": {callback.Query().Get("code")}, "code_verifier": {oauthTestVerifier}, "resource": {cfg.OAuthServerURL + "/mcp"}}
 	_, tokenBody := request("POST", "/oauth/token", "application/x-www-form-urlencoded", form.Encode(), "", 200)
 	type tokens struct {
 		Access  string `json:"access_token"`
@@ -203,7 +222,7 @@ func TestOAuthTLSMCPDiscoveryReadRefreshAndCoreRestart(t *testing.T) {
 	request("POST", "/mcp", "application/json", `{"jsonrpc":"2.0","id":9,"method":"tools/list"}`, "invalid-token", 401)
 	restart()
 	checkMCP(token.Access)
-	refresh := url.Values{"grant_type": {"refresh_token"}, "client_id": {registration.ClientID}, "refresh_token": {token.Refresh}, "resource": {server.URL + "/mcp"}}
+	refresh := url.Values{"grant_type": {"refresh_token"}, "client_id": {registration.ClientID}, "refresh_token": {token.Refresh}, "resource": {cfg.OAuthServerURL + "/mcp"}}
 	_, refreshBody := request("POST", "/oauth/token", "application/x-www-form-urlencoded", refresh.Encode(), "", 200)
 	var renewed tokens
 	if json.Unmarshal(refreshBody, &renewed) != nil || renewed.Refresh == "" || renewed.Refresh == token.Refresh {

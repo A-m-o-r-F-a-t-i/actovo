@@ -134,7 +134,8 @@ func Serve(ctx context.Context, server *mcp.Server, runtime runtimeapi.Runtime, 
 	}
 
 	addr := fmt.Sprintf("%s:%d", cfg.Host, cfg.Port)
-	httpServer := newHTTPServer(addr, observability.middleware(publicMux, loggingMiddleware(dnsRebindingProtectionMiddleware(cfg, publicMux))))
+	publicRoutes := mountPublicPrefix(cfg, publicMux)
+	httpServer := newHTTPServer(addr, observability.middleware(publicMux, loggingMiddleware(dnsRebindingProtectionMiddleware(cfg, publicRoutes))))
 
 	var adminServer *http.Server
 	if isolateAdminPort {

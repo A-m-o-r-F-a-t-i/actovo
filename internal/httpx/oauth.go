@@ -42,7 +42,7 @@ type clientRegistrationMetadata struct {
 
 var authorizationParameterNames = []string{
 	"response_type", "client_id", "redirect_uri", "code_challenge",
-	"code_challenge_method", "resource", "state",
+	"code_challenge_method", "resource", "state", "scope",
 }
 
 func registerOAuthRoutes(mux *http.ServeMux, cfg config.Config, store *auth.OAuthStore) {
@@ -423,7 +423,7 @@ func oauthMCPResourcePath(path string) string {
 
 func setBearerChallenge(w http.ResponseWriter, cfg config.Config, r *http.Request, invalidToken bool) {
 	if cfg.OAuthEnabled {
-		metadataURL := issuerFor(cfg, r) + "/.well-known/oauth-protected-resource" + oauthMCPResourcePath(r.URL.Path)
+		metadataURL := oauthWellKnownURL(issuerFor(cfg, r), oauthResourceMetadataPath, oauthMCPResourcePath(r.URL.Path))
 		challenge := `Bearer resource_metadata="` + metadataURL + `"`
 		if invalidToken {
 			challenge += `, error="invalid_token"`
@@ -512,7 +512,7 @@ func handleAuthorizeWithPairing(w http.ResponseWriter, r *http.Request, cfg conf
 			return
 		}
 	}
-	if duplicated := repeatedOAuthParameter(values, []string{"client_id", "redirect_uri"}); duplicated != "" {
+	if duplicated := repeatedOAuthParameter(values, []string{"client_id", "redirect_uri", "scope"}); duplicated != "" {
 		http.Error(w, "OAuth parameter must not be repeated: "+duplicated, http.StatusBadRequest)
 		return
 	}
@@ -582,7 +582,7 @@ func handleAuthorizeWithPairing(w http.ResponseWriter, r *http.Request, cfg conf
 	allowStaticFallback := (cfg.OAuthAllowStaticPasswordConsent || pairingCodes == nil) && loginPassword != ""
 	requiresConsent := pairingCodes != nil || loginPassword != ""
 	if requiresConsent && r.Method == http.MethodGet {
-		writeAuthorizeFormWithMode(w, values, "", registration.ClientName, allowStaticFallback)
+		writeAuthorizeFormAt(w, values, "", registration.ClientName, allowStaticFallback, configuredPublicPrefix(cfg)+"/oauth/authorize")
 		return
 	}
 	if requiresConsent && r.Method == http.MethodPost {
@@ -610,7 +610,7 @@ func handleAuthorizeWithPairing(w http.ResponseWriter, r *http.Request, cfg conf
 			} else if pairingCodes == nil {
 				errCode = "invalid password"
 			}
-			writeAuthorizeFormWithMode(w, values, errCode, registration.ClientName, allowStaticFallback)
+			writeAuthorizeFormAt(w, values, errCode, registration.ClientName, allowStaticFallback, configuredPublicPrefix(cfg)+"/oauth/authorize")
 			return
 		}
 	}
