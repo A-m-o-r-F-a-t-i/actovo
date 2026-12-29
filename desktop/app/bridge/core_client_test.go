@@ -3,12 +3,25 @@ package bridge
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
+
+func TestRevealInFileManagerRejectsInvalidTargets(t *testing.T) {
+	if err := RevealInFileManager("relative.txt"); err == nil {
+		t.Fatal("相对路径不应打开文件管理器")
+	}
+	err := RevealInFileManager(filepath.Join(t.TempDir(), "missing.txt"))
+	if !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("应返回文件不存在: %v", err)
+	}
+}
 
 func TestTunnelControlUsesInstalledRuntimeCommands(t *testing.T) {
 	t.Run("configure quick tunnel from local mode", func(t *testing.T) {

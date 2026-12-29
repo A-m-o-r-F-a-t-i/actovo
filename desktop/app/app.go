@@ -82,6 +82,11 @@ func (a *App) ControlTunnel(action, provider string) (bridge.TunnelStatus, error
 	return bridge.ControlTunnel(ctx, a.state, action, provider)
 }
 
+// RevealInFileManager 在系统文件管理器中定位本机文件。
+func (a *App) RevealInFileManager(path string) error {
+	return bridge.RevealInFileManager(path)
+}
+
 // OpenURL 使用系统默认浏览器打开外部链接。
 func (a *App) OpenURL(url string) {
 	if a.ctx == nil || url == "" {

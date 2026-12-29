@@ -12,6 +12,7 @@ interface WailsAppBindings {
   ControlTunnel: (action: 'status' | 'start' | 'stop', provider: string) => Promise<TunnelStatus>;
   CopyText: (text: string) => Promise<void>;
   OpenURL: (url: string) => Promise<void>;
+  RevealInFileManager: (path: string) => Promise<void>;
   WindowMinimise: () => Promise<void>;
   WindowToggleMaximise: () => Promise<void>;
   WindowClose: () => Promise<void>;
@@ -120,6 +121,12 @@ export const desktopApi = {
     } catch {
       return false;
     }
+  },
+
+  async revealInFileManager(path: string): Promise<void> {
+    const app = bindings();
+    if (!app) throw new Error('请在 ACTOVO 桌面应用中定位文件');
+    await app.RevealInFileManager(path);
   },
 
   minimise(): void {

@@ -79,6 +79,15 @@ export function UndoHistoryView() {
   };
 
   const selected = entries.find((e) => e.id === selectedId) ?? null;
+  const revealFile = async (path: string) => {
+    setStatusMsg('');
+    try {
+      await desktopApi.revealInFileManager(path);
+    } catch (error) {
+      setStatusMsg(`无法在文件管理器中定位文件：${String(error)}`);
+    }
+  };
+
 
   return (
     <div className="flex min-w-0 flex-1 overflow-hidden">
@@ -154,6 +163,22 @@ export function UndoHistoryView() {
                 {selected.undone ? '已撤销' : '一键撤销此变更'}
               </button>
             </div>
+
+            <ul className="max-h-32 shrink-0 space-y-1 overflow-y-auto text-[12px]">
+              {selected.files.map((file) => (
+                <li key={file.path}>
+                  <button
+                    type="button"
+                    onClick={() => void revealFile(file.path)}
+                    className="flex max-w-full items-center gap-1.5 px-1 text-left text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                    title={`在文件管理器中定位 ${file.path}`}
+                  >
+                    <Folder size={12} className="shrink-0" />
+                    <span className="truncate">{file.path}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
 
             {statusMsg && (
               <div className="rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3 py-2 text-[12px] text-[var(--text-primary)]">

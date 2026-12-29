@@ -2,28 +2,32 @@ package bridge
 
 import (
 	"fmt"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
-	"strings"
 )
 
 // RevealInFileManager 从旧版 WPF FileExplorerReveal 迁入：跨平台在文件管理器中定位并高亮指定路径。
 func RevealInFileManager(path string) error {
-	clean := strings.TrimSpace(path)
-	if clean == "" {
-		return fmt.Errorf("path is required")
+	if !filepath.IsAbs(path) {
+		return fmt.Errorf("文件路径必须是绝对路径")
 	}
-	abs, err := filepath.Abs(clean)
-	if err != nil {
+	if _, err := os.Stat(path); err != nil {
 		return err
 	}
+	var command *exec.Cmd
 	switch runtime.GOOS {
 	case "windows":
-		return exec.Command("explorer.exe", "/select,"+abs).Start()
+		command = exec.Command("explorer.exe", "/select,"+path)
 	case "darwin":
-		return exec.Command("open", "-R", abs).Start()
+		command = exec.Command("open", "-R", path)
 	default:
-		return exec.Command("xdg-open", filepath.Dir(abs)).Start()
+		command = exec.Command("xdg-open", filepath.Dir(path))
 	}
+	if err := command.Start(); err != nil {
+		return err
+	}
+	go func() { _ = command.Wait() }()
+	return nil
 }
