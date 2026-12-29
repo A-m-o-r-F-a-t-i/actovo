@@ -161,31 +161,17 @@ function Assert-CoreRunsWithoutConsole {
     if ($listenerOwners.Count -ne 1 -or $listenerOwners[0] -ne $core.ProcessId) {
         throw "The expected generation Core does not own the runtime listener: core=$($core.ProcessId); owners=$($listenerOwners -join ', ')"
     }
-    $stableCoreShim = Get-CimInstance Win32_Process -Filter "ProcessId=$($core.ParentProcessId)" -ErrorAction Stop
-    if ($null -eq $stableCoreShim -or
-        $stableCoreShim.Name -ne 'actovo-cli.exe' -or
-        [string]::IsNullOrWhiteSpace($stableCoreShim.ExecutablePath) -or
-        -not [string]::Equals([IO.Path]::GetFullPath($stableCoreShim.ExecutablePath), [IO.Path]::GetFullPath($binaryPath), [StringComparison]::OrdinalIgnoreCase)) {
-        throw "Elevated generation Core is not supervised by the stable CUI shim: $(Format-ProcessIdentity -Process $stableCoreShim)"
-    }
-
-    $generationTrayHost = Get-CimInstance Win32_Process -Filter "ProcessId=$($stableCoreShim.ParentProcessId)" -ErrorAction Stop
-    if ($null -eq $generationTrayHost -or
-        $generationTrayHost.Name -ne 'ACTOVO.exe' -or
-        [string]::IsNullOrWhiteSpace($generationTrayHost.ExecutablePath) -or
-        -not [string]::Equals([IO.Path]::GetFullPath($generationTrayHost.ExecutablePath), [IO.Path]::GetFullPath($generation.Tray), [StringComparison]::OrdinalIgnoreCase)) {
-        throw "Stable CUI shim is not supervised by the active generation tray WinExe host: $(Format-ProcessIdentity -Process $generationTrayHost)"
-    }
-
-    $stableTrayHost = Get-CimInstance Win32_Process -Filter "ProcessId=$($generationTrayHost.ParentProcessId)" -ErrorAction Stop
+    $stableTrayHost = Get-CimInstance Win32_Process -Filter "ProcessId=$($core.ParentProcessId)" -ErrorAction Stop
     if ($null -eq $stableTrayHost -or
         $stableTrayHost.Name -ne 'ACTOVO.exe' -or
         [string]::IsNullOrWhiteSpace($stableTrayHost.ExecutablePath) -or
-        -not [string]::Equals([IO.Path]::GetFullPath($stableTrayHost.ExecutablePath), [IO.Path]::GetFullPath($trayPath), [StringComparison]::OrdinalIgnoreCase)) {
-        throw "Active generation tray WinExe is not supervised by the stable tray WinExe host: $(Format-ProcessIdentity -Process $stableTrayHost)"
+        -not [string]::Equals([IO.Path]::GetFullPath($stableTrayHost.ExecutablePath), [IO.Path]::GetFullPath($trayPath), [StringComparison]::OrdinalIgnoreCase) -or
+        $stableTrayHost.CommandLine -notmatch '(?i)\s--run-core-task\s+--runtime-root\s' -or
+        $core.CommandLine -notmatch '(?i)\sservice\s+launch-core\s+--runtime-root\s') {
+        throw "Elevated generation Core is not supervised directly by the stable WinExe task host: $(Format-ProcessIdentity -Process $stableTrayHost)"
     }
 
-    $consoleOwnerIds = @([int] $core.ProcessId, [int] $stableCoreShim.ProcessId)
+    $consoleOwnerIds = @([int] $core.ProcessId, [int] $stableTrayHost.ProcessId)
     $consoleHosts = @(Get-CimInstance Win32_Process | Where-Object {
         $_.Name -eq 'conhost.exe' -and $consoleOwnerIds -contains [int] $_.ParentProcessId
     })
@@ -197,7 +183,7 @@ function Assert-CoreRunsWithoutConsole {
             $false
         }
     })
-    $visibleConsoleProcesses = @(@($core, $stableCoreShim) | Where-Object {
+    $visibleConsoleProcesses = @(@($core, $stableTrayHost) | Where-Object {
         try {
             (Get-Process -Id $_.ProcessId -ErrorAction Stop).MainWindowHandle -ne 0
         } catch {
