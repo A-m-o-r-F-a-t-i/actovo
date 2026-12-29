@@ -55,7 +55,43 @@ func TestPhase0OAuthClientSecretPostAndRFC7009RevokeAndRFC9207Iss(t *testing.T) 
 		}
 	}
 
-	// 3. Official redirect URI whitelist allows Claude/ChatGPT/Gemini, rejects unknown HTTPS domain
+	// 覆盖不同回调和客户端认证组合。此处使用协议样本，不连接第三方账户。
+	for _, profile := range []struct {
+		name, callback, method string
+	}{
+		{"Claude", "https://claude.ai/api/mcp/auth_callback", "client_secret_post"},
+		{"ChatGPT", "https://chatgpt.com/connector_platform_oauth_redirect", "none"},
+		{"Gemini", "https://oauth-redirect.googleusercontent.com/r/actovo-test", "none"},
+		{"Codex", "http://127.0.0.1:49152/callback", "none"},
+	} {
+		t.Run(profile.name, func(t *testing.T) {
+			body, err := json.Marshal(map[string]any{
+				"client_name": profile.name, "redirect_uris": []string{profile.callback},
+				"token_endpoint_auth_method": profile.method, "grant_types": []string{"authorization_code"}, "response_types": []string{"code"},
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			request := httptest.NewRequest(http.MethodPost, "/register", strings.NewReader(string(body)))
+			request.Header.Set("Content-Type", "application/json")
+			result := httptest.NewRecorder()
+			mux.ServeHTTP(result, request)
+			var registered struct {
+				ClientID     string `json:"client_id"`
+				ClientSecret string `json:"client_secret"`
+				Method       string `json:"token_endpoint_auth_method"`
+			}
+			if result.Code != http.StatusCreated || json.Unmarshal(result.Body.Bytes(), &registered) != nil ||
+				registered.ClientID == "" || registered.Method != profile.method ||
+				(registered.ClientSecret != "") != (profile.method == "client_secret_post") ||
+				!store.ValidateClientRedirect(registered.ClientID, profile.callback) ||
+				store.ValidateClientRedirect(registered.ClientID, profile.callback+"-different") {
+				t.Fatalf("OAuth 客户端回调或认证方式绑定错误: %d", result.Code)
+			}
+		})
+	}
+
+	// 拒绝未登记的 HTTPS 回调域。
 	evilReg := httptest.NewRequest(http.MethodPost, "/register", strings.NewReader(`{
 		"client_name":"Evil",
 		"redirect_uris":["https://evil.invalid/callback"],
