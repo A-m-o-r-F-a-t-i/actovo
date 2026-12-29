@@ -61,6 +61,8 @@ type CallRequest struct {
 	Name              string         `json:"name"`
 	Arguments         map[string]any `json:"arguments"`
 	InteractionIntent string         `json:"interaction_intent,omitempty"`
+	Intent            string         `json:"effect,omitempty"`
+	IntentReason      string         `json:"intent_reason,omitempty"`
 }
 
 type ResultContinueRequest struct {

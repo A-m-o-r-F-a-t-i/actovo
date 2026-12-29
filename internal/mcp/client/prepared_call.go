@@ -32,6 +32,19 @@ type PreparedMCPCall struct {
 	outputValidator *toolInputValidator
 }
 
+type toolReviewPolicy struct {
+	check func(context.Context, string, string, Tool) error
+}
+
+// SetToolReviewPolicy 安装外部工具从准备到最终派发共享的审核规则。
+func (m *Manager) SetToolReviewPolicy(check func(context.Context, string, string, Tool) error) {
+	if check == nil {
+		m.toolReview.Store(nil)
+		return
+	}
+	m.toolReview.Store(&toolReviewPolicy{check: check})
+}
+
 // PreparedCallSummary is the bounded immutable identity persisted with approval
 // and activity records. It intentionally excludes arguments and full schemas.
 type PreparedCallSummary struct {
@@ -166,6 +179,11 @@ func (m *Manager) PrepareCall(ctx context.Context, qualifiedName string, argumen
 	tool, exists := state.tools[name]
 	if !exists {
 		return nil, newError("MCP_TOOL_NOT_FOUND", "MCP tool not found", false, map[string]any{"tool": qualifiedName}, nil)
+	}
+	if review := m.toolReview.Load(); review != nil {
+		if err := review.check(callCtx, server, fingerprint, tool); err != nil {
+			return nil, err
+		}
 	}
 	fixedArguments := normalizeCallArguments(arguments)
 	if err = validateToolArguments(tool, fixedArguments); err != nil {
@@ -325,12 +343,17 @@ func (m *Manager) lockPreparedCall(ctx context.Context, prepared *PreparedMCPCal
 	if fingerprint != prepared.ServerFingerprint {
 		return failCombined(preparedCallChanged(prepared, currentRevision, "MCP server execution configuration changed", nil))
 	}
-	if currentRevision != prepared.CatalogRevision {
-		return failCombined(preparedCallChanged(prepared, currentRevision, "MCP catalog revision changed", nil))
-	}
 	tool, exists := state.tools[prepared.toolName]
 	if !exists {
 		return failCombined(preparedCallChanged(prepared, currentRevision, "MCP tool was removed", nil))
+	}
+	if review := m.toolReview.Load(); review != nil {
+		if err := review.check(callCtx, prepared.server, fingerprint, tool); err != nil {
+			return failCombined(err)
+		}
+	}
+	if currentRevision != prepared.CatalogRevision {
+		return failCombined(preparedCallChanged(prepared, currentRevision, "MCP catalog revision changed", nil))
 	}
 	schemaDigest, digestErr := toolSchemaDigest(tool)
 	if digestErr != nil {

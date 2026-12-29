@@ -239,6 +239,7 @@ func (s *Service) Call(ctx context.Context, request CallRequest) (Result, error)
 	if err != nil {
 		return nil, err
 	}
+	ctx = withToolCallIntent(ctx, validated.intent)
 	previousCatalog, previousCatalogErr := s.mcpClients.CachedSummaryMetadata(validated.serverName)
 	var result map[string]any
 	if prepared := preparedCallFromContext(ctx); prepared != nil {

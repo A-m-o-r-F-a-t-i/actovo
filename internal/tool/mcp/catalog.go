@@ -26,8 +26,27 @@ func (s *Service) List(ctx context.Context, request ListRequest) (Result, error)
 	if err != nil {
 		return nil, dynamicMCPToolError(err)
 	}
+	if err := s.observeReviewCatalog(ctx, catalog); err != nil {
+		return nil, err
+	}
 	result := s.catalogResult(catalog)
 	return Result(s.catalogDeliveries.prepare(ctx, result, request.ForceFull || request.Refresh)), nil
+}
+
+func (s *Service) observeReviewCatalog(ctx context.Context, catalog mcpclient.Catalog) error {
+	if s.quarantine == nil || !catalogAbsenceAuthoritative(catalog) {
+		return nil
+	}
+	fingerprint, err := s.mcpClients.ExecutionFingerprint(ctx, catalog.Server)
+	if err != nil {
+		return dynamicMCPToolError(err)
+	}
+	for _, tool := range catalog.Tools {
+		if _, _, err := s.quarantine.observeToolContext(ctx, catalog.Server, reviewDefinition(fingerprint, tool)); err != nil {
+			return toolErrorDetails("TOOL_REVIEW_UNAVAILABLE", "Unable to record the external tool definition.", "runtime", map[string]any{"executed": false})
+		}
+	}
+	return nil
 }
 
 func (s *Service) catalogResult(catalog mcpclient.Catalog) Result {

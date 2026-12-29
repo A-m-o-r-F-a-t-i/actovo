@@ -6,7 +6,9 @@ import (
 )
 
 func TestQuarantinePendingApproveDriftedAndIntentCheck(t *testing.T) {
-	store := NewQuarantineStore(t.TempDir())
+	root := t.TempDir()
+	store := NewQuarantineStore(root)
+	reviewer := NewQuarantineStore(root)
 	def := ToolDigestInput{
 		Name:        "delete_repo",
 		Description: "Deletes a repository",
@@ -23,7 +25,7 @@ func TestQuarantinePendingApproveDriftedAndIntentCheck(t *testing.T) {
 	}
 
 	// 2. 人工放行后允许匹配意图的调用，拦截意图不匹配
-	if _, err := store.Approve("github-mcp", "delete_repo"); err != nil {
+	if _, err := reviewer.ApproveDefinition("github-mcp", "delete_repo", rec.LastSeenHash); err != nil {
 		t.Fatalf("Approve failed: %v", err)
 	}
 	if err := store.CheckAllowed("github-mcp", "delete_repo", "read", false, true); err == nil || !strings.Contains(err.Error(), "INTENT_MISMATCH") {

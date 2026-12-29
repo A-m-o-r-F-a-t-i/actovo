@@ -3,12 +3,65 @@ package app
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"strings"
 	"testing"
 
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/activity"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/permission"
+	toolmcp "github.com/A-m-o-r-F-a-t-i/actovo/internal/tool/mcp"
 )
+
+func TestExternalToolReviewBlocksDispatchUntilCurrentDefinitionApproved(t *testing.T) {
+	r := executionTestRuntime(t)
+	ctx := scopeHost("external-tool-review")
+	fixture := newExecutionMCPFixture(t, "write", executionMCPWriteSchema(), map[string]any{"readOnlyHint": false, "destructiveHint": true})
+	if err := r.EnableManagedMCPToolReview(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.RuntimeMCPManage(ctx, map[string]any{
+		"action": "add", "name": "review", "description": "Quarantine fixture", "transport": "streamable_http", "url": fixture.server.URL, "enabled": true,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	review := r.ManagedMCPToolReview()
+	call := toolmcp.CallRequest{Name: "review:write", Arguments: map[string]any{"value": "example"}, Intent: "destructive", IntentReason: "Fixture review"}
+	if _, err := r.dynamicMCP.Call(ctx, call); fixture.calls.Load() != 0 || !hasMCPReviewError(err, "TOOL_QUARANTINED") {
+		t.Fatalf("待审核工具已到达上游: calls=%d, err=%v", fixture.calls.Load(), err)
+	}
+	entries := review.List()
+	if len(entries) != 1 || entries[0].Status != toolmcp.QuarantineStatusPending || entries[0].Definition.Description == "" {
+		t.Fatalf("未保留可审核的工具定义: %+v", entries)
+	}
+	initialDigest := entries[0].LastSeenHash
+	if _, err := review.ApproveDefinition("review", "write", initialDigest); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.dynamicMCP.Call(ctx, call); err != nil || fixture.calls.Load() != 1 {
+		t.Fatalf("已审核工具未执行: calls=%d, err=%v", fixture.calls.Load(), err)
+	}
+	read := call
+	read.Intent = "read"
+	if _, err := r.dynamicMCP.Call(ctx, read); fixture.calls.Load() != 1 || !hasMCPReviewError(err, "INTENT_MISMATCH") {
+		t.Fatalf("只读意图可调用破坏性工具: calls=%d, err=%v", fixture.calls.Load(), err)
+	}
+	newDescription := "Changed upstream definition"
+	fixture.description.Store(&newDescription)
+	if _, err := r.dynamicMCP.List(ctx, toolmcp.ListRequest{Server: "review", Refresh: true}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := review.ApproveDefinition("review", "write", initialDigest); err == nil {
+		t.Fatal("过期的定义仍可被审核")
+	}
+	if _, err := r.dynamicMCP.Call(ctx, call); fixture.calls.Load() != 1 || !hasMCPReviewError(err, "TOOL_QUARANTINED") {
+		t.Fatalf("定义漂移的工具已到达上游: calls=%d, err=%v", fixture.calls.Load(), err)
+	}
+}
+
+func hasMCPReviewError(err error, code string) bool {
+	var toolErr *ToolError
+	return errors.As(err, &toolErr) && toolErr.Code == code
+}
 
 func TestPreparedMCPSnapshotSummaryPersistsWithoutArgumentsOrSchemas(t *testing.T) {
 	r := executionTestRuntime(t)

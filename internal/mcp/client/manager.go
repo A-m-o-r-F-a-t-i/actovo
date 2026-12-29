@@ -25,6 +25,7 @@ type Manager struct {
 	retired                 map[*serverState]bool
 	retiredWG               sync.WaitGroup
 	callObserver            atomic.Pointer[toolCallObserver]
+	toolReview              atomic.Pointer[toolReviewPolicy]
 	registryMu              sync.Mutex
 	closed                  atomic.Bool
 	mu                      sync.RWMutex

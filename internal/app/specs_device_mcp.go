@@ -54,6 +54,8 @@ func deviceMCPContract(name string, _ config.Config) (ToolContract, bool) {
 		input = toolcontract.InputObject(map[string]any{
 			"server": server, "tool": tool, "arguments": toolcontract.OpenObject("Business input validated by the target MCP schema."),
 			"expected_schema_digest": digest, "interaction_intent": toolcontract.String("Explicit desktop_gui intent for computer use tools."),
+			"effect":        map[string]any{"type": "string", "enum": []string{"read", "write", "destructive"}},
+			"intent_reason": map[string]any{"type": "string", "maxLength": 256},
 		}, "server", "tool", "arguments")
 	default:
 		return ToolContract{}, false
@@ -120,6 +122,7 @@ func deviceMCPCallRequest(input map[string]any) (toolmcp.CallRequest, error) {
 	}
 	return toolmcp.CallRequest{
 		Name: server + ":" + tool, Arguments: modelObject(input["arguments"]), InteractionIntent: stringArg(input, "interaction_intent"),
+		Intent: stringArg(input, "effect"), IntentReason: stringArg(input, "intent_reason"),
 	}, nil
 }
 

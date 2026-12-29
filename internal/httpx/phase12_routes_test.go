@@ -12,7 +12,38 @@ import (
 
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/config"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/requesttrace"
+	toolmcp "github.com/A-m-o-r-F-a-t-i/actovo/internal/tool/mcp"
 )
+
+func TestMCPToolReviewRequiresAuthenticatedLocalApproval(t *testing.T) {
+	store := toolmcp.NewQuarantineStore(t.TempDir())
+	record, _ := store.ObserveTool("fixture", toolmcp.ToolDigestInput{Name: "read", Description: "A fixture tool"})
+	mux := http.NewServeMux()
+	registerLocalMCPToolReview(mux, config.Config{AuthToken: "workbench-token"}, store)
+	for _, tc := range []struct {
+		address, token string
+		code           int
+	}{
+		{"192.0.2.10:19500", "workbench-token", http.StatusForbidden},
+		{"127.0.0.1:19500", "", http.StatusUnauthorized},
+		{"127.0.0.1:19500", "workbench-token", http.StatusOK},
+	} {
+		body := `{"server_id":"fixture","tool_name":"read","definition_sha256":"` + record.LastSeenHash + `"}`
+		req := httptest.NewRequest(http.MethodPost, "http://127.0.0.1:8766/api/mcp/tool-review", strings.NewReader(body))
+		req.RemoteAddr = tc.address
+		if tc.token != "" {
+			req.Header.Set("Authorization", "Bearer "+tc.token)
+		}
+		response := httptest.NewRecorder()
+		mux.ServeHTTP(response, req)
+		if response.Code != tc.code {
+			t.Fatalf("审核请求状态为 %d，期望 %d: %s", response.Code, tc.code, response.Body.String())
+		}
+		if approved := store.List()[0].Status == toolmcp.QuarantineStatusApproved; approved != (tc.code == http.StatusOK) {
+			t.Fatalf("审核状态与鉴权结果不符，状态码 %d", tc.code)
+		}
+	}
+}
 
 func TestObservabilityExportsCorrelatedSpansOnlyWhenConfigured(t *testing.T) {
 	t.Setenv("OTEL_EXPORTER_OTLP_ENDPOINT", "")

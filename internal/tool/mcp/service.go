@@ -21,6 +21,7 @@ type Service struct {
 	catalogDeliveries catalogDeliveryState
 	schemaDeliveries  schemaDeliveryState
 	results           resultStore
+	quarantine        *QuarantineStore
 	mediaPublisher    func(context.Context, []byte, string) (map[string]any, error)
 }
 

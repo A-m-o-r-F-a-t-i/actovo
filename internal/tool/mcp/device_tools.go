@@ -26,6 +26,9 @@ func (s *Service) DeviceCatalog(ctx context.Context, server string) (mcpclient.C
 	if err != nil {
 		return catalog, dynamicMCPToolError(err)
 	}
+	if err := s.observeReviewCatalog(ctx, catalog); err != nil {
+		return catalog, err
+	}
 	plugin := s.pluginName(server)
 	if capabilityrouting.IsComputerUseServer(plugin, server) {
 		catalog.Tools = maps.Clone(catalog.Tools)
@@ -114,7 +117,7 @@ func (s *Service) CallCanonical(ctx context.Context, request CallRequest) (map[s
 	if !preparedCallMatches(prepared, validated) {
 		return nil, preparedCallMismatch(validated)
 	}
-	result, err := s.mcpClients.CallPrepared(ctx, prepared.client)
+	result, err := s.mcpClients.CallPrepared(withToolCallIntent(ctx, prepared.intent), prepared.client)
 	return result, dynamicMCPToolError(err)
 }
 

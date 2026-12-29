@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Bot, Monitor, Package, Plug, RefreshCw, Sparkles } from 'lucide-react';
 import { desktopApi } from '../api/client';
 import { useAppStore } from '../store/useAppStore';
@@ -11,6 +11,70 @@ const NAV_ITEMS: Array<{ id: ExtensionSection; label: string; icon: typeof Packa
   { id: 'agents', label: 'Agents (ACP)', icon: Bot },
   { id: 'cua', label: 'CUA', icon: Monitor },
 ];
+
+interface MCPToolReview {
+  server_id: string;
+  tool_name: string;
+  last_seen_hash: string;
+  status: 'pending' | 'drifted' | 'approved';
+  definition: { description?: string; input_schema?: unknown; output_schema?: unknown; annotations?: unknown };
+}
+
+function MCPToolReviewPanel() {
+  const [tools, setTools] = useState<MCPToolReview[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  const refresh = async () => {
+    const response = await desktopApi.coreRequest('GET', '/api/mcp/tool-review');
+    if (!response.ok) throw new Error(response.error || response.body || '无法读取外部工具审核列表');
+    setTools((JSON.parse(response.body) as { tools: MCPToolReview[] }).tools);
+  };
+  const update = async (tool?: MCPToolReview) => {
+    setBusy(true);
+    setMessage('');
+    try {
+      if (tool) {
+        const response = await desktopApi.coreRequest('POST', '/api/mcp/tool-review', {
+          server_id: tool.server_id, tool_name: tool.tool_name, definition_sha256: tool.last_seen_hash,
+        });
+        if (!response.ok) {
+          await refresh();
+          throw new Error(response.error || response.body || '工具审核失败');
+        }
+      }
+      await refresh();
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : String(error));
+    } finally {
+      setBusy(false);
+    }
+  };
+  useEffect(() => { void update(); }, []);
+  return (
+    <section className="mt-6 space-y-3">
+      <div className="flex items-center justify-between">
+        <h2 className="font-medium text-[var(--text-primary)]">外部工具审核</h2>
+        <button type="button" disabled={busy} onClick={() => void update()} className="rounded border px-3 py-1 text-sm">刷新审核列表</button>
+      </div>
+      {message && <p role="alert" className="text-sm">{message}</p>}
+      {tools.length === 0 && !busy && !message && <p className="text-sm text-[var(--text-secondary)]">尚未发现外部 MCP 工具。</p>}
+      {tools.map((tool) => (
+        <details key={JSON.stringify([tool.server_id, tool.tool_name])} className="rounded border border-[var(--border-subtle)] p-3">
+          <summary className="cursor-pointer text-sm">
+            {tool.server_id} / {tool.tool_name} · {tool.status === 'approved' ? '已放行' : tool.status === 'drifted' ? '定义已变更' : '等待审核'}
+          </summary>
+          <p className="mt-2 break-words text-sm">{tool.definition.description}</p>
+          <pre className="my-2 overflow-x-auto text-xs">{JSON.stringify({
+            input: tool.definition.input_schema, output: tool.definition.output_schema, annotations: tool.definition.annotations,
+          }, null, 2)}</pre>
+          <p className="break-all font-mono text-xs">{tool.last_seen_hash}</p>
+          {tool.status !== 'approved' && <button type="button" disabled={busy} onClick={() => void update(tool)}
+            className="mt-2 rounded border px-3 py-1 text-sm">放行此定义</button>}
+        </details>
+      ))}
+    </section>
+  );
+}
 
 export function ExtensionsView() {
   const sidebarCollapsed = useAppStore((s) => s.prefs.sidebar_collapsed);
@@ -79,21 +143,21 @@ export function ExtensionsView() {
             <h1 className="text-[20px] font-semibold text-[var(--text-primary)]">
               {activeMeta.label}
             </h1>
-            <button
+            {section !== 'mcp' && <button
               type="button"
               onClick={() => void handleRefresh()}
               className="flex h-8 items-center gap-1.5 rounded-[8px] border border-[var(--border-subtle)] px-3 text-[12px] text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
             >
               <RefreshCw size={13} className={refreshing ? 'animate-spin' : ''} />
               刷新
-            </button>
+            </button>}
           </div>
 
           {statusMessage && (
             <div className="mt-4 text-[13px] text-[var(--text-secondary)]">{statusMessage}</div>
           )}
 
-          <div className="mt-8 rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-5 py-10 text-center">
+          {section === 'mcp' ? <MCPToolReviewPanel /> : <div className="mt-8 rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-5 py-10 text-center">
             <div className="text-[14px] font-medium text-[var(--text-primary)]">
               {health.reachable ? `暂无已配置的 ${activeMeta.label}` : 'Core 未连接'}
             </div>
@@ -102,7 +166,7 @@ export function ExtensionsView() {
                 ? '点击右上角“刷新”同步当前运行时的扩展状态。'
                 : '启动本机 ACTOVO Core 后即可管理 Plugins、Skills、MCP、Agents 与 CUA。'}
             </div>
-          </div>
+          </div>}
         </div>
       </main>
     </div>

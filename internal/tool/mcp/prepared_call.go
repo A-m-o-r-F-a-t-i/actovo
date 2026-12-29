@@ -12,6 +12,7 @@ import (
 type PreparedCall struct {
 	server string
 	client *mcpclient.PreparedMCPCall
+	intent string
 }
 
 type PreparedCallSummary = mcpclient.PreparedCallSummary
@@ -30,6 +31,7 @@ type validatedCall struct {
 	serverName    string
 	arguments     map[string]any
 	pluginName    string
+	intent        string
 }
 
 // WithPreparedCall binds the private catalog snapshot created before approval
@@ -72,7 +74,14 @@ func (s *Service) validateCallRequest(request CallRequest) (validatedCall, error
 	if arguments == nil {
 		arguments = map[string]any{}
 	}
-	return validatedCall{qualifiedName: qualifiedName, serverName: serverName, arguments: arguments, pluginName: pluginName}, nil
+	intent := strings.ToLower(strings.TrimSpace(request.Intent))
+	if intent != "" && intent != "read" && intent != "write" && intent != "destructive" {
+		return validatedCall{}, toolErrorDetails("INTENT_MISMATCH", "Expected read, write or destructive intent.", "validation", map[string]any{"executed": false})
+	}
+	if intent != "" && strings.TrimSpace(request.IntentReason) == "" {
+		return validatedCall{}, toolErrorDetails("INTENT_REASON_REQUIRED", "Provide a brief reason for the external tool call intent.", "validation", map[string]any{"executed": false})
+	}
+	return validatedCall{qualifiedName: qualifiedName, serverName: serverName, arguments: arguments, pluginName: pluginName, intent: intent}, nil
 }
 
 func (s *Service) PrepareCall(ctx context.Context, request CallRequest) (*PreparedCall, error) {
@@ -80,11 +89,11 @@ func (s *Service) PrepareCall(ctx context.Context, request CallRequest) (*Prepar
 	if err != nil {
 		return nil, err
 	}
-	prepared, err := s.mcpClients.PrepareCall(ctx, validated.qualifiedName, validated.arguments)
+	prepared, err := s.mcpClients.PrepareCall(withToolCallIntent(ctx, validated.intent), validated.qualifiedName, validated.arguments)
 	if err != nil {
 		return nil, dynamicMCPToolError(err)
 	}
-	return &PreparedCall{server: validated.serverName, client: prepared}, nil
+	return &PreparedCall{server: validated.serverName, client: prepared, intent: validated.intent}, nil
 }
 
 func (s *Service) ValidatePreparedCall(ctx context.Context, prepared *PreparedCall) error {
@@ -94,11 +103,12 @@ func (s *Service) ValidatePreparedCall(ctx context.Context, prepared *PreparedCa
 	if err := s.ensureAvailable(prepared.server); err != nil {
 		return err
 	}
-	return dynamicMCPToolError(s.mcpClients.ValidatePreparedCall(ctx, prepared.client))
+	return dynamicMCPToolError(s.mcpClients.ValidatePreparedCall(withToolCallIntent(ctx, prepared.intent), prepared.client))
 }
 
 func preparedCallMatches(prepared *PreparedCall, validated validatedCall) bool {
-	return prepared != nil && prepared.client != nil && prepared.server == validated.serverName && prepared.client.Matches(validated.qualifiedName, validated.arguments)
+	return prepared != nil && prepared.client != nil && prepared.server == validated.serverName &&
+		prepared.intent == validated.intent && prepared.client.Matches(validated.qualifiedName, validated.arguments)
 }
 
 func preparedCallMismatch(validated validatedCall) error {

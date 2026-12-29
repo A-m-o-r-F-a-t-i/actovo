@@ -118,6 +118,9 @@ func serveConfigured(ctx context.Context, cfg config.Config, stderr io.Writer) e
 			slog.Warn("runtime close failed", "error", err)
 		}
 	}()
+	if err := runtime.EnableManagedMCPToolReview(); err != nil {
+		return fmt.Errorf("initialize external MCP tool review: %w", err)
+	}
 	server := mcp.NewServer(runtime, cfg)
 	if cfg.Stdio {
 		return serveStdio(ctx, server)

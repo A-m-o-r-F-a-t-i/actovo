@@ -20,6 +20,7 @@ import (
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/recall"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/runtimeapi"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/snapshot"
+	toolmcp "github.com/A-m-o-r-F-a-t-i/actovo/internal/tool/mcp"
 	"golang.org/x/sync/errgroup"
 )
 
@@ -116,6 +117,11 @@ func Serve(ctx context.Context, server *mcp.Server, runtime runtimeapi.Runtime, 
 
 	registerRuntimeAPI(managementTarget, runtime, cfg, oauthStore)
 	registerLocalOAuthAdminRoutes(managementTarget, cfg, oauthStore, pairingCodes)
+	if provider, ok := runtime.(interface {
+		ManagedMCPToolReview() *toolmcp.QuarantineStore
+	}); ok {
+		registerLocalMCPToolReview(managementTarget, cfg, provider.ManagedMCPToolReview())
+	}
 	registerLocalUndoAndSafetyRoutes(managementTarget, cfg, undoStore, emergencyRO)
 	registerObservabilityRoutes(managementTarget, cfg, observability)
 	if isolateAdminPort {

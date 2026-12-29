@@ -85,6 +85,7 @@ type Runtime struct {
 	skills               *toolskill.Service
 	command              *toolcommand.Service
 	files                *toolfile.Service
+	mcpToolReview        *toolmcp.QuarantineStore
 	undo                 *snapshot.UndoStore
 	dynamicMCP           *toolmcp.Service
 	plugins              *toolplugin.Service
@@ -396,6 +397,18 @@ func NewRuntime(cfg config.Config) (*Runtime, error) {
 
 func (r *Runtime) Config() config.Config           { return r.cfg }
 func (r *Runtime) Workspace() *workspace.Workspace { return r.ws }
+
+// EnableManagedMCPToolReview 在 Core 开始接收请求之前启用工具审核。
+func (r *Runtime) EnableManagedMCPToolReview() error {
+	store, err := r.dynamicMCP.EnableToolReview(r.cfg.AgentDockHome)
+	if err != nil {
+		return err
+	}
+	r.mcpToolReview = store
+	return nil
+}
+
+func (r *Runtime) ManagedMCPToolReview() *toolmcp.QuarantineStore { return r.mcpToolReview }
 
 func (r *Runtime) Close() error {
 	if r == nil {

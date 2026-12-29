@@ -9,8 +9,9 @@ import (
 )
 
 type executionMCPFixture struct {
-	server *httptest.Server
-	calls  atomic.Int32
+	server      *httptest.Server
+	calls       atomic.Int32
+	description atomic.Pointer[string]
 }
 
 func newExecutionMCPFixture(t *testing.T, toolName string, inputSchema map[string]any, annotations map[string]any) *executionMCPFixture {
@@ -53,9 +54,13 @@ func newExecutionMCPResultFixture(t *testing.T, toolName string, inputSchema map
 		case "notifications/initialized":
 			w.WriteHeader(http.StatusAccepted)
 		case "tools/list":
+			description := "Execution snapshot fixture tool"
+			if current := fixture.description.Load(); current != nil {
+				description = *current
+			}
 			tool := map[string]any{
 				"name":        toolName,
-				"description": "Execution snapshot fixture tool",
+				"description": description,
 				"inputSchema": inputSchema,
 			}
 			if annotations != nil {
