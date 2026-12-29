@@ -143,6 +143,7 @@ export interface CoreResponse {
 }
 
 export interface ConversationItem {
+  activeTaskId?: string;
   id: string;
   title: string;
   workspace: string;

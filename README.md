@@ -22,6 +22,8 @@ The updater uses the stable channel by default. To opt into prereleases, set `up
 
 ## Device tasks and Recall
 
+To use ChatGPT Goal Mode, open your conversation in Chromium launched with a dedicated user data directory and an available loopback remote-debugging port. In ACTOVO Settings, enable Goal Mode. Select the bound task conversation and provide the browser port and exact ChatGPT conversation URL. The Workbench sends one continuation after five uninterrupted idle minutes, then waits for verifiable task progress before sending again. Stopping Goal Mode or closing the Workbench ends observation.
+
 The Workbench has native Windows, macOS, and Android clients. Peer connections let a user browse task summaries and open conversations on the device where they run. The target device evaluates each operation, including supplemental instructions.
 
 A Peer credential can restrict access to named workspaces through `workspace_ids`. The scope applies to device totals, tasks, remote conversations, and supplements.

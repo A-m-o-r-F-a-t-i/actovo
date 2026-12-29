@@ -15,6 +15,7 @@ type App struct {
 	state      bridge.RuntimeState
 	prefsStore *bridge.UIPrefsStore
 	core       *bridge.CoreClient
+	goal       *bridge.GoalMode
 	tunnelMu   sync.Mutex
 	frp        *bridge.FRPTunnel
 }
@@ -25,10 +26,12 @@ type App struct {
  */
 func NewApp() *App {
 	state := bridge.DiscoverRuntimeState()
+	core := bridge.NewCoreClient(state)
 	return &App{
 		state:      state,
 		prefsStore: bridge.NewUIPrefsStore(state.RuntimeRoot),
-		core:       bridge.NewCoreClient(state),
+		core:       core,
+		goal:       bridge.NewGoalMode(core),
 	}
 }
 
@@ -37,11 +40,31 @@ func (a *App) startup(ctx context.Context) {
 }
 
 func (a *App) shutdown(context.Context) {
+	a.goal.Close()
 	a.tunnelMu.Lock()
 	defer a.tunnelMu.Unlock()
 	if a.frp != nil {
 		a.frp.Stop()
 	}
+}
+
+// StartGoalMode 绑定指定的本机任务及已打开的 ChatGPT 标签页。
+func (a *App) StartGoalMode(id string, port int, pageURL string) (bridge.GoalStatus, error) {
+	ctx := a.ctx
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	return a.goal.Start(ctx, id, port, pageURL)
+}
+
+// GoalStatus 返回指定对话的绑定状态。
+func (a *App) GoalStatus(id string) bridge.GoalStatus {
+	return a.goal.Status(id)
+}
+
+// StopGoalMode 停止指定对话的自动续接。
+func (a *App) StopGoalMode(id string) {
+	a.goal.Stop(id)
 }
 
 // GetRuntimeState 返回本机 ACTOVO 运行时路径与连接信息。

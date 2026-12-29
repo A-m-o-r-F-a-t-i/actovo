@@ -12,6 +12,12 @@ export interface FRPOptions {
 
 export const defaultFRPOptions: FRPOptions = { server_host: '', server_port: 7000, public_url: '', token_file: '' };
 
+export interface GoalStatus {
+  enabled: boolean;
+  message: string;
+  sent: number;
+}
+
 interface WailsAppBindings {
   GetRuntimeState: () => Promise<RuntimeState>;
   GetUIPreferences: () => Promise<UIPreferences>;
@@ -22,6 +28,9 @@ interface WailsAppBindings {
   CopyText: (text: string) => Promise<void>;
   OpenURL: (url: string) => Promise<void>;
   RevealInFileManager: (path: string) => Promise<void>;
+  StartGoalMode: (id: string, port: number, pageURL: string) => Promise<GoalStatus>;
+  GoalStatus: (id: string) => Promise<GoalStatus>;
+  StopGoalMode: (id: string) => Promise<void>;
   WindowMinimise: () => Promise<void>;
   WindowToggleMaximise: () => Promise<void>;
   WindowClose: () => Promise<void>;
@@ -136,6 +145,20 @@ export const desktopApi = {
     const app = bindings();
     if (!app) throw new Error('请在 ACTOVO 桌面应用中定位文件');
     await app.RevealInFileManager(path);
+  },
+
+  async startGoalMode(id: string, port: number, pageURL: string): Promise<GoalStatus> {
+    const app = bindings();
+    if (!app) throw new Error('请在 ACTOVO 桌面应用中绑定目标');
+    return app.StartGoalMode(id, port, pageURL);
+  },
+
+  async goalStatus(id: string): Promise<GoalStatus | undefined> {
+    return bindings()?.GoalStatus(id);
+  },
+
+  async stopGoalMode(id: string): Promise<void> {
+    await bindings()?.StopGoalMode(id);
   },
 
   minimise(): void {

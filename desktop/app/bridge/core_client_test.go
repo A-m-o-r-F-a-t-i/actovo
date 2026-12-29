@@ -11,7 +11,9 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
 )
 
 func TestRevealInFileManagerRejectsInvalidTargets(t *testing.T) {
@@ -39,6 +41,56 @@ func TestDesktopFRPUsesInstalledCorePortAndParentLifetime(t *testing.T) {
 		if _, _, err := frpCommandArgs(18765, options); err == nil {
 			t.Fatalf("接受了无效的 FRP 公网地址 %q", invalid)
 		}
+	}
+}
+
+func TestGoalModeWaitsForQuietAndAuthoritativeProgress(t *testing.T) {
+	var entry goalSession
+	activity := goalActivity{key: "first"}
+	page := goalPage{State: "ready", Key: "page"}
+	now := time.Now()
+	entry.observe(now, activity, page)
+	for elapsed := goalPoll; elapsed <= goalIdle; elapsed += goalPoll {
+		_, due := entry.observe(now.Add(elapsed), activity, page)
+		if due != (elapsed == goalIdle) {
+			t.Fatalf("续接触发时刻错误: %v, due=%v", elapsed, due)
+		}
+	}
+	entry.awaiting = true
+	if _, due := entry.observe(now.Add(goalIdle+goalPoll), activity, page); due {
+		t.Fatal("任务尚无新进展时重复发送了续接")
+	}
+	activity.key = "next"
+	if quiet, due := entry.observe(now.Add(goalIdle+2*goalPoll), activity, page); quiet != 0 || due || entry.awaiting {
+		t.Fatal("真实任务进展应重新开始观察")
+	}
+	if quiet, due := entry.observe(now.Add(goalIdle+2*goalPoll+goalMaxGap+time.Second), activity, page); quiet != 0 || due {
+		t.Fatal("观察间隔过长应清除静默时间")
+	}
+}
+
+func TestGoalModeBindsUniqueLocalChatGPTTab(t *testing.T) {
+	const conversation = "https://chatgpt.com/c/fixture"
+	var duplicate atomic.Bool
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		tab := goalTab{ID: "target", Type: "page", URL: conversation, WebSocket: "ws://" + r.Host + "/devtools/page/target"}
+		tabs := []goalTab{tab}
+		if duplicate.Load() {
+			tab.ID = "other"
+			tab.WebSocket = "ws://" + r.Host + "/devtools/page/other"
+			tabs = append(tabs, tab)
+		}
+		_ = json.NewEncoder(w).Encode(tabs)
+	}))
+	defer server.Close()
+	port := server.Listener.Addr().(*net.TCPAddr).Port
+	tab, err := bindGoalTab(t.Context(), port, conversation+"?model=fixture")
+	if err != nil || tab.ID != "target" || tab.URL != conversation {
+		t.Fatalf("未绑定指定的调试标签页: %+v %v", tab, err)
+	}
+	duplicate.Store(true)
+	if _, err := bindGoalTab(t.Context(), port, conversation); err == nil {
+		t.Fatal("多个匹配标签页时应拒绝绑定")
 	}
 }
 

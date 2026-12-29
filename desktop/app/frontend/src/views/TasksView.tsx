@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   FileDiff,
   FolderOpen,
@@ -32,29 +32,37 @@ export function TasksView() {
   const [conversations, setConversations] = useState<ConversationItem[]>([]);
   const [groupsByConv, setGroupsByConv] = useState<Record<string, ExecutionGroupItem[]>>({});
   const [loading, setLoading] = useState(false);
+  const lastSubmission = useRef<{ conversation: string; text: string; id: string } | null>(null);
 
-  const loadConversations = async () => {
+  const loadConversations = useCallback(async () => {
     setLoading(true);
     try {
       const resp = await desktopApi.coreRequest('GET', '/internal/runtime/conversations?view=active&limit=100');
       if (resp.ok && resp.body) {
-        const parsed = JSON.parse(resp.body) as { items?: Array<Record<string, unknown>> };
-        const mapped: ConversationItem[] = (parsed.items ?? []).map((item) => ({
+        const parsed = JSON.parse(resp.body) as {
+          conversations?: Array<Record<string, unknown> & { state?: { active_task_id?: string; workspace_id?: string } }>;
+        };
+        const mapped: ConversationItem[] = (parsed.conversations ?? []).map((item) => ({
           id: String(item.conversation_id ?? item.id ?? ''),
           title: String(item.title ?? '未命名对话'),
-          workspace: String(item.workspace_name ?? item.workspace_id ?? '默认工作区'),
-          status: (item.status as ConversationItem['status']) ?? 'idle',
+          workspace: String(item.workspace_name ?? item.state?.workspace_id ?? '默认工作区'),
+          status: item.terminated_at ? 'completed' : item.in_flight || item.recently_active ? 'running' : 'idle',
+          activeTaskId: item.terminated_at ? undefined : item.state?.active_task_id,
           updatedAt: String(item.updated_at ?? ''),
           pinned: Boolean(item.pinned),
         }));
-        setConversations(mapped.filter((c) => c.id));
+        setConversations((previous) => [...previous.filter((c) => c.id.startsWith('draft-')), ...mapped.filter((c) => c.id)]);
       }
     } catch {
       // 保持当前列表并展示真实连接状态。
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    if (health.reachable) void loadConversations();
+  }, [health.reachable, loadConversations]);
 
   const createDraft = () => {
     const id = `draft-${Date.now()}`;
@@ -98,8 +106,21 @@ export function TasksView() {
       .filter((g): g is ExecutionGroupItem => g !== null);
   }, [activeConversationId, groupsByConv, fileEditsOnly, statusFilter, timelineQuery]);
 
-  const handleSend = (text: string) => {
+  const handleSend = async (text: string) => {
     const targetId = activeConversationId ?? `draft-${Date.now()}`;
+    const insert = activeConversation?.status === 'running' && !targetId.startsWith('draft-');
+    if (insert) {
+      const previous = lastSubmission.current;
+      const submission = previous?.conversation === targetId && previous.text === text
+        ? previous : { conversation: targetId, text, id: crypto.randomUUID() };
+      lastSubmission.current = submission;
+      const result = await desktopApi.coreRequest('POST', `/internal/runtime/conversations/${encodeURIComponent(targetId)}/insertions`,
+        { text, submission_id: submission.id });
+      if (!result.ok) {
+        throw new Error(result.body || result.error || '插入要求发送失败');
+      }
+      lastSubmission.current = null;
+    }
     if (!activeConversationId) {
       const draft: ConversationItem = {
         id: targetId,
@@ -124,7 +145,7 @@ export function TasksView() {
         {
           id: `evt-${Date.now()}`,
           kind: 'note',
-          title: '本地任务草稿已保存',
+          title: insert ? '插入要求已加入队列' : '本地任务草稿已保存',
           summary: text,
           status: 'done',
           timestamp: timeStr,
@@ -317,6 +338,9 @@ export function TasksView() {
 
         {/* 底部居中宽圆角输入区 */}
         <TaskComposer
+          key={activeConversationId}
+          conversationId={activeConversationId}
+          goalEligible={Boolean(activeConversation?.activeTaskId)}
           mode={activeConversation?.status === 'running' ? 'running' : 'draft'}
           contextLabel={activeConversation ? activeConversation.workspace : '本地草稿'}
           permissionLabel="默认权限 · 系统硬保护已启用"
