@@ -1,7 +1,7 @@
 plugins { id("com.android.test") }
 
 android {
-    namespace = "dev.agentdock.releasecheck"
+    namespace = "io.github.amorfati.actovo.releasecheck"
     compileSdk = 37
     defaultConfig {
         minSdk = 26

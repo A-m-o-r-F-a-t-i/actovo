@@ -123,7 +123,7 @@ for report in source.rglob('TEST-*.xml'):
     shutil.copy2(report, destination)
     try:
         for case in ET.parse(report).iter('testcase'):
-            if case.get('classname') == 'dev.agentdock.releasecheck.ReleaseStartupTest':
+            if case.get('classname') == 'io.github.amorfati.actovo.releasecheck.ReleaseStartupTest':
                 cases[case.get('name')] = all(case.find(tag) is None for tag in ('failure', 'error', 'skipped'))
     except (ET.ParseError, OSError) as error:
         errors.append(str(error))

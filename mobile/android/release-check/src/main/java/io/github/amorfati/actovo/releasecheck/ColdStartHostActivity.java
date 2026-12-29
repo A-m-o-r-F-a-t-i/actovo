@@ -1,4 +1,4 @@
-package dev.agentdock.releasecheck;
+package io.github.amorfati.actovo.releasecheck;
 
 import android.app.Activity;
 import android.os.Bundle;

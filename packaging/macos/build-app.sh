@@ -78,7 +78,7 @@ fi
 [[ "$VERSION" == <->.<->.<->* ]] || die "无法解析 App 版本：$VERSION"
 
 SDK_PATH="$(xcrun --sdk macosx --show-sdk-path)"
-TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/agentdock-macos-app.XXXXXX")"
+TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/actovo-macos-app.XXXXXX")"
 trap 'rm -rf "$TMP_DIR"' EXIT
 
 mkdir -p "$OUTPUT_DIR"
@@ -155,7 +155,7 @@ else
 fi
 chmod 0755 "$MENU_LOGIN_HELPER"
 
-ICONSET_DIR="$TMP_DIR/AgentDock.iconset"
+ICONSET_DIR="$TMP_DIR/ACTOVO.iconset"
 mkdir -p "$ICONSET_DIR"
 icon_specs=(
   'icon_16x16.png:16'
@@ -186,37 +186,37 @@ helper_arbiter_binaries=()
 helper_migrate_binaries=()
 CORE_SKILL_BUNDLE="$RESOURCES_DIR/core-skills"
 for release_architecture in "${release_architectures[@]}"; do
-  agentdock_archive="actovo_darwin_${release_architecture}.tar.gz"
-  agentdock_checksum="$agentdock_archive.sha256"
+  actovo_archive="actovo_darwin_${release_architecture}.tar.gz"
+  actovo_checksum="$actovo_archive.sha256"
   cloudflared_binary="cloudflared_darwin_${release_architecture}"
   cloudflared_checksum="$cloudflared_binary.sha256"
 
-  for payload_name in "$agentdock_archive" "$agentdock_checksum" "$cloudflared_binary" "$cloudflared_checksum"; do
+  for payload_name in "$actovo_archive" "$actovo_checksum" "$cloudflared_binary" "$cloudflared_checksum"; do
     payload_path="$OFFLINE_PAYLOAD_DIR/$payload_name"
     [[ -f "$payload_path" && ! -L "$payload_path" ]] || die "缺少离线载荷：$payload_path"
   done
 
   (
     cd "$OFFLINE_PAYLOAD_DIR"
-    shasum -a 256 -c "$agentdock_checksum"
+    shasum -a 256 -c "$actovo_checksum"
     shasum -a 256 -c "$cloudflared_checksum"
   )
 
   payload_check_dir="$TMP_DIR/payload-check-$release_architecture"
   mkdir -p "$payload_check_dir"
-  tar -xzf "$OFFLINE_PAYLOAD_DIR/$agentdock_archive" -C "$payload_check_dir"
-  [[ -f "$payload_check_dir/bin/actovo" && ! -L "$payload_check_dir/bin/actovo" ]] || die "$agentdock_archive 缺少 bin/actovo"
+  tar -xzf "$OFFLINE_PAYLOAD_DIR/$actovo_archive" -C "$payload_check_dir"
+  [[ -f "$payload_check_dir/bin/actovo" && ! -L "$payload_check_dir/bin/actovo" ]] || die "$actovo_archive 缺少 bin/actovo"
   [[ -f "$payload_check_dir/share/actovo/core-skills/manifest.json" && ! -L "$payload_check_dir/share/actovo/core-skills/manifest.json" ]] || \
-    die "$agentdock_archive 缺少核心 Skill Bundle"
+    die "$actovo_archive 缺少核心 Skill Bundle"
 
   case "$release_architecture" in
     arm64) expected_file_architecture="arm64" ;;
     amd64) expected_file_architecture="x86_64" ;;
   esac
   # pipefail 下避免让早退的匹配命令截断 file 输出，否则上游可能收到 SIGPIPE(141)。
-  agentdock_file_output="$(file "$payload_check_dir/bin/actovo")"
-  [[ "$agentdock_file_output" == *"$expected_file_architecture"* ]] || \
-    die "$agentdock_archive 架构不匹配，期望 $expected_file_architecture"
+  actovo_file_output="$(file "$payload_check_dir/bin/actovo")"
+  [[ "$actovo_file_output" == *"$expected_file_architecture"* ]] || \
+    die "$actovo_archive 架构不匹配，期望 $expected_file_architecture"
   cloudflared_file_output="$(file "$OFFLINE_PAYLOAD_DIR/$cloudflared_binary")"
   [[ "$cloudflared_file_output" == *"$expected_file_architecture"* ]] || \
     die "$cloudflared_binary 架构不匹配，期望 $expected_file_architecture"

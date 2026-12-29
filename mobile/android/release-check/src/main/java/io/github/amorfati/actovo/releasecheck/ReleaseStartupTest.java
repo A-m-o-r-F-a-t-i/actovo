@@ -1,4 +1,4 @@
-package dev.agentdock.releasecheck;
+package io.github.amorfati.actovo.releasecheck;
 
 import android.accessibilityservice.AccessibilityServiceInfo;
 import android.app.UiAutomation;

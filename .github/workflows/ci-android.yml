@@ -31,15 +31,17 @@ jobs:
           gradle-version: '9.4.1'
       - name: Prepare Android SDK, NDK and CMake
         run: bash scripts/ci/parallel-android/prepare-runner-sdk.sh --native
-      - name: Gradle assembleDebug
+      - name: Build debug app and release test harness
         working-directory: mobile/android
-        run: gradle assembleDebug
-      - name: Verify debug APK signatures
+        run: gradle assembleDebug :release-check:assembleRelease
+      - name: Verify APK signatures
         shell: bash
         run: |
           shopt -s nullglob
-          apks=(mobile/android/app/build/outputs/apk/debug/*.apk)
-          test "${#apks[@]}" -gt 0
-          for apk in "${apks[@]}"; do
+          app=(mobile/android/app/build/outputs/apk/debug/*.apk)
+          harness=(mobile/android/release-check/build/outputs/apk/release/*.apk)
+          test "${#app[@]}" -gt 0
+          test "${#harness[@]}" -gt 0
+          for apk in "${app[@]}" "${harness[@]}"; do
             "$ANDROID_HOME/build-tools/$ANDROID_BUILD_TOOLS/apksigner" verify "$apk"
           done

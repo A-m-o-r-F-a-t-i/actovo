@@ -55,7 +55,7 @@ jobs:
       - name: Upload artifact
         uses: actions/upload-artifact@v7
         with:
-          name: agentdock-linux-${{ matrix.goarch }}
+          name: actovo-linux-${{ matrix.goarch }}
           path: |
             actovo_linux_${{ matrix.goarch }}.tar.gz
             actovo_linux_${{ matrix.goarch }}.tar.gz.sha256
@@ -103,7 +103,7 @@ jobs:
       - name: Upload artifact
         uses: actions/upload-artifact@v7
         with:
-          name: agentdock-macos-${{ matrix.goarch }}
+          name: actovo-macos-${{ matrix.goarch }}
           path: |
             actovo_darwin_${{ matrix.goarch }}.tar.gz
             actovo_darwin_${{ matrix.goarch }}.tar.gz.sha256
@@ -125,10 +125,10 @@ jobs:
           go-version-file: go.mod
           cache: true
 
-      - name: Download AgentDock macOS payloads
+      - name: Download ACTOVO macOS payloads
         uses: actions/download-artifact@v8
         with:
-          pattern: agentdock-macos-*
+          pattern: actovo-macos-*
           path: payload
           merge-multiple: true
 
@@ -192,7 +192,7 @@ jobs:
       - name: Upload artifact
         uses: actions/upload-artifact@v7
         with:
-          name: agentdock-macos-dmg
+          name: actovo-macos-dmg
           path: |
             dist/macos-app/ACTOVO-Workbench-macos-*.dmg
             dist/macos-app/ACTOVO-Workbench-macos-*.dmg.sha256
@@ -320,7 +320,7 @@ jobs:
       - name: Upload artifact
         uses: actions/upload-artifact@v7
         with:
-          name: agentdock-windows-${{ matrix.goarch }}
+          name: actovo-windows-${{ matrix.goarch }}
           path: |
             actovo_windows_${{ matrix.goarch }}.zip
             actovo_windows_${{ matrix.goarch }}.zip.sha256
@@ -343,7 +343,7 @@ jobs:
       - name: Download Windows payload
         uses: actions/download-artifact@v8
         with:
-          name: agentdock-windows-${{ matrix.goarch }}
+          name: actovo-windows-${{ matrix.goarch }}
           path: payload
 
       - name: Download and verify cloudflared compatibility payload
@@ -378,7 +378,7 @@ jobs:
       - name: Upload Setup artifact
         uses: actions/upload-artifact@v7
         with:
-          name: agentdock-windows-setup-${{ matrix.goarch }}
+          name: actovo-windows-setup-${{ matrix.goarch }}
           path: dist/ACTOVO-Setup-windows-${{ matrix.goarch }}-v*.exe
           if-no-files-found: error
 
@@ -569,8 +569,8 @@ jobs:
           release_base="https://github.com/${{ github.repository }}/releases/download/$RELEASE_TAG"
           installer="$RUNNER_TEMP/install.sh"
           installer_tmp="$RUNNER_TEMP/installer"
-          install_dir="$RUNNER_TEMP/agentdock-install"
-          data_dir="$RUNNER_TEMP/agentdock-data"
+          install_dir="$RUNNER_TEMP/actovo-install"
+          data_dir="$RUNNER_TEMP/actovo-data"
           env_file="$RUNNER_TEMP/actovo.env"
 
           mkdir -p "$installer_tmp"
@@ -645,8 +645,8 @@ jobs:
           dmg_name="ACTOVO-Workbench-macos-${{ matrix.arch }}-$tag.dmg"
           dmg="$RUNNER_TEMP/$dmg_name"
           zip="$RUNNER_TEMP/ACTOVO-macos-universal.zip"
-          zip_dir="$RUNNER_TEMP/agentdock-zip"
-          mount_dir="$RUNNER_TEMP/agentdock-dmg"
+          zip_dir="$RUNNER_TEMP/actovo-zip"
+          mount_dir="$RUNNER_TEMP/actovo-dmg"
           dmg_mounted=false
           cleanup() {
             if [[ "$dmg_mounted" == true ]]; then
