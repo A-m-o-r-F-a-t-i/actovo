@@ -64,7 +64,7 @@ func verifyTailscalePublicOrigin(ctx context.Context, origin, token string, clie
 	if challengeErr != nil || metadataURL != origin+"/.well-known/oauth-protected-resource/mcp" {
 		return tailscaleProblem("oauth_origin_mismatch", "MCP 401 challenge 未使用当前 Tailscale Origin")
 	}
-	if _, err := tailscaleGet(ctx, client, origin, "/internal/runtime/status", http.StatusUnauthorized); err != nil {
+	if _, err := tailscaleGet(ctx, client, origin, "/internal/runtime/status", http.StatusNotFound); err != nil {
 		return err
 	}
 	authorization, err := tailscaleGet(ctx, client, origin, "/.well-known/oauth-authorization-server", http.StatusOK)

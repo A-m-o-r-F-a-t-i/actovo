@@ -110,7 +110,8 @@ func TestInstallWindowsUsesChecksumsDPAPIAndCurrentUserStartup(t *testing.T) {
 		"-Arguments $tunnelStartupArguments",
 		"-AdminLauncherPath $sourceTrayBinary",
 		"-LauncherPath $destinationTrayBinary",
-		"-FilePath $AdminLauncherPath",
+		"FilePath = $AdminLauncherPath",
+		"Start-Process @launch",
 		"Start-CloudflaredLauncher -LauncherPath $cloudflaredLauncherPath",
 		"quick-tunnel-url.txt",
 		"& '$escapedBinaryPath' tunnel launch --runtime-root '$escapedRuntimeDir'",
@@ -328,7 +329,7 @@ func TestInstallWindowsUsesChecksumsDPAPIAndCurrentUserStartup(t *testing.T) {
 	if got := strings.Count(script, securityAssemblyLoad); got != 1 {
 		t.Fatalf("install.ps1 must load System.Security only in the installer; the native Tunnel launcher does not decrypt secrets; got %d occurrences", got)
 	}
-	if !strings.Contains(script, "-Verb RunAs") {
+	if strings.Count(script, "$launch.Verb = 'RunAs'") != 1 {
 		t.Fatal("Windows installer must elevate only the scheduled-task helper")
 	}
 	if strings.Contains(script, "-FilePath $powerShellPath") {

@@ -64,7 +64,7 @@ func tailscaleProtocolFixture(t *testing.T, change func(http.ResponseWriter, *ht
 				w.WriteHeader(400)
 			}
 		case "/internal/runtime/status":
-			w.WriteHeader(http.StatusUnauthorized)
+			w.WriteHeader(http.StatusNotFound)
 		case "/.well-known/oauth-authorization-server":
 			_ = json.NewEncoder(w).Encode(map[string]any{"issuer": origin, "authorization_endpoint": origin + "/oauth/authorize", "token_endpoint": origin + "/oauth/token", "registration_endpoint": origin + "/register"})
 		case "/.well-known/oauth-protected-resource/mcp":
@@ -109,7 +109,7 @@ func TestTailscalePublicProtocolVerification(t *testing.T) {
 }
 
 func TestTailscalePublicProtocolRejectsSecurityFailures(t *testing.T) {
-	for _, stage := range []string{"challenge", "runtime_auth", "metadata", "redirect", "initialize"} {
+	for _, stage := range []string{"challenge", "runtime_open", "runtime_visible", "metadata", "redirect", "initialize"} {
 		t.Run(stage, func(t *testing.T) {
 			client, _ := tailscaleProtocolFixture(t, func(w http.ResponseWriter, r *http.Request) bool {
 				switch {
@@ -117,8 +117,11 @@ func TestTailscalePublicProtocolRejectsSecurityFailures(t *testing.T) {
 					w.Header().Set("WWW-Authenticate", `Bearer resource_metadata="https://old.example.test/meta"`)
 					w.WriteHeader(401)
 					return true
-				case stage == "runtime_auth" && r.URL.Path == "/internal/runtime/status":
+				case stage == "runtime_open" && r.URL.Path == "/internal/runtime/status":
 					w.WriteHeader(200)
+					return true
+				case stage == "runtime_visible" && r.URL.Path == "/internal/runtime/status":
+					w.WriteHeader(401)
 					return true
 				case stage == "metadata" && r.URL.Path == "/.well-known/oauth-authorization-server":
 					fmt.Fprint(w, `{"issuer":"https://old.example.test"}`)
