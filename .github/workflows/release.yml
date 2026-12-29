@@ -515,8 +515,6 @@ jobs:
             dist/*.ps1.sha256
             dist/*.exe
             dist/*.exe.sha256
-            dist/package-manager-manifests.zip
-            dist/package-manager-manifests.zip.sha256
           generate_release_notes: true
 
   publish-container:
