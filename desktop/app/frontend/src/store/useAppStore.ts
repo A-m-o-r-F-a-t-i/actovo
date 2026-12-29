@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { desktopApi } from '../api/client';
+import { desktopApi, desktopVersion } from '../api/client';
 import type {
   ConnectClient,
   DeviceMode,
@@ -94,7 +94,7 @@ const initialRoute: RouteSnapshot = {
 export const useAppStore = create<AppStore>((set, get) => ({
   initialized: false,
   runtime: null,
-  health: { reachable: false, status: 'offline', version: '0.0.2', latency_ms: 0 },
+  health: { reachable: false, status: 'offline', version: desktopVersion, latency_ms: 0 },
   prefs: {
     theme: 'dark',
     density: 'comfortable',

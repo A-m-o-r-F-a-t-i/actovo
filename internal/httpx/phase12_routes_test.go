@@ -50,6 +50,33 @@ func TestMCPToolReviewRequiresAuthenticatedLocalApproval(t *testing.T) {
 	}
 }
 
+func TestTaskWorktreeManagementIsRestrictedToAuthenticatedLoopback(t *testing.T) {
+	cfg := testConfig(t)
+	cfg.AuthToken = "worktree-fixture-token"
+	rt, err := app.NewRuntime(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = rt.Close() })
+	mux := http.NewServeMux()
+	registerLocalTaskWorktrees(mux, cfg, rt)
+	for _, tc := range []struct {
+		address, token string
+		status         int
+	}{{"192.0.2.10:19500", cfg.AuthToken, http.StatusForbidden}, {"127.0.0.1:19500", "", http.StatusUnauthorized}, {"127.0.0.1:19500", cfg.AuthToken, http.StatusOK}} {
+		request := httptest.NewRequest(http.MethodGet, "http://127.0.0.1:8766/api/v1/task-worktrees?limit=10", nil)
+		request.RemoteAddr = tc.address
+		if tc.token != "" {
+			request.Header.Set("Authorization", "Bearer "+tc.token)
+		}
+		response := httptest.NewRecorder()
+		mux.ServeHTTP(response, request)
+		if response.Code != tc.status || tc.status == http.StatusOK && !strings.Contains(response.Body.String(), `"tasks":[]`) {
+			t.Fatalf("任务看板状态为 %d，期望 %d: %s", response.Code, tc.status, response.Body.String())
+		}
+	}
+}
+
 func TestObservabilityExportsCorrelatedSpansOnlyWhenConfigured(t *testing.T) {
 	t.Setenv("OTEL_EXPORTER_OTLP_ENDPOINT", "")
 	t.Setenv("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT", "")

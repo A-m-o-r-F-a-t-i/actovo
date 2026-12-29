@@ -1,4 +1,5 @@
 import { RefreshCw } from 'lucide-react';
+import { desktopVersion } from '../api/client';
 import { useAppStore } from '../store/useAppStore';
 import type { SettingsSection } from '../types/actovo';
 
@@ -309,7 +310,7 @@ export function SettingsView() {
                   label="版本"
                   control={
                     <span className="font-mono text-[13px] text-[var(--text-secondary)]">
-                      {runtime?.version ?? '0.0.2'}
+                      {runtime?.version ?? desktopVersion}
                     </span>
                   }
                 />

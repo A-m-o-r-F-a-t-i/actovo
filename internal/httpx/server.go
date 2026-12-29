@@ -116,6 +116,9 @@ func Serve(ctx context.Context, server *mcp.Server, runtime runtimeapi.Runtime, 
 	publicMux.HandleFunc("/mcp/s/", mcpScopedHandler(baseMCP, false, slices, emergencyRO))
 
 	registerRuntimeAPI(managementTarget, runtime, cfg, oauthStore)
+	if provider, ok := runtime.(taskWorktreeRuntime); ok {
+		registerLocalTaskWorktrees(managementTarget, cfg, provider)
+	}
 	registerLocalOAuthAdminRoutes(managementTarget, cfg, oauthStore, pairingCodes)
 	if provider, ok := runtime.(interface {
 		ManagedMCPToolReview() *toolmcp.QuarantineStore

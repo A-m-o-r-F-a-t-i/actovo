@@ -110,8 +110,12 @@ func manageTaskWorktree(ctx context.Context, r *Runtime, req worktreeTaskRequest
 		if err != nil {
 			return nil, err
 		}
-		result["truncated"] = len(diff) > 4096
-		result["diff"] = strings.ToValidUTF8(diff[:min(len(diff), 4096)], "")
+		limit := 4096
+		if activity.IsLocalManagement(ctx) {
+			limit = 512 << 10
+		}
+		result["truncated"] = len(diff) > limit
+		result["diff"] = strings.ToValidUTF8(diff[:min(len(diff), limit)], "")
 		commit, dirty, err := workspace.TaskWorktreeHead(ctx, record.TaskWorktree)
 		if err != nil {
 			return nil, err

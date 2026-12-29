@@ -13,6 +13,7 @@ import (
 
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/activity"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/app"
+	"github.com/A-m-o-r-F-a-t-i/actovo/internal/config"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/permission"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/taskstate"
 )
@@ -30,6 +31,45 @@ type executionRuntime interface {
 	RuntimeApprovalRequest(context.Context, string) (app.Result, error)
 	RuntimeApprovalDecision(context.Context, string, string, bool) (app.Result, error)
 	RuntimeCallStop(context.Context, string) (app.Result, error)
+}
+
+type taskWorktreeRuntime interface {
+	RuntimeWorktreeTasks(context.Context, int, int) (app.Result, error)
+	RuntimeWorktreeAction(context.Context, map[string]any) (app.Result, error)
+}
+
+func registerLocalTaskWorktrees(mux *http.ServeMux, cfg config.Config, runtime taskWorktreeRuntime) {
+	mux.HandleFunc("/api/v1/task-worktrees", localAdminHandler(cfg, func(w http.ResponseWriter, r *http.Request) {
+		ctx := activity.WithLocalManagement(r.Context())
+		switch r.Method {
+		case http.MethodGet:
+			offset, limit, err := executionPaging(r)
+			if err != nil {
+				executionError(w, err)
+				return
+			}
+			data, err := runtime.RuntimeWorktreeTasks(ctx, offset, limit)
+			if err != nil {
+				executionError(w, err)
+				return
+			}
+			writeJSON(w, data)
+		case http.MethodPost:
+			var args map[string]any
+			if !decodeExecutionBody(w, r, &args) {
+				return
+			}
+			data, err := runtime.RuntimeWorktreeAction(ctx, args)
+			if err != nil {
+				executionError(w, err)
+				return
+			}
+			writeJSON(w, data)
+		default:
+			w.Header().Set("Allow", "GET, POST")
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		}
+	}))
 }
 
 func isExecutionRoute(path string) bool {
