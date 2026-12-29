@@ -131,7 +131,7 @@ export default function App() {
       </div>
       <CommandPalette />
       <ApprovalOverlay queue={approvalQueue} error={approvalError} onDecision={handleApprovalDecision} />
-      <FloatingPill pendingApprovals={approvalQueue.length} tunnelOnline={health.reachable} />
+      <FloatingPill pendingApprovals={approvalQueue.length} coreReachable={health.reachable} />
     </div>
   );
 }
