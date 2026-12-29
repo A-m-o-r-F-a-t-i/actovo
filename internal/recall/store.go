@@ -294,6 +294,18 @@ func (s *Store) Search(ctx context.Context, input SearchRequest) ([]Entry, error
 	if input.UpdatedFrom != nil && input.UpdatedTo != nil && input.UpdatedFrom.After(*input.UpdatedTo) {
 		return nil, errors.New("Recall search start time must precede its end time")
 	}
+	words := searchWord.FindAllString(input.Query, 24)
+	model := s.embedding.model.Load()
+	var vector []float64
+	if model != nil && len(words) > 0 {
+		batch, err := model.encodeBatch(ctx, []string{input.Query})
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		if err == nil {
+			vector = batch[0]
+		}
+	}
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	limit := input.MaxResults
@@ -301,7 +313,6 @@ func (s *Store) Search(ctx context.Context, input SearchRequest) ([]Entry, error
 		limit = 20
 	}
 	limit = min(limit, maxSearchResults)
-	words := searchWord.FindAllString(input.Query, 24)
 	const kindColumn = "CASE e.kind WHEN 'markdown' THEN 'document' ELSE e.kind END"
 	cond := "WHERE (? = '' OR e.scope=?) AND (? = '' OR ? = 'all' OR (" + kindColumn + ")=?)"
 	kind := canonicalEntryKind(input.Kind)
@@ -398,15 +409,22 @@ func (s *Store) Search(ctx context.Context, input SearchRequest) ([]Entry, error
 	if err := rows.Close(); err != nil {
 		return nil, err
 	}
-	if s.embedding.model.Load() == nil {
-		substringQuery := columns + "snippet(entry_substrings,2,'[',']',' … ',24) FROM entry_substrings " +
-			"JOIN entries e ON e.id=entry_substrings.id" + metadata + cond +
-			" AND entry_substrings MATCH ? ORDER BY bm25(entry_substrings), e.revision DESC, e.id LIMIT ?"
-		return s.substringSearch(ctx, substringQuery, args[:len(args)-1], input, result, limit)
+	filterArgs := args[:len(args)-1]
+	if len(vector) > 0 {
+		embeddingQuery := columns + "'',m.vector FROM entries e JOIN entry_embeddings m ON m.id=e.id AND m.revision=e.revision" +
+			metadata + cond + " AND m.model=? AND length(m.vector)>1 ORDER BY e.revision DESC LIMIT 4096"
+		ranks, err := s.semanticRanks(ctx, embeddingQuery, append(filterArgs, model.id), vector)
+		if err != nil && ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		if len(ranks) > 0 {
+			return combineSearchRanks(result, ranks, limit), nil
+		}
 	}
-	embeddingQuery := columns + "'',m.vector FROM entries e JOIN entry_embeddings m ON m.id=e.id AND m.revision=e.revision" +
-		metadata + cond + " AND m.model=? AND length(m.vector)>1 ORDER BY e.revision DESC LIMIT 4096"
-	return s.hybridSearch(ctx, input.Query, embeddingQuery, args[:len(args)-1], result, limit)
+	substringQuery := columns + "snippet(entry_substrings,2,'[',']',' … ',24) FROM entry_substrings " +
+		"JOIN entries e ON e.id=entry_substrings.id" + metadata + cond +
+		" AND entry_substrings MATCH ? ORDER BY bm25(entry_substrings), e.revision DESC, e.id LIMIT ?"
+	return s.substringSearch(ctx, substringQuery, filterArgs, input, result, limit)
 }
 
 func (s *Store) scanSearchEntry(rows *sql.Rows, includeSnippet bool, extra ...any) (Entry, error) {

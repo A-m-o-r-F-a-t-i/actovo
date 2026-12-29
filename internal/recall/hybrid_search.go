@@ -25,25 +25,6 @@ func betterSearchRank(a, b searchRank) int {
 	return cmp.Compare(a.entry.ID, b.entry.ID)
 }
 
-func (s *Store) hybridSearch(ctx context.Context, text, query string, args []any, lexical []Entry, limit int) ([]Entry, error) {
-	model := s.embedding.model.Load()
-	if model == nil {
-		return lexical, nil
-	}
-	vector := model.encode(text)
-	if len(vector) == 0 {
-		return lexical, nil
-	}
-	semantic, err := s.semanticRanks(ctx, query, append(args, model.id), vector)
-	if err != nil {
-		return lexical, ctx.Err()
-	}
-	if len(semantic) == 0 {
-		return lexical, nil
-	}
-	return combineSearchRanks(lexical, semantic, limit), nil
-}
-
 func combineSearchRanks(lexical []Entry, semantic []searchRank, limit int) []Entry {
 	limit = min(maxSearchResults, max(0, limit))
 	slices.SortFunc(semantic, betterSearchRank)

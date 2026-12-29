@@ -29,6 +29,7 @@ type embeddingModel struct {
 	id         string
 	dimensions int
 	words      map[string][]float32
+	localAPI   *localEmbeddingAPI
 }
 
 type embeddingState struct {
@@ -102,11 +103,15 @@ func (m *embeddingModel) encode(text string) []float64 {
 			vector[i] += float64(value)
 		}
 	}
+	return normalizeEmbedding(vector)
+}
+
+func normalizeEmbedding(vector []float64) []float64 {
 	var length float64
 	for _, value := range vector {
 		length += value * value
 	}
-	if length == 0 {
+	if length == 0 || math.IsNaN(length) || math.IsInf(length, 0) {
 		return nil
 	}
 	length = math.Sqrt(length)
@@ -116,12 +121,26 @@ func (m *embeddingModel) encode(text string) []float64 {
 	return vector
 }
 
-func (s *Store) scheduleEmbeddings(ctx context.Context, filename string) func() {
+func (m *embeddingModel) encodeBatch(ctx context.Context, texts []string) ([][]float64, error) {
+	if m.localAPI != nil {
+		return m.localAPI.encode(ctx, texts)
+	}
+	vectors := make([][]float64, len(texts))
+	for i, text := range texts {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		vectors[i] = m.encode(text)
+	}
+	return vectors, nil
+}
+
+func (s *Store) scheduleEmbeddings(ctx context.Context, load func(context.Context) (*embeddingModel, error)) func() {
 	ctx, cancel := context.WithCancel(ctx)
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		model, err := loadEmbeddingModel(ctx, filename)
+		model, err := load(ctx)
 		if err != nil {
 			message := err.Error()
 			s.embedding.issue.Store(&message)
@@ -175,7 +194,7 @@ func (s *Store) indexEmbeddingBatch(ctx context.Context, model *embeddingModel) 
 	if err != nil || len(entries) == 0 {
 		return err
 	}
-	vectors := make([][]byte, len(entries))
+	texts := make([]string, len(entries))
 	for i, entry := range entries {
 		if err := ctx.Err(); err != nil {
 			return err
@@ -184,7 +203,15 @@ func (s *Store) indexEmbeddingBatch(ctx context.Context, model *embeddingModel) 
 		if err != nil {
 			return err
 		}
-		for _, value := range model.encode(entry.Title + " " + string(body)) {
+		texts[i] = entry.Title + " " + string(body)
+	}
+	batch, err := model.encodeBatch(ctx, texts)
+	if err != nil {
+		return err
+	}
+	vectors := make([][]byte, len(entries))
+	for i, vector := range batch {
+		for _, value := range vector {
 			vectors[i] = binary.LittleEndian.AppendUint32(vectors[i], math.Float32bits(float32(value)))
 		}
 		if len(vectors[i]) == 0 {

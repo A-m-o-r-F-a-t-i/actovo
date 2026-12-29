@@ -71,11 +71,21 @@ func NewRouter(ctx context.Context, config config.Config) (*Router, error) {
 		return nil, err
 	}
 	r.store.capacity = config.Recall.Capacity
-	if model := config.Recall.EmbeddingModelFile; model != "" {
+	if endpoint := config.Recall.EmbeddingURL; endpoint != "" || config.Recall.EmbeddingModel != "" {
+		model, err := newLocalEmbeddingModel(endpoint, config.Recall.EmbeddingModel)
+		if err != nil {
+			message := err.Error()
+			r.store.embedding.issue.Store(&message)
+		} else {
+			r.stopEmbeddings = r.store.scheduleEmbeddings(ctx, func(context.Context) (*embeddingModel, error) { return model, nil })
+		}
+	} else if model := config.Recall.EmbeddingModelFile; model != "" {
 		if !filepath.IsAbs(model) {
 			model = filepath.Join(filepath.Dir(config.SettingsFile), model)
 		}
-		r.stopEmbeddings = r.store.scheduleEmbeddings(ctx, model)
+		r.stopEmbeddings = r.store.scheduleEmbeddings(ctx, func(ctx context.Context) (*embeddingModel, error) {
+			return loadEmbeddingModel(ctx, model)
+		})
 	}
 	if policy := config.Recall.Snapshots; policy.IntervalHours > 0 && policy.Keep > 0 {
 		if policy.BackupDirectory != "" && !filepath.IsAbs(policy.BackupDirectory) {

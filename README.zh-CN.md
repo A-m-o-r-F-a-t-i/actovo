@@ -36,6 +36,8 @@ Recall 索引卡片、文档、事实、工作流和演进记录。搜索结果�
 
 可在 Recall 主机的 `[recall]` 中设置 `embedding_model_file` 启用语义排序。它读取本机 UTF-8 词向量文件，每行是一个词和用空格分隔的向量，文件上限为 64 MiB。后台生成语义索引期间，全文搜索仍可用。
 
+使用本机 Ollama 或 OpenAI 兼容服务时，在 `[recall]` 中设置 `embedding_url = "http://127.0.0.1:11434/v1/embeddings"` 和 `embedding_model = "nomic-embed-text"`。Recall 将索引文本和查询发送到指定的本机回环服务。服务不可用时仍可使用 BM25 和子串检索。
+
 在 Recall 知识页可把草稿保存在本机。手动提交时，已配置的 Recall 主机会校验权限和修订号，再写入条目。
 
 远程 Recall 主机断开时，知识页可显示五分钟内的条目信息副本。桌面端主机管理页可导出加密备份和迁移快照，并在导入空数据目录前校验和预览。

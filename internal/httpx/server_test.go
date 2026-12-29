@@ -1211,12 +1211,44 @@ func TestRecallOfflineKnowledgeCopiesAreRedactedAndCredentialBound(t *testing.T)
 }
 
 func TestRecallHybridSearchIndexesLocallyAndRespectsScope(t *testing.T) {
+	t.Run("word vectors", func(t *testing.T) { testRecallHybridSearch(t, false) })
+	t.Run("local embeddings API", func(t *testing.T) { testRecallHybridSearch(t, true) })
+}
+
+func testRecallHybridSearch(t *testing.T, localAPI bool) {
 	cfg := testConfig(t)
 	cfg.Recall.Mode = "host"
-	cfg.Recall.EmbeddingModelFile = filepath.Join(t.TempDir(), "vectors.txt")
-	model := "3 2\nautomobile 1 0\nvehicle 1 0\norchard 0 1\n"
-	if err := os.WriteFile(cfg.Recall.EmbeddingModelFile, []byte(model), 0600); err != nil {
-		t.Fatal(err)
+	var endpoint *httptest.Server
+	if localAPI {
+		endpoint = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			var input struct {
+				Model string   `json:"model"`
+				Input []string `json:"input"`
+			}
+			if r.Method != http.MethodPost || r.URL.Path != "/v1/embeddings" ||
+				json.NewDecoder(r.Body).Decode(&input) != nil || input.Model != "test-embeddings" {
+				http.Error(w, "unexpected embeddings request", http.StatusBadRequest)
+				return
+			}
+			data := make([]map[string]any, 0, len(input.Input))
+			for i := len(input.Input) - 1; i >= 0; i-- {
+				vector := []int{0, 1}
+				if strings.Contains(input.Input[i], "vehicle") || input.Input[i] == "automobile" {
+					vector = []int{1, 0}
+				}
+				data = append(data, map[string]any{"index": i, "embedding": vector})
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{"data": data})
+		}))
+		defer endpoint.Close()
+		cfg.Recall.EmbeddingURL = endpoint.URL + "/v1/embeddings"
+		cfg.Recall.EmbeddingModel = "test-embeddings"
+	} else {
+		cfg.Recall.EmbeddingModelFile = filepath.Join(t.TempDir(), "vectors.txt")
+		model := "3 2\nautomobile 1 0\nvehicle 1 0\norchard 0 1\n"
+		if err := os.WriteFile(cfg.Recall.EmbeddingModelFile, []byte(model), 0600); err != nil {
+			t.Fatal(err)
+		}
 	}
 	ctx := t.Context()
 	router, err := recall.NewRouter(ctx, cfg)
@@ -1254,6 +1286,13 @@ func TestRecallHybridSearchIndexesLocallyAndRespectsScope(t *testing.T) {
 	semantic, err := router.Search(ctx, recall.SearchRequest{Query: "automobile", Scope: "global"})
 	if err != nil || len(semantic.Entries) != 1 || semantic.Entries[0].Path != "manual.md" || semantic.Entries[0].Revision != 1 {
 		t.Fatalf("scoped semantic results: %+v, %v", semantic.Entries, err)
+	}
+	if endpoint != nil {
+		endpoint.Close()
+		substring, err := router.Search(ctx, recall.SearchRequest{Query: "mainten", IncludeSnippet: true})
+		if err != nil || len(substring.Entries) != 1 || substring.Entries[0].Path != "manual.md" {
+			t.Fatalf("substring search with embedding service offline: %+v, %v", substring.Entries, err)
+		}
 	}
 	lexical, err := router.Search(ctx, recall.SearchRequest{Query: "kiln", IncludeSnippet: true})
 	if err != nil || len(lexical.Entries) != 1 || !strings.Contains(lexical.Entries[0].Snippet, "kiln") {
