@@ -73,9 +73,11 @@ func TestRenderFRPCConfigAndPortExposureManager(t *testing.T) {
 	if !mgr.Stop("owner", entry.ID) || len(mgr.List("owner")) != 0 {
 		t.Fatal("Stop did not remove exposed port")
 	}
-	if _, err := mgr.Expose("owner", 3000, "https://tunnel.example.internal", time.Nanosecond); err != nil {
+	expiring, err := mgr.Expose("owner", 3000, "https://tunnel.example.internal", time.Millisecond)
+	if err != nil {
 		t.Fatal(err)
 	}
+	time.Sleep(time.Until(expiring.ExpiresAt))
 	if len(mgr.List("owner")) != 0 {
 		t.Fatal("expired preview remained visible")
 	}

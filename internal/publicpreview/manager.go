@@ -125,8 +125,9 @@ func (m *Manager) Close() {
 }
 
 func (m *Manager) prune() {
+	now := time.Now()
 	for id, entry := range m.routes {
-		if entry.ctx.Err() != nil {
+		if !now.Before(entry.ExpiresAt) || entry.ctx.Err() != nil {
 			entry.cancel()
 			delete(m.routes, id)
 		}
