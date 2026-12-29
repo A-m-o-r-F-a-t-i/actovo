@@ -494,6 +494,7 @@ jobs:
         with:
           tag_name: ${{ github.event.inputs.tag || github.ref_name }}
           prerelease: ${{ inputs.tag == 'v0.0.3' }}
+          draft: false
           make_latest: ${{ inputs.tag != 'v0.0.3' }}
           files: |
             dist/*.tar.gz
@@ -630,9 +631,11 @@ jobs:
 
           "$install_dir/bin/actovo" --help >/dev/null 2>&1
 
+          test "$(stat -c %U "$data_dir")" = "$(id -un)"
           test -f "$data_dir/.actovo/skills/.system/.actovo-system-skills.marker"
           for skill in skill-authoring skill-installation; do
             state="$data_dir/.actovo/skills/.state/$skill.json"
+            test "$(stat -c %U "$state")" = "$(id -un)"
             version="$(jq -r .active_version "$state")"
             test -n "$version"
             test "$(jq -r .system "$state")" = "true"
@@ -806,11 +809,36 @@ jobs:
           }
 
       - name: Install and uninstall published Setup
-        shell: powershell
+        shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
+          $legacySetup = Join-Path $env:RUNNER_TEMP 'ACTOVO-Setup-windows-amd64-v0.0.2.exe'
+          $legacyRoot = Join-Path $env:RUNNER_TEMP 'actovo-v0.0.2-fixture'
+          $legacyLog = Join-Path $env:RUNNER_TEMP 'actovo-v0.0.2-fixture.log'
+          $fixture = Join-Path $env:RUNNER_TEMP 'actovo-legacy-payload'
+          $legacyURL = "https://github.com/${{ github.repository }}/releases/download/v0.0.2/$(Split-Path -Leaf $legacySetup)"
+          Invoke-WebRequest -Uri $legacyURL -OutFile $legacySetup
+          $legacySHA = '2ab4745d0d026d93b6ce01baf7b8741b30be50172fc78fca2e2b3166e8942802'
+          if ((Get-FileHash -LiteralPath $legacySetup -Algorithm SHA256).Hash -ne $legacySHA) {
+            throw 'v0.0.2 Setup 校验失败'
+          }
+          & $legacySetup /VERYSILENT /SUPPRESSMSGBOXES /NORESTART "/DIR=$legacyRoot" "/LOG=$legacyLog" /MODE=local /AUTOSTART=0 | Out-Null
+          if ($LASTEXITCODE -ne 0) {
+            Get-Content -LiteralPath $legacyLog -Tail 100
+            throw "v0.0.2 Setup 退出码：$LASTEXITCODE"
+          }
+          $generation = Get-Content -LiteralPath (Join-Path $legacyRoot 'active-version.json') -Raw | ConvertFrom-Json
+          if ($generation.active_version.TrimStart('v') -ne '0.0.2') { throw 'v0.0.2 安装代次不符' }
+          $previous = Join-Path $legacyRoot 'versions\v0.0.2'
+          New-Item -ItemType Directory -Path $fixture | Out-Null
+          Copy-Item -LiteralPath @((Join-Path $previous 'actovo-core.exe'), (Join-Path $previous 'ACTOVO.exe')) -Destination $fixture
+          $legacyUninstaller = Join-Path $legacyRoot 'unins000.exe'
+          & $legacyUninstaller /VERYSILENT /SUPPRESSMSGBOXES /NORESTART | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw "v0.0.2 卸载器退出码：$LASTEXITCODE" }
           & .\scripts\test\test-windows-setup-e2e.ps1 `
             -SetupPath $env:PUBLISHED_SETUP `
+            -LegacyCorePath (Join-Path $fixture 'actovo-core.exe') `
+            -LegacyTrayPath (Join-Path $fixture 'ACTOVO.exe') `
             -AllowLegacyTaskMutation
 
       - name: Install and upgrade published version as standard user

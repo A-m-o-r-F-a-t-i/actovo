@@ -591,6 +591,9 @@ case "$PLATFORM" in
   linux)
     if [ "$SERVICE_MANAGER" != none ]; then
       ensure_linux_service_user "$SERVICE_USER" "$DATA_DIR"
+    fi
+    # 即使不注册服务，提权运行的安装引擎仍以运行用户初始化技能状态。
+    if [ "$(id -u)" -eq 0 ] || ! is_true "${ACTOVO_NO_SUDO:-false}" || [ "$SERVICE_MANAGER" != none ]; then
       SERVICE_GROUP="${ACTOVO_SERVICE_GROUP:-$(id -gn "$SERVICE_USER")}"
       run_root mkdir -p "$DATA_DIR"
       run_root chown "$SERVICE_USER:$SERVICE_GROUP" "$DATA_DIR"
