@@ -49,8 +49,8 @@ var builtinBundles = []Bundle{
 	},
 	{
 		Name:        BundleWorkspaceAnalysis,
-		Description: "Read source symbols, query structured data, and inspect Git within the selected workspace.",
-		Tools:       []string{"get_file_outline", "query_structured_data", "git_inspect"},
+		Description: "Find files, read source symbols, query structured data, and inspect Git within the selected workspace.",
+		Tools:       []string{"find_files", "get_file_outline", "query_structured_data", "git_inspect"},
 	},
 	{
 		Name:        BundleOffice,

@@ -30,6 +30,7 @@ func fileToolSpecs() []ToolSpec {
 		{Name: toolfile.ToolFileOutline, Contract: fileToolContract, Title: "Get file outline", Description: "Find source symbols and Markdown headings with line numbers in a native workspace file.", Annotations: readOnlyToolAnnotations(false), Handler: typedToolHandler(toolfile.ToolFileOutline, fileOutline)},
 		{Name: toolfile.ToolGitInspect, Contract: fileToolContract, Title: "Inspect Git", Description: "Read status, diff, log, branches, a revision, or file blame in the selected native workspace repository.", Annotations: readOnlyToolAnnotations(false), Handler: typedToolHandler(toolfile.ToolGitInspect, inspectWorkspaceGit)},
 		{Name: toolfile.ToolStructuredQuery, Contract: fileToolContract, Title: "Query structured data", Description: "Filter, project or aggregate rows in a native workspace CSV, TSV, JSON array, JSONL file or SQLite table. Results are bounded by row and byte limits.", Annotations: readOnlyToolAnnotations(false), Handler: typedToolHandler(toolfile.ToolStructuredQuery, queryStructuredData)},
+		{Name: toolfile.ToolFindFiles, Contract: fileToolContract, Title: "Find files by name", Description: "Find files within a native workspace by literal filename substring, using the platform index when it has matches.", Annotations: readOnlyToolAnnotations(false), Handler: typedToolHandler(toolfile.ToolFindFiles, findWorkspaceFiles)},
 		{Name: "apply_patch", DefaultVisible: true, Contract: fileToolContract, Title: "Apply patch", Description: "Apply a Codex V4A text patch to add, update, delete or move files. Preflight conflicts write no targets. Application failures report actual effects without rollback or replay; inspect partial or unknown effects before another mutation. Success returns the actual written diff.", Annotations: mutatingToolAnnotations(true, false), Handler: typedToolHandler("apply_patch", func(ctx context.Context, r *Runtime, request toolfile.ApplyPatchRequest) (Result, error) {
 			request.Binding = activity.FromContext(ctx)
 			return r.files.ApplyPatch(ctx, request)
@@ -79,6 +80,14 @@ func inspectWorkspaceGit(ctx context.Context, r *Runtime, request toolfile.GitIn
 		return nil, err
 	}
 	return toolfile.GitInspect(ctx, root, request)
+}
+
+func findWorkspaceFiles(ctx context.Context, r *Runtime, request toolfile.FindFilesRequest) (Result, error) {
+	root, err := r.nativeWorkspaceRoot(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return toolfile.FindFiles(ctx, root, request)
 }
 
 func (r *Runtime) nativeWorkspaceRoot(ctx context.Context) (string, error) {

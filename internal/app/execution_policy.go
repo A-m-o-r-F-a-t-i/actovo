@@ -55,7 +55,7 @@ func (r *Runtime) executionFacts(name string, args map[string]any, state executi
 		f.ReadOnly = f.Action == "diff"
 	case "update_plan":
 		f.Management = true
-	case continueResultTool, deviceMCPList, deviceMCPSearch, deviceMCPDescribe, recallQueryTasksTool, "recall_search", "recall_read", loadCheckpointTool, toolfile.ToolFileOutline, toolfile.ToolStructuredQuery, toolfile.ToolGitInspect, office.ToolReadDocument, office.ToolReadPDF:
+	case continueResultTool, deviceMCPList, deviceMCPSearch, deviceMCPDescribe, recallQueryTasksTool, "recall_search", "recall_read", loadCheckpointTool, toolfile.ToolFindFiles, toolfile.ToolFileOutline, toolfile.ToolStructuredQuery, toolfile.ToolGitInspect, office.ToolReadDocument, office.ToolReadPDF:
 		f.ReadOnly = true
 	case "private_note_manage":
 		f.ReadOnly = f.Action == "read" || f.Action == "search" || f.Action == "status"

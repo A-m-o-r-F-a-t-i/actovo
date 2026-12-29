@@ -17,7 +17,7 @@ import (
 // caller claims and command spelling cannot prove an effect is constrained.
 func (r *Runtime) profileFacts(f permission.Facts, args map[string]any, state executionObservation) permission.Facts {
 	switch f.Tool {
-	case "read_file", "list_dir", "search_text", "apply_patch", toolfile.ToolFileOutline, toolfile.ToolStructuredQuery, toolfile.ToolGitInspect, office.ToolReadDocument, office.ToolEditDocument, office.ToolReadPDF, saveCheckpointTool, loadCheckpointTool:
+	case "read_file", "list_dir", "search_text", "apply_patch", toolfile.ToolFindFiles, toolfile.ToolFileOutline, toolfile.ToolStructuredQuery, toolfile.ToolGitInspect, office.ToolReadDocument, office.ToolEditDocument, office.ToolReadPDF, saveCheckpointTool, loadCheckpointTool:
 		f.Filesystem = permission.FileRead
 		if f.Tool == "apply_patch" && !f.ReadOnly || f.Tool == saveCheckpointTool || f.Tool == office.ToolEditDocument {
 			f.Filesystem = permission.FileWrite
@@ -31,6 +31,9 @@ func (r *Runtime) profileFacts(f permission.Facts, args map[string]any, state ex
 			f.EffectsKnown = false
 		}
 		logical := stringArg(args, "path")
+		if f.Tool == toolfile.ToolFindFiles && logical == "" {
+			logical = "."
+		}
 		if f.Tool == saveCheckpointTool || f.Tool == loadCheckpointTool {
 			logical = recall.SessionCheckpointFile
 		}

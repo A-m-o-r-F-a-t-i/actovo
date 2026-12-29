@@ -104,12 +104,20 @@ func TestWorkspaceAnalysisToolsAreReadOnlyAndConfined(t *testing.T) {
 		t.Fatalf("结构化聚合调用失败: %+v, %v", aggregate, err)
 	}
 	assertToolResultMatchestestOutputSchema(t, "query_structured_data", aggregate)
+	files, err := r.Call(ctx, "find_files", map[string]any{"query": "LINE.GO"})
+	if err != nil || fmt.Sprint(files["paths"]) != "[outline.go]" {
+		t.Fatalf("工作区文件名检索失败: %+v, %v", files, err)
+	}
+	assertToolResultMatchestestOutputSchema(t, "find_files", files)
 	outside := filepath.Join(t.TempDir(), "outside.go")
 	if err := os.WriteFile(outside, []byte("package outside"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := r.Call(ctx, "get_file_outline", map[string]any{"path": outside}); err == nil {
 		t.Fatal("符号大纲读取了工作区外的文件")
+	}
+	if _, err := r.Call(ctx, "find_files", map[string]any{"query": "outside", "path": filepath.Dir(outside)}); err == nil {
+		t.Fatal("文件名检索访问了工作区外的目录")
 	}
 }
 

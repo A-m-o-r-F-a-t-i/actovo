@@ -6,6 +6,7 @@ require (
 	filippo.io/age v1.2.1
 	github.com/UserExistsError/conpty v0.1.4
 	github.com/bmatcuk/doublestar/v4 v4.10.0
+	github.com/go-ole/go-ole v1.3.0
 	github.com/go-oauth2/oauth2/v4 v4.5.4
 	github.com/modelcontextprotocol/go-sdk v1.9.1
 	github.com/odvcencio/gotreesitter v0.59.0

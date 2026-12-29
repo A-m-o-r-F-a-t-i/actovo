@@ -27,6 +27,7 @@ var outputContractCoverageInventory = map[string]outputContractCoverageEntry{
 	"search_text":               {Variants: []string{"success"}},
 	"get_file_outline":          {Variants: []string{"success"}},
 	"query_structured_data":     {Variants: []string{"success"}},
+	"find_files":                {Variants: []string{"success"}},
 	"read_office_document":      {Variants: []string{"success"}},
 	"edit_office_document":      {Variants: []string{"success"}},
 	"read_pdf_page":             {Variants: []string{"success"}},

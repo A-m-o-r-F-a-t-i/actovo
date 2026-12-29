@@ -17,6 +17,8 @@ ACTOVO links [gotreesitter](https://github.com/odvcencio/gotreesitter) v0.59.0 a
 - [Rust](https://github.com/tree-sitter/tree-sitter-rust/tree/77a3747266f4d621d0757825e6b11edcbf991ca5), Copyright (c) 2017 Maxim Sokolov
 - [Markdown](https://github.com/tree-sitter-grammars/tree-sitter-markdown/tree/a0a00f817d02412bd92c54d316f164d827b57b5c), Copyright (c) 2021 Matthias Deiml
 
+Windows filename indexing also uses [Go OLE](https://github.com/go-ole/go-ole) v1.3.0 under the MIT license below. Copyright © 2013-2017 Yasuhiro Matsumoto, <mattn.jp@gmail.com>.
+
 ```text
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

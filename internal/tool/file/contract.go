@@ -35,6 +35,11 @@ func InputSchema(name string) (map[string]any, bool) {
 	var required []string
 
 	switch name {
+	case ToolFindFiles:
+		props["path"] = stringProp("Directory within the selected native workspace. Defaults to its root.")
+		props["query"] = map[string]any{"type": "string", "minLength": 1, "maxLength": 256, "description": "Case-insensitive literal substring of a filename."}
+		props["limit"] = boundedIntProp("Maximum matching paths.", 1, 100)
+		return toolcontract.InputObject(props, "query"), true
 	case ToolGitInspect:
 		props["action"] = map[string]any{"type": "string", "enum": gitInspectActions}
 		props["path"] = stringProp("Literal repository-relative path. Required for blame.")
@@ -182,6 +187,12 @@ func OutputSchema(name string) (map[string]any, bool) {
 	var required []string
 
 	switch name {
+	case ToolFindFiles:
+		props["paths"] = stringArrayProp("Matching workspace-relative file paths.")
+		props["engine"] = stringProp("Filename search engine used.")
+		props["indexed"] = toolcontract.Boolean("Results come from the operating system's index.")
+		props["truncated"] = toolcontract.Boolean("More matching paths were found than the requested limit.")
+		return toolcontract.OutputObject(props, "paths", "engine", "indexed", "truncated"), true
 	case ToolGitInspect:
 		props["action"] = stringProp("Git inspection action.")
 		props["output"] = stringProp("Git command output.")
