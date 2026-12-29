@@ -24,16 +24,20 @@ func main() {
 	}
 
 	startHidden := false
+	statusWindow := false
 	for _, arg := range os.Args[1:] {
-		if strings.EqualFold(arg, "--background") {
+		switch strings.ToLower(arg) {
+		case "--background":
 			startHidden = true
-			break
+		case "--status-window":
+			statusWindow = true
 		}
 	}
 
 	app := NewApp()
+	app.statusWindow = statusWindow
 
-	err := wails.Run(&options.App{
+	window := &options.App{
 		Title:            "ACTOVO",
 		Width:            1280,
 		Height:           820,
@@ -69,8 +73,17 @@ func main() {
 			WebviewIsTransparent: false,
 			WindowIsTranslucent:  false,
 		},
-	})
-	if err != nil {
+	}
+	if statusWindow {
+		window.Title = "ACTOVO 状态"
+		window.Width, window.Height = 500, 56
+		window.MinWidth, window.MinHeight = 500, 56
+		window.DisableResize = true
+		window.StartHidden = false
+		window.AlwaysOnTop = true
+		window.SingleInstanceLock.UniqueId += ".status"
+	}
+	if err := wails.Run(window); err != nil {
 		log.Fatal(err)
 	}
 }

@@ -141,6 +141,16 @@ func TestCoreClientUsesSeparateAdminListener(t *testing.T) {
 	}))
 	t.Cleanup(public.Close)
 	admin := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/internal/runtime/calls" {
+			if r.Method != http.MethodGet || r.URL.Query().Get("status") != "running" ||
+				r.URL.Query().Get("limit") != "1" || r.Header.Get("Authorization") != "Bearer bridge-test-token" {
+				t.Error("状态窗的运行中工具查询缺少筛选或鉴权")
+				w.WriteHeader(http.StatusBadRequest)
+				return
+			}
+			_, _ = w.Write([]byte(`{"calls":[{"tool_name":"workspace_context","started_at":"2026-01-01T00:00:00Z"}]}`))
+			return
+		}
 		var body struct {
 			GrantID string `json:"grant_id"`
 		}
@@ -165,5 +175,8 @@ func TestCoreClientUsesSeparateAdminListener(t *testing.T) {
 	}
 	if response := client.Request(context.Background(), http.MethodPost, "/api/oauth/sessions/revoke", `{"grant_id":"fixture"}`); !response.OK {
 		t.Fatalf("回环管理请求失败: %+v", response)
+	}
+	if response := client.Request(context.Background(), http.MethodGet, "/internal/runtime/calls?status=running&limit=1", ""); !response.OK || !strings.Contains(response.Body, "workspace_context") {
+		t.Fatalf("状态窗未从独立管理端口收到运行中工具: %+v", response)
 	}
 }

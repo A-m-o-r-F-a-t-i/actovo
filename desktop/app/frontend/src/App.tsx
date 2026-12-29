@@ -15,7 +15,7 @@ import { TasksView } from './views/TasksView';
 import { UndoHistoryView } from './views/UndoHistoryView';
 import { WorkspaceKanbanView } from './views/WorkspaceKanbanView';
 
-export default function App() {
+export default function App({ statusWindow }: { statusWindow: boolean }) {
   const primary = useAppStore((s) => s.primary);
   const bootstrap = useAppStore((s) => s.bootstrap);
   const refreshHealth = useAppStore((s) => s.refreshHealth);
@@ -97,9 +97,10 @@ export default function App() {
         goForward();
       }
     };
+    if (statusWindow) return;
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [goBack, goForward, navigate, setCommandPaletteOpen, toggleSidebar]);
+  }, [goBack, goForward, navigate, setCommandPaletteOpen, statusWindow, toggleSidebar]);
 
   const handleApprovalDecision = async (requestId: string, decision: 'allow_once' | 'deny') => {
     setApprovalError('');
@@ -116,6 +117,9 @@ export default function App() {
     }
   };
 
+  const pill = <FloatingPill pendingApprovals={health.reachable ? approvalQueue.length : 0} coreReachable={health.reachable} standalone={statusWindow} />;
+  if (statusWindow) return pill;
+
   return (
     <div className="flex h-full w-full flex-col overflow-hidden bg-[var(--bg-window)] text-[var(--text-primary)]">
       <AppTopBar />
@@ -131,7 +135,7 @@ export default function App() {
       </div>
       <CommandPalette />
       <ApprovalOverlay queue={approvalQueue} error={approvalError} onDecision={handleApprovalDecision} />
-      <FloatingPill pendingApprovals={approvalQueue.length} coreReachable={health.reachable} />
+      {pill}
     </div>
   );
 }

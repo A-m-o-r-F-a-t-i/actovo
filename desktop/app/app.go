@@ -3,6 +3,8 @@ package main
 import (
 	"context"
 	"fmt"
+	"os"
+	"os/exec"
 	"sync"
 
 	"github.com/A-m-o-r-F-a-t-i/actovo-desktop/bridge"
@@ -11,13 +13,14 @@ import (
 
 // App 为前端暴露统一的 Go 桌面绑定接口。
 type App struct {
-	ctx        context.Context
-	state      bridge.RuntimeState
-	prefsStore *bridge.UIPrefsStore
-	core       *bridge.CoreClient
-	goal       *bridge.GoalMode
-	tunnelMu   sync.Mutex
-	frp        *bridge.FRPTunnel
+	ctx          context.Context
+	state        bridge.RuntimeState
+	prefsStore   *bridge.UIPrefsStore
+	core         *bridge.CoreClient
+	goal         *bridge.GoalMode
+	tunnelMu     sync.Mutex
+	frp          *bridge.FRPTunnel
+	statusWindow bool
 }
 
 /**
@@ -70,6 +73,28 @@ func (a *App) StopGoalMode(id string) {
 // GetRuntimeState 返回本机 ACTOVO 运行时路径与连接信息。
 func (a *App) GetRuntimeState() bridge.RuntimeState {
 	return a.state
+}
+
+// IsStatusWindow 区分常驻状态窗口与主工作台。
+func (a *App) IsStatusWindow() bool {
+	return a.statusWindow
+}
+
+// OpenCompanionWindow 打开主工作台或独立状态窗口，由各自的单例锁复用已有窗口。
+func (a *App) OpenCompanionWindow() error {
+	executable, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	command := exec.Command(executable)
+	if !a.statusWindow {
+		command.Args = append(command.Args, "--status-window")
+	}
+	if err := command.Start(); err != nil {
+		return err
+	}
+	go func() { _ = command.Wait() }()
+	return nil
 }
 
 // GetUIPreferences 读取当前客户端的本地界面偏好。

@@ -34,6 +34,8 @@ interface WailsAppBindings {
   WindowMinimise: () => Promise<void>;
   WindowToggleMaximise: () => Promise<void>;
   WindowClose: () => Promise<void>;
+  IsStatusWindow: () => Promise<boolean>;
+  OpenCompanionWindow: () => Promise<void>;
 }
 
 declare global {
@@ -73,6 +75,14 @@ function bindings(): WailsAppBindings | null {
 }
 
 export const desktopApi = {
+  async isStatusWindow(): Promise<boolean> {
+    return (await bindings()?.IsStatusWindow()) ?? false;
+  },
+
+  async openCompanionWindow(): Promise<void> {
+    await bindings()?.OpenCompanionWindow();
+  },
+
   isNativeShell(): boolean {
     return bindings() !== null;
   },
