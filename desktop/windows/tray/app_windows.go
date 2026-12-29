@@ -3,6 +3,7 @@
 package tray
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -71,6 +72,9 @@ const (
 	menuOpenDocs        = 1008
 	menuExit            = 1009
 	menuRefreshQuickURL = 1010
+	menuOpenWorkbench   = 1011
+	menuOpenStatus      = 1012
+	menuEmergencyStop   = 1013
 )
 
 var (
@@ -186,6 +190,15 @@ type trayApp struct {
 
 // Run starts the Windows tray application and blocks until the user exits it.
 func Run() error {
+	executable, err := os.Executable()
+	if err != nil {
+		return fmt.Errorf("resolve tray executable: %w", err)
+	}
+	return RunAt(desktopruntime.PathForBinary(filepath.Join(filepath.Dir(executable), "actovo.exe")))
+}
+
+// RunAt 为稳定 GUI 入口启动本机通知区域图标。
+func RunAt(manifestPath string) error {
 	// Win32 windows and their message queues are owned by the creating OS
 	// thread. Keep the Go goroutine pinned for the complete tray lifetime.
 	runtime.LockOSThread()
@@ -206,12 +219,8 @@ func Run() error {
 		return nil
 	}
 
-	executable, err := os.Executable()
-	if err != nil {
-		return fmt.Errorf("resolve tray executable: %w", err)
-	}
 	app := &trayApp{
-		manifestPath: desktopruntime.PathForBinary(filepath.Join(filepath.Dir(executable), "actovo.exe")),
+		manifestPath: manifestPath,
 		httpClient:   &http.Client{Timeout: 1500 * time.Millisecond},
 	}
 	activeTray = app
@@ -318,7 +327,7 @@ func windowProcedure(window uintptr, message uint32, wParam, lParam uintptr) uin
 		case wmRButtonUp:
 			app.showMenu()
 		case wmLButtonDblClk:
-			app.openDocumentation()
+			app.openWorkbench(false)
 		}
 		return 0
 	case wmCommand:
@@ -402,7 +411,10 @@ func (app *trayApp) showMenu() {
 	} else if state.Err != nil {
 		status = labels.StatusUnavailable
 	}
+	appendMenu(menu, menuFlags(state.Healthy), menuEmergencyStop, labels.EmergencyStop)
 	appendMenu(menu, mfString|mfDisabled|mfGrayed, menuStatus, status)
+	appendMenu(menu, mfString, menuOpenWorkbench, labels.OpenWorkbench)
+	appendMenu(menu, mfString, menuOpenStatus, labels.OpenStatus)
 	appendMenu(menu, mfSeparator, 0, "")
 	appendMenu(menu, menuFlags(state.Manifest.LocalMCPURL != ""), menuCopyLocal, labels.CopyLocalMCP)
 	appendMenu(menu, menuFlags(state.Manifest.EffectivePublicAccess().URL != ""), menuCopyPublic, labels.CopyPublicMCP)
@@ -443,8 +455,26 @@ func (app *trayApp) showMenu() {
 }
 
 func (app *trayApp) handleMenu(command uint16) {
-	state := app.readState()
 	labels := currentTrayText()
+	switch command {
+	case menuOpenWorkbench, menuOpenStatus:
+		app.openWorkbench(command == menuOpenStatus)
+		return
+	case menuEmergencyStop:
+		ctx, cancel := context.WithTimeout(context.Background(), 1500*time.Millisecond)
+		defer cancel()
+		manifest, err := desktopruntime.Load(app.manifestPath)
+		if err == nil {
+			err = desktopruntime.EnableEmergencyReadOnly(ctx, filepath.Dir(app.manifestPath), manifest.Port)
+		}
+		if err != nil {
+			app.notify("ACTOVO", fmt.Sprintf(labels.EmergencyStopFailed, err), true)
+			return
+		}
+		app.notify("ACTOVO", labels.EmergencyStopEnabled, false)
+		return
+	}
+	state := app.readState()
 	switch command {
 	case menuCopyLocal:
 		if err := setClipboardText(state.Manifest.LocalMCPURL); err != nil {
@@ -535,6 +565,18 @@ func (app *trayApp) notify(title, body string, failed bool) {
 
 func (app *trayApp) openDocumentation() {
 	_ = exec.Command("rundll32.exe", "url.dll,FileProtocolHandler", "https://uvwt.github.io/agentdock-docs/").Start()
+}
+
+func (app *trayApp) openWorkbench(status bool) {
+	command := exec.Command(filepath.Join(filepath.Dir(app.manifestPath), "bin", "ACTOVO.exe"))
+	if status {
+		command.Args = append(command.Args, "--status-window")
+	}
+	if err := command.Start(); err != nil {
+		app.notify("ACTOVO", err.Error(), true)
+		return
+	}
+	go func() { _ = command.Wait() }()
 }
 
 func appendMenu(menu uintptr, flags uintptr, id uint16, text string) {

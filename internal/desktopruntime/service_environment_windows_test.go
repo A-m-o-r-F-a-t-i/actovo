@@ -5,12 +5,52 @@ package desktopruntime
 import (
 	"encoding/base64"
 	"encoding/json"
+	"net"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strconv"
 	"testing"
 
 	agentconfig "github.com/A-m-o-r-F-a-t-i/actovo/internal/config"
 )
+
+func TestEnableEmergencyReadOnlyUsesLocalManagementListener(t *testing.T) {
+	root := t.TempDir()
+	if err := writeProtectedText(filepath.Join(root, "auth-token.dpapi"), "fixture-token", "agentdock.startup.v1"); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name string
+		body string
+		ok   bool
+	}{
+		{"confirmed", `{"read_only":true}`, true},
+		{"not confirmed", `{"read_only":false}`, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			listener := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				var request struct {
+					ReadOnly bool `json:"read_only"`
+				}
+				if r.Method != http.MethodPost || r.URL.Path != "/api/v1/runtime/read-only" ||
+					r.Header.Get("Authorization") != "Bearer fixture-token" ||
+					json.NewDecoder(r.Body).Decode(&request) != nil || !request.ReadOnly {
+					t.Error("托盘急停请求缺少本机管理凭据或只读参数")
+					w.WriteHeader(http.StatusBadRequest)
+					return
+				}
+				_, _ = w.Write([]byte(tc.body))
+			}))
+			defer listener.Close()
+			t.Setenv("ACTOVO_ADMIN_PORT", strconv.Itoa(listener.Listener.Addr().(*net.TCPAddr).Port))
+			if err := EnableEmergencyReadOnly(t.Context(), root, 8765); (err == nil) != tc.ok {
+				t.Fatalf("EnableEmergencyReadOnly returned %v, want success: %t", err, tc.ok)
+			}
+		})
+	}
+}
 
 func TestPrepareCoreEnvironmentKeepsMissingOptionalAgent(t *testing.T) {
 	root := t.TempDir()

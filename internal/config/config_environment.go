@@ -25,7 +25,7 @@ func FromEnv() (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
-	adminPort, err := runtimeAdminPort(port)
+	adminPort, err := RuntimeAdminPort(port)
 	if err != nil {
 		return Config{}, err
 	}
@@ -126,7 +126,8 @@ func FromEnv() (Config, error) {
 	}, nil
 }
 
-func runtimeAdminPort(port int) (int, error) {
+// RuntimeAdminPort 解析 Core 与桌面控制入口共用的本机管理端口。
+func RuntimeAdminPort(port int) (int, error) {
 	defaultPort := 8766
 	if port == defaultPort {
 		defaultPort++

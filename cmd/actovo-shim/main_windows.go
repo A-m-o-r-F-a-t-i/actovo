@@ -17,6 +17,7 @@ import (
 
 	"golang.org/x/sys/windows"
 
+	"github.com/A-m-o-r-F-a-t-i/actovo/desktop/windows/tray"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/desktopruntime"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/fs/processlock"
 	processctl "github.com/A-m-o-r-F-a-t-i/actovo/internal/process"
@@ -75,6 +76,9 @@ func run() error {
 		return fmt.Errorf("resolve AgentDock stable entry path: %w", err)
 	}
 	root := filepath.Dir(filepath.Dir(executable))
+	if len(os.Args) == 2 && os.Args[1] == "--notification-tray" && strings.EqualFold(filepath.Base(executable), updateengine.StableTrayShimName) {
+		return tray.RunAt(filepath.Join(root, "runtime.json"))
+	}
 	store, err := updateengine.NewStore(root)
 	if err != nil {
 		return err

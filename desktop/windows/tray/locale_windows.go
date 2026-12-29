@@ -22,6 +22,11 @@ type trayText struct {
 	StatusStopped        string
 	StatusRunning        string
 	StatusUnavailable    string
+	OpenWorkbench        string
+	OpenStatus           string
+	EmergencyStop        string
+	EmergencyStopEnabled string
+	EmergencyStopFailed  string
 	CopyLocalMCP         string
 	CopyPublicMCP        string
 	RefreshQuickURL      string
@@ -63,6 +68,11 @@ var trayTextEnglish = trayText{
 	StatusStopped:        "Status: Stopped",
 	StatusRunning:        "Status: Running",
 	StatusUnavailable:    "Status: Unavailable",
+	OpenWorkbench:        "Open ACTOVO Workbench",
+	OpenStatus:           "Open Always-on-top Status",
+	EmergencyStop:        "Stop Writes and Enable Read-only",
+	EmergencyStopEnabled: "Read-only enabled.",
+	EmergencyStopFailed:  "Could not enable read-only: %v",
 	CopyLocalMCP:         "Copy local MCP address",
 	CopyPublicMCP:        "Copy public MCP address",
 	RefreshQuickURL:      "Regenerate temporary public address",
@@ -104,6 +114,11 @@ var trayTextChinese = trayText{
 	StatusStopped:        "状态：未运行",
 	StatusRunning:        "状态：运行中",
 	StatusUnavailable:    "状态：不可用",
+	OpenWorkbench:        "打开 ACTOVO 工作台",
+	OpenStatus:           "打开置顶状态窗",
+	EmergencyStop:        "紧急停止写入并切只读",
+	EmergencyStopEnabled: "已启用全局只读。",
+	EmergencyStopFailed:  "启用全局只读失败：%v",
 	CopyLocalMCP:         "复制本地 MCP 地址",
 	CopyPublicMCP:        "复制公网 MCP 地址",
 	RefreshQuickURL:      "重新生成临时公网地址",

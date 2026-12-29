@@ -3,8 +3,12 @@ package main
 import (
 	"context"
 	"fmt"
+	"log"
 	"os"
 	"os/exec"
+	"path/filepath"
+	goruntime "runtime"
+	"strings"
 	"sync"
 
 	"github.com/A-m-o-r-F-a-t-i/actovo-desktop/bridge"
@@ -40,6 +44,22 @@ func NewApp() *App {
 
 func (a *App) startup(ctx context.Context) {
 	a.ctx = ctx
+	if goruntime.GOOS != "windows" || a.statusWindow {
+		return
+	}
+	tray := filepath.Join(a.state.RuntimeRoot, "bin", "ACTOVO.exe")
+	if executable, err := os.Executable(); err == nil && strings.EqualFold(executable, tray) {
+		return
+	}
+	if _, err := os.Stat(tray); err != nil {
+		return
+	}
+	command := exec.Command(tray, "--notification-tray")
+	if err := command.Start(); err != nil {
+		log.Printf("无法启动 ACTOVO 托盘：%v", err)
+		return
+	}
+	go func() { _ = command.Wait() }()
 }
 
 func (a *App) shutdown(context.Context) {

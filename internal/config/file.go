@@ -321,7 +321,7 @@ func (service FileService) RuntimeConfig(settings FileSettings) (Config, error) 
 	if settings.Product != "actovo" || settings.SchemaVersion != SettingsSchemaVersion || settings.Revision == 0 {
 		return Config{}, fmt.Errorf("unsupported settings schema or revision in %s", service.Path)
 	}
-	adminPort, err := runtimeAdminPort(settings.Server.Port)
+	adminPort, err := RuntimeAdminPort(settings.Server.Port)
 	if err != nil {
 		return Config{}, err
 	}

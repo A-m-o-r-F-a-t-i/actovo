@@ -4,14 +4,59 @@ package desktopruntime
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
+	"net"
+	"net/http"
 	"os"
 	"path/filepath"
 	goruntime "runtime"
+	"strconv"
 	"strings"
 	"time"
+
+	"github.com/A-m-o-r-F-a-t-i/actovo/internal/config"
 )
+
+// EnableEmergencyReadOnly 通过本机管理端口中止写入并启用全局只读。
+func EnableEmergencyReadOnly(ctx context.Context, root string, corePort int) error {
+	port, err := config.RuntimeAdminPort(corePort)
+	if err != nil {
+		return err
+	}
+	if port == 0 {
+		port = corePort
+	}
+	token, err := readProtectedText(filepath.Join(root, "auth-token.dpapi"), "agentdock.startup.v1")
+	if err != nil {
+		return err
+	}
+	origin := "http://" + net.JoinHostPort("127.0.0.1", strconv.Itoa(port))
+	request, err := http.NewRequestWithContext(ctx, http.MethodPost, origin+"/api/v1/runtime/read-only", strings.NewReader(`{"read_only":true}`))
+	if err != nil {
+		return err
+	}
+	request.Header.Set("Content-Type", "application/json")
+	request.Header.Set("Authorization", "Bearer "+token)
+	client := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	response, err := client.Do(request)
+	if err != nil {
+		return err
+	}
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		return fmt.Errorf("Core HTTP %d", response.StatusCode)
+	}
+	var mode struct {
+		ReadOnly bool `json:"read_only"`
+	}
+	if json.NewDecoder(io.LimitReader(response.Body, 4096)).Decode(&mode) != nil || !mode.ReadOnly {
+		return errors.New("Core 未确认只读状态")
+	}
+	return nil
+}
 
 // Hooks keep lifecycle failures testable without a production environment flag
 // that could skip authentication, public verification or ownership checks.
