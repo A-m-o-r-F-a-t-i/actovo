@@ -605,17 +605,18 @@ $elevationProbe = [scriptblock]::Create(
 if (-not $StaticOnly) { & $elevationProbe }
 
 $repoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
-$taskAdminSourcePath = Join-Path $repoRoot 'desktop\windows\control-panel\Services\TaskAdminService.cs'
-$appSourcePath = Join-Path $repoRoot 'desktop\windows\control-panel\App.xaml.cs'
-$runtimeSourcePath = Join-Path $repoRoot 'desktop\windows\control-panel\Services\RuntimeService.cs'
-$jobSourcePath = Join-Path $repoRoot 'desktop\windows\control-panel\Services\KillOnCloseJob.cs'
+$taskAdminSourcePath = Join-Path $repoRoot 'desktop\app\bridge\task_admin_windows.go'
+$appSourcePath = Join-Path $repoRoot 'desktop\app\main.go'
+$shimSourcePath = Join-Path $repoRoot 'cmd\actovo-shim\main_windows.go'
+$jobSourcePath = Join-Path $repoRoot 'internal\process\process_windows.go'
 $taskAdminSource = Get-Content -LiteralPath $taskAdminSourcePath -Raw
 $appSource = Get-Content -LiteralPath $appSourcePath -Raw
-$runtimeSource = Get-Content -LiteralPath $runtimeSourcePath -Raw
+$shimSource = Get-Content -LiteralPath $shimSourcePath -Raw
 $jobSource = Get-Content -LiteralPath $jobSourcePath -Raw
 foreach ($required in @(
-    'Type.GetTypeFromProgID("Schedule.Service")',
-    'EnsureSameWindowsUser(request.UserSid)',
+    'New-Object -ComObject Schedule.Service',
+    'token.IsElevated()',
+    'checkTaskAdminUser(req.UserSID, current.User.Sid.String())',
     'RegisterTaskDefinition(',
     'SetSecurityDescriptor(',
     '--run-core-task --runtime-root',
@@ -624,39 +625,37 @@ foreach ($required in @(
     'restore',
     'remove',
     'set-enabled',
-    'StopInstalledRuntime',
-    'InstalledRuntimePaths',
-    'expectedPaths.Select(path => Path.GetFileNameWithoutExtension(path))',
-    'expectedPaths.Contains(Path.GetFullPath(processPath))',
-    'Path.Combine(root, "bin", "actovo-cli.exe")',
+    'stopInstalledRuntime',
+    'filepath.Join(root, "bin", "actovo-cli.exe")',
     'active-version.json',
     'fallback_version',
-    'Process.GetProcessesByName(processName)',
-    'process.Kill(entireProcessTree: true)',
-    'RuntimeFilesReadyForReplacement'
+    'Get-Process -Name ''actovo-cli'',''actovo-core'',''ACTOVO''',
+    '$targets.Contains([IO.Path]::GetFullPath($fn))',
+    'Stop-Process -Id $proc.Id',
+    'os.OpenFile(p, os.O_RDWR, 0)',
+    'HideWindow: true',
+    '"service", "launch-core", "--runtime-root"'
 )) {
     if (-not $taskAdminSource.Contains($required)) {
         throw "$taskAdminSourcePath is missing native task administration behavior: $required"
     }
 }
-foreach ($required in @('--task-admin', 'TaskAdminService.Run(e.Args)', '--run-core-task')) {
-    if (-not $appSource.Contains($required)) {
-        throw "$appSourcePath is missing AgentDock background helper behavior: $required"
+if (-not $appSource.Contains('bridge.MaybeRunTaskAdmin(os.Args[1:])')) {
+    throw "$appSourcePath does not dispatch task administration before creating the Wails window"
+}
+foreach ($required in @('shimChildRequiresParentLifetime', '--run-core-task', 'processctl.Attach')) {
+    if (-not $shimSource.Contains($required)) {
+        throw "$shimSourcePath is missing the scheduled Core process lifetime check: $required"
     }
 }
-foreach ($required in @('RunElevatedCoreTaskAsync', 'CreateNoWindow = true', 'WindowStyle = ProcessWindowStyle.Hidden', 'KillOnCloseJob.Create()', 'job.Assign(process)', 'service', 'launch-core')) {
-    if (-not $runtimeSource.Contains($required)) {
-        throw "$runtimeSourcePath is missing no-console elevated core behavior: $required"
-    }
-}
-foreach ($required in @('CreateJobObject', 'JobObjectLimitKillOnJobClose', 'SetInformationJobObject', 'AssignProcessToJobObject')) {
+foreach ($required in @('CreateJobObject', 'JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE', 'SetInformationJobObject', 'AssignProcessToJobObject')) {
     if (-not $jobSource.Contains($required)) {
         throw "$jobSourcePath is missing kill-on-close Job Object behavior: $required"
     }
 }
-foreach ($forbidden in @('--installer-admin-action', '--script', 'powershell.exe', 'service launch-core --runtime-root')) {
+foreach ($forbidden in @('--installer-admin-action', '--script', 'service launch-core --runtime-root')) {
     if ($taskAdminSource.Contains($forbidden) -or $appSource.Contains($forbidden)) {
-        throw "AgentDock elevated helper must not expose arbitrary PowerShell execution: $forbidden"
+        throw "The elevated helper must not expose arbitrary script execution: $forbidden"
     }
 }
 

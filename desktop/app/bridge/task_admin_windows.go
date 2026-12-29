@@ -16,6 +16,8 @@ import (
 	"syscall"
 	"time"
 	"unicode/utf16"
+
+	"golang.org/x/sys/windows"
 )
 
 const defaultScheduledTaskName = "ACTOVO"
@@ -142,6 +144,19 @@ func parseTaskAdminArgs(args []string) (taskAdminRequest, error) {
 }
 
 func executeTaskAdmin(req taskAdminRequest) error {
+	token := windows.GetCurrentProcessToken()
+	if !token.IsElevated() {
+		return errors.New("计划任务管理需要管理员权限")
+	}
+	if req.Action == "prepare-elevated" || req.Action == "set-enabled" {
+		current, err := token.GetTokenUser()
+		if err != nil {
+			return err
+		}
+		if err := checkTaskAdminUser(req.UserSID, current.User.Sid.String()); err != nil {
+			return err
+		}
+	}
 	switch req.Action {
 	case "prepare-elevated", "prepare-standard":
 		if strings.TrimSpace(req.BackupDirectory) == "" {
@@ -191,6 +206,13 @@ func executeTaskAdmin(req taskAdminRequest) error {
 		return setScheduledTaskEnabled(req.TaskName, *req.Enabled)
 	}
 	return fmt.Errorf("unsupported action: %s", req.Action)
+}
+
+func checkTaskAdminUser(expectedSID, currentSID string) error {
+	if expectedSID == "" || !strings.EqualFold(expectedSID, currentSID) {
+		return errors.New("提权操作必须由当前 Windows 用户确认")
+	}
+	return nil
 }
 
 func runPowerShellHidden(script string) (string, error) {
