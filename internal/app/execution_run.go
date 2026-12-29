@@ -14,6 +14,8 @@ import (
 )
 
 func (r *Runtime) executePrepared(ctx context.Context, p *preparedExecution) (result Result, returnErr error) {
+	ctx, endExecution := requesttrace.StartSpan(ctx, "tool.execute")
+	defer endExecution()
 	if p.modelOutput {
 		ctx = WithModelProjection(ctx)
 	}

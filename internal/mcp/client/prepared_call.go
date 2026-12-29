@@ -8,6 +8,8 @@ import (
 	"errors"
 	"fmt"
 	"time"
+
+	"github.com/A-m-o-r-F-a-t-i/actovo/internal/requesttrace"
 )
 
 // PreparedMCPCall fixes the executable meaning of one MCP request without
@@ -371,6 +373,8 @@ func (m *Manager) CallPrepared(ctx context.Context, prepared *PreparedMCPCall) (
 	}
 	observer := m.callObserver.Load()
 	dispatch := func(dispatchCtx context.Context) (map[string]any, error) {
+		dispatchCtx, end := requesttrace.StartSpan(dispatchCtx, "hub.downstream")
+		defer end()
 		result, err := state.client.callTool(dispatchCtx, prepared.toolName, cloneJSONMap(prepared.arguments))
 		if err == nil {
 			err = validatePreparedOutput(prepared, result)

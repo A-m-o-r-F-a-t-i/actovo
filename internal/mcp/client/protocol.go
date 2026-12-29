@@ -19,6 +19,8 @@ import (
 	toolcore "github.com/A-m-o-r-F-a-t-i/actovo/internal/tool/core"
 	sdkjsonrpc "github.com/modelcontextprotocol/go-sdk/jsonrpc"
 	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
+	"go.opentelemetry.io/otel/propagation"
+	"go.opentelemetry.io/otel/trace"
 )
 
 // go-sdk 公开 jsonrpc 包未导出 ErrRejected，只能通过稳定的 wire code 识别。
@@ -360,6 +362,9 @@ func (t headerRoundTripper) RoundTrip(request *http.Request) (*http.Response, er
 		for _, value := range values {
 			clone.Header.Add(name, value)
 		}
+	}
+	if trace.SpanContextFromContext(clone.Context()).IsValid() {
+		propagation.TraceContext{}.Inject(clone.Context(), propagation.HeaderCarrier(clone.Header))
 	}
 	return http.DefaultTransport.RoundTrip(clone)
 }

@@ -12,6 +12,10 @@ import (
 	"time"
 
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/config"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/propagation"
+	"go.opentelemetry.io/otel/trace"
 )
 
 type routeMetric struct {
@@ -29,6 +33,7 @@ type ObservabilityCollector struct {
 	truncations   atomic.Int64
 	approvals     atomic.Int64
 	tunnelRetries atomic.Int64
+	tracer        trace.Tracer
 }
 
 func NewObservabilityCollector() *ObservabilityCollector {
@@ -39,12 +44,32 @@ func NewObservabilityCollector() *ObservabilityCollector {
 }
 
 func (c *ObservabilityCollector) Middleware(next http.Handler) http.Handler {
+	mux, _ := next.(*http.ServeMux)
+	return c.middleware(mux, next)
+}
+
+func (c *ObservabilityCollector) middleware(mux *http.ServeMux, next http.Handler) http.Handler {
 	if c == nil {
 		return next
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var pattern string
+		if mux != nil {
+			_, pattern = mux.Handler(r)
+		}
 		traceparent := strings.TrimSpace(r.Header.Get("traceparent"))
-		if !validTraceparent(traceparent) {
+		var span trace.Span
+		if c.tracer != nil {
+			propagator := propagation.TraceContext{}
+			ctx := propagator.Extract(r.Context(), propagation.HeaderCarrier(r.Header))
+			ctx, span = c.tracer.Start(ctx, "http.request",
+				trace.WithSpanKind(trace.SpanKindServer),
+				trace.WithAttributes(attribute.String("http.request.method", r.Method), attribute.String("http.route", normalizeMetricRoute(pattern))))
+			r = r.WithContext(ctx)
+			propagator.Inject(ctx, propagation.HeaderCarrier(r.Header))
+			traceparent = r.Header.Get("traceparent")
+			defer span.End()
+		} else if !validTraceparent(traceparent) {
 			traceparent = generateTraceparent()
 		}
 		r.Header.Set("traceparent", traceparent)
@@ -55,7 +80,13 @@ func (c *ObservabilityCollector) Middleware(next http.Handler) http.Handler {
 		if rec.status == 0 {
 			rec.status = http.StatusOK
 		}
-		c.Record(r.Pattern, rec.status, time.Since(started))
+		c.Record(pattern, rec.status, time.Since(started))
+		if span != nil {
+			span.SetAttributes(attribute.Int("http.response.status_code", rec.status))
+			if rec.status >= 500 {
+				span.SetStatus(codes.Error, "HTTP server error")
+			}
+		}
 	})
 }
 

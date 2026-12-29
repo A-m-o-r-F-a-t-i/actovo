@@ -2,6 +2,7 @@ package code
 
 import (
 	"bufio"
+	"io"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -38,15 +39,19 @@ var (
 
 // GetFileOutline 提取源码文件的符号大纲（类、函数、结构体、接口或 Markdown 标题及行号）。
 func GetFileOutline(path string, maxSymbols int) (FileOutlineResult, error) {
-	if maxSymbols <= 0 {
-		maxSymbols = 200
-	}
 	f, err := os.Open(path)
 	if err != nil {
 		return FileOutlineResult{}, err
 	}
 	defer f.Close()
+	return ReadFileOutline(path, f, maxSymbols)
+}
 
+// ReadFileOutline 支持调用方先通过受限工作区打开文本文件。
+func ReadFileOutline(path string, f io.Reader, maxSymbols int) (FileOutlineResult, error) {
+	if maxSymbols <= 0 || maxSymbols > 200 {
+		maxSymbols = 200
+	}
 	lang := detectLanguage(path)
 	res := FileOutlineResult{
 		Path:     path,

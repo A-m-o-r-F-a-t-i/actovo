@@ -3,10 +3,12 @@ package file
 import toolcontract "github.com/A-m-o-r-F-a-t-i/actovo/internal/tool/contract"
 
 const (
-	ToolReadFile   = "read_file"
-	ToolListDir    = "list_dir"
-	ToolSearchText = "search_text"
-	ToolFileEdit   = "file_edit"
+	ToolReadFile        = "read_file"
+	ToolListDir         = "list_dir"
+	ToolSearchText      = "search_text"
+	ToolFileEdit        = "file_edit"
+	ToolFileOutline     = "get_file_outline"
+	ToolStructuredQuery = "query_structured_data"
 
 	structuredPatchGrammarDescription = ` Structured envelope format:
 *** Begin Patch
@@ -32,6 +34,19 @@ func InputSchema(name string) (map[string]any, bool) {
 	var required []string
 
 	switch name {
+	case ToolFileOutline, ToolStructuredQuery:
+		props["path"] = stringProp("Path within the selected native Host workspace.")
+		if name == ToolFileOutline {
+			props["max_symbols"] = boundedIntProp("Maximum symbols to include.", 1, 200)
+		} else {
+			props["select"] = toolcontract.StringArray("Columns to return.")
+			for _, filter := range []string{"where_equals", "contains"} {
+				props[filter] = map[string]any{"type": "object", "additionalProperties": map[string]any{"type": "string"}}
+			}
+			props["limit"] = boundedIntProp("Maximum rows to return.", 1, 500)
+			props["max_bytes"] = boundedIntProp("Maximum encoded bytes in the result rows.", 2, 4096)
+		}
+		return toolcontract.InputObject(props, "path"), true
 	case ToolApplyPatch:
 		props["patch"] = map[string]any{"type": "string", "minLength": 1, "maxLength": maxApplyPatchBytes, "description": "Codex V4A patch: *** Begin Patch, Add/Delete/Update File operations, optional Move to, @@ hunks, and *** End Patch. Context lines start with a space; deletions with -; additions with +."}
 		toolcontract.ActivityProperties(props)
@@ -154,6 +169,21 @@ func OutputSchema(name string) (map[string]any, bool) {
 	var required []string
 
 	switch name {
+	case ToolFileOutline:
+		props["path"] = stringProp("Workspace-relative path.")
+		props["language"] = stringProp("Source language.")
+		props["total_lines"] = intProp("Number of file lines.")
+		props["symbols"] = arrayProp("Symbols with their type, name, signature and starting line.")
+		return toolcontract.OutputObject(props, "path", "language", "total_lines", "symbols"), true
+	case ToolStructuredQuery:
+		props["path"] = stringProp("Workspace-relative path.")
+		props["format"] = stringProp("Data file format.")
+		props["columns"] = stringArrayProp("Source columns.")
+		props["total_rows"] = intProp("Number of rows scanned.")
+		props["matched_rows"] = intProp("Number of rows matching the filters.")
+		props["rows"] = arrayProp("Projected rows.")
+		props["truncated"] = boolProp("Whether the row limit omitted any matches.")
+		return toolcontract.OutputObject(props, "path", "format", "columns", "total_rows", "matched_rows", "rows", "truncated"), true
 	case ToolApplyPatch:
 		props["operation_status"] = map[string]any{"type": "string", "enum": []string{"succeeded", "failed"}}
 		props["effect_state"] = map[string]any{"type": "string", "enum": []string{"none", "complete", "partial", "unknown"}}

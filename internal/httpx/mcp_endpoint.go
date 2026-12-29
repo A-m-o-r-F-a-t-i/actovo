@@ -29,7 +29,9 @@ func agentDockContextHandler(server *mcp.Server, cfg config.Config, oauthStore *
 		}
 		requesttrace.Stage(r.Context(), "authentication")
 		staticOK := cfg.AuthToken != "" && authorizer.Authorized(r)
-		principal, oauthOK := oauthExecutionPrincipal(r, cfg, oauthStore)
+		verifyCtx, endVerify := requesttrace.StartSpan(r.Context(), "oauth.verify")
+		principal, oauthOK := oauthExecutionPrincipal(r.WithContext(verifyCtx), cfg, oauthStore)
+		endVerify()
 		if authRequired && !staticOK && !oauthOK {
 			server.ObserveClientRequest(clientCredentialDigest(r), false)()
 			setBearerChallenge(w, cfg, r, strings.TrimSpace(r.Header.Get("Authorization")) != "")

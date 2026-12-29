@@ -250,7 +250,9 @@ func (r *Runtime) callObserved(ctx context.Context, spec ToolSpec, original map[
 		r.executionMu.Unlock()
 		return fail(err)
 	}
-	decision, err := r.permissions.Decide(ctx, facts)
+	permissionCtx, endPermission := requesttrace.StartSpan(ctx, "permission.check")
+	decision, err := r.permissions.Decide(permissionCtx, facts)
+	endPermission()
 	if err != nil {
 		r.executionMu.Unlock()
 		return fail(err)

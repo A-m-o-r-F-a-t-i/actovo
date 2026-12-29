@@ -7,9 +7,21 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"sync"
+
+	oteltrace "go.opentelemetry.io/otel/trace"
 )
 
 const Header = "X-Actovo-Request-Id"
+
+// StartSpan 延续当前请求的追踪；未启用导出器时不创建新的追踪。
+func StartSpan(ctx context.Context, name string) (context.Context, func()) {
+	parent := oteltrace.SpanFromContext(ctx)
+	if !parent.IsRecording() {
+		return ctx, func() {}
+	}
+	ctx, span := parent.TracerProvider().Tracer("actovo/core").Start(ctx, name)
+	return ctx, func() { span.End() }
+}
 
 type key struct{}
 type Trace struct {

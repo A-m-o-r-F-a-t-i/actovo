@@ -89,6 +89,20 @@ func Serve(ctx context.Context, server *mcp.Server, runtime runtimeapi.Runtime, 
 	}
 	slices := NewVirtualSliceRegistry()
 	observability := NewObservabilityCollector()
+	telemetry, err := configuredTelemetry(ctx)
+	if err != nil {
+		return fmt.Errorf("initialize telemetry exporter: %w", err)
+	}
+	if telemetry != nil {
+		observability.tracer = telemetry.Tracer("actovo/http")
+		defer func() {
+			shutdown, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+			defer cancel()
+			if err := telemetry.Shutdown(shutdown); err != nil {
+				slog.Warn("关闭诊断导出器失败", "error", err)
+			}
+		}()
+	}
 	undoStore := snapshot.NewUndoStore(cfg.AgentDockHome, snapshot.DefaultUndoHistoryLimit)
 	if provider, ok := runtime.(interface{ UndoStore() *snapshot.UndoStore }); ok {
 		undoStore = provider.UndoStore()
@@ -109,12 +123,12 @@ func Serve(ctx context.Context, server *mcp.Server, runtime runtimeapi.Runtime, 
 	}
 
 	addr := fmt.Sprintf("%s:%d", cfg.Host, cfg.Port)
-	httpServer := newHTTPServer(addr, observability.Middleware(loggingMiddleware(dnsRebindingProtectionMiddleware(cfg, publicMux))))
+	httpServer := newHTTPServer(addr, observability.middleware(publicMux, loggingMiddleware(dnsRebindingProtectionMiddleware(cfg, publicMux))))
 
 	var adminServer *http.Server
 	if isolateAdminPort {
 		adminAddr := fmt.Sprintf("127.0.0.1:%d", cfg.AdminPort)
-		adminServer = newHTTPServer(adminAddr, observability.Middleware(loggingMiddleware(dnsRebindingProtectionMiddleware(cfg, adminMux))))
+		adminServer = newHTTPServer(adminAddr, observability.middleware(adminMux, loggingMiddleware(dnsRebindingProtectionMiddleware(cfg, adminMux))))
 	}
 	return serveHTTPServers(ctx, httpServer, adminServer, interconnect, cfg.Interconnect)
 }

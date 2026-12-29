@@ -1,7 +1,9 @@
 package httpx
 
 import (
+	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -9,7 +11,73 @@ import (
 	"time"
 
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/config"
+	"github.com/A-m-o-r-F-a-t-i/actovo/internal/requesttrace"
 )
+
+func TestObservabilityExportsCorrelatedSpansOnlyWhenConfigured(t *testing.T) {
+	t.Setenv("OTEL_EXPORTER_OTLP_ENDPOINT", "")
+	t.Setenv("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT", "")
+	t.Setenv("OTEL_EXPORTER_OTLP_COMPRESSION", "")
+	t.Setenv("OTEL_EXPORTER_OTLP_TRACES_COMPRESSION", "")
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if disabled, err := configuredTelemetry(ctx); disabled != nil || err != nil {
+		t.Fatalf("没有端点时不应启动导出器: %v, %v", disabled, err)
+	}
+	received := make(chan string, 1)
+	collector := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/v1/traces" || r.Method != http.MethodPost {
+			t.Errorf("意外的 OTLP 请求: %s %s", r.Method, r.URL.Path)
+		}
+		body, err := io.ReadAll(r.Body)
+		if err != nil {
+			t.Errorf("读取 OTLP 请求失败: %v", err)
+		}
+		select {
+		case received <- string(body):
+		default:
+		}
+		w.Header().Set("Content-Type", "application/x-protobuf")
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer collector.Close()
+	t.Setenv("OTEL_EXPORTER_OTLP_ENDPOINT", collector.URL)
+	provider, err := configuredTelemetry(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer provider.Shutdown(ctx)
+
+	mux := http.NewServeMux()
+	mux.HandleFunc("/mcp", func(w http.ResponseWriter, r *http.Request) {
+		_, end := requesttrace.StartSpan(r.Context(), "tool.execute")
+		defer end()
+		w.WriteHeader(http.StatusNoContent)
+	})
+	obs := NewObservabilityCollector()
+	obs.tracer = provider.Tracer("test/http")
+	req := httptest.NewRequest(http.MethodPost, "/mcp", nil)
+	const traceID = "4bf92f3577b34da6a3ce929d0e0e4736"
+	req.Header.Set("traceparent", "00-"+traceID+"-00f067aa0ba902b7-01")
+	response := httptest.NewRecorder()
+	obs.Middleware(mux).ServeHTTP(response, req)
+	if header := response.Header().Get("traceparent"); !validTraceparent(header) || !strings.Contains(header, traceID) {
+		t.Fatalf("响应未延续上游追踪: %s", header)
+	}
+	if err := provider.ForceFlush(ctx); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case body := <-received:
+		for _, name := range []string{"http.request", "tool.execute"} {
+			if !strings.Contains(body, name) {
+				t.Fatalf("导出缺少跨度 %s", name)
+			}
+		}
+	case <-ctx.Done():
+		t.Fatal("未收到 OTLP 数据")
+	}
+}
 
 func TestEmergencyReadOnlyCancelsPendingMCPWrites(t *testing.T) {
 	state := &EmergencyReadOnlyState{}

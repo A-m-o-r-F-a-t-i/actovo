@@ -39,6 +39,16 @@ func QueryStructuredData(req StructuredQueryRequest) (StructuredQueryResult, err
 	if strings.TrimSpace(req.Path) == "" {
 		return StructuredQueryResult{}, errors.New("path is required")
 	}
+	f, err := os.Open(req.Path)
+	if err != nil {
+		return StructuredQueryResult{}, err
+	}
+	defer f.Close()
+	return ReadStructuredData(req, f)
+}
+
+// ReadStructuredData 从已打开的工作区文件读取数据，文件名只用于识别格式。
+func ReadStructuredData(req StructuredQueryRequest, f io.Reader) (StructuredQueryResult, error) {
 	limit := req.Limit
 	if limit <= 0 {
 		limit = 50
@@ -54,25 +64,19 @@ func QueryStructuredData(req StructuredQueryRequest) (StructuredQueryResult, err
 	ext := strings.ToLower(filepath.Ext(req.Path))
 	switch ext {
 	case ".csv":
-		return queryDelimited(req, ',', "csv", limit, maxBytes)
+		return queryDelimited(req, f, ',', "csv", limit, maxBytes)
 	case ".tsv":
-		return queryDelimited(req, '\t', "tsv", limit, maxBytes)
+		return queryDelimited(req, f, '\t', "tsv", limit, maxBytes)
 	case ".jsonl", ".ndjson":
-		return queryJSONL(req, limit, maxBytes)
+		return queryJSONL(req, f, limit, maxBytes)
 	case ".json":
-		return queryJSONArray(req, limit, maxBytes)
+		return queryJSONArray(req, f, limit, maxBytes)
 	default:
 		return StructuredQueryResult{}, fmt.Errorf("unsupported structured data extension %q (supported: .csv, .tsv, .json, .jsonl)", ext)
 	}
 }
 
-func queryDelimited(req StructuredQueryRequest, comma rune, format string, limit, maxBytes int) (StructuredQueryResult, error) {
-	f, err := os.Open(req.Path)
-	if err != nil {
-		return StructuredQueryResult{}, err
-	}
-	defer f.Close()
-
+func queryDelimited(req StructuredQueryRequest, f io.Reader, comma rune, format string, limit, maxBytes int) (StructuredQueryResult, error) {
 	reader := csv.NewReader(f)
 	reader.Comma = comma
 	reader.FieldsPerRecord = -1
@@ -119,7 +123,7 @@ func queryDelimited(req StructuredQueryRequest, comma rune, format string, limit
 		}
 		projected := projectRow(row, req.Select)
 		encoded, _ := json.Marshal(projected)
-		if usedBytes+len(encoded) > maxBytes && len(res.Rows) > 0 {
+		if usedBytes+len(encoded)+len(res.Rows)+2 > maxBytes {
 			res.Truncated = true
 			continue
 		}
@@ -129,13 +133,7 @@ func queryDelimited(req StructuredQueryRequest, comma rune, format string, limit
 	return res, nil
 }
 
-func queryJSONL(req StructuredQueryRequest, limit, maxBytes int) (StructuredQueryResult, error) {
-	f, err := os.Open(req.Path)
-	if err != nil {
-		return StructuredQueryResult{}, err
-	}
-	defer f.Close()
-
+func queryJSONL(req StructuredQueryRequest, f io.Reader, limit, maxBytes int) (StructuredQueryResult, error) {
 	res := StructuredQueryResult{
 		Path:   req.Path,
 		Format: "jsonl",
@@ -171,7 +169,7 @@ func queryJSONL(req StructuredQueryRequest, limit, maxBytes int) (StructuredQuer
 		}
 		projected := projectRow(row, req.Select)
 		encoded, _ := json.Marshal(projected)
-		if usedBytes+len(encoded) > maxBytes && len(res.Rows) > 0 {
+		if usedBytes+len(encoded)+len(res.Rows)+2 > maxBytes {
 			res.Truncated = true
 			continue
 		}
@@ -181,14 +179,14 @@ func queryJSONL(req StructuredQueryRequest, limit, maxBytes int) (StructuredQuer
 	return res, scanner.Err()
 }
 
-func queryJSONArray(req StructuredQueryRequest, limit, maxBytes int) (StructuredQueryResult, error) {
-	raw, err := os.ReadFile(req.Path)
-	if err != nil {
-		return StructuredQueryResult{}, err
-	}
+func queryJSONArray(req StructuredQueryRequest, f io.Reader, limit, maxBytes int) (StructuredQueryResult, error) {
 	var items []map[string]any
-	if err := json.Unmarshal(raw, &items); err != nil {
+	decoder := json.NewDecoder(f)
+	if err := decoder.Decode(&items); err != nil {
 		return StructuredQueryResult{}, fmt.Errorf("json file must contain an array of objects: %w", err)
+	}
+	if _, err := decoder.Token(); !errors.Is(err, io.EOF) {
+		return StructuredQueryResult{}, errors.New("json file contains data after the array")
 	}
 	res := StructuredQueryResult{
 		Path:      req.Path,
@@ -215,7 +213,7 @@ func queryJSONArray(req StructuredQueryRequest, limit, maxBytes int) (Structured
 		}
 		projected := projectRow(row, req.Select)
 		encoded, _ := json.Marshal(projected)
-		if usedBytes+len(encoded) > maxBytes && len(res.Rows) > 0 {
+		if usedBytes+len(encoded)+len(res.Rows)+2 > maxBytes {
 			res.Truncated = true
 			continue
 		}
