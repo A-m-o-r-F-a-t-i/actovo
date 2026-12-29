@@ -28,6 +28,15 @@ func TestRunPrintsVersionWithoutLoadingServerConfiguration(t *testing.T) {
 	}
 }
 
+func TestConfiguredServeAcceptsExplicitElevationFlag(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.toml")
+	var allowElevated bool
+	service, err := parseSettingsPath("actovo serve", []string{"--config", path, "--allow-elevated"}, &bytes.Buffer{}, &allowElevated)
+	if err != nil || !allowElevated || service.Path != path {
+		t.Fatalf("服务参数未传递提权许可: %v, %t, %v", service, allowElevated, err)
+	}
+}
+
 func TestRunPrintsMachineReadableBuildInfo(t *testing.T) {
 	var human bytes.Buffer
 	if err := run(context.Background(), []string{"version"}, &human, &bytes.Buffer{}); err != nil {

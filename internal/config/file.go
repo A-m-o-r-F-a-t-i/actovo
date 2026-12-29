@@ -36,10 +36,15 @@ type FileSettings struct {
 	Execution     ExecutionSettings      `toml:"execution"`
 	ACP           ACPSettings            `toml:"acp"`
 	Permissions   PermissionFileSettings `toml:"permissions"`
+	Security      SecuritySettings       `toml:"security"`
 	PeerMonitor   PeerMonitorSettings    `toml:"peer_monitor"`
 	Recall        RecallSettings         `toml:"recall"`
 	Interconnect  InterconnectSettings   `toml:"interconnect"`
 	Update        UpdateSettings         `toml:"update"`
+}
+
+type SecuritySettings struct {
+	AllowElevated bool `toml:"allow_elevated"`
 }
 
 type UpdateSettings struct {
@@ -393,6 +398,7 @@ func (service FileService) RuntimeConfig(settings FileSettings) (Config, error) 
 	}
 	runtime := Config{
 		SettingsFile: service.Path, AgentDockHome: stateRoot, AgentDockDefaultDir: settings.Runtime.WorkspaceRoot,
+		AllowElevated:         settings.Security.AllowElevated,
 		AgentDockArtifactRoot: settings.Runtime.ArtifactRoot, AgentDockScratchRoot: settings.Runtime.ScratchRoot,
 		AgentDockCacheRoot: settings.Runtime.CacheRoot, LogLevel: settings.Runtime.LogLevel,
 		Host: settings.Server.Host, Port: settings.Server.Port, Stdio: settings.Server.Stdio,

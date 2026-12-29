@@ -16,20 +16,21 @@ const (
 )
 
 type Config struct {
-	SettingsFile                 string
-	SystemProtection             SystemProtection
-	PeerMonitor                  PeerMonitorSettings
-	Recall                       RecallSettings
-	Interconnect                 InterconnectSettings
-	ContextTimeoutMS             int
-	AgentDockHome                string
-	AgentDockDefaultDir          string
-	AgentDockLegacyDefaultDir    string
-	AgentDockArtifactRoot        string
-	AgentDockScratchRoot         string
-	AgentDockCacheRoot           string
-	CommandEnvFromEnv            map[string]string
-	WindowsCommandShell          string
+	SettingsFile                    string
+	AllowElevated                   bool
+	SystemProtection                SystemProtection
+	PeerMonitor                     PeerMonitorSettings
+	Recall                          RecallSettings
+	Interconnect                    InterconnectSettings
+	ContextTimeoutMS                int
+	AgentDockHome                   string
+	AgentDockDefaultDir             string
+	AgentDockLegacyDefaultDir       string
+	AgentDockArtifactRoot           string
+	AgentDockScratchRoot            string
+	AgentDockCacheRoot              string
+	CommandEnvFromEnv               map[string]string
+	WindowsCommandShell             string
 	Host                            string
 	Port                            int
 	AdminPort                       int

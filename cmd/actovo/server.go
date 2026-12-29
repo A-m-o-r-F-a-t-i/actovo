@@ -28,7 +28,7 @@ func runServer(ctx context.Context, args []string, stderr io.Writer) error {
 			return err
 		}
 		if _, err := os.Stat(path); err == nil || !errors.Is(err, os.ErrNotExist) || strings.TrimSpace(os.Getenv("ACTOVO_CONFIG")) != "" {
-			return serveSettings(ctx, config.FileService{Path: path}, stderr, managed)
+			return serveSettings(ctx, config.FileService{Path: path}, stderr, managed, false)
 		}
 	}
 	cfg, err := config.FromEnv()
@@ -39,7 +39,7 @@ func runServer(ctx context.Context, args []string, stderr io.Writer) error {
 	flags.SetOutput(stderr)
 	flags.Usage = func() {
 		fmt.Fprintln(stderr, "用法：")
-		fmt.Fprintln(stderr, "  actovo serve [--config <文件>]")
+		fmt.Fprintln(stderr, "  actovo serve [--config <文件>] [--allow-elevated]")
 		fmt.Fprintln(stderr, "  actovo --version")
 		fmt.Fprintln(stderr, "  actovo version [--json]")
 		fmt.Fprintln(stderr, "  actovo update [--check]")
@@ -56,8 +56,7 @@ func runServer(ctx context.Context, args []string, stderr io.Writer) error {
 	flags.StringVar(&cfg.LogLevel, "log-level", cfg.LogLevel, "log level: debug, info, warn, error")
 	flags.BoolVar(&cfg.MCPAppsEnabled, "mcp-apps-enabled", cfg.MCPAppsEnabled, "expose optional MCP Apps UI resources and metadata")
 	flags.BoolVar(&cfg.Stdio, "stdio", cfg.Stdio, "serve JSON-RPC over stdio")
-	var allowElevated bool
-	flags.BoolVar(&allowElevated, "allow-elevated", false, "allow starting Actovo Core with Administrator/root privileges")
+	flags.BoolVar(&cfg.AllowElevated, "allow-elevated", false, "allow starting Actovo Core with Administrator/root privileges")
 	if err := flags.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return nil
@@ -67,10 +66,10 @@ func runServer(ctx context.Context, args []string, stderr io.Writer) error {
 	if flags.NArg() != 0 {
 		return fmt.Errorf("未知命令或参数：%s", flags.Arg(0))
 	}
-	if err := checkElevatedPrivilege(allowElevated); err != nil {
-		return err
-	}
 	if len(args) == 0 && managed {
+		if err := checkElevatedPrivilege(cfg.AllowElevated); err != nil {
+			return err
+		}
 		path, err := config.ResolveSettingsFile("")
 		if err != nil {
 			return err
@@ -82,13 +81,13 @@ func runServer(ctx context.Context, args []string, stderr io.Writer) error {
 		if err := service.InitializeManaged(ctx, cfg); err != nil {
 			return err
 		}
-		return serveSettings(ctx, service, stderr, true)
+		return serveSettings(ctx, service, stderr, true, cfg.AllowElevated)
 	}
 	return serveConfigured(ctx, cfg, stderr)
 }
 
 func serveConfigured(ctx context.Context, cfg config.Config, stderr io.Writer) error {
-	if err := checkElevatedPrivilege(false); err != nil {
+	if err := checkElevatedPrivilege(cfg.AllowElevated); err != nil {
 		return err
 	}
 	completeConfig := traceStartupPhase(stderr, "configuration")

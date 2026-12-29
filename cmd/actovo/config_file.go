@@ -22,10 +22,13 @@ func isFileConfigCommand(command string) bool {
 	return false
 }
 
-func parseSettingsPath(name string, args []string, stderr io.Writer) (config.FileService, error) {
+func parseSettingsPath(name string, args []string, stderr io.Writer, allowElevated *bool) (config.FileService, error) {
 	flags := flag.NewFlagSet(name, flag.ContinueOnError)
 	flags.SetOutput(stderr)
 	filename := flags.String("config", "", "Path to config.toml")
+	if allowElevated != nil {
+		flags.BoolVar(allowElevated, "allow-elevated", false, "allow starting Actovo Core with Administrator/root privileges")
+	}
 	if err := flags.Parse(args); err != nil {
 		return config.FileService{}, err
 	}
@@ -37,7 +40,7 @@ func parseSettingsPath(name string, args []string, stderr io.Writer) (config.Fil
 }
 
 func runFileConfigCommand(command string, args []string, stdout, stderr io.Writer) error {
-	service, err := parseSettingsPath("actovo config "+command, args, stderr)
+	service, err := parseSettingsPath("actovo config "+command, args, stderr, nil)
 	if err != nil {
 		return err
 	}
@@ -64,11 +67,12 @@ func runFileConfigCommand(command string, args []string, stdout, stderr io.Write
 }
 
 func runConfiguredServe(ctx context.Context, args []string, stderr io.Writer) error {
-	service, err := parseSettingsPath("actovo serve", args, stderr)
+	var allowElevated bool
+	service, err := parseSettingsPath("actovo serve", args, stderr, &allowElevated)
 	if err != nil {
 		return err
 	}
-	return serveSettings(ctx, service, stderr, false)
+	return serveSettings(ctx, service, stderr, false, allowElevated)
 }
 
 func setDesktopConfig(ctx context.Context, args []string, stdout, stderr io.Writer) error {
@@ -123,7 +127,7 @@ func setDesktopConfig(ctx context.Context, args []string, stdout, stderr io.Writ
 	return err
 }
 
-func serveSettings(ctx context.Context, service config.FileService, stderr io.Writer, managed bool) error {
+func serveSettings(ctx context.Context, service config.FileService, stderr io.Writer, managed, allowElevated bool) error {
 	settings, err := service.Load()
 	if err != nil {
 		return err
@@ -144,5 +148,6 @@ func serveSettings(ctx context.Context, service config.FileService, stderr io.Wr
 	if err != nil {
 		return err
 	}
+	cfg.AllowElevated = cfg.AllowElevated || allowElevated
 	return serveConfigured(ctx, cfg, stderr)
 }

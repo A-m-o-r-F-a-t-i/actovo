@@ -21,6 +21,27 @@ func setTestUserHome(t *testing.T, home string) {
 	t.Setenv("ACTOVO_CACHE_ROOT", "")
 }
 
+func TestSecurityAllowElevatedRequiresExplicitConfig(t *testing.T) {
+	for _, tc := range []struct {
+		name, config string
+		want         bool
+	}{{"default", "", false}, {"enabled", "[security]\nallow_elevated = true\n", true}} {
+		t.Run(tc.name, func(t *testing.T) {
+			root := t.TempDir()
+			setTestUserHome(t, root)
+			service := FileService{Path: filepath.Join(root, "config.toml")}
+			settings, err := service.decode([]byte(tc.config))
+			if err != nil {
+				t.Fatal(err)
+			}
+			cfg, err := service.RuntimeConfig(settings)
+			if err != nil || cfg.AllowElevated != tc.want {
+				t.Fatalf("配置的提权许可为 %t，期望 %t: %v", cfg.AllowElevated, tc.want, err)
+			}
+		})
+	}
+}
+
 func TestNormalizeDefaultsToUserDirectories(t *testing.T) {
 	home := t.TempDir()
 	setTestUserHome(t, home)
