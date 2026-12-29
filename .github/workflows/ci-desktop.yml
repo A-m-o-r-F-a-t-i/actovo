@@ -59,6 +59,17 @@ jobs:
           npm run build
       - run: go vet ./...
       - run: go test ./bridge/...
+      - name: Exercise Chromium accessibility through Core
+        if: runner.os == 'Windows'
+        working-directory: .
+        run: |
+          $chromium = @(
+            "$env:ProgramFiles\Google\Chrome\Application\chrome.exe"
+            "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe"
+          ) | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+          if (!$chromium) { throw 'Chrome or Edge is required for the browser integration test' }
+          $env:ACTOVO_TEST_CHROMIUM = $chromium
+          go test -race ./internal/app -run '^TestChromiumAccessibilitySnapshotAndDiagnostics$' -count=1
       - name: Build Wails desktop
         run: |
           go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.4

@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	goruntime "runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -28,6 +29,9 @@ import (
 
 func TestChromiumAccessibilitySnapshotAndDiagnostics(t *testing.T) {
 	binary := os.Getenv("ACTOVO_TEST_CHROMIUM")
+	if binary == "" && goruntime.GOOS != "windows" {
+		t.Skip("设置 ACTOVO_TEST_CHROMIUM 以使用可用的 Chromium 沙箱")
+	}
 	if binary == "" {
 		for _, candidate := range []string{"chromium", "chromium-browser", "google-chrome", "chrome",
 			filepath.Join(os.Getenv("ProgramFiles"), "Google", "Chrome", "Application", "chrome.exe")} {
