@@ -17,6 +17,7 @@ import (
 
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/auth"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/config"
+	"github.com/A-m-o-r-F-a-t-i/actovo/internal/mcp"
 	gooauth2 "github.com/go-oauth2/oauth2/v4"
 	oautherrors "github.com/go-oauth2/oauth2/v4/errors"
 	oauthserver "github.com/go-oauth2/oauth2/v4/server"
@@ -61,6 +62,11 @@ func registerOAuthRoutesWithPairing(mux *http.ServeMux, cfg config.Config, store
 	mux.HandleFunc("/.well-known/oauth-protected-resource/mcp", func(w http.ResponseWriter, r *http.Request) {
 		writeOAuthMetadata(w, r, protectedResourceMetadata(cfg, r))
 	})
+	for _, path := range []string{"/mcp/ro", mcp.HubPath} {
+		mux.HandleFunc("/.well-known/oauth-protected-resource"+path, func(w http.ResponseWriter, r *http.Request) {
+			writeOAuthMetadata(w, r, protectedResourceMetadata(cfg, r))
+		})
+	}
 	registrationLimiter := newFixedWindowLimiter(30, time.Minute)
 	passwordLimiter := newFixedWindowLimiter(10, 5*time.Minute)
 	mux.HandleFunc("/register", func(w http.ResponseWriter, r *http.Request) {
@@ -388,16 +394,31 @@ func containsString(values []string, target string) bool {
 }
 func protectedResourceMetadata(cfg config.Config, r *http.Request) map[string]any {
 	issuer := issuerFor(cfg, r)
+	path := oauthMCPResourcePath(strings.TrimPrefix(r.URL.Path, "/.well-known/oauth-protected-resource"))
+	scopes := []string{"mcp:read"}
+	if path != "/mcp/ro" {
+		scopes = append(scopes, "mcp:write")
+	}
 	return map[string]any{
-		"resource":                 issuer + "/mcp",
+		"resource":                 issuer + path,
 		"authorization_servers":    []string{issuer},
 		"bearer_methods_supported": []string{"header"},
-		"scopes_supported":         []string{"mcp:read", "mcp:write"},
+		"scopes_supported":         scopes,
 	}
 }
+
+func oauthMCPResourcePath(path string) string {
+	switch path {
+	case "/mcp/ro", mcp.HubPath:
+		return path
+	default:
+		return "/mcp"
+	}
+}
+
 func setBearerChallenge(w http.ResponseWriter, cfg config.Config, r *http.Request, invalidToken bool) {
 	if cfg.OAuthEnabled {
-		metadataURL := issuerFor(cfg, r) + "/.well-known/oauth-protected-resource/mcp"
+		metadataURL := issuerFor(cfg, r) + "/.well-known/oauth-protected-resource" + oauthMCPResourcePath(r.URL.Path)
 		challenge := `Bearer resource_metadata="` + metadataURL + `"`
 		if invalidToken {
 			challenge += `, error="invalid_token"`
@@ -521,6 +542,7 @@ func handleAuthorizeWithPairing(w http.ResponseWriter, r *http.Request, cfg conf
 	}
 	expectedResource := issuer + "/mcp"
 	readOnlyResource := issuer + "/mcp/ro"
+	hubResource := issuer + mcp.HubPath
 	resourceValues := values["resource"]
 	if len(resourceValues) > 1 {
 		redirectOAuthErrorWithIssuer(w, r, redirectURI, state, "invalid_target", issuer)
@@ -535,6 +557,8 @@ func handleAuthorizeWithPairing(w http.ResponseWriter, r *http.Request, cfg conf
 		resource = expectedResource
 	case auth.EquivalentResourceURI(resource, readOnlyResource):
 		resource = readOnlyResource
+	case auth.EquivalentResourceURI(resource, hubResource):
+		resource = hubResource
 	default:
 		redirectOAuthErrorWithIssuer(w, r, redirectURI, state, "invalid_target", issuer)
 		return
@@ -727,12 +751,17 @@ func oauthExecutionPrincipal(r *http.Request, cfg config.Config, store *auth.OAu
 		return "", false
 	}
 	issuer := issuerFor(cfg, r)
-	ctx := auth.WithOAuthRequest(r.Context(), issuer, issuer+"/mcp", "")
+	resourcePath := oauthMCPResourcePath(r.URL.Path)
+	ctx := auth.WithOAuthRequest(r.Context(), issuer, issuer+resourcePath, "")
 	token, err := newOAuthProtocolServer(cfg, store).ValidationBearerToken(r.WithContext(ctx))
 	if err != nil || token == nil {
 		return "", false
 	}
-	raw, _ := json.Marshal([]string{"oauth", token.GetClientID(), token.GetUserID()})
+	principal := []string{"oauth", token.GetClientID(), token.GetUserID()}
+	if resourcePath != "/mcp" {
+		principal = append(principal, resourcePath)
+	}
+	raw, _ := json.Marshal(principal)
 	return string(raw), true
 }
 

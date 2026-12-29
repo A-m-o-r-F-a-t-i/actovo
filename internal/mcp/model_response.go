@@ -30,6 +30,14 @@ func modelEnvelopeChars(envelope map[string]any) (int, error) {
 	return utf8.RuneCount(encoded), err
 }
 
+func exceedsHubResponseBytes(ctx context.Context, result *mcpsdk.CallToolResult) (bool, error) {
+	if hub, _ := ctx.Value(hubCatalogKey{}).(bool); !hub {
+		return false, nil
+	}
+	encoded, err := json.Marshal(result)
+	return len(encoded) > hubResponseByteLimit, err
+}
+
 func withoutNativeAttachmentData(value any) any {
 	switch typed := value.(type) {
 	case map[string]any:
@@ -133,6 +141,23 @@ func (s *Server) boundModelResponse(ctx context.Context, name string, arguments 
 		out["resultType"] = "complete"
 	}
 	nativeBytes := nativeAttachmentBytes(out)
+	exceedsBudget := func(current map[string]any, body, wire int) (bool, error) {
+		if body > toolcontract.ModelVisibleBodyChars || wire > toolcontract.ModelVisibleTotalChars {
+			return true, nil
+		}
+		if hub, _ := ctx.Value(hubCatalogKey{}).(bool); !hub {
+			return false, nil
+		}
+		wireEnvelope, err := modelWireEnvelope(ctx, name, current)
+		if err != nil {
+			return false, err
+		}
+		result, err := sdkToolResult(wireEnvelope)
+		if err != nil {
+			return false, err
+		}
+		return exceedsHubResponseBytes(ctx, result)
+	}
 	compact := func(current map[string]any) (map[string]any, error) {
 		source, storeErr := s.runtime.RetainResponseSource(pending, responseRetentionValue(name, envelope))
 		if storeErr != nil {
@@ -143,7 +168,11 @@ func (s *Server) boundModelResponse(ctx context.Context, name string, arguments 
 		if measureErr != nil {
 			return nil, measureErr
 		}
-		if body > toolcontract.ModelVisibleBodyChars || wire > toolcontract.ModelVisibleTotalChars {
+		large, measureErr := exceedsBudget(projected, body, wire)
+		if measureErr != nil {
+			return nil, measureErr
+		}
+		if large {
 			return nil, fmt.Errorf("MODEL_RESPONSE_BUDGET_EXCEEDED: body=%d/%d wire=%d/%d retained source=%s; inspect the completed operation before any retry", body, toolcontract.ModelVisibleBodyChars, wire, toolcontract.ModelVisibleTotalChars, source)
 		}
 		return projected, nil
@@ -159,7 +188,11 @@ func (s *Server) boundModelResponse(ctx context.Context, name string, arguments 
 	if err != nil {
 		return nil, err
 	}
-	if bodyChars > toolcontract.ModelVisibleBodyChars || wireChars > toolcontract.ModelVisibleTotalChars {
+	large, err := exceedsBudget(out, bodyChars, wireChars)
+	if err != nil {
+		return nil, err
+	}
+	if large {
 		out, err = compact(out)
 		if err != nil {
 			return nil, err
@@ -195,7 +228,11 @@ func (s *Server) boundModelResponse(ctx context.Context, name string, arguments 
 		if countErr != nil {
 			return nil, countErr
 		}
-		if nextBody > toolcontract.ModelVisibleBodyChars || nextWire > toolcontract.ModelVisibleTotalChars {
+		large, err = exceedsBudget(out, nextBody, nextWire)
+		if err != nil {
+			return nil, err
+		}
+		if large {
 			out, err = compact(out)
 			if err != nil {
 				return nil, err

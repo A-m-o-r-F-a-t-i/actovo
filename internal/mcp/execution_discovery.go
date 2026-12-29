@@ -17,6 +17,10 @@ func (s *Server) observeDiscovery(next mcpsdk.MethodHandler) mcpsdk.MethodHandle
 		// Retain that failed attempt at ingress while leaving protocol errors to SDK.
 		if method == "tools/call" {
 			if params, ok := request.GetParams().(*mcpsdk.CallToolParamsRaw); ok && params != nil {
+				if hub, _ := ctx.Value(hubCatalogKey{}).(bool); hub && HubCatalogTool(params.Name) {
+					// 路由经 HTTP 校验后统一进入现有权限、审核和分页执行路径。
+					params.Name = hubCatalogTools[params.Name]
+				}
 				if _, known := s.runtime.ToolDefinition(params.Name); !known {
 					origin, err := requestConversationContext(ctx, params.Meta)
 					message := "unknown tool"

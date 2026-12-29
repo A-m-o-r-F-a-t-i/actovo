@@ -609,8 +609,12 @@ func TestOAuthAccessTokenCanBeConfiguredToNeverExpire(t *testing.T) {
 
 func issueOAuthTokenForTTLTest(t *testing.T, cfg config.Config, store *auth.OAuthStore) *httptest.ResponseRecorder {
 	t.Helper()
+	return issueOAuthTokenForResourceTest(t, cfg, store, cfg.OAuthServerURL+"/mcp")
+}
+
+func issueOAuthTokenForResourceTest(t *testing.T, cfg config.Config, store *auth.OAuthStore, resource string) *httptest.ResponseRecorder {
+	t.Helper()
 	clientID := oauthRegisteredClientID(t, store, oauthTestRedirect)
-	resource := cfg.OAuthServerURL + "/mcp"
 	authorizeValues := url.Values{
 		"response_type":         {"code"},
 		"client_id":             {clientID},

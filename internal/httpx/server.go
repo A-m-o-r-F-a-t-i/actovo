@@ -112,6 +112,7 @@ func Serve(ctx context.Context, server *mcp.Server, runtime runtimeapi.Runtime, 
 	baseMCP := mcpEndpointHandler(server, cfg, oauthStore)
 	publicMux.HandleFunc("/context", agentDockContextHandler(server, cfg, oauthStore))
 	publicMux.HandleFunc("/mcp", mcpScopedHandler(baseMCP, false, slices, emergencyRO))
+	publicMux.HandleFunc(mcp.HubPath, mcpScopedHandler(baseMCP, false, slices, emergencyRO))
 	publicMux.HandleFunc("/mcp/ro", mcpScopedHandler(baseMCP, true, slices, emergencyRO))
 	publicMux.HandleFunc("/mcp/s/", mcpScopedHandler(baseMCP, false, slices, emergencyRO))
 

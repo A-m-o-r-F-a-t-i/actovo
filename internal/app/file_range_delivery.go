@@ -40,8 +40,17 @@ func continueResultToolSpec() ToolSpec {
 	}
 }
 
+type responseCharacterLimitKey struct{}
+
+func WithResponseCharacterLimit(ctx context.Context, limit int) context.Context {
+	return context.WithValue(ctx, responseCharacterLimitKey{}, limit)
+}
+
 func (r *Runtime) resultPageLimit(ctx context.Context, requested int) int {
 	limit := toolcontract.ModelVisibleTotalChars
+	if transportLimit, _ := ctx.Value(responseCharacterLimitKey{}).(int); transportLimit > 0 {
+		limit = min(limit, transportLimit)
+	}
 	policy, ok := ctx.Value(outputPolicyContextKey{}).(config.ToolOutputSettings)
 	if !ok {
 		policy = r.MCPPresentationSettings().ToolOutput

@@ -311,6 +311,9 @@ func (s *Server) syncRegisteredTools(updateExisting bool) {
 
 func (s *Server) callTool(ctx context.Context, name string, request *mcpsdk.CallToolRequest) (*mcpsdk.CallToolResult, error) {
 	started := time.Now()
+	if hub, _ := ctx.Value(hubCatalogKey{}).(bool); hub {
+		ctx = app.WithResponseCharacterLimit(ctx, hubResponseCharLimit)
+	}
 	var traceErr error
 	ctx, traceErr = requesttrace.Ensure(ctx, "")
 	if traceErr != nil {

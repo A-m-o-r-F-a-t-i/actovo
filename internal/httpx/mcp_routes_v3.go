@@ -12,6 +12,7 @@ import (
 	"sync"
 
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/config"
+	"github.com/A-m-o-r-F-a-t-i/actovo/internal/mcp"
 )
 
 // EmergencyReadOnlyState 控制 MCP 写调用的准入和取消。
@@ -110,6 +111,8 @@ var readOnlyToolWhitelist = map[string]bool{
 	"search_files":            true,
 	"find_files":              true,
 	"git_inspect":             true,
+	"mcp_hub_search":          true,
+	"mcp_hub_describe":        true,
 	"load_session_checkpoint": true,
 	"get_file_outline":        true,
 	"query_structured_data":   true,
@@ -131,6 +134,10 @@ func mcpScopedHandler(
 	return func(w http.ResponseWriter, r *http.Request) {
 		readOnly := forceReadOnly
 		var allowedTools map[string]bool
+		hub := r.URL.Path == mcp.HubPath
+		if hub {
+			r = r.WithContext(mcp.WithHubCatalog(r.Context()))
+		}
 
 		if strings.HasPrefix(r.URL.Path, "/mcp/s/") {
 			slug := strings.Trim(strings.TrimPrefix(r.URL.Path, "/mcp/s/"), "/")
@@ -187,6 +194,10 @@ func mcpScopedHandler(
 					continue
 				}
 				toolName := strings.TrimSpace(rpc.Params.Name)
+				if hub && !mcp.HubCatalogTool(toolName) {
+					writeJSONRPCError(w, rpc.ID, -32602, "HUB_TOOL_FORBIDDEN: tool is outside the MCP Hub catalog")
+					return
+				}
 				if !readOnlyToolWhitelist[toolName] {
 					if readOnly {
 						writeJSONRPCError(w, rpc.ID, -32602, "READ_ONLY_MODE: write or shell tool '"+toolName+"' is blocked on read-only endpoint")

@@ -49,7 +49,7 @@ func (s *Service) SearchDeviceTools(ctx context.Context, query, server string, l
 			return nil, err
 		}
 	}
-	found, err := s.mcpClients.SearchCatalogsFiltered(ctx, query, server, limit, func(name string) bool {
+	found, err := s.mcpClients.SearchDeviceCatalogs(ctx, query, server, limit, func(name string) bool {
 		return s.ensureAvailable(name) == nil &&
 			(server != "" || !capabilityrouting.RequiresExplicitMCPSelection(s.pluginName(name), name))
 	})

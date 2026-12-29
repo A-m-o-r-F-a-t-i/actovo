@@ -96,6 +96,17 @@ func (s *Server) finishDeviceMCPResponse(ctx context.Context, arguments map[stri
 	if size > toolcontract.ModelVisibleTotalChars {
 		return nil, fmt.Errorf("device MCP result exceeds the model response budget after projection")
 	}
+	wire, err := sdkToolResult(response)
+	if err != nil {
+		return nil, err
+	}
+	large, err := exceedsHubResponseBytes(ctx, wire)
+	if err != nil {
+		return nil, err
+	}
+	if large {
+		return nil, fmt.Errorf("device MCP result exceeds the Hub response budget of %d bytes after projection", hubResponseByteLimit)
+	}
 	s.runtime.RecordToolResponse(pending, response)
-	return sdkToolResult(response)
+	return wire, nil
 }

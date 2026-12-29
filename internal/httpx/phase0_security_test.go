@@ -1,18 +1,23 @@
 package httpx
 
 import (
+	"context"
 	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
 	"strings"
 	"testing"
 
+	"github.com/A-m-o-r-F-a-t-i/actovo/internal/activity"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/app"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/auth"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/config"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/mcp"
+	"github.com/A-m-o-r-F-a-t-i/actovo/internal/permission"
+	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 func TestPhase0OAuthClientSecretPostAndRFC7009RevokeAndRFC9207Iss(t *testing.T) {
@@ -349,5 +354,178 @@ func TestPhase0MCPHeaderBodyConsistencyAndSSENegotiation(t *testing.T) {
 	handler.ServeHTTP(jsonRec, jsonReq)
 	if jsonRec.Code != http.StatusOK || !strings.Contains(jsonRec.Header().Get("Content-Type"), "application/json") {
 		t.Fatalf("JSON negotiation status=%d content-type=%q body=%s", jsonRec.Code, jsonRec.Header().Get("Content-Type"), jsonRec.Body.String())
+	}
+}
+
+func TestPhase0OAuthScopesHubAndReadOnlyResources(t *testing.T) {
+	t.Setenv("ACTOVO_OAUTH_TOKEN_SECRET", "phase0-resource-fixture-secret")
+	t.Setenv("ACTOVO_TEST_HUB_STDIO", "1")
+	cfg := oauthTestConfig(t)
+	rt, err := app.NewRuntime(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = rt.Close() })
+	permissions, err := rt.RuntimePermissions(t.Context(), activity.Binding{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	policy := permissions["policy"].(permission.Policy)
+	if _, err := rt.RuntimePermissionsUpdate(activity.WithLocalManagement(t.Context()), permission.Change{
+		Scope: "global", Mode: permission.Full, ConfirmFull: true, ExpectedRevision: policy.Revision,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	upstreams := []string{"hub-notes", "hub-tasks", "hub-documents"}
+	for _, name := range upstreams {
+		if _, err := rt.RuntimeMCPManage(t.Context(), map[string]any{
+			"action": "add", "name": name, "description": "Hub STDIO fixture", "transport": "stdio", "command": os.Args[0],
+			"args": []string{"-test.run=^TestHubStdioFixture$"}, "enabled": true,
+			"env_from_env": map[string]any{"ACTOVO_TEST_HUB_STDIO_CHILD": "ACTOVO_TEST_HUB_STDIO"},
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := rt.RuntimeMCPManage(t.Context(), map[string]any{"action": "refresh", "name": name}); err != nil {
+			t.Fatalf("STDIO 上游 %s 没有成功加载目录: %v", name, err)
+		}
+	}
+	store := auth.NewOAuthStore()
+	mux := http.NewServeMux()
+	registerOAuthRoutes(mux, cfg, store)
+	base := mcpEndpointHandler(mcp.NewServer(rt, cfg), cfg, store)
+	mux.Handle("/mcp", mcpScopedHandler(base, false, nil, nil))
+	mux.Handle("/mcp/ro", mcpScopedHandler(base, true, nil, nil))
+	mux.Handle(mcp.HubPath, mcpScopedHandler(base, false, nil, nil))
+
+	call := func(path, token, payload string) *httptest.ResponseRecorder {
+		t.Helper()
+		req := newMCPRequest(http.MethodPost, path, strings.NewReader(payload))
+		req.Header.Set("Accept", "application/json")
+		if token != "" {
+			req.Header.Set("Authorization", "Bearer "+token)
+		}
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, req)
+		return rec
+	}
+	for _, path := range []string{"/mcp/ro", mcp.HubPath} {
+		t.Run(path, func(t *testing.T) {
+			const ping = `{"jsonrpc":"2.0","id":1,"method":"ping"}`
+			failed := call(path, "", ping)
+			metadataPath := "/.well-known/oauth-protected-resource" + path
+			if failed.Code != http.StatusUnauthorized || !strings.Contains(failed.Header().Get("WWW-Authenticate"), metadataPath) {
+				t.Fatalf("专用资源未提供匹配的授权发现: %d", failed.Code)
+			}
+			meta := httptest.NewRecorder()
+			mux.ServeHTTP(meta, httptest.NewRequest(http.MethodGet, metadataPath, nil))
+			if meta.Code != http.StatusOK || !strings.Contains(meta.Body.String(), cfg.OAuthServerURL+path) {
+				t.Fatalf("受保护资源元数据不匹配: %d", meta.Code)
+			}
+			tokenResponse := issueOAuthTokenForResourceTest(t, cfg, store, cfg.OAuthServerURL+path)
+			var token struct {
+				Access string `json:"access_token"`
+			}
+			if err := json.Unmarshal(tokenResponse.Body.Bytes(), &token); err != nil || token.Access == "" {
+				t.Fatal("未生成专用资源令牌")
+			}
+			if rec := call(path, token.Access, ping); rec.Code != http.StatusOK {
+				t.Fatalf("专用令牌无法访问所属端点: %d", rec.Code)
+			}
+			if rec := call("/mcp", token.Access, ping); rec.Code != http.StatusUnauthorized {
+				t.Fatalf("专用令牌能够访问普通 MCP: %d", rec.Code)
+			}
+			if path != mcp.HubPath {
+				return
+			}
+			list := call(path, token.Access, `{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}`)
+			var catalog struct {
+				Result struct {
+					Tools []struct{ Name string } `json:"tools"`
+				} `json:"result"`
+			}
+			if list.Code != http.StatusOK || json.Unmarshal(list.Body.Bytes(), &catalog) != nil || len(catalog.Result.Tools) != 4 {
+				t.Fatalf("Hub 初始目录未限制为四项: %d %s", list.Code, list.Body.String())
+			}
+			for _, tool := range catalog.Result.Tools {
+				if !mcp.HubCatalogTool(tool.Name) {
+					t.Fatalf("Hub 暴露了目录外工具 %s", tool.Name)
+				}
+			}
+			search := call(path, token.Access, `{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"mcp_hub_search","arguments":{"query":"office"}}}`)
+			if search.Code != http.StatusOK || !strings.Contains(search.Body.String(), "actovo_device_mcp") {
+				t.Fatalf("Hub 搜索没有进入目录处理器: %d %s", search.Code, search.Body.String())
+			}
+			for _, name := range upstreams {
+				if !strings.Contains(search.Body.String(), name) {
+					t.Fatalf("Hub 目录遗漏 STDIO 上游 %s: %s", name, search.Body.String())
+				}
+			}
+			type page struct {
+				IsError bool                    `json:"isError"`
+				Content []struct{ Text string } `json:"content"`
+				Meta    struct {
+					Actovo struct {
+						Delivery struct {
+							Complete     bool                    `json:"complete"`
+							Continuation struct{ Cursor string } `json:"continuation"`
+						} `json:"delivery"`
+					} `json:"actovo"`
+				} `json:"_meta"`
+			}
+			readPage := func(name string, args map[string]any) page {
+				t.Helper()
+				payload, err := json.Marshal(map[string]any{"jsonrpc": "2.0", "id": 5, "method": "tools/call", "params": map[string]any{"name": name, "arguments": args}})
+				if err != nil {
+					t.Fatal(err)
+				}
+				response := call(path, token.Access, string(payload))
+				var decoded struct {
+					Result *page `json:"result"`
+				}
+				if response.Code != http.StatusOK || response.Body.Len() > 48<<10 || json.Unmarshal(response.Body.Bytes(), &decoded) != nil || decoded.Result == nil || decoded.Result.IsError {
+					t.Fatalf("Hub 返回无效或超出 48 KiB: %d bytes=%d body=%.512s", response.Code, response.Body.Len(), response.Body.String())
+				}
+				return *decoded.Result
+			}
+			first := readPage("mcp_hub_call", map[string]any{"server": upstreams[0], "tool": "fixture_read", "arguments": map[string]any{}, "effect": "read", "intent_reason": "读取测试文本"})
+			delivery := first.Meta.Actovo.Delivery
+			var joined strings.Builder
+			for count := 0; !delivery.Complete; count++ {
+				if count >= 20 || delivery.Continuation.Cursor == "" {
+					t.Fatalf("Hub 没有提供有效续页: %+v content=%v", delivery, first.Content)
+				}
+				next := readPage("continue_tool_result", map[string]any{"cursor": delivery.Continuation.Cursor})
+				if len(next.Content) != 1 {
+					t.Fatalf("Hub 续页未返回预期 JSON 片段: %+v", next)
+				}
+				joined.WriteString(next.Content[0].Text)
+				delivery = next.Meta.Actovo.Delivery
+			}
+			var restored page
+			if json.Unmarshal([]byte(joined.String()), &restored) != nil || len(restored.Content) != 1 || restored.Content[0].Text != strings.Repeat("诊断😀", 9000) {
+				t.Fatalf("Hub 续页未完整保留 STDIO 文本: bytes=%d", joined.Len())
+			}
+			blocked := call(path, token.Access, `{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"read_file","arguments":{"path":"test.txt"}}}`)
+			if blocked.Code != http.StatusForbidden {
+				t.Fatalf("Hub 允许了目录外调用: %d", blocked.Code)
+			}
+		})
+	}
+}
+
+func TestHubStdioFixture(t *testing.T) {
+	if os.Getenv("ACTOVO_TEST_HUB_STDIO_CHILD") != "1" {
+		return
+	}
+	server := mcpsdk.NewServer(&mcpsdk.Implementation{Name: "hub-fixture", Version: "1.0.0"}, nil)
+	server.AddTool(&mcpsdk.Tool{
+		Name: "fixture_read", Description: "Read the fixture", InputSchema: map[string]any{"type": "object"},
+		Meta:        mcpsdk.Meta{"actovo/tags": []string{"office"}},
+		Annotations: &mcpsdk.ToolAnnotations{ReadOnlyHint: true},
+	}, func(_ context.Context, _ *mcpsdk.CallToolRequest) (*mcpsdk.CallToolResult, error) {
+		return &mcpsdk.CallToolResult{Content: []mcpsdk.Content{&mcpsdk.TextContent{Text: strings.Repeat("诊断😀", 9000)}}}, nil
+	})
+	if err := server.Run(t.Context(), &mcpsdk.StdioTransport{}); err != nil {
+		t.Fatal(err)
 	}
 }

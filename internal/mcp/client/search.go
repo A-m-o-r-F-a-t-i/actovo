@@ -3,8 +3,10 @@ package client
 import (
 	"context"
 	"errors"
+	"math"
 	"sort"
 	"strings"
+	"unicode"
 )
 
 const maxSearchCatalogSummaries = 100
@@ -28,6 +30,10 @@ type SearchResult struct {
 
 func (m *Manager) SearchCatalogsFiltered(ctx context.Context, query, server string, limit int, allow func(string) bool) (SearchResult, error) {
 	return m.SearchCatalogs(ctx, query, server, limit, false, allow)
+}
+
+func (m *Manager) SearchDeviceCatalogs(ctx context.Context, query, server string, limit int, allow func(string) bool) (SearchResult, error) {
+	return m.searchCatalogs(ctx, query, server, limit, false, true, allow)
 }
 
 // ResolveSearchSelector recognizes a dotted qualifier only against registered
@@ -60,6 +66,10 @@ func (m *Manager) ResolveSearchSelector(ctx context.Context, query, server strin
 // Search uses one immutable ToolSpec generation. Exact matches form a separate
 // partition before ranking, and unique results carry schemas without an inspect.
 func (m *Manager) SearchCatalogs(ctx context.Context, query, server string, limit int, refresh bool, allow func(string) bool) (SearchResult, error) {
+	return m.searchCatalogs(ctx, query, server, limit, refresh, false, allow)
+}
+
+func (m *Manager) searchCatalogs(ctx context.Context, query, server string, limit int, refresh, rankBM25 bool, allow func(string) bool) (SearchResult, error) {
 	rawQuery := strings.TrimSpace(query)
 	query, server, err := m.ResolveSearchSelector(ctx, query, server)
 	qualified := server != "" && (strings.EqualFold(rawQuery, server+":"+query) || strings.EqualFold(rawQuery, server+"."+query))
@@ -84,14 +94,28 @@ func (m *Manager) SearchCatalogs(ctx context.Context, query, server string, limi
 		limit = 100
 	}
 	type scoredTool struct {
-		score   int
+		score   float64
 		kind    string
 		exact   bool
 		item    ToolSummary
 		tool    Tool
 		catalog Catalog
+		terms   map[string]int
+		length  int
 	}
 	matches := []scoredTool{}
+	queryTerms := make(map[string]int)
+	orderedTerms := []string{}
+	documents, totalTerms := 0, 0
+	if rankBM25 && query != "*" {
+		for _, term := range catalogTerms(query) {
+			_, exists := queryTerms[term]
+			if _, stop := searchStopWords[term]; !stop && !exists {
+				queryTerms[term] = 0
+				orderedTerms = append(orderedTerms, term)
+			}
+		}
+	}
 	visible := 0
 	for _, cfg := range configs {
 		if err := ctx.Err(); err != nil {
@@ -163,7 +187,17 @@ func (m *Manager) SearchCatalogs(ctx context.Context, query, server string, limi
 					}
 				}
 			}
-			if score <= 0 {
+			var length int
+			var terms map[string]int
+			if len(queryTerms) > 0 {
+				length, terms = deviceCatalogTermCounts(tool, queryTerms)
+				documents++
+				totalTerms += length
+				for term := range terms {
+					queryTerms[term]++
+				}
+			}
+			if score <= 0 && len(terms) == 0 {
 				continue
 			}
 			if exact {
@@ -172,11 +206,35 @@ func (m *Manager) SearchCatalogs(ctx context.Context, query, server string, limi
 					kind = "exact_qualified_name"
 				}
 			}
-			matches = append(matches, scoredTool{score: score, kind: kind, exact: exact, item: toolSummaryForCatalog(cfg, catalog, tool), tool: tool, catalog: catalog})
+			matches = append(matches, scoredTool{score: float64(score), kind: kind, exact: exact, item: toolSummaryForCatalog(cfg, catalog, tool), tool: tool, catalog: catalog, length: length, terms: terms})
 		}
 	}
 	if server != "" && visible == 0 {
 		return result, newError("MCP_SERVER_HIDDEN", "dynamic MCP server is hidden by its capability container", false, map[string]any{"server": server}, nil)
+	}
+	if documents > 0 && totalTerms > 0 {
+		average := float64(totalTerms) / float64(documents)
+		for i := range matches {
+			match := &matches[i]
+			if match.exact {
+				continue
+			}
+			match.score = 0
+			if len(match.terms) == 0 {
+				continue
+			}
+			match.kind = "bm25"
+			for _, term := range orderedTerms {
+				count := match.terms[term]
+				if count == 0 {
+					continue
+				}
+				frequency := float64(count)
+				df := float64(queryTerms[term])
+				idf := math.Log1p((float64(documents) - df + 0.5) / (df + 0.5))
+				match.score += idf * (frequency * 2.2) / (frequency + 1.2*(0.25+0.75*float64(match.length)/average))
+			}
+		}
 	}
 	sort.Slice(matches, func(i, j int) bool {
 		if matches[i].exact != matches[j].exact {
@@ -216,6 +274,41 @@ func (m *Manager) SearchCatalogs(ctx context.Context, query, server string, limi
 		result.MatchKind = matches[0].kind
 	}
 	return result, nil
+}
+
+func catalogTerms(text string) []string {
+	return strings.FieldsFunc(strings.ToLower(text), func(r rune) bool {
+		return !unicode.IsLetter(r) && !unicode.IsDigit(r)
+	})
+}
+
+func deviceCatalogTermCounts(tool Tool, queryTerms map[string]int) (int, map[string]int) {
+	terms := make(map[string]int)
+	length := 0
+	add := func(text string, weight int) {
+		words := catalogTerms(text)
+		length += len(words)
+		for _, word := range words {
+			if _, exists := queryTerms[word]; exists {
+				terms[word] += weight
+			}
+		}
+	}
+	add(tool.Name, 3)
+	add(tool.Title, 2)
+	add(OneLineDescription(tool.Description), 1)
+	if meta, ok := tool.StandardMetadata["_meta"].(map[string]any); ok {
+		for _, key := range []string{"tags", "actovo/tags"} {
+			if tags, ok := meta[key].([]any); ok {
+				for _, tag := range tags {
+					if name, ok := tag.(string); ok {
+						add(name, 3)
+					}
+				}
+			}
+		}
+	}
+	return length, terms
 }
 
 // Aliases are metadata on an already registered ToolSpec. The returned callable
