@@ -48,6 +48,11 @@ func InputSchema(name string) (map[string]any, bool) {
 			props["max_symbols"] = boundedIntProp("Maximum symbols to include.", 1, 200)
 		} else {
 			props["select"] = toolcontract.StringArray("Columns to return.")
+			props["table"] = stringProp("Ordinary SQLite table name. Required for SQLite files.")
+			props["aggregate"] = toolcontract.InputObject(map[string]any{
+				"op":     map[string]any{"type": "string", "enum": []string{"count", "sum", "avg", "min", "max"}},
+				"column": stringProp("Column to summarize. Omit for a count of all matching rows."),
+			}, "op")
 			for _, filter := range []string{"where_equals", "contains"} {
 				props[filter] = map[string]any{"type": "object", "additionalProperties": map[string]any{"type": "string"}}
 			}

@@ -91,6 +91,13 @@ func TestWorkspaceAnalysisToolsAreReadOnlyAndConfined(t *testing.T) {
 		t.Fatalf("结构化查询调用失败: %+v, %v", data, err)
 	}
 	assertToolResultMatchestestOutputSchema(t, "query_structured_data", data)
+	aggregate, err := r.Call(ctx, "query_structured_data", map[string]any{
+		"path": "data.csv", "aggregate": map[string]any{"op": "sum", "column": "value"},
+	})
+	if err != nil || !strings.Contains(fmt.Sprint(aggregate["rows"]), "sum:32") {
+		t.Fatalf("结构化聚合调用失败: %+v, %v", aggregate, err)
+	}
+	assertToolResultMatchestestOutputSchema(t, "query_structured_data", aggregate)
 	outside := filepath.Join(t.TempDir(), "outside.go")
 	if err := os.WriteFile(outside, []byte("package outside"), 0o600); err != nil {
 		t.Fatal(err)
