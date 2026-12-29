@@ -19,6 +19,7 @@ type EmergencyReadOnlyState struct {
 	mu      sync.Mutex
 	active  bool
 	pending map[*context.CancelFunc]struct{}
+	onSet   func(bool)
 }
 
 func (e *EmergencyReadOnlyState) Enabled() bool {
@@ -37,6 +38,9 @@ func (e *EmergencyReadOnlyState) Set(enabled bool) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	e.active = enabled
+	if e.onSet != nil {
+		e.onSet(enabled)
+	}
 	if enabled {
 		for cancel := range e.pending {
 			(*cancel)()
@@ -402,6 +406,10 @@ func registerLocalUndoAndSafetyRoutes(mux *http.ServeMux, cfg config.Config, und
 			}
 			writeJSON(w, map[string]any{"entry_id": entryID, "diff": diffText})
 		case action == "rollback" && r.Method == http.MethodPost:
+			if emergencyRO.Enabled() {
+				http.Error(w, "READ_ONLY_MODE: rollback is blocked by the emergency stop", http.StatusForbidden)
+				return
+			}
 			var req struct {
 				Paths []string `json:"paths"`
 				Force bool     `json:"force"`

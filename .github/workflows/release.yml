@@ -524,7 +524,7 @@ jobs:
           flavor: latest=false
           tags: |
             type=raw,value=${{ matrix.tag_prefix }}${{ github.event.inputs.tag || github.ref_name }},priority=1000
-            type=raw,value=${{ matrix.latest_tag }},priority=100
+            type=raw,value=${{ matrix.latest_tag }},priority=100,enable=${{ inputs.tag != 'v0.0.3' }}
 
       - name: Prepare image build metadata
         id: build

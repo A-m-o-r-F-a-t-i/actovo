@@ -6,8 +6,12 @@ import (
 
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/activity"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/permission"
+	"github.com/A-m-o-r-F-a-t-i/actovo/internal/snapshot"
 	toolcapability "github.com/A-m-o-r-F-a-t-i/actovo/internal/tool/capability"
 )
+
+// UndoStore 返回文件工具和管理 API 共用的持久化撤销历史。
+func (r *Runtime) UndoStore() *snapshot.UndoStore { return r.undo }
 
 func (r *Runtime) executionScope(p *preparedExecution) string {
 	scope := "当前进程操作系统账户权限；此模式不提升权限，也不限制任意命令内部的文件访问。"
@@ -96,6 +100,28 @@ func (r *Runtime) executionFacts(name string, args map[string]any, state executi
 	}
 	return r.profileFacts(f, args, state)
 }
+
+// SetEmergencyReadOnly 切断新写请求和已派发但仍在运行的写调用。
+func (r *Runtime) SetEmergencyReadOnly(enabled bool) {
+	r.executionMu.Lock()
+	defer r.executionMu.Unlock()
+	r.emergencyReadOnly = enabled
+	if enabled {
+		for _, call := range r.activeCalls {
+			if !call.readOnly {
+				call.cancel()
+			}
+		}
+	}
+}
+
+func (r *Runtime) emergencyWriteAdmissionLocked(readOnly bool) error {
+	if r.emergencyReadOnly && !readOnly {
+		return toolError("READ_ONLY_MODE", "运行时已切换至紧急只读模式，写调用未派发。", "permission")
+	}
+	return nil
+}
+
 func (r *Runtime) executionAdmissionLocked(ctx context.Context, binding activity.Binding, name, action, exclude string) error {
 	if err := r.checkConversationGate(ctx, binding.ConversationID); err != nil {
 		return err

@@ -114,6 +114,31 @@ func TestExecutionApprovalNoWriteUntilFixedRequestApproved(t *testing.T) {
 		t.Fatalf("duplicate dispatch %+v %v", saved, err)
 	}
 }
+func TestEmergencyReadOnlyBlocksApprovalDispatchAndNewWrites(t *testing.T) {
+	r := executionTestRuntime(t)
+	ctx := activity.WithSource(context.Background(), activity.Source{Principal: "test", Provider: "openai", Namespace: "mcp", HostConversationID: "emergency-fixture"})
+	result, err := r.Call(ctx, "apply_patch", patchAddRequest("emergency.txt", "pending"))
+	if err != nil || result["status"] != "pending_approval" {
+		t.Fatalf("预期写请求进入审批: %+v, %v", result, err)
+	}
+	r.SetEmergencyReadOnly(true)
+	approvalID := stringArg(result, "approval_id")
+	settled, err := r.RuntimeApprovalDecision(ctx, approvalID, "approve", false)
+	if err != nil || settled["dispatched"] != false || settled["executed"] != false || settled["code"] != "READ_ONLY_MODE" {
+		t.Fatalf("旧审批未按急停规则关闭: %+v, %v", settled, err)
+	}
+	if _, err := r.Call(ctx, "apply_patch", patchAddRequest("emergency.txt", "new")); err == nil {
+		t.Fatal("急停后仍可发起新写请求")
+	}
+	if _, err := r.Call(ctx, "list_dir", map[string]any{"path": "."}); err != nil {
+		t.Fatalf("急停阻止了只读请求: %v", err)
+	}
+	target := filepath.Join(r.cfg.AgentDockDefaultDir, "emergency.txt")
+	if _, err := os.Stat(target); !os.IsNotExist(err) {
+		t.Fatalf("急停期间写入了文件: %v", err)
+	}
+}
+
 func waitExecutionTerminal(t *testing.T, r *Runtime, id string) activity.ExecutionCall {
 	t.Helper()
 	deadline := time.Now().Add(8 * time.Second)

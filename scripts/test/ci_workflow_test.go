@@ -73,6 +73,8 @@ func TestReleaseVerifiesUnsignedWindowsSetup(t *testing.T) {
 	}
 	for _, required := range []string{
 		"prerelease: ${{ inputs.tag == 'v0.0.3' }}",
+		"make_latest: ${{ inputs.tag != 'v0.0.3' }}",
+		"type=raw,value=${{ matrix.latest_tag }},priority=100,enable=${{ inputs.tag != 'v0.0.3' }}",
 		"Get-FileHash -LiteralPath $env:PUBLISHED_SETUP -Algorithm SHA256",
 		"Get-AuthenticodeSignature -LiteralPath $path",
 		"test-windows-setup-e2e.ps1",

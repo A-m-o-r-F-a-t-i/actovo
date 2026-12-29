@@ -21,6 +21,7 @@ import (
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/permission"
 	pluginregistry "github.com/A-m-o-r-F-a-t-i/actovo/internal/plugin"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/recall"
+	"github.com/A-m-o-r-F-a-t-i/actovo/internal/snapshot"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/taskstate"
 	toolacp "github.com/A-m-o-r-F-a-t-i/actovo/internal/tool/acp"
 	toolcommand "github.com/A-m-o-r-F-a-t-i/actovo/internal/tool/command"
@@ -60,6 +61,7 @@ type Runtime struct {
 	permissions              *permission.Store
 	tasks                    *taskstate.Store
 	executionMu              sync.Mutex
+	emergencyReadOnly        bool
 	activeCalls              map[string]*liveExecution
 	pendingCalls             map[string]*preparedExecution
 	executionWG              sync.WaitGroup
@@ -83,6 +85,7 @@ type Runtime struct {
 	skills               *toolskill.Service
 	command              *toolcommand.Service
 	files                *toolfile.Service
+	undo                 *snapshot.UndoStore
 	dynamicMCP           *toolmcp.Service
 	plugins              *toolplugin.Service
 	media                *toolmedia.Service
@@ -270,6 +273,8 @@ func NewRuntime(cfg config.Config) (*Runtime, error) {
 	runtime.command.SetAndroidBroker(runtime.androidExecutor)
 	runtime.command.SetActivityStore(activityStore)
 	runtime.files = toolfile.New(ws, skills.ResolveResource, runtime.command.CommandEnv)
+	runtime.undo = snapshot.NewUndoStore(cfg.AgentDockHome, snapshot.DefaultUndoHistoryLimit)
+	runtime.files.SetUndoStore(runtime.undo)
 	mcpClients.SetCallObserver(runtime.observeRemoteTool)
 	runtime.dynamicMCP = toolmcp.New(mcpClients, envs)
 	runtime.dynamicMCP.SetBuiltinToolLookup(func(name string) (toolmcp.BuiltinToolSummary, bool) {

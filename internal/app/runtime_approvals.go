@@ -122,6 +122,9 @@ func (r *Runtime) runtimeApprovalDecision(ctx context.Context, id, action string
 	if p == nil {
 		return cancelPending("原始固定请求不在当前服务中，不能安全恢复，未自动执行。", nil)
 	}
+	if err = r.emergencyWriteAdmissionLocked(p.readOnly); err != nil {
+		return cancelPending(err.Error(), err)
+	}
 	if p.state.selected != nil {
 		current, lookupErr := r.workspaceRegistry.Select(ctx, p.state.selected.ID, "")
 		if lookupErr != nil || current.RulesRevision != p.state.selected.RulesRevision {
@@ -157,7 +160,7 @@ func (r *Runtime) runtimeApprovalDecision(ctx context.Context, id, action string
 		p.approvalInline = true
 	}
 	runCtx, cancel := context.WithCancel(parentCtx)
-	r.activeCalls[p.state.binding.CallID] = &liveExecution{binding: p.state.binding, cancel: cancel, source: p.source}
+	r.activeCalls[p.state.binding.CallID] = &liveExecution{binding: p.state.binding, cancel: cancel, source: p.source, readOnly: p.readOnly}
 	r.executionWG.Add(1)
 	r.executionMu.Unlock()
 	if reviewer == permission.ReviewerAuto {

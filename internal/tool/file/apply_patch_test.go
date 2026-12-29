@@ -9,8 +9,60 @@ import (
 	"testing"
 
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/activity"
+	"github.com/A-m-o-r-F-a-t-i/actovo/internal/snapshot"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/workspace"
 )
+
+func TestV4APatchRecordsRecoverableWorkspaceChanges(t *testing.T) {
+	root := t.TempDir()
+	ws, err := workspace.New(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	coreHome := t.TempDir()
+	service := New(ws, nil, nil)
+	service.SetUndoStore(snapshot.NewUndoStore(coreHome, 50))
+
+	path := filepath.Join(ws.Root(), "original.txt")
+	original := []byte("previous\n")
+	if err := os.WriteFile(path, original, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	request := ApplyPatchRequest{
+		Binding: activity.Binding{WorkspaceID: "wsp_fixture", CallID: "call_fixture"},
+		Workdir: ws.Root(),
+		Patch:   "*** Begin Patch\n*** Update File: original.txt\n@@\n-previous\n+next\n*** Add File: added.txt\n+created\n*** End Patch",
+	}
+	if _, err := service.ApplyPatch(context.Background(), request); err != nil {
+		t.Fatal(err)
+	}
+	reopened := snapshot.NewUndoStore(coreHome, 50)
+	entries, err := reopened.List(ws.Root(), 50)
+	if err != nil || len(entries) != 1 || entries[0].CallID != request.CallID || len(entries[0].Files) != 2 {
+		t.Fatalf("没有持久化本次写入: %+v, %v", entries, err)
+	}
+	if err := os.WriteFile(path, []byte("manual"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := reopened.Rollback(entries[0].ID, nil, false); err == nil {
+		t.Fatal("撤销覆盖了后续手工修改")
+	}
+	added := filepath.Join(ws.Root(), "added.txt")
+	if _, err := os.Stat(added); err != nil {
+		t.Fatalf("发现冲突时仍撤销了同批另一个文件: %v", err)
+	}
+	entry, restored, err := reopened.Rollback(entries[0].ID, nil, true)
+	if err != nil || !entry.Undone || len(restored) != 2 {
+		t.Fatalf("撤销未完成: %+v, %v, %v", entry, restored, err)
+	}
+	recovered, err := os.ReadFile(path)
+	if err != nil || !bytes.Equal(recovered, original) {
+		t.Fatalf("未逐字节恢复原内容: %q, %v", recovered, err)
+	}
+	if _, err := os.Stat(added); !os.IsNotExist(err) {
+		t.Fatalf("撤销后新增文件仍存在: %v", err)
+	}
+}
 
 func TestV4APatchPreservesBytesAndPreflightsEveryTarget(t *testing.T) {
 	root := t.TempDir()

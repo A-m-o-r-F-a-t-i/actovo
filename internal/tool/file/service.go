@@ -3,6 +3,7 @@ package file
 import (
 	"context"
 
+	"github.com/A-m-o-r-F-a-t-i/actovo/internal/snapshot"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/workspace"
 )
 
@@ -13,6 +14,12 @@ type Service struct {
 	ws                   *workspace.Workspace
 	resolveSkillResource SkillResourceResolver
 	commandEnv           CommandEnv
+	undo                 *snapshot.UndoStore
+}
+
+// SetUndoStore 绑定当前 Core 的持久化撤销历史。
+func (svc *Service) SetUndoStore(store *snapshot.UndoStore) {
+	svc.undo = store
 }
 
 func New(ws *workspace.Workspace, resolveSkillResource SkillResourceResolver, commandEnv CommandEnv) *Service {

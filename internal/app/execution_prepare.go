@@ -21,10 +21,12 @@ type liveExecution struct {
 	cancel    context.CancelFunc
 	sessionID string
 	source    activity.Source
+	readOnly  bool
 }
 type preparedExecution struct {
 	patchPreview         Result
 	modelOutput          bool
+	readOnly             bool
 	spec                 ToolSpec
 	args                 map[string]any
 	state                executionObservation
@@ -243,7 +245,12 @@ func (r *Runtime) callObserved(ctx context.Context, spec ToolSpec, original map[
 		r.executionMu.Unlock()
 		return fail(err)
 	}
-	decision, err := r.permissions.Decide(ctx, r.executionFacts(spec.Name, args, state))
+	facts := r.executionFacts(spec.Name, args, state)
+	if err = r.emergencyWriteAdmissionLocked(facts.ReadOnly); err != nil {
+		r.executionMu.Unlock()
+		return fail(err)
+	}
+	decision, err := r.permissions.Decide(ctx, facts)
 	if err != nil {
 		r.executionMu.Unlock()
 		return fail(err)
@@ -251,7 +258,7 @@ func (r *Runtime) callObserved(ctx context.Context, spec ToolSpec, original map[
 	if local, _ := ctx.Value(localUserActionKey{}).(bool); local && decision.Effect == permission.Ask {
 		decision.Effect, decision.RuleID, decision.Reason = permission.Allow, "local-user-action", "已认证本地控制面板明确发起的固定管理操作。"
 	}
-	prepared := &preparedExecution{modelOutput: modelProjectionRequested(ctx) || args["max_response_bytes"] != nil || args["cursor"] != nil, spec: spec, args: args, state: state, source: activity.SourceFromContext(ctx), decision: decision, outputPolicy: outputPolicy}
+	prepared := &preparedExecution{modelOutput: modelProjectionRequested(ctx) || args["max_response_bytes"] != nil || args["cursor"] != nil, readOnly: facts.ReadOnly, spec: spec, args: args, state: state, source: activity.SourceFromContext(ctx), decision: decision, outputPolicy: outputPolicy}
 	if decision.Effect == permission.Deny {
 		r.executionMu.Unlock()
 		return fail(toolErrorDetails("PERMISSION_DENIED", decision.Reason, "permission", map[string]any{"rule_id": decision.RuleID, "mode": decision.Mode, "permission": decision, "executed": false}))
@@ -312,6 +319,10 @@ func (r *Runtime) callObserved(ctx context.Context, spec ToolSpec, original map[
 			return fail(err)
 		}
 	}
+	if err = r.emergencyWriteAdmissionLocked(prepared.readOnly); err != nil {
+		r.executionMu.Unlock()
+		return fail(err)
+	}
 	if err = r.freezeSessionSelection(ctx, prepared); err != nil {
 		r.executionMu.Unlock()
 		return fail(err)
@@ -355,7 +366,7 @@ func (r *Runtime) callObserved(ctx context.Context, spec ToolSpec, original map[
 		return r.decorateExecution(Result{"status": "pending_approval", "executed": false, "approval_id": approval.ID, "approval": approval, "next_required_action": "Wait for the local user to approve or reject this fixed request. Do not change arguments or retry to bypass approval."}, prepared), nil
 	}
 	runCtx, cancel := context.WithCancel(ctx)
-	r.activeCalls[callID] = &liveExecution{binding: state.binding, cancel: cancel, source: prepared.source}
+	r.activeCalls[callID] = &liveExecution{binding: state.binding, cancel: cancel, source: prepared.source, readOnly: prepared.readOnly}
 	r.executionWG.Add(1)
 	r.executionMu.Unlock()
 	return r.executePrepared(runCtx, prepared)

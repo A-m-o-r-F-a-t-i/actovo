@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/activity"
+	"github.com/A-m-o-r-F-a-t-i/actovo/internal/snapshot"
 )
 
 const ToolApplyPatch = "apply_patch"
@@ -38,6 +39,7 @@ type nativePatchPlan struct {
 	affected   []map[string]any
 	revision   string
 	release    func()
+	undo       *snapshot.UndoStore
 }
 
 func parseV4APatch(patch string) ([]patchOperation, error) {
@@ -271,6 +273,7 @@ func (svc *Service) ApplyPatch(ctx context.Context, request ApplyPatchRequest) (
 		return failedV4APatch("preflight", "none", err, nil)
 	}
 	defer plan.release()
+	plan.undo = svc.undo
 	result, err := plan.apply(ctx)
 	if result != nil {
 		result["workspace_id"], result["resolved_path"], result["workdir"] = request.WorkspaceID, plan.root, plan.root

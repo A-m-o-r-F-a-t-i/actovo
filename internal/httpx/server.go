@@ -84,9 +84,15 @@ func Serve(ctx context.Context, server *mcp.Server, runtime runtimeapi.Runtime, 
 	})
 	registerOAuthRoutesWithPairing(publicMux, cfg, oauthStore, pairingCodes)
 	emergencyRO := &EmergencyReadOnlyState{}
+	if target, ok := runtime.(interface{ SetEmergencyReadOnly(bool) }); ok {
+		emergencyRO.onSet = target.SetEmergencyReadOnly
+	}
 	slices := NewVirtualSliceRegistry()
 	observability := NewObservabilityCollector()
 	undoStore := snapshot.NewUndoStore(cfg.AgentDockHome, snapshot.DefaultUndoHistoryLimit)
+	if provider, ok := runtime.(interface{ UndoStore() *snapshot.UndoStore }); ok {
+		undoStore = provider.UndoStore()
+	}
 
 	baseMCP := mcpEndpointHandler(server, cfg, oauthStore)
 	publicMux.HandleFunc("/context", agentDockContextHandler(server, cfg, oauthStore))
@@ -97,7 +103,7 @@ func Serve(ctx context.Context, server *mcp.Server, runtime runtimeapi.Runtime, 
 	registerRuntimeAPI(managementTarget, runtime, cfg, oauthStore)
 	registerLocalOAuthAdminRoutes(managementTarget, cfg, oauthStore, pairingCodes)
 	registerLocalUndoAndSafetyRoutes(managementTarget, cfg, undoStore, emergencyRO)
-	registerObservabilityRoutes(managementTarget, observability)
+	registerObservabilityRoutes(managementTarget, cfg, observability)
 	if isolateAdminPort {
 		adminMux.HandleFunc("/healthz", healthzHandler)
 	}

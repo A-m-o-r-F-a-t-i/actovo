@@ -16,17 +16,23 @@ var ErrReadLimit = errors.New("regular-file read limit exceeded")
 // Path checks and opening use the same directory handle. The opened file must
 // still have the identity inspected before opening; replacement is not accepted.
 func OpenRegular(root, relative string) (*os.File, os.FileInfo, error) {
-	if !filepath.IsLocal(relative) || filepath.Clean(relative) == "." || strings.ContainsRune(relative, 0) {
-		return nil, nil, errors.New("expected a local regular-file path")
-	}
 	handle, err := os.OpenRoot(root)
 	if err != nil {
 		return nil, nil, err
 	}
 	defer handle.Close()
+	return OpenRegularAt(handle, relative)
+}
+
+// OpenRegularAt 用现有目录句柄打开普通文件，检查和读取共享同一个根目录。
+func OpenRegularAt(handle *os.Root, relative string) (*os.File, os.FileInfo, error) {
+	if !filepath.IsLocal(relative) || filepath.Clean(relative) == "." || strings.ContainsRune(relative, 0) {
+		return nil, nil, errors.New("expected a local regular-file path")
+	}
 	parts := strings.Split(filepath.Clean(relative), string(filepath.Separator))
 	current := ""
 	var before os.FileInfo
+	var err error
 	for index, part := range parts {
 		current = filepath.Join(current, part)
 		before, err = handle.Lstat(current)

@@ -2,30 +2,40 @@ package snapshot
 
 import (
 	"bufio"
+	"bytes"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/A-m-o-r-F-a-t-i/actovo/internal/fs/atomicfile"
+	"github.com/A-m-o-r-F-a-t-i/actovo/internal/fs/securepath"
+	"github.com/A-m-o-r-F-a-t-i/actovo/internal/workspace"
 )
 
 const DefaultUndoHistoryLimit = 50
+const maxUndoFileBytes = 64 << 20
 
 // UndoFileItem 描述单次操作中涉及的一个文件快照状态。
 type UndoFileItem struct {
-	Path           string `json:"path"`
-	ExistedBefore  bool   `json:"existed_before"`
-	BackupBlobPath string `json:"backup_blob_path,omitempty"`
-	BeforeSHA256   string `json:"before_sha256,omitempty"`
-	AfterSHA256    string `json:"after_sha256,omitempty"`
-	Action         string `json:"action"` // create | modify | delete | move
-	MoveFrom       string `json:"move_from,omitempty"`
+	Path           string      `json:"path"`
+	ExistedBefore  bool        `json:"existed_before"`
+	BackupBlobPath string      `json:"backup_blob_path,omitempty"`
+	BeforeSHA256   string      `json:"before_sha256,omitempty"`
+	AfterSHA256    string      `json:"after_sha256,omitempty"`
+	Action         string      `json:"action"` // create | modify | delete | move
+	MoveFrom       string      `json:"move_from,omitempty"`
+	BeforeMode     os.FileMode `json:"before_mode,omitempty"`
+	Restored       bool        `json:"restored,omitempty"`
 }
 
 // UndoEntry 描述一次可撤销的文件变更批次。
@@ -48,6 +58,7 @@ type UndoFileInput struct {
 	AfterContent  []byte
 	Action        string
 	MoveFrom      string
+	BeforeMode    os.FileMode
 }
 
 // UndoStore 管理持久化文件快照栈，采用内容寻址去重与 JSONL 索引。
@@ -87,18 +98,27 @@ func (s *UndoStore) Record(conversationID, callID, workspaceRoot, operation stri
 
 	items := make([]UndoFileItem, 0, len(files))
 	for _, f := range files {
+		if _, err := undoRelativePath(workspaceRoot, f.Path); err != nil {
+			return UndoEntry{}, err
+		}
+		if f.MoveFrom != "" {
+			if _, err := undoRelativePath(workspaceRoot, f.MoveFrom); err != nil {
+				return UndoEntry{}, err
+			}
+		}
 		item := UndoFileItem{
 			Path:          f.Path,
 			ExistedBefore: f.ExistedBefore,
 			Action:        f.Action,
 			MoveFrom:      f.MoveFrom,
+			BeforeMode:    f.BeforeMode.Perm(),
 		}
 		if f.ExistedBefore {
 			sum := sha256Hex(f.BeforeContent)
 			item.BeforeSHA256 = sum
 			blobPath := filepath.Join(s.blobsDir, sum)
 			if _, err := os.Stat(blobPath); errors.Is(err, os.ErrNotExist) {
-				if writeErr := os.WriteFile(blobPath, f.BeforeContent, 0o600); writeErr != nil {
+				if writeErr := atomicfile.Write(blobPath, f.BeforeContent, 0o600); writeErr != nil {
 					return UndoEntry{}, fmt.Errorf("write undo blob: %w", writeErr)
 				}
 			}
@@ -181,20 +201,27 @@ func (s *UndoStore) PreviewDiff(entryID string) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	root, err := openUndoRoot(entry.WorkspaceRoot)
+	if err != nil {
+		return "", err
+	}
+	defer root.Close()
 	var b strings.Builder
 	for _, f := range entry.Files {
-		var before string
-		if f.ExistedBefore && f.BackupBlobPath != "" {
-			if raw, readErr := os.ReadFile(f.BackupBlobPath); readErr == nil {
-				before = string(raw)
-			}
+		relative, err := undoRelativePath(entry.WorkspaceRoot, f.Path)
+		if err != nil {
+			return "", err
 		}
-		var current string
-		if raw, readErr := os.ReadFile(f.Path); readErr == nil {
-			current = string(raw)
+		before, err := s.readUndoBlob(f)
+		if err != nil {
+			return "", err
+		}
+		current, _, err := readUndoTarget(root, relative)
+		if err != nil {
+			return "", err
 		}
 		fmt.Fprintf(&b, "--- %s (before: %s)\n+++ %s (current)\n", f.Path, f.Action, f.Path)
-		b.WriteString(simpleLineDiff(before, current))
+		b.WriteString(simpleLineDiff(string(before), string(current)))
 	}
 	return b.String(), nil
 }
@@ -220,7 +247,15 @@ func (s *UndoStore) Rollback(entryID string, targetPaths []string, force bool) (
 	if idx < 0 {
 		return UndoEntry{}, nil, fmt.Errorf("undo entry not found: %s", entryID)
 	}
-	entry := entries[idx]
+	entry := &entries[idx]
+	if entry.Undone {
+		return *entry, nil, nil
+	}
+	root, err := openUndoRoot(entry.WorkspaceRoot)
+	if err != nil {
+		return UndoEntry{}, nil, err
+	}
+	defer root.Close()
 
 	filter := map[string]struct{}{}
 	for _, p := range targetPaths {
@@ -229,60 +264,202 @@ func (s *UndoStore) Rollback(entryID string, targetPaths []string, force bool) (
 		}
 	}
 
-	restored := make([]string, 0, len(entry.Files))
-	// 逆序回滚以正确还原同一批次内的多步修改。
+	type restoration struct {
+		index      int
+		source     string
+		moveTarget string
+		before     []byte
+		current    []byte
+		exists     bool
+	}
+	var operations []restoration
+	// 先核对整批路径和内容，遇到已知冲突时保留全部当前文件。
 	for i := len(entry.Files) - 1; i >= 0; i-- {
 		item := entry.Files[i]
+		if item.Restored {
+			continue
+		}
 		if len(filter) > 0 {
 			if _, ok := filter[filepath.Clean(item.Path)]; !ok {
 				continue
 			}
 		}
-		if !force && item.AfterSHA256 != "" {
-			if cur, readErr := os.ReadFile(item.Path); readErr == nil {
-				if sha256Hex(cur) != item.AfterSHA256 {
-					return UndoEntry{}, restored, fmt.Errorf("file %s was modified after snapshot (use force=true to overwrite)", item.Path)
-				}
-			}
-		}
-		if item.Action == "move" && item.MoveFrom != "" {
-			if err := os.MkdirAll(filepath.Dir(item.MoveFrom), 0o755); err != nil {
-				return UndoEntry{}, restored, err
-			}
-			if err := os.Rename(item.Path, item.MoveFrom); err != nil {
-				return UndoEntry{}, restored, fmt.Errorf("restore moved file %s -> %s: %w", item.Path, item.MoveFrom, err)
-			}
-			restored = append(restored, item.MoveFrom)
-			continue
-		}
-		if !item.ExistedBefore {
-			if err := os.Remove(item.Path); err != nil && !errors.Is(err, os.ErrNotExist) {
-				return UndoEntry{}, restored, fmt.Errorf("remove newly created file %s: %w", item.Path, err)
-			}
-			restored = append(restored, item.Path)
-			continue
-		}
-		blob, err := os.ReadFile(item.BackupBlobPath)
+		relative, err := undoRelativePath(entry.WorkspaceRoot, item.Path)
 		if err != nil {
-			return UndoEntry{}, restored, fmt.Errorf("read backup blob for %s: %w", item.Path, err)
+			return *entry, nil, err
 		}
-		if err := os.MkdirAll(filepath.Dir(item.Path), 0o755); err != nil {
-			return UndoEntry{}, restored, err
+		current, exists, err := readUndoTarget(root, relative)
+		if err != nil {
+			return *entry, nil, err
 		}
-		if err := os.WriteFile(item.Path, blob, 0o644); err != nil {
-			return UndoEntry{}, restored, fmt.Errorf("restore file %s: %w", item.Path, err)
+		if !force && (item.AfterSHA256 != "" && (!exists || sha256Hex(current) != item.AfterSHA256) ||
+			item.Action == "delete" && exists) {
+			return *entry, nil, fmt.Errorf("file %s was modified after snapshot (use force=true to overwrite)", item.Path)
 		}
-		restored = append(restored, item.Path)
+		step := restoration{index: i, source: relative, current: current, exists: exists}
+		if item.Action == "move" && item.MoveFrom != "" {
+			step.moveTarget, err = undoRelativePath(entry.WorkspaceRoot, item.MoveFrom)
+			if err != nil {
+				return *entry, nil, err
+			}
+			if _, present, err := readUndoTarget(root, step.moveTarget); err != nil || present || !exists {
+				return *entry, nil, fmt.Errorf("cannot restore moved file %s", item.Path)
+			}
+		} else {
+			step.before, err = s.readUndoBlob(item)
+			if err != nil {
+				return *entry, nil, err
+			}
+		}
+		operations = append(operations, step)
 	}
 
-	if len(filter) == 0 {
-		entries[idx].Undone = true
+	restored := make([]string, 0, len(operations))
+	for _, step := range operations {
+		item := &entry.Files[step.index]
+		current, exists, err := readUndoTarget(root, step.source)
+		if err != nil || exists != step.exists || sha256Hex(current) != sha256Hex(step.current) {
+			return *entry, restored, fmt.Errorf("file %s changed while preparing undo", item.Path)
+		}
+		destination := item.Path
+		switch {
+		case step.moveTarget != "":
+			destination = item.MoveFrom
+			if err = root.MkdirAll(filepath.Dir(step.moveTarget), 0o755); err == nil {
+				err = root.Link(step.source, step.moveTarget)
+				if err == nil {
+					err = root.Remove(step.source)
+				}
+			}
+		default:
+			err = restoreUndoFile(root, step.source, current, step.before, item.BeforeMode, exists, item.ExistedBefore)
+		}
+		if err != nil {
+			return *entry, restored, fmt.Errorf("restore %s: %w", destination, err)
+		}
+		item.Restored = true
+		restored = append(restored, destination)
 		entry.Undone = true
+		for _, file := range entry.Files {
+			entry.Undone = entry.Undone && file.Restored
+		}
 		if err := s.saveEntriesLocked(entries); err != nil {
-			return entry, restored, err
+			return *entry, restored, err
 		}
 	}
-	return entry, restored, nil
+	return *entry, restored, nil
+}
+
+func undoRelativePath(root, path string) (string, error) {
+	if !filepath.IsAbs(root) || !filepath.IsAbs(path) || workspace.ValidatePathSafety(root) != nil || workspace.ValidatePathSafety(path) != nil {
+		return "", errors.New("undo requires absolute local paths")
+	}
+	rel, err := filepath.Rel(root, path)
+	if err != nil || rel == "." || !filepath.IsLocal(rel) {
+		return "", fmt.Errorf("undo target is outside workspace: %s", path)
+	}
+	return rel, nil
+}
+
+func openUndoRoot(path string) (*os.Root, error) {
+	if !filepath.IsAbs(path) || workspace.ValidatePathSafety(path) != nil {
+		return nil, errors.New("undo workspace must be an absolute local path")
+	}
+	resolved, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		return nil, err
+	}
+	if relative, err := filepath.Rel(path, resolved); err != nil || relative != "." {
+		return nil, errors.New("undo workspace no longer resolves to its recorded path")
+	}
+	return os.OpenRoot(path)
+}
+
+func readUndoTarget(root *os.Root, relative string) ([]byte, bool, error) {
+	file, info, err := securepath.OpenRegularAt(root, relative)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, false, nil
+	}
+	if err != nil {
+		return nil, false, err
+	}
+	defer file.Close()
+	if info.Size() > maxUndoFileBytes {
+		return nil, false, errors.New("undo target exceeds the snapshot size limit")
+	}
+	data, err := io.ReadAll(io.LimitReader(file, maxUndoFileBytes+1))
+	if len(data) > maxUndoFileBytes {
+		return nil, false, errors.New("undo target exceeds the snapshot size limit")
+	}
+	return data, true, err
+}
+
+func (s *UndoStore) readUndoBlob(item UndoFileItem) ([]byte, error) {
+	if !item.ExistedBefore {
+		return nil, nil
+	}
+	if raw, err := hex.DecodeString(item.BeforeSHA256); err != nil || len(raw) != sha256.Size {
+		return nil, errors.New("invalid undo blob digest")
+	}
+	data, err := securepath.ReadRegular(s.blobsDir, item.BeforeSHA256, maxUndoFileBytes)
+	if err == nil && sha256Hex(data) != item.BeforeSHA256 {
+		err = errors.New("undo blob contents do not match the recorded digest")
+	}
+	return data, err
+}
+
+func restoreUndoFile(root *os.Root, path string, expected, data []byte, mode os.FileMode, exists, restore bool) error {
+	dir := filepath.Dir(path)
+	var temporary string
+	if restore {
+		if err := root.MkdirAll(dir, 0o755); err != nil {
+			return err
+		}
+		if mode == 0 {
+			mode = 0o644
+		}
+		temporary = filepath.Join(dir, ".actovo-"+newUndoID())
+		file, err := root.OpenFile(temporary, os.O_WRONLY|os.O_CREATE|os.O_EXCL, mode)
+		if err != nil {
+			return err
+		}
+		defer root.Remove(temporary)
+		_, writeErr := file.Write(data)
+		if err := errors.Join(writeErr, file.Chmod(mode), file.Sync(), file.Close()); err != nil {
+			return err
+		}
+	}
+	if !exists {
+		if restore {
+			return root.Link(temporary, path)
+		}
+		return nil
+	}
+
+	// 先保留被替换的文件，再核对内容；安装使用不覆盖现有目标的链接操作。
+	backup := filepath.Join(dir, ".actovo-undo-original-"+newUndoID())
+	if err := root.Rename(path, backup); err != nil {
+		return err
+	}
+	revert := func(cause error) error {
+		if err := root.Link(backup, path); err != nil {
+			return errors.Join(cause, fmt.Errorf("恢复目标失败，原文件位于 %s: %w", backup, err))
+		}
+		return errors.Join(cause, root.Remove(backup))
+	}
+	current, present, err := readUndoTarget(root, backup)
+	if err != nil || !present || !bytes.Equal(current, expected) {
+		return revert(errors.Join(errors.New("undo target changed before replacement"), err))
+	}
+	if restore {
+		if err := root.Link(temporary, path); err != nil {
+			return revert(err)
+		}
+	}
+	if err := root.Remove(backup); err != nil {
+		slog.Warn("清理撤销操作的临时备份失败", "workspace", root.Name(), "backup", backup, "error", err)
+	}
+	return nil
 }
 
 // MoveToTrash 将待删除文件移入 <core_home>/trash/<timestamp>-<id>/ 隔离区，避免不可逆永久删除。
@@ -371,7 +548,7 @@ func (s *UndoStore) saveEntriesLocked(entries []UndoEntry) error {
 		b.Write(raw)
 		b.WriteByte('\n')
 	}
-	return os.WriteFile(s.index, []byte(b.String()), 0o600)
+	return atomicfile.Write(s.index, []byte(b.String()), 0o600)
 }
 
 func sha256Hex(data []byte) string {

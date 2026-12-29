@@ -6,6 +6,9 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
+
+	"github.com/A-m-o-r-F-a-t-i/actovo/internal/snapshot"
 )
 
 // Forward application never restores or replays an already-mutated target.
@@ -15,7 +18,6 @@ func (plan *nativePatchPlan) apply(ctx context.Context) (Result, error) {
 	completed := []map[string]any{}
 	created := []string{}
 	backups := []map[string]any{}
-	cleanup := []string{}
 	fail := func(index int, cause error, uncertain bool) (Result, error) {
 		verified := map[string]stagedPatchFile{}
 		unverified := []string{}
@@ -49,6 +51,9 @@ func (plan *nativePatchPlan) apply(ctx context.Context) (Result, error) {
 		}
 		if effect != "none" {
 			result["recovery"] = map[string]any{"tool": "read_file", "arguments": map[string]any{"path": operation.Path}}
+		}
+		if err := plan.recordUndo(verified); err != nil {
+			cause = errors.Join(cause, fmt.Errorf("保存撤销快照失败: %w", err))
 		}
 		return failedV4APatch("apply", effect, cause, result)
 	}
@@ -155,23 +160,60 @@ func (plan *nativePatchPlan) apply(ctx context.Context) (Result, error) {
 			}
 		}
 		completed = append(completed, plan.affected[index])
-		if backup != "" {
-			if err := os.Remove(backup); err != nil {
-				cleanup = append(cleanup, backup)
-			} else {
-				backups = backups[:len(backups)-1]
-			}
-		}
 	}
 	result, err := nativePatchResult(applied, completed)
 	if err != nil {
 		return fail(len(plan.operations)-1, err, true)
 	}
 	result["completed_changes"] = completed
-	if len(cleanup) > 0 {
-		result["cleanup_pending"], result["retained_originals"] = true, backups
+	if err := plan.recordUndo(applied); err != nil {
+		result["retained_originals"] = backups
+		return failedV4APatch("apply", "complete", fmt.Errorf("保存撤销快照失败，文件已写入: %w", err), result)
+	}
+	var retained []map[string]any
+	for _, original := range backups {
+		if err := os.Remove(original["backup_path"].(string)); err != nil {
+			retained = append(retained, original)
+		}
+	}
+	if len(retained) > 0 {
+		result["cleanup_pending"], result["retained_originals"] = true, retained
 	}
 	return result, nil
+}
+
+func (plan *nativePatchPlan) recordUndo(applied map[string]stagedPatchFile) error {
+	if plan.undo == nil || len(applied) == 0 {
+		return nil
+	}
+	paths := make([]string, 0, len(applied))
+	for path := range applied {
+		paths = append(paths, path)
+	}
+	sort.Strings(paths)
+	files := make([]snapshot.UndoFileInput, 0, len(paths))
+	for _, path := range paths {
+		change := applied[path]
+		relative, err := filepath.Rel(plan.root, path)
+		if err != nil || relative == "." || !filepath.IsLocal(relative) {
+			// 独立主机文件可能由显式绝对路径选择，撤销抽屉只管理工作区内文件。
+			continue
+		}
+		input := snapshot.UndoFileInput{
+			Path: path, ExistedBefore: change.OriginalExists, BeforeContent: change.Original,
+			BeforeMode: change.Mode, Action: "delete",
+		}
+		if change.Content != nil {
+			input.AfterContent = []byte(*change.Content)
+			input.Action = "create"
+			if change.OriginalExists {
+				input.Action = "modify"
+			}
+		}
+		files = append(files, input)
+	}
+	_, err := plan.undo.Record(plan.request.ConversationID, plan.request.CallID, plan.root, ToolApplyPatch, files)
+	return err
 }
 
 func verifyPatchParent(path string) error {

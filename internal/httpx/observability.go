@@ -10,6 +10,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/A-m-o-r-F-a-t-i/actovo/internal/config"
 )
 
 type routeMetric struct {
@@ -45,6 +47,7 @@ func (c *ObservabilityCollector) Middleware(next http.Handler) http.Handler {
 		if !validTraceparent(traceparent) {
 			traceparent = generateTraceparent()
 		}
+		r.Header.Set("traceparent", traceparent)
 		w.Header().Set("traceparent", traceparent)
 		started := time.Now()
 		rec := &statusRecorder{ResponseWriter: w}
@@ -52,7 +55,7 @@ func (c *ObservabilityCollector) Middleware(next http.Handler) http.Handler {
 		if rec.status == 0 {
 			rec.status = http.StatusOK
 		}
-		c.Record(r.URL.Path, rec.status, time.Since(started))
+		c.Record(r.Pattern, rec.status, time.Since(started))
 	})
 }
 
@@ -144,29 +147,31 @@ func (c *ObservabilityCollector) PrometheusText() string {
 	return b.String()
 }
 
-func registerObservabilityRoutes(mux *http.ServeMux, collector *ObservabilityCollector) {
+func registerObservabilityRoutes(mux *http.ServeMux, cfg config.Config, collector *ObservabilityCollector) {
 	if mux == nil || collector == nil {
 		return
 	}
-	mux.HandleFunc("/api/observability/summary", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("/api/observability/summary", localAdminHandler(cfg, func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet {
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 			return
 		}
 		writeJSON(w, collector.Summary())
-	})
-	mux.HandleFunc("/metrics", func(w http.ResponseWriter, r *http.Request) {
+	}))
+	mux.HandleFunc("/metrics", localAdminHandler(cfg, func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet {
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 			return
 		}
 		w.Header().Set("Content-Type", "text/plain; version=0.0.4; charset=utf-8")
 		_, _ = w.Write([]byte(collector.PrometheusText()))
-	})
+	}))
 }
 
 func normalizeMetricRoute(path string) string {
 	switch {
+	case path == "":
+		return "unmatched"
 	case strings.HasPrefix(path, "/mcp/s/"):
 		return "/mcp/s/:slug"
 	case strings.HasPrefix(path, "/api/v1/undo/entries/"):
@@ -178,7 +183,18 @@ func normalizeMetricRoute(path string) string {
 
 func validTraceparent(v string) bool {
 	parts := strings.Split(v, "-")
-	return len(parts) == 4 && len(parts[0]) == 2 && len(parts[1]) == 32 && len(parts[2]) == 16 && len(parts[3]) == 2
+	if len(parts) != 4 || parts[0] != "00" || len(parts[1]) != 32 || len(parts[2]) != 16 || len(parts[3]) != 2 {
+		return false
+	}
+	for _, field := range parts[1:] {
+		if field != strings.ToLower(field) {
+			return false
+		}
+		if _, err := hex.DecodeString(field); err != nil {
+			return false
+		}
+	}
+	return strings.Trim(parts[1], "0") != "" && strings.Trim(parts[2], "0") != ""
 }
 
 func generateTraceparent() string {

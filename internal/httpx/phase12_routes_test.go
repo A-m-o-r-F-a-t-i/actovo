@@ -123,8 +123,13 @@ func TestPhase12ReadOnlyEndpointVirtualSliceProjectionAndObservability(t *testin
 	// 4. Observability middleware propagates traceparent and exposes /api/observability/summary & /metrics
 	collector := NewObservabilityCollector()
 	obsMux := http.NewServeMux()
-	registerObservabilityRoutes(obsMux, collector)
-	obsMux.HandleFunc("/ping", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
+	registerObservabilityRoutes(obsMux, config.Config{AuthToken: "metrics-token"}, collector)
+	obsMux.HandleFunc("/ping", func(w http.ResponseWriter, r *http.Request) {
+		if !validTraceparent(r.Header.Get("traceparent")) {
+			t.Error("处理器未收到有效的 traceparent")
+		}
+		w.WriteHeader(http.StatusOK)
+	})
 	obsMux.HandleFunc("/protected", func(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "unauthorized", http.StatusUnauthorized)
 	})
@@ -142,8 +147,20 @@ func TestPhase12ReadOnlyEndpointVirtualSliceProjectionAndObservability(t *testin
 		t.Fatalf("observability changed the protected route status: %d", protectedRec.Code)
 	}
 
-	sumRec := httptest.NewRecorder()
-	obsMux.ServeHTTP(sumRec, httptest.NewRequest(http.MethodGet, "/api/observability/summary", nil))
+	localProbe := func(path, token string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodGet, "http://127.0.0.1:8766"+path, nil)
+		req.RemoteAddr = "127.0.0.1:30000"
+		if token != "" {
+			req.Header.Set("Authorization", "Bearer "+token)
+		}
+		rec := httptest.NewRecorder()
+		obsMux.ServeHTTP(rec, req)
+		return rec
+	}
+	if rec := localProbe("/metrics", ""); rec.Code != http.StatusUnauthorized {
+		t.Fatalf("诊断接口缺少本机鉴权: %d", rec.Code)
+	}
+	sumRec := localProbe("/api/observability/summary", "metrics-token")
 	var summary map[string]any
 	if err := json.Unmarshal(sumRec.Body.Bytes(), &summary); err != nil || summary["total_calls"] == nil {
 		t.Fatalf("invalid observability summary: %s", sumRec.Body.String())
@@ -153,8 +170,7 @@ func TestPhase12ReadOnlyEndpointVirtualSliceProjectionAndObservability(t *testin
 		t.Fatalf("observability did not record the unauthorized response: %s", sumRec.Body.String())
 	}
 
-	metricsRec := httptest.NewRecorder()
-	obsMux.ServeHTTP(metricsRec, httptest.NewRequest(http.MethodGet, "/metrics", nil))
+	metricsRec := localProbe("/metrics", "metrics-token")
 	if metricsRec.Code != http.StatusOK || !strings.Contains(metricsRec.Body.String(), "actovo_http_requests_total") {
 		t.Fatalf("invalid /metrics output: status=%d body=%s", metricsRec.Code, metricsRec.Body.String())
 	}

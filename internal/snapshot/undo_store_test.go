@@ -7,6 +7,24 @@ import (
 	"testing"
 )
 
+func TestUndoStoreRejectsPathsOutsideWorkspace(t *testing.T) {
+	workspace := t.TempDir()
+	outside := filepath.Join(t.TempDir(), "outside.txt")
+	if err := os.WriteFile(outside, []byte("untouched"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	store := NewUndoStore(t.TempDir(), 50)
+	if _, err := store.Record("conv", "call", workspace, "apply_patch", []UndoFileInput{
+		{Path: outside, Action: "create", AfterContent: []byte("untouched")},
+	}); err == nil {
+		t.Fatal("撤销历史接受了工作区外的路径")
+	}
+	entries, err := store.List("", 50)
+	if err != nil || len(entries) != 0 {
+		t.Fatalf("工作区外的路径进入了撤销历史: %+v, %v", entries, err)
+	}
+}
+
 func TestUndoStoreRecordPreviewRollbackAndTrash(t *testing.T) {
 	coreHome := t.TempDir()
 	ws := t.TempDir()
