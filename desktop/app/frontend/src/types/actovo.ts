@@ -87,6 +87,7 @@ export interface FileSnapshotFileItem {
   existed_before: boolean;
   action: 'create' | 'modify' | 'delete' | 'move';
   move_from?: string;
+  restored?: boolean;
 }
 
 export interface FileSnapshotEntry {

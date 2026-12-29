@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Folder, History, RefreshCw, RotateCcw } from 'lucide-react';
 import { desktopApi } from '../api/client';
 import type { FileSnapshotEntry } from '../types/actovo';
@@ -13,35 +13,50 @@ export function UndoHistoryView() {
   const [diffText, setDiffText] = useState<string>('');
   const [loading, setLoading] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string>('');
+  const [rollingBack, setRollingBack] = useState(false);
+  const latestList = useRef(0);
+  const pendingLists = useRef(0);
 
-  const loadEntries = async () => {
-    setLoading(true);
+  const loadEntries = useCallback(async (showLoading = true) => {
+    if (!showLoading && pendingLists.current > 0) return;
+    const requestId = ++latestList.current;
+    pendingLists.current++;
+    if (showLoading) setLoading(true);
     try {
       const res = await desktopApi.coreRequest('GET', '/api/v1/undo/entries?limit=50');
-      if (res.ok) {
+      if (res.ok && requestId === latestList.current) {
         const data = JSON.parse(res.body) as { entries?: FileSnapshotEntry[] };
         const list = data.entries ?? [];
         setEntries(list);
-        if (!selectedId && list.length > 0) {
-          setSelectedId(list[0].id);
-        }
+        setSelectedId((current) => list.some((entry) => entry.id === current) ? current : list[0]?.id ?? null);
+      } else if (!res.ok && showLoading) {
+        setStatusMsg(res.error || '无法读取撤销历史。');
       }
+    } catch (error) {
+      if (showLoading) setStatusMsg(String(error));
     } finally {
-      setLoading(false);
+      pendingLists.current--;
+      if (showLoading) setLoading(false);
     }
-  };
-
-  useEffect(() => {
-    void loadEntries();
   }, []);
 
   useEffect(() => {
-    if (!selectedId) {
-      setDiffText('');
-      return;
-    }
+    void loadEntries();
+    const timer = window.setInterval(() => void loadEntries(false), 2000);
+    return () => {
+      ++latestList.current;
+      window.clearInterval(timer);
+    };
+  }, [loadEntries]);
+
+  const selected = entries.find((e) => e.id === selectedId) ?? null;
+  const restoredCount = selected?.files.filter((file) => file.restored).length ?? 0;
+  useEffect(() => {
+    setDiffText('');
+    if (!selectedId) return;
+    let active = true;
     void desktopApi.coreRequest('GET', `/api/v1/undo/entries/${encodeURIComponent(selectedId)}/diff`).then((res) => {
-      if (res.ok) {
+      if (active && res.ok) {
         try {
           const data = JSON.parse(res.body) as { diff?: string };
           setDiffText(data.diff ?? '');
@@ -49,8 +64,11 @@ export function UndoHistoryView() {
           setDiffText('');
         }
       }
+    }).catch((error) => {
+      if (active) setStatusMsg(String(error));
     });
-  }, [selectedId]);
+    return () => { active = false; };
+  }, [selectedId, restoredCount]);
 
   const grouped = useMemo(() => {
     const map = new Map<string, FileSnapshotEntry[]>();
@@ -63,22 +81,26 @@ export function UndoHistoryView() {
     return Array.from(map.entries());
   }, [entries]);
 
-  const handleRollback = async (entryId: string, force = false) => {
+  const handleRollback = async (entryId: string, paths?: string[]) => {
+    setRollingBack(true);
     setStatusMsg('');
-    const res = await desktopApi.coreRequest(
-      'POST',
-      `/api/v1/undo/entries/${encodeURIComponent(entryId)}/rollback`,
-      { force },
-    );
-    if (res.ok) {
-      setStatusMsg('已成功撤销该批次文件修改。');
-      await loadEntries();
-    } else {
-      setStatusMsg(res.body || res.error || '撤销失败，文件可能在快照后被手动修改。');
+    try {
+      const res = await desktopApi.coreRequest(
+        'POST', `/api/v1/undo/entries/${encodeURIComponent(entryId)}/rollback`, { paths },
+      );
+      if (res.ok) {
+        setStatusMsg(paths ? '已撤销该文件的修改。' : '已撤销该批次文件修改。');
+        await loadEntries();
+      } else {
+        setStatusMsg(res.body || res.error || '撤销失败，文件可能在快照后被手动修改。');
+      }
+    } catch (error) {
+      setStatusMsg(String(error));
+    } finally {
+      setRollingBack(false);
     }
   };
 
-  const selected = entries.find((e) => e.id === selectedId) ?? null;
   const revealFile = async (path: string) => {
     setStatusMsg('');
     try {
@@ -155,8 +177,8 @@ export function UndoHistoryView() {
               </div>
               <button
                 type="button"
-                disabled={selected.undone}
-                onClick={() => void handleRollback(selected.id, false)}
+                disabled={selected.undone || rollingBack}
+                onClick={() => void handleRollback(selected.id)}
                 className="flex h-8 items-center gap-1.5 rounded-[8px] bg-[var(--accent-action)] px-3 text-[12px] font-medium text-white hover:opacity-90 disabled:opacity-40"
               >
                 <RotateCcw size={13} />
@@ -166,7 +188,7 @@ export function UndoHistoryView() {
 
             <ul className="max-h-32 shrink-0 space-y-1 overflow-y-auto text-[12px]">
               {selected.files.map((file) => (
-                <li key={file.path}>
+                <li key={file.path} className="flex items-center justify-between gap-2">
                   <button
                     type="button"
                     onClick={() => void revealFile(file.path)}
@@ -175,6 +197,11 @@ export function UndoHistoryView() {
                   >
                     <Folder size={12} className="shrink-0" />
                     <span className="truncate">{file.path}</span>
+                  </button>
+                  <button type="button" disabled={selected.undone || file.restored || rollingBack}
+                    onClick={() => void handleRollback(selected.id, [file.path])}
+                    className="shrink-0 rounded px-2 py-1 hover:bg-[var(--bg-hover)] disabled:opacity-40">
+                    {file.restored ? '已撤销' : '撤销此文件'}
                   </button>
                 </li>
               ))}

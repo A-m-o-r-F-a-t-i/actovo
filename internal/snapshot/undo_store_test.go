@@ -91,3 +91,34 @@ func TestUndoStoreRecordPreviewRollbackAndTrash(t *testing.T) {
 		t.Fatalf("trashed file missing at %s: %v", trashed, err)
 	}
 }
+
+func TestUndoStoreRetainsOtherFilesAfterSingleFileRollback(t *testing.T) {
+	home, workspace := t.TempDir(), t.TempDir()
+	store := NewUndoStore(home, 50)
+	first := filepath.Join(workspace, "first.txt")
+	second := filepath.Join(workspace, "second.txt")
+	var files []UndoFileInput
+	for _, path := range []string{first, second} {
+		if err := os.WriteFile(path, []byte("after"), 0600); err != nil {
+			t.Fatal(err)
+		}
+		files = append(files, UndoFileInput{Path: path, Action: "modify", ExistedBefore: true,
+			BeforeContent: []byte("before"), AfterContent: []byte("after")})
+	}
+	entry, err := store.Record("conversation", "call", workspace, "edit", files)
+	if err != nil {
+		t.Fatal(err)
+	}
+	partial, restored, err := store.Rollback(entry.ID, []string{first}, false)
+	if err != nil || partial.Undone || len(restored) != 1 || restored[0] != first {
+		t.Fatalf("单文件撤销结果错误: %+v %v %v", partial, restored, err)
+	}
+	if got, err := os.ReadFile(second); err != nil || string(got) != "after" {
+		t.Fatalf("单文件撤销修改了同批次的其他文件: %q %v", got, err)
+	}
+	reopened := NewUndoStore(home, 50)
+	finished, restored, err := reopened.Rollback(entry.ID, nil, false)
+	if err != nil || !finished.Undone || len(restored) != 1 || restored[0] != second {
+		t.Fatalf("重新打开后未正确撤销剩余文件: %+v %v %v", finished, restored, err)
+	}
+}
