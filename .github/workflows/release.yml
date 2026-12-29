@@ -215,7 +215,7 @@ jobs:
           go test ./internal/envstore ./internal/fs/securepath
 
       - name: Download and validate exact installer bytes
-        shell: powershell
+        shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
           $downloadedInstaller = Join-Path $env:RUNNER_TEMP 'install-downloaded.ps1'
