@@ -61,9 +61,11 @@ func TestSessionCheckpointSurvivesClientHandoffAndHonorsEmergencyReadOnly(t *tes
 		return activity.WithSource(t.Context(), activity.Source{Principal: "test", Namespace: namespace, HostConversationID: namespace + "-session"})
 	}
 	const summary = "构建通过，待验证 Markdown 片段 --> 与 OAuth 配对"
+	const commandResult = "go test ./internal/httpx → 通过"
 	source := fromClient("chatgpt")
 	request, err := r.Call(source, saveCheckpointTool, map[string]any{
 		"summary": summary, "modified_files": []string{"core.go"}, "pending_tasks": []string{"本机配对"},
+		"command_results": []string{commandResult},
 	})
 	if err != nil || request["status"] != "pending_approval" || request["executed"] != false {
 		t.Fatalf("保存会话交接未进入审批: %+v, %v", request, err)
@@ -80,7 +82,8 @@ func TestSessionCheckpointSurvivesClientHandoffAndHonorsEmergencyReadOnly(t *tes
 		t.Fatal("紧急只读模式允许覆盖检查点")
 	}
 	loaded, err := r.Call(fromClient("claude"), loadCheckpointTool, nil)
-	if err != nil || loaded["summary"] != summary || fmt.Sprint(loaded["pending_tasks"]) != "[本机配对]" {
+	if err != nil || loaded["summary"] != summary || fmt.Sprint(loaded["pending_tasks"]) != "[本机配对]" ||
+		fmt.Sprint(loaded["command_results"]) != "["+commandResult+"]" {
 		t.Fatalf("跨客户端读取交接: %+v, %v", loaded, err)
 	}
 	assertToolResultMatchestestOutputSchema(t, loadCheckpointTool, loaded)

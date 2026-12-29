@@ -87,6 +87,10 @@ func saveSessionCheckpoint(ctx context.Context, r *Runtime, input recall.Session
 		return nil, err
 	}
 	input.WorkspaceRoot = root
+	redactor := r.executionRedactor(nil)
+	for i, result := range input.CommandResults {
+		input.CommandResults[i] = redactor.Text(result, 4096)
+	}
 	if _, err := recall.SaveSessionCheckpoint(input); err != nil {
 		return nil, err
 	}
@@ -113,10 +117,11 @@ func loadSessionCheckpoint(ctx context.Context, r *Runtime, _ struct{}) (Result,
 
 func checkpointToolContract(name string, _ config.Config) (ToolContract, bool) {
 	details := map[string]any{
-		"summary":        toolcontract.String("Session progress and important command results."),
-		"modified_files": toolcontract.StringArray("Files changed in this workspace."),
-		"pending_tasks":  toolcontract.StringArray("Remaining work."),
-		"key_decisions":  toolcontract.StringArray("Decisions and their context."),
+		"summary":         toolcontract.String("Session progress."),
+		"modified_files":  toolcontract.StringArray("Files changed in this workspace."),
+		"pending_tasks":   toolcontract.StringArray("Remaining work."),
+		"key_decisions":   toolcontract.StringArray("Decisions and their context."),
+		"command_results": toolcontract.StringArray("Key command results, exit status, and verification evidence."),
 	}
 	path := toolcontract.String("Workspace-relative checkpoint file.")
 	switch name {

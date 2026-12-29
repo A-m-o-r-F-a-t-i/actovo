@@ -1,12 +1,9 @@
 package recall
 
 import (
-	"bytes"
-	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"net/http"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -21,12 +18,13 @@ const maxSessionCheckpointBytes = 64 << 10
 
 // SessionCheckpoint 表示跨会话断点续传检查点（兼容 .actovo-checkpoint.md）。
 type SessionCheckpoint struct {
-	WorkspaceRoot string    `json:"workspace_root"`
-	Summary       string    `json:"summary"`
-	ModifiedFiles []string  `json:"modified_files,omitempty"`
-	PendingTasks  []string  `json:"pending_tasks,omitempty"`
-	KeyDecisions  []string  `json:"key_decisions,omitempty"`
-	UpdatedAt     time.Time `json:"updated_at"`
+	WorkspaceRoot  string    `json:"workspace_root"`
+	Summary        string    `json:"summary"`
+	ModifiedFiles  []string  `json:"modified_files,omitempty"`
+	PendingTasks   []string  `json:"pending_tasks,omitempty"`
+	KeyDecisions   []string  `json:"key_decisions,omitempty"`
+	CommandResults []string  `json:"command_results,omitempty"`
+	UpdatedAt      time.Time `json:"updated_at"`
 }
 
 var wikilinkRe = regexp.MustCompile(`\[\[([^\]|]+)(?:\|[^\]]+)?\]\]`)
@@ -81,6 +79,13 @@ func SaveSessionCheckpoint(cp SessionCheckpoint) (string, error) {
 		}
 		b.WriteString("\n")
 	}
+	if len(cp.CommandResults) > 0 {
+		b.WriteString("## Command Results\n\n")
+		for _, result := range cp.CommandResults {
+			fmt.Fprintf(&b, "- %s\n", result)
+		}
+		b.WriteString("\n")
+	}
 	rawMeta, _ := json.Marshal(cp)
 	fmt.Fprintf(&b, "<!-- actovo-checkpoint-json:%s -->\n", string(rawMeta))
 
@@ -114,47 +119,4 @@ func LoadSessionCheckpoint(workspaceRoot string) (SessionCheckpoint, error) {
 		}
 	}
 	return SessionCheckpoint{WorkspaceRoot: workspaceRoot, Summary: strings.TrimSpace(text)}, nil
-}
-
-// FetchOpenAICompatibleEmbedding 对接本地 Ollama 或 OpenAI 兼容 /v1/embeddings 端点。
-func FetchOpenAICompatibleEmbedding(ctx context.Context, endpoint, apiKey, model, input string) ([]float32, error) {
-	if strings.TrimSpace(endpoint) == "" || strings.TrimSpace(input) == "" {
-		return nil, errors.New("embedding endpoint and input are required")
-	}
-	if strings.TrimSpace(model) == "" {
-		model = "nomic-embed-text"
-	}
-	body, _ := json.Marshal(map[string]any{
-		"model": model,
-		"input": input,
-	})
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(body))
-	if err != nil {
-		return nil, err
-	}
-	req.Header.Set("Content-Type", "application/json")
-	if strings.TrimSpace(apiKey) != "" {
-		req.Header.Set("Authorization", "Bearer "+strings.TrimSpace(apiKey))
-	}
-	client := &http.Client{Timeout: 8 * time.Second}
-	resp, err := client.Do(req)
-	if err != nil {
-		return nil, err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return nil, fmt.Errorf("embedding endpoint returned status %d", resp.StatusCode)
-	}
-	var parsed struct {
-		Data []struct {
-			Embedding []float32 `json:"embedding"`
-		} `json:"data"`
-	}
-	if err := json.NewDecoder(resp.Body).Decode(&parsed); err != nil {
-		return nil, err
-	}
-	if len(parsed.Data) == 0 || len(parsed.Data[0].Embedding) == 0 {
-		return nil, errors.New("empty embedding response")
-	}
-	return parsed.Data[0].Embedding, nil
 }
