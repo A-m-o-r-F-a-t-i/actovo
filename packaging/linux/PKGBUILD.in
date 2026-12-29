@@ -1,0 +1,23 @@
+pkgname=actovo-bin
+pkgver=${version}
+pkgrel=1
+pkgdesc='ACTOVO MCP Core and command-line utilities'
+arch=('x86_64' 'aarch64')
+url='${homepage}'
+license=('Apache-2.0')
+provides=('actovo')
+conflicts=('actovo')
+source=('actovo.service')
+sha256sums=('${service_hash}')
+source_x86_64=('${url_x86_64}')
+sha256sums_x86_64=('${hash_x86_64}')
+source_aarch64=('${url_aarch64}')
+sha256sums_aarch64=('${hash_aarch64}')
+
+package() {
+  install -Dm755 "$$srcdir/bin/actovo" "$$pkgdir/usr/bin/actovo"
+  install -Dm755 "$$srcdir/bin/actovo-migrate" "$$pkgdir/usr/bin/actovo-migrate"
+  install -d "$$pkgdir/usr/share"
+  cp -a "$$srcdir/share/actovo" "$$pkgdir/usr/share/"
+  install -Dm644 "$$srcdir/actovo.service" "$$pkgdir/usr/lib/systemd/user/actovo.service"
+}

@@ -4,7 +4,9 @@
 
 ACTOVO 将 MCP 客户端连接到设备。Core 执行获准的工具调用并记录结果，原生工作台提供任务查看、补充指令和审批入口。
 
-**[下载 ACTOVO v0.0.1 预发布](https://github.com/A-m-o-r-F-a-t-i/actovo/releases/tag/v0.0.1)** · [问题反馈](https://github.com/A-m-o-r-F-a-t-i/actovo/issues) · [构建记录](https://github.com/A-m-o-r-F-a-t-i/actovo/actions)
+**[下载 ACTOVO](https://github.com/A-m-o-r-F-a-t-i/actovo/releases)** · [问题反馈](https://github.com/A-m-o-r-F-a-t-i/actovo/issues) · [构建记录](https://github.com/A-m-o-r-F-a-t-i/actovo/actions)
+
+Windows 和 macOS 可下载桌面安装包。Linux 可下载按架构构建的 `.deb`、`.rpm` 或命令行归档。安装 Linux 包后，先用 `actovo config path` 找到配置路径，再用 `systemctl --user enable --now actovo` 启动用户服务。发布资产中的 `package-manager-manifests.zip` 包含 Homebrew、WinGet、Scoop 和 AUR 清单。清单随发布生成，公共源收录进度以对应渠道为准。
 
 ## 构建并启动 Core
 

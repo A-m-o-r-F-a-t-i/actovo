@@ -4,7 +4,9 @@ English · [简体中文](./README.zh-CN.md)
 
 ACTOVO connects MCP clients to devices. Core executes authorized tool calls and records their results. The native Workbench lets users inspect tasks, supply additional instructions, and review approvals.
 
-**[Download ACTOVO v0.0.1 prerelease](https://github.com/A-m-o-r-F-a-t-i/actovo/releases/tag/v0.0.1)** · [Issues](https://github.com/A-m-o-r-F-a-t-i/actovo/issues) · [Actions](https://github.com/A-m-o-r-F-a-t-i/actovo/actions)
+**[Download ACTOVO](https://github.com/A-m-o-r-F-a-t-i/actovo/releases)** · [Issues](https://github.com/A-m-o-r-F-a-t-i/actovo/issues) · [Actions](https://github.com/A-m-o-r-F-a-t-i/actovo/actions)
+
+The release page provides Windows and macOS desktop installers, plus architecture-specific Linux `.deb`, `.rpm`, and CLI archives. After installing a Linux package, use `actovo config path` to locate the configuration and `systemctl --user enable --now actovo` to start the user service. The release asset `package-manager-manifests.zip` contains Homebrew, WinGet, Scoop, and AUR manifests. Check each channel for public repository availability.
 
 ## Build and start Core
 

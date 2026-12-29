@@ -1,0 +1,22 @@
+name: actovo
+arch: ${ACTOVO_PACKAGE_ARCH}
+version: ${ACTOVO_PACKAGE_VERSION}
+maintainer: ACTOVO
+description: ACTOVO MCP Core and command-line utilities
+homepage: https://github.com/A-m-o-r-F-a-t-i/actovo
+license: Apache-2.0
+contents:
+  - src: payload/bin/actovo
+    dst: /usr/bin/actovo
+    file_info:
+      mode: 0755
+  - src: payload/bin/actovo-migrate
+    dst: /usr/bin/actovo-migrate
+    file_info:
+      mode: 0755
+  - src: payload/share/actovo/
+    dst: /usr/share/actovo/
+  - src: actovo.service
+    dst: /usr/lib/systemd/user/actovo.service
+    file_info:
+      mode: 0644

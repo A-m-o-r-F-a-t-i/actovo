@@ -52,6 +52,40 @@ jobs:
           tar -C dist -czf "$asset" bin/actovo bin/actovo-migrate share/actovo
           shasum -a 256 "$asset" > "$asset.sha256"
 
+      - name: Build native Linux packages
+        env:
+          ARCH: ${{ matrix.goarch }}
+        run: |
+          set -euo pipefail
+          go install github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.45.0
+          workspace="$PWD"
+          work="$(mktemp -d)"
+          mkdir "$work/payload"
+          tar -xzf "actovo_linux_$ARCH.tar.gz" -C "$work/payload"
+          cp packaging/linux/nfpm.yaml packaging/linux/actovo.service "$work/"
+          export ACTOVO_PACKAGE_VERSION="$(go run ./tools/release version)"
+          export ACTOVO_PACKAGE_ARCH="$ARCH"
+          (
+            cd "$work"
+            for packager in deb rpm; do
+              "$(go env GOPATH)/bin/nfpm" package --packager "$packager" --target "$workspace/actovo_linux_$ARCH.$packager"
+            done
+          )
+          dpkg-deb --contents "actovo_linux_$ARCH.deb" | grep -F './usr/bin/actovo'
+          sudo apt-get update
+          sudo apt-get install -y rpm
+          rpm -qlp "actovo_linux_$ARCH.rpm" | grep -Fx '/usr/bin/actovo'
+          if [ "$ARCH" = amd64 ]; then
+            sudo dpkg -i "actovo_linux_$ARCH.deb"
+            /usr/bin/actovo version | grep -F "v$ACTOVO_PACKAGE_VERSION"
+            sudo dpkg -r actovo
+            sudo rpm -i --nodeps "actovo_linux_$ARCH.rpm"
+            /usr/bin/actovo version | grep -F "v$ACTOVO_PACKAGE_VERSION"
+            sudo rpm -e actovo
+          fi
+          shasum -a 256 "actovo_linux_$ARCH.deb" > "actovo_linux_$ARCH.deb.sha256"
+          shasum -a 256 "actovo_linux_$ARCH.rpm" > "actovo_linux_$ARCH.rpm.sha256"
+
       - name: Upload artifact
         uses: actions/upload-artifact@v7
         with:
@@ -59,6 +93,10 @@ jobs:
           path: |
             actovo_linux_${{ matrix.goarch }}.tar.gz
             actovo_linux_${{ matrix.goarch }}.tar.gz.sha256
+            actovo_linux_${{ matrix.goarch }}.deb
+            actovo_linux_${{ matrix.goarch }}.deb.sha256
+            actovo_linux_${{ matrix.goarch }}.rpm
+            actovo_linux_${{ matrix.goarch }}.rpm.sha256
           if-no-files-found: error
 
   build-macos:
@@ -393,6 +431,10 @@ jobs:
         with:
           ref: ${{ github.event.inputs.tag || github.ref }}
 
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+
       - name: Download artifacts
         uses: actions/download-artifact@v8
         with:
@@ -463,6 +505,22 @@ jobs:
             shasum -a 256 -c ACTOVO-macos-universal.zip.sha256
           )
 
+      - name: Generate package manager manifests
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          root="$PWD"
+          manifests="$(mktemp -d)"
+          python3 packaging/release-manifests.py --dist dist --output "$manifests" --repository "$GITHUB_REPOSITORY" --tag "$RELEASE_TAG"
+          bash -n "$manifests/aur/PKGBUILD"
+          (
+            cd "$manifests"
+            zip -qr "$root/dist/package-manager-manifests.zip" .
+          )
+          (cd dist && shasum -a 256 package-manager-manifests.zip > package-manager-manifests.zip.sha256)
+
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
@@ -474,6 +532,10 @@ jobs:
             dist/*.tar.gz.sha256
             dist/*.dmg
             dist/*.dmg.sha256
+            dist/*.deb
+            dist/*.deb.sha256
+            dist/*.rpm
+            dist/*.rpm.sha256
             dist/*.zip
             dist/*.zip.sha256
             dist/*.sh
@@ -482,6 +544,8 @@ jobs:
             dist/*.ps1.sha256
             dist/*.exe
             dist/*.exe.sha256
+            dist/package-manager-manifests.zip
+            dist/package-manager-manifests.zip.sha256
           generate_release_notes: true
 
   publish-container:
