@@ -50,6 +50,8 @@ Set `browser_executable` in `[runtime]` to a local Chromium executable and load 
 
 With an active HTTPS tunnel, load the `artifact-publishing` bundle and use `expose_port` to create a temporary read-only preview for a loopback development server. The URL is a capability link. Use relative asset URLs or configure the app to serve under the preview path. List active links with `action: list` and revoke a link with `action: stop` and its ID.
 
+With an ACP profile enabled, `worktree_task` with `action: launch` and a `prompt` creates an isolated Git worktree for the current task and starts an asynchronous ACP run there. Follow the returned run ID with `acp_prompt` events. Review the completed changes with `worktree_task` and `action: diff` before merging the reviewed commit.
+
 Save knowledge drafts on your device from the Recall knowledge page. Submit a draft when you are ready to write it to the configured Recall authority.
 
 When a remote authority is unreachable, the knowledge page can show recent entry metadata for up to five minutes. The desktop Recall host page exports encrypted backups and transfer snapshots and verifies them before import into an empty destination.

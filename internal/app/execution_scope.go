@@ -135,7 +135,7 @@ func (r *Runtime) commitConversationState(ctx context.Context, p *preparedExecut
 			next.WorkspaceID, change = selected.ID, true
 		}
 	}
-	if p.spec.Name == worktreeTaskTool && (action == "create" || action == "cleanup") && scope.TaskID == stringArg(result, "task_id") {
+	if p.spec.Name == worktreeTaskTool && (action == "create" || action == "cleanup" || action == "launch") && scope.TaskID == stringArg(result, "task_id") {
 		if workspaceID := stringArg(result, "task_workspace_id"); workspaceID != "" {
 			next.WorkspaceID, change = workspaceID, true
 		}

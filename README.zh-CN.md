@@ -50,6 +50,8 @@ Recall 索引卡片、文档、事实、工作流和演进记录。搜索结果�
 
 公网 HTTPS 隧道运行时，加载 `artifact-publishing` 工具包并调用 `expose_port`，即可为本机开发服务生成有时限的只读预览链接。持有链接即可访问。静态资源使用相对地址，或让应用按预览路径部署。用 `action: list` 查看链接，用 `action: stop` 和预览 ID 关闭链接。
 
+启用 ACP 配置后，调用 `worktree_task` 并传入 `action: launch` 和 `prompt`，会为当前任务创建隔离的 Git Worktree 并启动后台 ACP 运行。通过 `acp_prompt` 的事件查看返回的运行 ID，完成后用 `worktree_task action: diff` 审阅，再合并已审阅的提交。
+
 在 Recall 知识页可把草稿保存在本机。手动提交时，已配置的 Recall 主机会校验权限和修订号，再写入条目。
 
 远程 Recall 主机断开时，知识页可显示五分钟内的条目信息副本。桌面端主机管理页可导出加密备份和迁移快照，并在导入空数据目录前校验和预览。

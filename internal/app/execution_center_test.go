@@ -2,8 +2,10 @@ package app
 
 import (
 	"archive/zip"
+	"bufio"
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -13,6 +15,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	goruntime "runtime"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -489,7 +492,18 @@ func TestTaskWorktreeBindsIsolatedWorkspaceAndReviewsExactCommit(t *testing.T) {
 		t.Fatal(err)
 	}
 	commit(root, "initial")
-	r, err := newUnrestrictedTestRuntime(config.Config{AgentDockDefaultDir: root, AgentDockHome: filepath.Join(parent, "state")})
+	executable, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("ACTOVO_TEST_WORKTREE_ACP_HOST", "1")
+	r, err := newUnrestrictedTestRuntime(config.Config{
+		AgentDockDefaultDir: root, AgentDockHome: filepath.Join(parent, "state"),
+		ACPEnabled: true, ACPDefaultProfile: "fixture",
+		ACPProfiles: []config.ACPProfile{{ID: "fixture", Kind: "custom", Command: executable,
+			Args: []string{"-test.run=^TestWorktreeACPFixture$"}, Enabled: true,
+			EnvFromEnv: map[string]string{"ACTOVO_TEST_WORKTREE_ACP": "ACTOVO_TEST_WORKTREE_ACP_HOST"}}},
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -531,6 +545,89 @@ func TestTaskWorktreeBindsIsolatedWorkspaceAndReviewsExactCommit(t *testing.T) {
 	if err != nil || cleaned["binding_updated"] != true || cleaned["task_workspace_id"] != base.ID {
 		t.Fatalf("清理未恢复主工作区: %+v, %v", cleaned, err)
 	}
+	original, err := os.ReadFile(filepath.Join(root, "sample.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	worker := scopeHost("background-worktree-task")
+	launchedTask := scopeTask(t, r, worker, "Background task")
+	if _, err := r.tasks.SetWorkspace(launchedTask, base.ID); err != nil {
+		t.Fatal(err)
+	}
+	launchArgs := map[string]any{"action": "launch", "profile_id": "fixture", "prompt": "Edit the test workspace"}
+	launch, err := r.Call(worker, worktreeTaskTool, launchArgs)
+	if err != nil || launch["binding_updated"] != true {
+		t.Fatalf("启动后台任务失败: %+v %v", launch, err)
+	}
+	background, ok := launch["background"].(worktreeBackgroundRun)
+	if !ok || background.RunID == "" {
+		t.Fatalf("后台任务没有返回 run ID: %+v", launch)
+	}
+	retry, err := r.Call(worker, worktreeTaskTool, launchArgs)
+	if err != nil || retry["background"].(worktreeBackgroundRun).RunID != background.RunID {
+		t.Fatalf("后台任务重试启动了另一个 run: %+v %v", retry, err)
+	}
+	after := 0
+	for attempts := 0; attempts < 4; attempts++ {
+		events, err := r.Call(worker, "acp_prompt", map[string]any{
+			"action": "events", "profile_id": "fixture", "run_id": background.RunID, "after_seq": after, "wait_ms": 2000,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if fmt.Sprint(events["status"]) == "completed" {
+			break
+		}
+		after, _ = strconv.Atoi(fmt.Sprint(events["next_seq"]))
+	}
+	draft, err := r.Call(worker, worktreeTaskTool, map[string]any{"action": "diff"})
+	if err != nil || draft["review_required"] != true || !strings.Contains(stringArg(draft, "diff"), "+background edit") {
+		t.Fatalf("后台任务完成后没有进入 Diff 审阅: %+v %v", draft, err)
+	}
+	if data, err := os.ReadFile(filepath.Join(root, "sample.txt")); err != nil || !bytes.Equal(data, original) {
+		t.Fatalf("后台任务修改了主工作区: %q %v", data, err)
+	}
+}
+
+func TestWorktreeACPFixture(t *testing.T) {
+	if os.Getenv("ACTOVO_TEST_WORKTREE_ACP") != "1" {
+		return
+	}
+	scanner := bufio.NewScanner(os.Stdin)
+	encoder := json.NewEncoder(os.Stdout)
+	var workspaceDir string
+	for scanner.Scan() {
+		var request struct {
+			ID     json.RawMessage `json:"id"`
+			Method string          `json:"method"`
+			Params struct {
+				CWD string `json:"cwd"`
+			} `json:"params"`
+		}
+		if json.Unmarshal(scanner.Bytes(), &request) != nil {
+			os.Exit(2)
+		}
+		if len(request.ID) == 0 {
+			continue
+		}
+		result := map[string]any{}
+		switch request.Method {
+		case "initialize":
+			result["protocolVersion"] = 1
+		case "session/new":
+			workspaceDir = request.Params.CWD
+			result["sessionId"] = "worktree-fixture"
+		case "session/prompt":
+			if err := os.WriteFile(filepath.Join(workspaceDir, "sample.txt"), []byte("background edit\n"), 0o600); err != nil {
+				os.Exit(3)
+			}
+			result["stopReason"] = "end_turn"
+		}
+		if encoder.Encode(map[string]any{"jsonrpc": "2.0", "id": request.ID, "result": result}) != nil {
+			os.Exit(4)
+		}
+	}
+	os.Exit(0)
 }
 
 func TestExecutionApprovalNoWriteUntilFixedRequestApproved(t *testing.T) {
