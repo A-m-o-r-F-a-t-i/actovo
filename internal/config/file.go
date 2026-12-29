@@ -141,6 +141,7 @@ type RecallSettings struct {
 	EmbeddingModelFile       string                      `toml:"embedding_model_file,omitempty"`
 	EmbeddingURL             string                      `toml:"embedding_url,omitempty"`
 	EmbeddingModel           string                      `toml:"embedding_model,omitempty"`
+	MarkdownDirectory        string                      `toml:"markdown_directory,omitempty"`
 	AuthorityID              string                      `toml:"authority_id,omitempty"`
 	AuthorityEpoch           uint64                      `toml:"authority_epoch,omitempty"`
 	Credentials              []RecallCredential          `toml:"credentials,omitempty"`

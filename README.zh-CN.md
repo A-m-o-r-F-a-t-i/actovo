@@ -38,6 +38,8 @@ Recall 索引卡片、文档、事实、工作流和演进记录。搜索结果�
 
 使用本机 Ollama 或 OpenAI 兼容服务时，在 `[recall]` 中设置 `embedding_url = "http://127.0.0.1:11434/v1/embeddings"` 和 `embedding_model = "nomic-embed-text"`。Recall 将索引文本和查询发送到指定的本机回环服务。服务不可用时仍可使用 BM25 和子串检索。
 
+在 `[recall]` 中设置 `markdown_directory`，即可将现有 Recall Markdown 文档同步到独立的编辑目录。在 Obsidian 或 VS Code 中编辑正文时保留文件首行的 Recall 修订注释。编辑会生成 Recall 修订并更新链接索引。两边同时修改时，Recall 存储状态报告冲突并保留两份内容。
+
 在 ACTOVO 状态目录创建 `compound-tools.yaml` 并重启 Core，可启用 `run_compound_tool`。该文件接受 YAML 或 JSON，顶层 `recipes` 列表的每项填写 `name` 和 `steps`。每步填写 `tool`、固定的 `arguments` 和需要返回的 `fields`，例如 `{tool: git_inspect, arguments: {action: status}, fields: [status]}`。省略调用参数 `name` 可列出配方。每一步沿用当前会话的权限和审批，出错、等待审批或命令转入后台时返回已执行步骤。
 
 在 Recall 知识页可把草稿保存在本机。手动提交时，已配置的 Recall 主机会校验权限和修订号，再写入条目。

@@ -17,6 +17,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/config"
@@ -127,12 +128,13 @@ type pendingWrite struct {
 }
 
 type Store struct {
-	Authority Authority
-	root      string
-	db        *sql.DB
-	mu        sync.RWMutex
-	capacity  config.RecallCapacitySettings
-	embedding embeddingState
+	Authority     Authority
+	root          string
+	db            *sql.DB
+	mu            sync.RWMutex
+	capacity      config.RecallCapacitySettings
+	embedding     embeddingState
+	markdownIssue atomic.Pointer[string]
 }
 
 type entryAccessKey struct{}

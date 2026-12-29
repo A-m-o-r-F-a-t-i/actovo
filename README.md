@@ -38,6 +38,8 @@ To add semantic ranking, set `embedding_model_file` in `[recall]` on the host to
 
 To use local Ollama or an OpenAI-compatible service, set `embedding_url = "http://127.0.0.1:11434/v1/embeddings"` and `embedding_model = "nomic-embed-text"` in `[recall]`. Recall sends indexed text and search queries to the configured loopback service. BM25 and substring search remain available if the service is offline.
 
+Set `markdown_directory` in `[recall]` to mirror existing Recall Markdown documents into a separate editor folder. Keep each file's Recall revision comment when editing its body in Obsidian or VS Code. Edits create Recall revisions and update link indexes. If both copies changed, the Recall storage status reports a conflict and keeps both versions.
+
 Create `compound-tools.yaml` in the ACTOVO state directory and restart Core to enable `run_compound_tool`. The file accepts YAML or JSON. Each item in its `recipes` list has a `name` and `steps`. Each step specifies a `tool`, fixed `arguments` and selected result `fields`. Omit the call's `name` to list recipes. Each step uses the conversation's permissions and approval rules. The recipe returns its progress if a step fails, requires approval, or starts a background command.
 
 Save knowledge drafts on your device from the Recall knowledge page. Submit a draft when you are ready to write it to the configured Recall authority.

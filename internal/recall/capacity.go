@@ -18,16 +18,17 @@ var ErrStorageQuota = errors.New("RECALL_STORAGE_QUOTA")
 const recallIndexWriteReserve = 64 << 10
 
 type StorageStatus struct {
-	StorageBytes     int64                   `json:"storage_bytes"`
-	MaxBytes         int64                   `json:"max_storage_bytes,omitempty"`
-	IndexBytes       int64                   `json:"index_bytes"`
-	SnapshotBytes    int64                   `json:"snapshot_bytes"`
-	NearLimit        bool                    `json:"near_limit,omitempty"`
-	Kinds            map[string]KindCapacity `json:"kind_limits,omitempty"`
-	LastSnapshot     *Snapshot               `json:"last_snapshot,omitempty"`
-	LastBackup       *Snapshot               `json:"last_backup,omitempty"`
-	EmbeddingPending *int64                  `json:"embedding_pending,omitempty"`
-	EmbeddingError   string                  `json:"embedding_error,omitempty"`
+	StorageBytes      int64                   `json:"storage_bytes"`
+	MaxBytes          int64                   `json:"max_storage_bytes,omitempty"`
+	IndexBytes        int64                   `json:"index_bytes"`
+	SnapshotBytes     int64                   `json:"snapshot_bytes"`
+	NearLimit         bool                    `json:"near_limit,omitempty"`
+	Kinds             map[string]KindCapacity `json:"kind_limits,omitempty"`
+	LastSnapshot      *Snapshot               `json:"last_snapshot,omitempty"`
+	LastBackup        *Snapshot               `json:"last_backup,omitempty"`
+	EmbeddingPending  *int64                  `json:"embedding_pending,omitempty"`
+	EmbeddingError    string                  `json:"embedding_error,omitempty"`
+	MarkdownSyncError string                  `json:"markdown_sync_error,omitempty"`
 }
 
 type KindCapacity struct {
@@ -78,6 +79,9 @@ func (s *Store) storageStatus(ctx context.Context) (*StorageStatus, error) {
 	}
 	if issue := s.embedding.issue.Load(); issue != nil {
 		status.EmbeddingError = *issue
+	}
+	if issue := s.markdownIssue.Load(); issue != nil {
+		status.MarkdownSyncError = *issue
 	}
 	if raw, err := os.ReadFile(filepath.Join(s.root, "last-backup.json")); err == nil {
 		var backup Snapshot

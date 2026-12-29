@@ -2,9 +2,77 @@ package recall
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 )
+
+func TestRecallMarkdownMirrorImportsEditsAndPreservesConflicts(t *testing.T) {
+	ctx := t.Context()
+	store, err := Open(ctx, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	directory := t.TempDir()
+	const key = "notes/a.md"
+	const linked = "notes/b.md"
+	for _, name := range []string{key, linked} {
+		if _, err := store.Write(ctx, WriteRequest{Path: name, Action: "create", Content: "原始内容"}, ""); err != nil {
+			t.Fatal(err)
+		}
+	}
+	sync := func() error {
+		_, err := store.syncMarkdownMirror(ctx, directory, "")
+		return err
+	}
+	if err := sync(); err != nil {
+		t.Fatal(err)
+	}
+	filename := filepath.Join(directory, filepath.FromSlash(key))
+	edit := func(text string) {
+		t.Helper()
+		raw, err := os.ReadFile(filename)
+		if err != nil {
+			t.Fatal(err)
+		}
+		header, _, _ := strings.Cut(string(raw), "\n")
+		if err := os.WriteFile(filename, []byte(header+"\n"+text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	edit("编辑器写入 [[b]]")
+	if err := sync(); err != nil {
+		t.Fatal(err)
+	}
+	found, err := store.Search(ctx, SearchRequest{RelatedTo: linked})
+	if err != nil || len(found) != 1 || found[0].Path != key {
+		t.Fatalf("编辑器修改没有更新 Recall 链接: %+v %v", found, err)
+	}
+	if _, err := store.Write(ctx, WriteRequest{Path: key, Action: "replace", Content: "Core 更新"}, ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := sync(); err != nil {
+		t.Fatal(err)
+	}
+	if raw, err := os.ReadFile(filename); err != nil || !strings.HasSuffix(string(raw), "\nCore 更新") {
+		t.Fatalf("Recall 修改没有导出到编辑器文件: %q %v", raw, err)
+	}
+	edit("保留编辑器冲突")
+	if _, err := store.Write(ctx, WriteRequest{Path: key, Action: "replace", Content: "保留 Core 冲突"}, ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := sync(); err == nil || !strings.Contains(err.Error(), "both the editor and Recall") {
+		t.Fatalf("缺少 Markdown 并发修订诊断: %v", err)
+	}
+	entry, err := store.Read(ctx, ReadRequest{Path: key})
+	raw, diskErr := os.ReadFile(filename)
+	if err != nil || diskErr != nil || entry.Content != "保留 Core 冲突" || !strings.HasSuffix(string(raw), "\n保留编辑器冲突") {
+		t.Fatalf("并发修改时有内容被覆盖: %+v %q %v %v", entry, raw, err, diskErr)
+	}
+}
 
 func TestSessionCheckpointAndWikilinkExtraction(t *testing.T) {
 	ws := t.TempDir()

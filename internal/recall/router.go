@@ -34,6 +34,7 @@ type Router struct {
 	reloadSettings bool
 	stopSnapshots  func()
 	stopEmbeddings func()
+	stopMarkdown   func()
 	knowledge      knowledgeCache
 	accessLog      credentialAccessLog
 }
@@ -87,6 +88,12 @@ func NewRouter(ctx context.Context, config config.Config) (*Router, error) {
 			return loadEmbeddingModel(ctx, model)
 		})
 	}
+	if directory := config.Recall.MarkdownDirectory; directory != "" {
+		if !filepath.IsAbs(directory) {
+			directory = filepath.Join(filepath.Dir(config.SettingsFile), directory)
+		}
+		r.stopMarkdown = r.store.scheduleMarkdownMirror(ctx, directory)
+	}
 	if policy := config.Recall.Snapshots; policy.IntervalHours > 0 && policy.Keep > 0 {
 		if policy.BackupDirectory != "" && !filepath.IsAbs(policy.BackupDirectory) {
 			policy.BackupDirectory = filepath.Join(filepath.Dir(config.SettingsFile), policy.BackupDirectory)
@@ -105,6 +112,9 @@ func (r *Router) Close() error {
 	}
 	if r.stopEmbeddings != nil {
 		r.stopEmbeddings()
+	}
+	if r.stopMarkdown != nil {
+		r.stopMarkdown()
 	}
 	return r.store.Close()
 }
