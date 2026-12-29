@@ -16,6 +16,7 @@ const (
 	BundleWorkspaceManagement = "workspace-management"
 	BundleSystemManagement    = "system-management"
 	BundleArtifactPublishing  = "artifact-publishing"
+	BundleWorkspaceAnalysis   = "workspace-analysis"
 )
 
 type Bundle struct {
@@ -44,6 +45,11 @@ var builtinBundles = []Bundle{
 		Name:        BundleSystemManagement,
 		Description: "Configure dynamic MCP servers, plugins, installed Skill packages, and explicit raw MCP diagnostics.",
 		Tools:       []string{"mcp_manage", "plugin_manage", "skill_package", "mcp_result_raw"},
+	},
+	{
+		Name:        BundleWorkspaceAnalysis,
+		Description: "Read source symbols and query structured data within the selected workspace.",
+		Tools:       []string{"get_file_outline", "query_structured_data"},
 	},
 	{
 		Name:        "android-device",

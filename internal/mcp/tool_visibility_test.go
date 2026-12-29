@@ -105,4 +105,14 @@ func TestTrustedToolDirectoriesLoadLowFrequencyBundlesPerConversation(t *testing
 	if len(paths) != 1 || paths[0] != "file" {
 		t.Fatalf("file_publish lost its SDK file parameter metadata: %v", filePublish.Meta)
 	}
+	analysis := callToolForHost(t, harness, hostA, "load_tool_bundle", map[string]any{"bundle": toolcapability.BundleWorkspaceAnalysis})
+	if analysis.IsError {
+		t.Fatalf("workspace analysis bundle load failed: %#v", analysis)
+	}
+	analysisTools := listToolsForHost(t, harness, hostA)
+	for _, name := range []string{"get_file_outline", "query_structured_data"} {
+		if initialA[name] != nil || analysisTools[name] == nil || other[name] != nil {
+			t.Fatalf("unexpected workspace analysis visibility for %s", name)
+		}
+	}
 }

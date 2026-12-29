@@ -113,6 +113,7 @@ var readOnlyToolWhitelist = map[string]bool{
 	"get_file_outline":      true,
 	"query_structured_data": true,
 	"workspace_context":     true,
+	"load_tool_bundle":      true,
 	"list_file_snapshots":   true,
 	"preview_snapshot_diff": true,
 	"recall_search":         true,

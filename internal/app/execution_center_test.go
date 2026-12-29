@@ -84,10 +84,12 @@ func TestWorkspaceAnalysisToolsAreReadOnlyAndConfined(t *testing.T) {
 	if err != nil || !strings.Contains(fmt.Sprint(outline["symbols"]), "Example") {
 		t.Fatalf("符号大纲调用失败: %+v, %v", outline, err)
 	}
+	assertToolResultMatchestestOutputSchema(t, "get_file_outline", outline)
 	data, err := r.Call(ctx, "query_structured_data", map[string]any{"path": "data.csv", "where_equals": map[string]any{"name": "second"}})
 	if err != nil || fmt.Sprint(data["matched_rows"]) != "1" {
 		t.Fatalf("结构化查询调用失败: %+v, %v", data, err)
 	}
+	assertToolResultMatchestestOutputSchema(t, "query_structured_data", data)
 	outside := filepath.Join(t.TempDir(), "outside.go")
 	if err := os.WriteFile(outside, []byte("package outside"), 0o600); err != nil {
 		t.Fatal(err)
