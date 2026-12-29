@@ -2,29 +2,65 @@ package httpx
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
+	"errors"
+	"io"
 	"net/http"
 	"strconv"
 	"strings"
 	"sync"
-	"sync/atomic"
 
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/config"
 )
 
-// EmergencyReadOnlyState 控制 0.1 秒全局只读急停熔断开关。
+// EmergencyReadOnlyState 控制 MCP 写调用的准入和取消。
 type EmergencyReadOnlyState struct {
-	active atomic.Bool
+	mu      sync.Mutex
+	active  bool
+	pending map[*context.CancelFunc]struct{}
 }
 
 func (e *EmergencyReadOnlyState) Enabled() bool {
-	return e != nil && e.active.Load()
+	if e == nil {
+		return false
+	}
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return e.active
 }
 
 func (e *EmergencyReadOnlyState) Set(enabled bool) {
-	if e != nil {
-		e.active.Store(enabled)
+	if e == nil {
+		return
 	}
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.active = enabled
+	if enabled {
+		for cancel := range e.pending {
+			(*cancel)()
+		}
+	}
+}
+
+func (e *EmergencyReadOnlyState) beginWrite(parent context.Context) (context.Context, func(), bool) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if e.active {
+		return parent, nil, false
+	}
+	ctx, cancel := context.WithCancel(parent)
+	if e.pending == nil {
+		e.pending = make(map[*context.CancelFunc]struct{})
+	}
+	e.pending[&cancel] = struct{}{}
+	return ctx, func() {
+		e.mu.Lock()
+		delete(e.pending, &cancel)
+		e.mu.Unlock()
+		cancel()
+	}, true
 }
 
 // VirtualSliceConfig 定义 /mcp/s/{slug} 虚拟服务切片的工具白名单与只读策略。
@@ -87,7 +123,7 @@ func mcpScopedHandler(
 	emergencyRO *EmergencyReadOnlyState,
 ) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		readOnly := forceReadOnly || (emergencyRO != nil && emergencyRO.Enabled())
+		readOnly := forceReadOnly
 		var allowedTools map[string]bool
 
 		if strings.HasPrefix(r.URL.Path, "/mcp/s/") {
@@ -116,34 +152,68 @@ func mcpScopedHandler(
 
 		var projectFields []string
 		if r.Method == http.MethodPost {
-			rawBody, err := readAllAndRestore(r)
-			if err == nil && len(rawBody) > 0 {
+			rawBody, err := readAllAndRestore(w, r)
+			if err != nil {
+				var limit *http.MaxBytesError
+				if errors.As(err, &limit) {
+					http.Error(w, "request body exceeds 1048576 bytes", http.StatusRequestEntityTooLarge)
+				} else {
+					http.Error(w, "could not read request", http.StatusBadRequest)
+				}
+				return
+			}
+			var writeID json.RawMessage
+			var isWrite bool
+			payload := bytes.TrimSpace(rawBody)
+			messages := []json.RawMessage{payload}
+			batched := len(payload) > 0 && payload[0] == '['
+			if batched {
+				_ = json.Unmarshal(payload, &messages)
+			}
+			for _, message := range messages {
 				var rpc struct {
-					ID     any    `json:"id"`
-					Method string `json:"method"`
+					ID     json.RawMessage `json:"id"`
+					Method string          `json:"method"`
 					Params struct {
-						Name      string         `json:"name"`
-						Arguments map[string]any `json:"arguments"`
+						Name      string          `json:"name"`
+						Arguments json.RawMessage `json:"arguments"`
 					} `json:"params"`
 				}
-				if json.Unmarshal(rawBody, &rpc) == nil && rpc.Method == "tools/call" {
-					toolName := strings.TrimSpace(rpc.Params.Name)
-					if readOnly && !readOnlyToolWhitelist[toolName] {
+				if json.Unmarshal(message, &rpc) != nil || rpc.Method != "tools/call" {
+					continue
+				}
+				toolName := strings.TrimSpace(rpc.Params.Name)
+				if !readOnlyToolWhitelist[toolName] {
+					if readOnly {
 						writeJSONRPCError(w, rpc.ID, -32602, "READ_ONLY_MODE: write or shell tool '"+toolName+"' is blocked on read-only endpoint")
 						return
 					}
-					if allowedTools != nil && !allowedTools[toolName] {
-						writeJSONRPCError(w, rpc.ID, -32602, "SLICE_FORBIDDEN: tool '"+toolName+"' is not enabled in this virtual slice")
-						return
-					}
-					if rawFields, ok := rpc.Params.Arguments["_fields"]; ok {
-						projectFields = parseFieldsList(rawFields)
+					writeID = rpc.ID
+					isWrite = true
+				}
+				if allowedTools != nil && !allowedTools[toolName] {
+					writeJSONRPCError(w, rpc.ID, -32602, "SLICE_FORBIDDEN: tool '"+toolName+"' is not enabled in this virtual slice")
+					return
+				}
+				if !batched {
+					var arguments map[string]any
+					if json.Unmarshal(rpc.Params.Arguments, &arguments) == nil {
+						projectFields = parseFieldsList(arguments["_fields"])
 					}
 				}
 			}
+			if isWrite && emergencyRO != nil {
+				ctx, done, allowed := emergencyRO.beginWrite(r.Context())
+				if !allowed {
+					writeJSONRPCError(w, writeID, -32602, "READ_ONLY_MODE: write calls are blocked by the emergency stop")
+					return
+				}
+				defer done()
+				r = r.WithContext(ctx)
+			}
 		}
 
-		if len(projectFields) == 0 {
+		if len(projectFields) == 0 || strings.Contains(r.Header.Get("Accept"), "text/event-stream") {
 			base.ServeHTTP(w, r)
 			return
 		}
@@ -228,22 +298,19 @@ func parseFieldsList(raw any) []string {
 	}
 }
 
-func readAllAndRestore(r *http.Request) ([]byte, error) {
-	if r == nil || r.Body == nil {
+func readAllAndRestore(w http.ResponseWriter, r *http.Request) ([]byte, error) {
+	if r.Body == nil {
 		return nil, nil
 	}
-	var buf bytes.Buffer
-	if _, err := buf.ReadFrom(r.Body); err != nil {
+	original := http.MaxBytesReader(w, r.Body, maxMCPRequestBytes)
+	data, err := io.ReadAll(original)
+	_ = original.Close()
+	if err != nil {
 		return nil, err
 	}
-	data := buf.Bytes()
-	r.Body = nopCloser{bytes.NewReader(data)}
+	r.Body = io.NopCloser(bytes.NewReader(data))
 	return data, nil
 }
-
-type nopCloser struct{ *bytes.Reader }
-
-func (nopCloser) Close() error { return nil }
 
 type bufferedResponseWriter struct {
 	header http.Header

@@ -6,9 +6,59 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/config"
 )
+
+func TestEmergencyReadOnlyCancelsPendingMCPWrites(t *testing.T) {
+	state := &EmergencyReadOnlyState{}
+	started := make(chan struct{})
+	stopped := make(chan error, 1)
+	handler := mcpScopedHandler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("X-Test-Pending") == "" {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		close(started)
+		<-r.Context().Done()
+		stopped <- r.Context().Err()
+	}), false, nil, state)
+
+	const write = `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"edit_file"}}`
+	const read = `{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"read_file"}}`
+	request := httptest.NewRequest(http.MethodPost, "/mcp", strings.NewReader(write))
+	request.Header.Set("X-Test-Pending", "true")
+	go handler.ServeHTTP(httptest.NewRecorder(), request)
+	t.Cleanup(func() { state.Set(true) })
+	select {
+	case <-started:
+	case <-time.After(time.Second):
+		t.Fatal("写调用未进入处理器")
+	}
+	state.Set(true)
+	select {
+	case err := <-stopped:
+		if err == nil {
+			t.Fatal("写调用完成时未收到取消")
+		}
+	case <-time.After(time.Second):
+		t.Fatal("急停未取消进行中的写调用")
+	}
+	for _, tc := range []struct {
+		body string
+		code int
+	}{
+		{body: "[" + read + "," + write + "]", code: http.StatusForbidden},
+		{body: read, code: http.StatusNoContent},
+	} {
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/mcp", strings.NewReader(tc.body)))
+		if rec.Code != tc.code {
+			t.Fatalf("急停状态下预期 %d，实际 %d: %s", tc.code, rec.Code, rec.Body.String())
+		}
+	}
+}
 
 func TestPhase12ReadOnlyEndpointVirtualSliceProjectionAndObservability(t *testing.T) {
 	okMCP := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
