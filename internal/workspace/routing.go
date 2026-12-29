@@ -141,6 +141,13 @@ func ResolveTarget(record Record, request TargetRequest) (ResolvedTarget, error)
 		if !filepath.IsAbs(candidate) {
 			candidate = filepath.Join(canonicalRoot, candidate)
 		}
+		if HostRuntime() == "windows" {
+			volume := filepath.VolumeName(filepath.FromSlash(candidate))
+			// 先检查 UNC 共享归属，避免在拒绝路径前连接未授权的远端主机。
+			if strings.HasPrefix(volume, `\\`) && !strings.EqualFold(volume, filepath.VolumeName(canonicalRoot)) {
+				return result, ErrWorkspaceBoundary
+			}
+		}
 		candidate, err = canonicalNativePath(candidate)
 		if err != nil {
 			return result, err

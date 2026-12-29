@@ -47,6 +47,7 @@ func (r Redactor) Text(value string, limit int) string {
 	for _, pattern := range secretPatterns {
 		value = pattern.ReplaceAllString(value, "[REDACTED]")
 	}
+	value = textutil.ReplaceCredentials(value, func(string) string { return "[REDACTED]" })
 	return textutil.SafeTruncateString(strings.ToValidUTF8(value, "�"), limit).Text
 }
 
