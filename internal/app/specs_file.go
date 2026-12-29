@@ -48,7 +48,7 @@ func fileOutline(ctx context.Context, r *Runtime, request fileOutlineRequest) (R
 		return nil, err
 	}
 	defer file.Close()
-	outline, err := toolcode.ReadFileOutline(relative, file, request.MaxSymbols)
+	outline, err := toolcode.ReadFileOutline(ctx, relative, file, request.MaxSymbols)
 	if err != nil {
 		return nil, err
 	}

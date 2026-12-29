@@ -13,8 +13,6 @@ param(
     [Parameter(Mandatory = $true)]
     [ValidateSet('release', 'candidate-not-released')]
     [string] $ExpectedChannel,
-    [ValidateSet('signed', 'unsigned')]
-    [string] $ExpectedAuthenticode = 'unsigned',
     [ValidateSet('amd64','arm64')][string] $Architecture = 'amd64',
     [ValidateSet('amd64','arm64')][string[]] $Architectures = @('amd64')
 )
@@ -127,7 +125,7 @@ $platforms = @($report.platforms)
 if (@(Compare-Object @($Architectures | ForEach-Object {"windows/$_"}) $platforms).Count -ne 0) {
     throw "Unexpected build platforms: $($platforms -join ', ')"
 }
-if ([string]$report.agentdock_authenticode -ne $ExpectedAuthenticode) {
+if ([string]$report.agentdock_authenticode -ne 'unsigned') {
     throw "AgentDock Authenticode state mismatch: $($report.agentdock_authenticode)"
 }
 if ([string]$report.cloudflared_authenticode -ne 'valid') {
@@ -156,7 +154,6 @@ try {
     $importerPath = Join-Path $temporaryRoot 'actovo-migrate.exe'
     $importerMetadata = (& go version -m $importerPath | Out-String)
     if ($LASTEXITCODE -ne 0 -or -not $importerMetadata.Contains('GOARCH='+$Architecture) -or -not $importerMetadata.Contains($ExpectedCommit)) { throw 'Packaged importer build metadata does not match the verified source/architecture.' }
-    if ($ExpectedAuthenticode -eq 'signed' -and (Get-AuthenticodeSignature -LiteralPath $importerPath).Status -ne 'Valid') { throw 'Packaged importer Authenticode signature is invalid.' }
     $buildMetadata = (& go version -m $corePath | Out-String)
     if ($LASTEXITCODE -ne 0 -or -not $buildMetadata.Contains('GOARCH='+$Architecture) -or -not $buildMetadata.Contains($ExpectedCommit)) { throw 'Packaged Core build metadata does not match the verified source/architecture.' }
     $desktopProduct = (Get-Item (Join-Path $temporaryRoot 'ACTOVO.exe')).VersionInfo.ProductName
@@ -225,7 +222,7 @@ if ($setupVersion -ne $ExpectedVersion) {
     platform = "windows/$Architecture"
     product_name = 'ACTOVO'
     native_execution = $native
-    agentdock_authenticode = $ExpectedAuthenticode
+    agentdock_authenticode = 'unsigned'
     cloudflared_authenticode = 'valid'
     core_skill_bootstrap = @{ fresh = $bootstrapState; repeat = $bootstrapState; count = $expectedSkills.Count }
     assets = $digests

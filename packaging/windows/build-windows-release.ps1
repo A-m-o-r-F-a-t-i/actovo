@@ -4,7 +4,6 @@ param(
     [ValidateSet('amd64','arm64')][string[]] $Architectures = @('amd64','arm64'),
     [string] $OutputDirectory = '',
     [string] $CloudflaredBinary = '',
-    [switch] $SignedBuild,
     [switch] $Candidate
 )
 Set-StrictMode -Version Latest
@@ -54,8 +53,6 @@ try {
     $CloudflaredBinary = (Resolve-Path -LiteralPath $CloudflaredBinary).Path
     $signature = Get-AuthenticodeSignature -LiteralPath $CloudflaredBinary
     if ($signature.Status -ne [Management.Automation.SignatureStatus]::Valid) { throw 'The official cloudflared payload has an invalid Authenticode signature.' }
-    if ($SignedBuild -and ([string]::IsNullOrWhiteSpace($env:WINDOWS_SIGNING_CERT_BASE64) -or [string]::IsNullOrWhiteSpace($env:WINDOWS_SIGNING_CERT_PASSWORD))) { throw 'SignedBuild requires both Windows signing secrets.' }
-    if (-not $SignedBuild) { Write-Host 'ACTOVO payloads are explicitly unsigned; cloudflared signature verification remains required.' }
 
     $helperRoot = Join-Path $outputRoot 'wsl-helper'
     & (Join-Path $PSScriptRoot 'build-wsl-helper-payload.ps1') -OutputDirectory $helperRoot
@@ -93,12 +90,9 @@ try {
         Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'assets\actovo.ico') -Destination (Join-Path $payload 'actovo.ico') -Force
         & python ./packaging/build-core-skill-bundle.py --output (Join-Path $payload 'share\actovo\core-skills')
         Assert-NativeExit 'Core Skill bundle'
-        Copy-Item -LiteralPath (Join-Path $repository 'LICENSE') -Destination (Join-Path $payload 'share\actovo\LICENSE') -Force
+        Copy-Item -LiteralPath @((Join-Path $repository 'LICENSE'), (Join-Path $repository 'NOTICE'), (Join-Path $repository 'THIRD_PARTY_NOTICES.md')) -Destination (Join-Path $payload 'share\actovo') -Force
         if (Test-Path -LiteralPath (Join-Path $payload 'wsl-helper')) { Remove-Item -LiteralPath (Join-Path $payload 'wsl-helper') -Recurse -Force }
         Copy-Item -LiteralPath $helperRoot -Destination (Join-Path $payload 'wsl-helper') -Recurse
-        if ($SignedBuild) {
-            & (Join-Path $PSScriptRoot 'sign-windows.ps1') -Path @('actovo-core.exe','actovo-migrate.exe','ACTOVO.exe','actovo-arbiter.exe','actovo-shim.exe','actovo-tray-shim.exe').ForEach({ Join-Path $payload $_ })
-        }
         $archive = Join-Path $releaseRoot "actovo_windows_$architecture.zip"
         $paths = @('actovo-core.exe','actovo-migrate.exe','ACTOVO.exe','actovo-arbiter.exe','actovo-shim.exe','actovo-tray-shim.exe','actovo.ico','share','wsl-helper').ForEach({ Join-Path $payload $_ })
         Compress-Archive -LiteralPath $paths -DestinationPath $archive -Force
@@ -111,6 +105,8 @@ try {
         Copy-Item -LiteralPath (Join-Path $payload 'share\actovo\core-skills') -Destination $coreShare -Recurse -Force
         $coreResources = @(
             (Join-Path $repository 'LICENSE'),
+            (Join-Path $repository 'NOTICE'),
+            (Join-Path $repository 'THIRD_PARTY_NOTICES.md'),
             (Join-Path $repository 'packaging\core\config.example.toml'),
             (Join-Path $PSScriptRoot 'assets\actovo.ico')
         )
@@ -124,7 +120,6 @@ try {
             AgentDockChecksumFile="$archive.sha256"; CloudflaredBinary=$CloudflaredBinary; OutputDirectory=$releaseRoot
             CorePayloadDirectory=$corePayload; CoreOutputDirectory=$headlessRoot
         }
-        if ($SignedBuild) { $parameters.SignedBuild=$true }
         & (Join-Path $PSScriptRoot 'build-windows-offline-setup.ps1') @parameters
         $setup = Join-Path $releaseRoot "ACTOVO-Setup-windows-$architecture-v$version.exe"
         if (-not (Test-Path -LiteralPath $setup -PathType Leaf)) { throw "Setup payload is missing: $architecture" }
@@ -140,7 +135,7 @@ try {
     Write-Checksum (Join-Path $releaseRoot 'install.ps1')
     [ordered]@{
         version=$version; channel=$(if($Candidate){'candidate-not-released'}else{'release'}); source_dirty=($sourceChanges.Count -gt 0); changed_paths=$sourceChanges; commit=$commit; build_date=$buildDate; platforms=@($Architectures | ForEach-Object {"windows/$_"})
-        agentdock_authenticode=$(if($SignedBuild){'signed'}else{'unsigned'}); cloudflared_authenticode='valid'
+        agentdock_authenticode='unsigned'; cloudflared_authenticode='valid'
         wsl_helpers='Windows feature payload only; no separate Linux release'
         headless_assets=$headlessAssets
     } | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $outputRoot 'build-report.json') -Encoding utf8NoBOM

@@ -449,7 +449,7 @@ func TestRecallWriteSchemaExposesCompactCoreFields(t *testing.T) {
 	if !ok {
 		t.Fatal("recall_write input schema properties missing")
 	}
-	for _, name := range []string{"action", "path", "kind", "scope", "title", "content", "old", "new", "expected_revision", "preview", "metadata", "fact_key", "fact_value"} {
+	for _, name := range []string{"action", "path", "kind", "scope", "title", "content", "old", "new", "expected_revision", "preview", "metadata", "fact_key", "fact_value", "supersede_conflicts"} {
 		if _, ok := inputProps[name]; !ok {
 			t.Fatalf("recall_write input schema missing compact core field %q", name)
 		}
@@ -488,7 +488,7 @@ func TestRecallSearchSchemaHidesInternalRoutingFields(t *testing.T) {
 	for _, key := range []string{"conversation_id", "task_id", "thread_id", "step_id", "workspace_id", "activity_label", "retry_of_call_id"} {
 		delete(inputProps, key)
 	}
-	fields := []string{"query", "kind", "scope", "max_results", "include_snippet", "include_superseded", "tags", "workspace", "project", "task", "agent", "updated_from", "updated_to"}
+	fields := []string{"query", "kind", "scope", "max_results", "include_snippet", "include_superseded", "related_to", "tags", "workspace", "project", "task", "agent", "updated_from", "updated_to"}
 	if len(inputProps) != len(fields) {
 		t.Fatalf("recall_search model-facing inputs drifted: %#v", inputProps)
 	}
@@ -499,6 +499,9 @@ func TestRecallSearchSchemaHidesInternalRoutingFields(t *testing.T) {
 	}
 	if asMap(inputProps["include_superseded"])["type"] != "boolean" {
 		t.Fatalf("recall_search include_superseded must be a boolean: %#v", inputProps["include_superseded"])
+	}
+	if asMap(inputProps["related_to"])["type"] != "string" {
+		t.Fatalf("recall_search related_to must be a document path: %#v", inputProps["related_to"])
 	}
 	outputProps, ok := outputSchema("recall_search")["properties"].(map[string]any)
 	if !ok {

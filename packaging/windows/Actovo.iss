@@ -54,10 +54,6 @@ ArchitecturesAllowed=arm64
 ; x64compatible uses the native OS architecture instead of the 32-bit Setup process view.
 ArchitecturesAllowed=x64compatible
 #endif
-#ifdef SignedBuild
-SignTool=agentdock-sign
-SignedUninstaller=yes
-#endif
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"

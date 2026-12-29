@@ -607,8 +607,6 @@ func TestWindowsSetupKeepsPublicAccessExplicitAndSecretsOffCommandLine(t *testin
 		"GetIniString('AgentDock', 'ErrorStack'",
 		"AgentDock installation diagnostics: type=",
 		"AgentDock installation stack: ",
-		"#ifdef SignedBuild",
-		"SignedUninstaller=yes",
 		"PersistSetupLog",
 		"ExpandConstant('{log}')",
 		"PersistentSetupLogRoot",
@@ -946,28 +944,27 @@ func TestWindowsSetupIncludesSimplifiedChineseBaseMessages(t *testing.T) {
 		t.Fatal("SetupAppTitle must not expose the literal %1 placeholder")
 	}
 }
-func TestWindowsSigningPinsConfiguredSelfSignedCertificate(t *testing.T) {
-	data, err := os.ReadFile(filepath.Join("..", "..", "packaging", "windows", "sign-windows.ps1"))
-	if err != nil {
-		t.Fatalf("read sign-windows.ps1: %v", err)
-	}
-	script := string(data)
-	for _, want := range []string{
-		"SignerCertificate.Thumbprint -ne $expectedCertificate.Thumbprint",
-		"Test-IsExpectedSelfSignedTrustFailure",
-		"@('UnknownError', 'NotTrusted')",
-		"certificate chain processed",
-		"$signature.Status -eq 'Valid'",
-		"signtool verify failed",
-		"X509KeyStorageFlags]::EphemeralKeySet",
+func TestWindowsPackagingKeepsOnlyTheReleaseBuildPath(t *testing.T) {
+	root := filepath.Join("..", "..", "packaging", "windows")
+	for file, required := range map[string][]string{
+		"build-windows-release.ps1":       {"Get-AuthenticodeSignature -LiteralPath $CloudflaredBinary", "::Valid", "-Algorithm SHA256", "build-windows-offline-setup.ps1"},
+		"build-windows-offline-setup.ps1": {"Get-AuthenticodeSignature -LiteralPath $cloudflaredPath", "::Valid", "-Algorithm SHA256", "Actovo.iss", "ActovoCore.iss"},
+		"Actovo.iss":                      {"[Files]", "[UninstallDelete]"},
+		"ActovoCore.iss":                  {"[Setup]", "[Files]", "{#CorePayloadDir}"},
 	} {
-		if !strings.Contains(script, want) {
-			t.Fatalf("sign-windows.ps1 missing self-signed verification requirement %q", want)
+		data, err := os.ReadFile(filepath.Join(root, file))
+		if err != nil {
+			t.Fatal(err)
 		}
-	}
-	for _, forbidden := range []string{"StoreLocation]::CurrentUser", "TrustedPublisher", "TrustedPeople"} {
-		if strings.Contains(script, forbidden) {
-			t.Fatalf("sign-windows.ps1 must not modify Windows trust stores: %q", forbidden)
+		for _, forbidden := range []string{"SignedBuild", "SignedUninstaller", "SignTool=", "WINDOWS_SIGNING_CERT_", "sign-windows.ps1"} {
+			if strings.Contains(string(data), forbidden) {
+				t.Errorf("%s includes retired release option %q", file, forbidden)
+			}
+		}
+		for _, want := range required {
+			if !strings.Contains(string(data), want) {
+				t.Errorf("%s is missing release verification or installer input %q", file, want)
+			}
 		}
 	}
 }

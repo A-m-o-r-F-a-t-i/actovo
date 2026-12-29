@@ -116,7 +116,8 @@ def headless_unix_packages(
         shutil.copy2(stage / 'bin/actovo', binaries / 'actovo')
         shutil.copy2(stage / 'bin/actovo-migrate', binaries)
         shutil.copytree(stage / 'share/actovo/core-skills', resources / 'core-skills')
-        shutil.copy2(ROOT / 'LICENSE', resources)
+        for name in ('LICENSE', 'NOTICE', 'THIRD_PARTY_NOTICES.md'):
+            shutil.copy2(ROOT / name, resources)
         shutil.copy2(ROOT / 'packaging/core/config.example.toml', resources)
         assets = []
         musl_verified = False
@@ -216,7 +217,8 @@ def main() -> None:
         if not args.android_core:
             run('go','build','-trimpath','-ldflags','-s -w','-o',str(stage/'bin/actovo-migrate'),'./cmd/actovo-migrate',env=environment)
         run('python3',str(ROOT/'packaging/build-core-skill-bundle.py'),'--output',str(stage/'share/actovo/core-skills'))
-        shutil.copy2(ROOT/'LICENSE',stage/'share/actovo/LICENSE')
+        for name in ('LICENSE', 'NOTICE', 'THIRD_PARTY_NOTICES.md'):
+            shutil.copy2(ROOT / name, stage / 'share/actovo')
         if digest(stage/'share/actovo/LICENSE') != digest(ROOT/'LICENSE'):
             raise RuntimeError('License was not preserved in the package')
         info = json.loads(run(str(binary),'version','--json'))

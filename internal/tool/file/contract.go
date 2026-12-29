@@ -192,7 +192,7 @@ func OutputSchema(name string) (map[string]any, bool) {
 		props["path"] = stringProp("Workspace-relative path.")
 		props["language"] = stringProp("Source language.")
 		props["total_lines"] = intProp("Number of file lines.")
-		props["symbols"] = arrayProp("Symbols with their type, name, signature and starting line.")
+		props["symbols"] = arrayProp("Symbols with type, name, signature, starting line and inclusive ending line.")
 		return toolcontract.OutputObject(props, "path", "language", "total_lines", "symbols"), true
 	case ToolStructuredQuery:
 		props["path"] = stringProp("Workspace-relative path.")

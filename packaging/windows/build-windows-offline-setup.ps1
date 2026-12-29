@@ -14,8 +14,7 @@ param(
     [Parameter(Mandatory = $true)]
     [string] $OutputDirectory,
     [string] $CorePayloadDirectory = '',
-    [string] $CoreOutputDirectory = '',
-    [switch] $SignedBuild
+    [string] $CoreOutputDirectory = ''
 )
 
 Set-StrictMode -Version Latest
@@ -129,16 +128,6 @@ try {
     if ($Architecture -eq 'arm64') {
         $arguments += '/DWindowsARM64=1'
     }
-    if ($SignedBuild) {
-        if ([string]::IsNullOrWhiteSpace($env:WINDOWS_SIGNING_CERT_BASE64) -or
-            [string]::IsNullOrWhiteSpace($env:WINDOWS_SIGNING_CERT_PASSWORD)) {
-            throw 'Windows signing secrets are required for a signed offline Setup.'
-        }
-        $signScript = Join-Path $PSScriptRoot 'sign-windows.ps1'
-        $signCommand = "pwsh.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File `$q$signScript`$q -Path `$q`$f`$q"
-        $arguments += '/DSignedBuild=1'
-        $arguments += "/Sagentdock-sign=$signCommand"
-    }
     $arguments += (Join-Path $PSScriptRoot 'Actovo.iss')
 
     & $iscc @arguments
@@ -149,9 +138,6 @@ try {
     $setupPath = Join-Path $outputRoot "ACTOVO-Setup-windows-$Architecture-v$Version.exe"
     if (-not (Test-Path -LiteralPath $setupPath -PathType Leaf)) {
         throw "Offline Setup was not produced: $setupPath"
-    }
-    if ($SignedBuild) {
-        & (Join-Path $PSScriptRoot 'sign-windows.ps1') -Path $setupPath -VerifyOnly
     }
 
     $minimumExpectedSize = (Get-Item -LiteralPath $archivePath).Length + 1MB
@@ -169,11 +155,9 @@ try {
             "/DCorePayloadDir=$corePayload"
         )
         if ($Architecture -eq 'arm64') { $coreArguments += '/DWindowsARM64=1' }
-        if ($SignedBuild) { $coreArguments += @('/DSignedBuild=1', "/Sagentdock-sign=$signCommand") }
         & $iscc @coreArguments (Join-Path $PSScriptRoot 'ActovoCore.iss')
         if ($LASTEXITCODE -ne 0) { throw "ACTOVO Core Setup compilation failed with exit code $LASTEXITCODE." }
-        $coreSetup = Resolve-RequiredFile -Path (Join-Path $coreOutput "ACTOVO-Core-Setup-windows-$Architecture-v$Version.exe") -Description 'ACTOVO Core Setup'
-        if ($SignedBuild) { & (Join-Path $PSScriptRoot 'sign-windows.ps1') -Path $coreSetup -VerifyOnly }
+        $null = Resolve-RequiredFile -Path (Join-Path $coreOutput "ACTOVO-Core-Setup-windows-$Architecture-v$Version.exe") -Description 'ACTOVO Core Setup'
     }
 
     Write-Host "Offline Windows Setup created: $setupPath"

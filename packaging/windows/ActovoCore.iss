@@ -21,9 +21,6 @@ ArchitecturesInstallIn64BitMode=arm64
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 #endif
-#ifdef SignedBuild
-SignTool=agentdock-sign
-#endif
 
 [Files]
 Source: "{#CorePayloadDir}\actovo.exe"; DestDir: "{app}"; Flags: ignoreversion

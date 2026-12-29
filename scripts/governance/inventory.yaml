@@ -412,13 +412,6 @@ scripts:
     public_contract: false
     deletable: false
 
-  - path: packaging/windows/sign-windows.ps1
-    class: packaging
-    owner: release
-    public_contract: false
-    deletable: false
-    notes: 调用 Authenticode 签名工具，保留为薄适配。
-
   - path: packaging/windows/compat/manage-windows.ps1
     class: legacy
     owner: release

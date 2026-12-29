@@ -48,7 +48,8 @@ jobs:
             -o dist/bin/actovo ./cmd/actovo
           go build -trimpath -ldflags='-s -w' -o dist/bin/actovo-migrate ./cmd/actovo-migrate
           python3 packaging/build-core-skill-bundle.py --output dist/share/actovo/core-skills
-          tar -C dist -czf "$asset" bin/actovo bin/actovo-migrate share/actovo/core-skills
+          cp LICENSE NOTICE THIRD_PARTY_NOTICES.md dist/share/actovo/
+          tar -C dist -czf "$asset" bin/actovo bin/actovo-migrate share/actovo
           shasum -a 256 "$asset" > "$asset.sha256"
 
       - name: Upload artifact
@@ -95,7 +96,8 @@ jobs:
             -o dist/bin/actovo ./cmd/actovo
           go build -trimpath -ldflags='-s -w' -o dist/bin/actovo-migrate ./cmd/actovo-migrate
           python3 packaging/build-core-skill-bundle.py --output dist/share/actovo/core-skills
-          tar -C dist -czf "$asset" bin/actovo bin/actovo-migrate share/actovo/core-skills
+          cp LICENSE NOTICE THIRD_PARTY_NOTICES.md dist/share/actovo/
+          tar -C dist -czf "$asset" bin/actovo bin/actovo-migrate share/actovo
           shasum -a 256 "$asset" > "$asset.sha256"
 
       - name: Upload artifact
