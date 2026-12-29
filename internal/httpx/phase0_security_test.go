@@ -3,6 +3,7 @@ package httpx
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -366,6 +367,9 @@ func TestPhase0OAuthScopesHubAndReadOnlyResources(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = rt.Close() })
+	if err := rt.EnableManagedMCPToolReview(); err != nil {
+		t.Fatal(err)
+	}
 	permissions, err := rt.RuntimePermissions(t.Context(), activity.Binding{})
 	if err != nil {
 		t.Fatal(err)
@@ -388,6 +392,19 @@ func TestPhase0OAuthScopesHubAndReadOnlyResources(t *testing.T) {
 		if _, err := rt.RuntimeMCPManage(t.Context(), map[string]any{"action": "refresh", "name": name}); err != nil {
 			t.Fatalf("STDIO 上游 %s 没有成功加载目录: %v", name, err)
 		}
+		if _, err := rt.Call(t.Context(), "device_mcp_list_tools", map[string]any{"server": name}); err != nil {
+			t.Fatalf("STDIO 上游 %s 没有完成工具发现: %v", name, err)
+		}
+	}
+	review := rt.ManagedMCPToolReview()
+	records, err := review.Records(t.Context())
+	if err != nil || len(records) != len(upstreams) {
+		t.Fatalf("缺少 STDIO 定义审核记录: %v %v", records, err)
+	}
+	for _, record := range records {
+		if _, err := review.ApproveDefinition(record.ServerID, record.ToolName, record.LastSeenHash); err != nil {
+			t.Fatal(err)
+		}
 	}
 	store := auth.NewOAuthStore()
 	mux := http.NewServeMux()
@@ -396,6 +413,7 @@ func TestPhase0OAuthScopesHubAndReadOnlyResources(t *testing.T) {
 	mux.Handle("/mcp", mcpScopedHandler(base, false, nil, nil))
 	mux.Handle("/mcp/ro", mcpScopedHandler(base, true, nil, nil))
 	mux.Handle(mcp.HubPath, mcpScopedHandler(base, false, nil, nil))
+	mux.Handle(mcp.HubDirectPath, mcpScopedHandler(base, false, nil, nil))
 
 	call := func(path, token, payload string) *httptest.ResponseRecorder {
 		t.Helper()
@@ -408,7 +426,7 @@ func TestPhase0OAuthScopesHubAndReadOnlyResources(t *testing.T) {
 		mux.ServeHTTP(rec, req)
 		return rec
 	}
-	for _, path := range []string{"/mcp/ro", mcp.HubPath} {
+	for _, path := range []string{"/mcp/ro", mcp.HubPath, mcp.HubDirectPath} {
 		t.Run(path, func(t *testing.T) {
 			const ping = `{"jsonrpc":"2.0","id":1,"method":"ping"}`
 			failed := call(path, "", ping)
@@ -433,6 +451,67 @@ func TestPhase0OAuthScopesHubAndReadOnlyResources(t *testing.T) {
 			}
 			if rec := call("/mcp", token.Access, ping); rec.Code != http.StatusUnauthorized {
 				t.Fatalf("专用令牌能够访问普通 MCP: %d", rec.Code)
+			}
+			if path == mcp.HubDirectPath {
+				const listPayload = `{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}`
+				approved := records[0]
+				update := func(enabled bool) {
+					t.Helper()
+					if _, err := review.SetDirect(t.Context(), approved.ServerID, approved.ToolName, approved.LastSeenHash, enabled); err != nil {
+						t.Fatal(err)
+					}
+				}
+				alias := approved.DirectName()
+				payload := fmt.Sprintf(`{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":%q,"arguments":{}}}`, alias)
+				if rec := call(path, token.Access, listPayload); strings.Contains(rec.Body.String(), alias) {
+					t.Fatal("Direct 提前发布了未映射的工具")
+				}
+				update(true)
+				if rec := call(mcp.HubPath, token.Access, ping); rec.Code != http.StatusUnauthorized {
+					t.Fatalf("Direct 令牌能够访问 Catalog: %d", rec.Code)
+				}
+				list := call(path, token.Access, listPayload)
+				if list.Code != http.StatusOK || !strings.Contains(list.Body.String(), alias) ||
+					strings.Count(list.Body.String(), "hub_direct_") != 1 || strings.Contains(list.Body.String(), "mcp_hub_call") {
+					t.Fatalf("Direct 目录泄漏或遗漏映射: %s", list.Body.String())
+				}
+				executed := call(path, token.Access, payload)
+				var response struct {
+					Result struct {
+						Meta struct {
+							Actovo struct {
+								State    string `json:"execution_state"`
+								Delivery struct {
+									Continuation struct{ Cursor string } `json:"continuation"`
+								} `json:"delivery"`
+							} `json:"actovo"`
+						} `json:"_meta"`
+					} `json:"result"`
+				}
+				if executed.Code != http.StatusOK || executed.Body.Len() > 48<<10 ||
+					json.Unmarshal(executed.Body.Bytes(), &response) != nil || response.Result.Meta.Actovo.State != "succeeded" ||
+					response.Result.Meta.Actovo.Delivery.Continuation.Cursor == "" {
+					t.Fatalf("Direct 调用或分页失败: %d %.700s", executed.Code, executed.Body.String())
+				}
+				next := fmt.Sprintf(`{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"continue_tool_result","arguments":{"cursor":%q}}}`,
+					response.Result.Meta.Actovo.Delivery.Continuation.Cursor)
+				if rec := call(path, token.Access, next); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "诊断") || rec.Body.Len() > 48<<10 {
+					t.Fatalf("Direct 续页没有返回上游结果: %d %.700s", rec.Code, rec.Body.String())
+				}
+				update(false)
+				assertUnavailable := func() {
+					t.Helper()
+					if rec := call(path, token.Access, payload); !strings.Contains(rec.Body.String(), "DIRECT_TOOL_UNAVAILABLE") {
+						t.Fatalf("已失效的映射仍可调用: %.700s", rec.Body.String())
+					}
+				}
+				assertUnavailable()
+				update(true)
+				changed := approved.Definition
+				changed.Description += " changed"
+				review.ObserveTool(approved.ServerID, changed)
+				assertUnavailable()
+				return
 			}
 			if path != mcp.HubPath {
 				return

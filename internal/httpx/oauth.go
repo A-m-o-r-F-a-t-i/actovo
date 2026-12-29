@@ -62,7 +62,7 @@ func registerOAuthRoutesWithPairing(mux *http.ServeMux, cfg config.Config, store
 	mux.HandleFunc("/.well-known/oauth-protected-resource/mcp", func(w http.ResponseWriter, r *http.Request) {
 		writeOAuthMetadata(w, r, protectedResourceMetadata(cfg, r))
 	})
-	for _, path := range []string{"/mcp/ro", mcp.HubPath} {
+	for _, path := range []string{"/mcp/ro", mcp.HubPath, mcp.HubDirectPath} {
 		mux.HandleFunc("/.well-known/oauth-protected-resource"+path, func(w http.ResponseWriter, r *http.Request) {
 			writeOAuthMetadata(w, r, protectedResourceMetadata(cfg, r))
 		})
@@ -409,7 +409,7 @@ func protectedResourceMetadata(cfg config.Config, r *http.Request) map[string]an
 
 func oauthMCPResourcePath(path string) string {
 	switch path {
-	case "/mcp/ro", mcp.HubPath:
+	case "/mcp/ro", mcp.HubPath, mcp.HubDirectPath:
 		return path
 	default:
 		return "/mcp"
@@ -543,6 +543,7 @@ func handleAuthorizeWithPairing(w http.ResponseWriter, r *http.Request, cfg conf
 	expectedResource := issuer + "/mcp"
 	readOnlyResource := issuer + "/mcp/ro"
 	hubResource := issuer + mcp.HubPath
+	directResource := issuer + mcp.HubDirectPath
 	resourceValues := values["resource"]
 	if len(resourceValues) > 1 {
 		redirectOAuthErrorWithIssuer(w, r, redirectURI, state, "invalid_target", issuer)
@@ -559,6 +560,8 @@ func handleAuthorizeWithPairing(w http.ResponseWriter, r *http.Request, cfg conf
 		resource = readOnlyResource
 	case auth.EquivalentResourceURI(resource, hubResource):
 		resource = hubResource
+	case auth.EquivalentResourceURI(resource, directResource):
+		resource = directResource
 	default:
 		redirectOAuthErrorWithIssuer(w, r, redirectURI, state, "invalid_target", issuer)
 		return

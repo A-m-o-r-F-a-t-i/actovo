@@ -2,12 +2,14 @@ package mcp
 
 import (
 	"context"
+	"strings"
 
 	toolcapability "github.com/A-m-o-r-F-a-t-i/actovo/internal/tool/capability"
 	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 const HubPath = "/mcp/hub"
+const HubDirectPath = "/mcp/hub/direct"
 const hubResponseByteLimit = 48 << 10
 const hubResponseCharLimit = hubResponseByteLimit / 4
 
@@ -20,10 +22,19 @@ var hubCatalogTools = map[string]string{
 
 func HubCatalogTool(name string) bool { return hubCatalogTools[name] != "" }
 
+func HubDirectTool(name string) bool {
+	return name == "continue_tool_result" || strings.HasPrefix(name, "hub_direct_")
+}
+
 type hubCatalogKey struct{}
+type hubDirectKey struct{}
 
 func WithHubCatalog(ctx context.Context) context.Context {
 	return context.WithValue(ctx, hubCatalogKey{}, true)
+}
+
+func WithHubDirect(ctx context.Context) context.Context {
+	return context.WithValue(WithHubCatalog(ctx), hubDirectKey{}, true)
 }
 
 func (s *Server) filterBuiltinToolDirectory(ctx context.Context, result mcpsdk.Result) mcpsdk.Result {
@@ -34,12 +45,16 @@ func (s *Server) filterBuiltinToolDirectory(ctx context.Context, result mcpsdk.R
 	copy := *listed
 	copy.Tools = make([]*mcpsdk.Tool, 0, len(listed.Tools))
 	hub, _ := ctx.Value(hubCatalogKey{}).(bool)
+	direct, _ := ctx.Value(hubDirectKey{}).(bool)
 	for _, tool := range listed.Tools {
 		if tool == nil || !s.runtime.BuiltinToolVisible(ctx, tool.Name) {
 			continue
 		}
 		if !hub {
 			copy.Tools = append(copy.Tools, tool)
+			continue
+		}
+		if direct && tool.Name != "continue_tool_result" {
 			continue
 		}
 		for alias, canonical := range hubCatalogTools {

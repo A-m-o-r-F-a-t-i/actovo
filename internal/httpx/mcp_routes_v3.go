@@ -137,8 +137,12 @@ func mcpScopedHandler(
 		readOnly := forceReadOnly
 		var allowedTools map[string]bool
 		hub := r.URL.Path == mcp.HubPath
+		direct := r.URL.Path == mcp.HubDirectPath
 		if hub {
 			r = r.WithContext(mcp.WithHubCatalog(r.Context()))
+		}
+		if direct {
+			r = r.WithContext(mcp.WithHubDirect(r.Context()))
 		}
 
 		if strings.HasPrefix(r.URL.Path, "/mcp/s/") {
@@ -199,6 +203,13 @@ func mcpScopedHandler(
 				if hub && !mcp.HubCatalogTool(toolName) {
 					writeJSONRPCError(w, rpc.ID, -32602, "HUB_TOOL_FORBIDDEN: tool is outside the MCP Hub catalog")
 					return
+				}
+				if direct {
+					if !mcp.HubDirectTool(toolName) {
+						writeJSONRPCError(w, rpc.ID, -32602, "DIRECT_TOOL_FORBIDDEN: tool is outside MCP Hub Direct")
+						return
+					}
+					continue
 				}
 				if !readOnlyToolWhitelist[toolName] {
 					if readOnly {

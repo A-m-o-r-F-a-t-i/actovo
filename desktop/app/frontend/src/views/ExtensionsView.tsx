@@ -17,7 +17,8 @@ interface MCPToolReview {
   tool_name: string;
   last_seen_hash: string;
   status: 'pending' | 'drifted' | 'approved';
-  definition: { description?: string; input_schema?: unknown; output_schema?: unknown; annotations?: unknown };
+  direct?: boolean;
+  definition: { description?: string; input_schema?: unknown; output_schema?: unknown; annotations?: { readOnlyHint?: boolean; destructiveHint?: boolean } };
 }
 
 export function MCPToolReviewPanel() {
@@ -29,13 +30,13 @@ export function MCPToolReviewPanel() {
     if (!response.ok) throw new Error(response.error || response.body || '无法读取外部工具审核列表');
     setTools((JSON.parse(response.body) as { tools: MCPToolReview[] }).tools);
   };
-  const update = async (tool?: MCPToolReview) => {
+  const update = async (tool?: MCPToolReview, direct?: boolean) => {
     setBusy(true);
     setMessage('');
     try {
       if (tool) {
         const response = await desktopApi.coreRequest('POST', '/api/mcp/tool-review', {
-          server_id: tool.server_id, tool_name: tool.tool_name, definition_sha256: tool.last_seen_hash,
+          server_id: tool.server_id, tool_name: tool.tool_name, definition_sha256: tool.last_seen_hash, direct,
         });
         if (!response.ok) {
           await refresh();
@@ -70,6 +71,9 @@ export function MCPToolReviewPanel() {
           <p className="break-all font-mono text-xs">{tool.last_seen_hash}</p>
           {tool.status !== 'approved' && <button type="button" disabled={busy} onClick={() => void update(tool)}
             className="mt-2 rounded border px-3 py-1 text-sm">放行此定义</button>}
+          {tool.status === 'approved' && tool.definition.annotations?.readOnlyHint && !tool.definition.annotations.destructiveHint &&
+            <button type="button" disabled={busy} onClick={() => void update(tool, !tool.direct)}
+              className="mt-2 rounded border px-3 py-1 text-sm">{tool.direct ? '取消直接调用' : '启用直接调用'}</button>}
         </details>
       ))}
     </section>

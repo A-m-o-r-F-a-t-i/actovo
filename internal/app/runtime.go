@@ -413,6 +413,10 @@ func (r *Runtime) EnableManagedMCPToolReview() error {
 
 func (r *Runtime) ManagedMCPToolReview() *toolmcp.QuarantineStore { return r.mcpToolReview }
 
+func (r *Runtime) MCPDirectTools(ctx context.Context) ([]toolmcp.ToolApprovalRecord, error) {
+	return r.dynamicMCP.DirectTools(ctx)
+}
+
 func (r *Runtime) Close() error {
 	if r == nil {
 		return nil

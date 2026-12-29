@@ -26,12 +26,19 @@ func registerLocalMCPToolReview(mux *http.ServeMux, cfg config.Config, store *to
 				Server string `json:"server_id"`
 				Tool   string `json:"tool_name"`
 				Digest string `json:"definition_sha256"`
+				Direct *bool  `json:"direct,omitempty"`
 			}
 			if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8<<10)).Decode(&request); err != nil {
 				http.Error(w, "invalid tool review request", http.StatusBadRequest)
 				return
 			}
-			record, err := store.ApproveDefinition(request.Server, request.Tool, request.Digest)
+			var record toolmcp.ToolApprovalRecord
+			var err error
+			if request.Direct != nil {
+				record, err = store.SetDirect(r.Context(), request.Server, request.Tool, request.Digest, *request.Direct)
+			} else {
+				record, err = store.ApproveDefinition(request.Server, request.Tool, request.Digest)
+			}
 			if err != nil {
 				http.Error(w, err.Error(), http.StatusConflict)
 				return

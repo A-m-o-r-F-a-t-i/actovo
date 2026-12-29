@@ -36,6 +36,7 @@ type ToolApprovalRecord struct {
 	LastSeenHash     string          `json:"last_seen_hash"`
 	UpdatedAt        time.Time       `json:"updated_at"`
 	Definition       ToolDigestInput `json:"definition"`
+	Direct           bool            `json:"direct,omitempty"`
 }
 
 // ToolDigestInput 是参与 SHA-256 指纹计算的规范化工具定义字段。
@@ -63,6 +64,10 @@ func (s *Service) EnableToolReview(coreHome string) (*QuarantineStore, error) {
 		if status.Status != QuarantineStatusApproved || status.DefinitionSHA256 != status.LastSeenHash {
 			return toolErrorDetails("TOOL_QUARANTINED", "Review this external tool in the local MCP service settings before calling it.", "permission",
 				map[string]any{"server": server, "tool": tool.Name, "status": status.Status, "definition_sha256": status.LastSeenHash, "executed": false})
+		}
+		if pinned, ok := ctx.Value(directApprovalKey{}).(ToolApprovalRecord); ok &&
+			(!status.Direct || pinned.ServerID != server || pinned.ToolName != tool.Name || pinned.DefinitionSHA256 != status.DefinitionSHA256) {
+			return toolErrorDetails("DIRECT_TOOL_CHANGED", "The Direct mapping was disabled or changed since discovery.", "permission", map[string]any{"executed": false})
 		}
 		readOnly, _ := tool.Annotations["readOnlyHint"].(bool)
 		destructive, declared := tool.Annotations["destructiveHint"].(bool)
@@ -177,6 +182,7 @@ func (q *QuarantineStore) observeToolContext(ctx context.Context, serverID strin
 	existing.Definition = def
 	if existing.Status == QuarantineStatusApproved && existing.DefinitionSHA256 != hash {
 		existing.Status = QuarantineStatusDrifted
+		existing.Direct = false
 		drifted = true
 	}
 	q.records[key] = existing
