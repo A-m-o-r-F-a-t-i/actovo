@@ -120,7 +120,7 @@ var readOnlyToolWhitelist = map[string]bool{
 	"recall_get":            true,
 }
 
-// mcpScopedHandler 统一承载 /mcp/ro、/mcp/s/{slug}、全局只读急停拦截与 _fields 响应裁剪。
+// mcpScopedHandler 统一承载 /mcp/ro、/mcp/s/{slug} 与全局只读急停拦截。
 func mcpScopedHandler(
 	base http.Handler,
 	forceReadOnly bool,
@@ -155,7 +155,6 @@ func mcpScopedHandler(
 			}
 		}
 
-		var projectFields []string
 		if r.Method == http.MethodPost {
 			rawBody, err := readAllAndRestore(w, r)
 			if err != nil {
@@ -180,8 +179,7 @@ func mcpScopedHandler(
 					ID     json.RawMessage `json:"id"`
 					Method string          `json:"method"`
 					Params struct {
-						Name      string          `json:"name"`
-						Arguments json.RawMessage `json:"arguments"`
+						Name string `json:"name"`
 					} `json:"params"`
 				}
 				if json.Unmarshal(message, &rpc) != nil || rpc.Method != "tools/call" {
@@ -200,12 +198,6 @@ func mcpScopedHandler(
 					writeJSONRPCError(w, rpc.ID, -32602, "SLICE_FORBIDDEN: tool '"+toolName+"' is not enabled in this virtual slice")
 					return
 				}
-				if !batched {
-					var arguments map[string]any
-					if json.Unmarshal(rpc.Params.Arguments, &arguments) == nil {
-						projectFields = parseFieldsList(arguments["_fields"])
-					}
-				}
 			}
 			if isWrite && emergencyRO != nil {
 				ctx, done, allowed := emergencyRO.beginWrite(r.Context())
@@ -218,88 +210,7 @@ func mcpScopedHandler(
 			}
 		}
 
-		if len(projectFields) == 0 || strings.Contains(r.Header.Get("Accept"), "text/event-stream") {
-			base.ServeHTTP(w, r)
-			return
-		}
-
-		buf := &bufferedResponseWriter{header: make(http.Header), status: http.StatusOK}
-		base.ServeHTTP(buf, r)
-		body := buf.body.Bytes()
-		if strings.Contains(strings.ToLower(buf.header.Get("Content-Type")), "application/json") {
-			body = ProjectJSONFields(body, projectFields)
-		}
-		for k, vals := range buf.header {
-			if strings.EqualFold(k, "Content-Length") {
-				continue
-			}
-			for _, v := range vals {
-				w.Header().Add(k, v)
-			}
-		}
-		w.WriteHeader(buf.status)
-		_, _ = w.Write(body)
-	}
-}
-
-// ProjectJSONFields 按字段白名单裁剪 JSON 对象（支持顶层或 JSON-RPC result 字段投影）。
-func ProjectJSONFields(raw []byte, fields []string) []byte {
-	if len(fields) == 0 {
-		return raw
-	}
-	var payload map[string]any
-	if err := json.Unmarshal(raw, &payload); err != nil {
-		return raw
-	}
-	allow := make(map[string]bool, len(fields))
-	for _, f := range fields {
-		if trimmed := strings.TrimSpace(f); trimmed != "" {
-			allow[trimmed] = true
-		}
-	}
-	if resultMap, ok := payload["result"].(map[string]any); ok {
-		payload["result"] = filterMapFields(resultMap, allow)
-	} else {
-		payload = filterMapFields(payload, allow)
-	}
-	out, err := json.Marshal(payload)
-	if err != nil {
-		return raw
-	}
-	return out
-}
-
-func filterMapFields(m map[string]any, allow map[string]bool) map[string]any {
-	out := make(map[string]any, len(allow))
-	for k, v := range m {
-		if allow[k] {
-			out[k] = v
-		}
-	}
-	return out
-}
-
-func parseFieldsList(raw any) []string {
-	switch v := raw.(type) {
-	case string:
-		parts := strings.Split(v, ",")
-		out := make([]string, 0, len(parts))
-		for _, p := range parts {
-			if t := strings.TrimSpace(p); t != "" {
-				out = append(out, t)
-			}
-		}
-		return out
-	case []any:
-		out := make([]string, 0, len(v))
-		for _, item := range v {
-			if s, ok := item.(string); ok && strings.TrimSpace(s) != "" {
-				out = append(out, strings.TrimSpace(s))
-			}
-		}
-		return out
-	default:
-		return nil
+		base.ServeHTTP(w, r)
 	}
 }
 
@@ -316,16 +227,6 @@ func readAllAndRestore(w http.ResponseWriter, r *http.Request) ([]byte, error) {
 	r.Body = io.NopCloser(bytes.NewReader(data))
 	return data, nil
 }
-
-type bufferedResponseWriter struct {
-	header http.Header
-	status int
-	body   bytes.Buffer
-}
-
-func (b *bufferedResponseWriter) Header() http.Header         { return b.header }
-func (b *bufferedResponseWriter) WriteHeader(statusCode int)  { b.status = statusCode }
-func (b *bufferedResponseWriter) Write(p []byte) (int, error) { return b.body.Write(p) }
 
 func writeJSONRPCError(w http.ResponseWriter, id any, code int, message string) {
 	w.Header().Set("Content-Type", "application/json")

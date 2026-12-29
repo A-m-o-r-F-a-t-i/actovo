@@ -3,14 +3,19 @@ package httpx
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/A-m-o-r-F-a-t-i/actovo/internal/app"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/config"
+	"github.com/A-m-o-r-F-a-t-i/actovo/internal/mcp"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/requesttrace"
 	toolmcp "github.com/A-m-o-r-F-a-t-i/actovo/internal/tool/mcp"
 )
@@ -160,10 +165,16 @@ func TestEmergencyReadOnlyCancelsPendingMCPWrites(t *testing.T) {
 }
 
 func TestPhase12ReadOnlyEndpointVirtualSliceProjectionAndObservability(t *testing.T) {
-	okMCP := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{"jsonrpc":"2.0","id":1,"result":{"content":"ok","extra":"drop-me","meta":"keep-me"}}`))
-	})
+	cfg := testConfig(t)
+	if err := os.WriteFile(filepath.Join(cfg.AgentDockDefaultDir, "keep-me.txt"), []byte("drop-me"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	rt, err := app.NewRuntime(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = rt.Close() })
+	okMCP := mcpEndpointHandler(mcp.NewServer(rt, cfg), cfg, nil)
 
 	slices := NewVirtualSliceRegistry()
 	slices.Set(VirtualSliceConfig{Slug: "docs", ReadOnly: false, AllowedTools: []string{"read_file"}})
@@ -187,11 +198,25 @@ func TestPhase12ReadOnlyEndpointVirtualSliceProjectionAndObservability(t *testin
 		t.Fatalf("/mcp/s/docs should block edit_file, got status=%d body=%s", blockedSliceRec.Code, blockedSliceRec.Body.String())
 	}
 
-	projReq := httptest.NewRequest(http.MethodPost, "/mcp/s/docs", strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"read_file","arguments":{"_fields":["content","meta"]}}}`))
-	projRec := httptest.NewRecorder()
-	sliceHandler.ServeHTTP(projRec, projReq)
-	if projRec.Code != http.StatusOK || strings.Contains(projRec.Body.String(), "drop-me") || !strings.Contains(projRec.Body.String(), "keep-me") {
-		t.Fatalf("_fields projection failed: status=%d body=%s", projRec.Code, projRec.Body.String())
+	for _, accept := range []string{"application/json", "application/json, text/event-stream"} {
+		const body = `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"read_file","arguments":{"path":"keep-me.txt"%s}}}`
+		for _, tc := range []struct {
+			fields  string
+			content bool
+		}{{"", true}, {`,"_fields":["path"]`, false}} {
+			projReq := newMCPRequest(http.MethodPost, "/mcp/s/docs", strings.NewReader(fmt.Sprintf(body, tc.fields)))
+			projReq.Header.Set("Accept", accept)
+			projRec := httptest.NewRecorder()
+			sliceHandler.ServeHTTP(projRec, projReq)
+			response := projRec.Body.String()
+			if projRec.Code != http.StatusOK || strings.Contains(response, "drop-me") != tc.content || !strings.Contains(response, "keep-me.txt") ||
+				strings.Contains(response, `"isError":true`) {
+				t.Fatalf("_fields projection failed via %s: status=%d body=%s", accept, projRec.Code, response)
+			}
+			if strings.Contains(accept, "text/event-stream") && !strings.HasPrefix(projRec.Header().Get("Content-Type"), "text/event-stream") {
+				t.Fatalf("expected an SSE response, got %s", projRec.Header().Get("Content-Type"))
+			}
+		}
 	}
 
 	// 3. Emergency Read-Only kill switch blocks write tools on /mcp immediately

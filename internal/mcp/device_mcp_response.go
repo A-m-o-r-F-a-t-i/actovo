@@ -75,8 +75,8 @@ func thinDeviceMCPResponse(ctx context.Context, arguments map[string]any, result
 	return response
 }
 
-func (s *Server) finishDeviceMCPResponse(ctx context.Context, arguments map[string]any, pending *app.ToolResponse, result app.Result, failure error) (*mcpsdk.CallToolResult, error) {
-	response := thinDeviceMCPResponse(ctx, arguments, result, failure)
+func (s *Server) finishDeviceMCPResponse(ctx context.Context, arguments map[string]any, pending *app.ToolResponse, result app.Result, failure error, fields []string) (*mcpsdk.CallToolResult, error) {
+	response := projectSelectedResultFields("device_mcp_call", thinDeviceMCPResponse(ctx, arguments, result, failure), fields)
 	if _, err := sdkToolResult(response); err != nil {
 		return nil, err
 	}

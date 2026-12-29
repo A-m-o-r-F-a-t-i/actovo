@@ -342,6 +342,11 @@ func (s *Server) callTool(ctx context.Context, name string, request *mcpsdk.Call
 			return nil, &sdkjsonrpc.Error{Code: sdkjsonrpc.CodeInvalidParams, Message: "tool arguments must be a JSON object"}
 		}
 	}
+	fields, err := takeResultFields(arguments)
+	if err != nil {
+		_, _ = s.runtime.RejectToolCall(ctx, name, err.Error())
+		return nil, &sdkjsonrpc.Error{Code: sdkjsonrpc.CodeInvalidParams, Message: err.Error()}
+	}
 	ctx = withContextRevisionRequest(ctx, name, arguments)
 	ctx, pendingResponse := app.BeginToolResponse(ctx)
 	defer s.runtime.FinishToolResponse(ctx, pendingResponse, false)
@@ -356,9 +361,10 @@ func (s *Server) callTool(ctx context.Context, name string, request *mcpsdk.Call
 	slog.Info("tool finished", finishedAttrs...)
 
 	if name == "device_mcp_call" || result["canonical_mcp_result"] != nil {
-		return s.finishDeviceMCPResponse(ctx, arguments, pendingResponse, result, err)
+		return s.finishDeviceMCPResponse(ctx, arguments, pendingResponse, result, err, fields)
 	}
-	envelope, finishErr := s.finishResponse(ctx, name, arguments, pendingResponse, responseEnvelope(ctx, name, result, err))
+	response := projectSelectedResultFields(name, responseEnvelope(ctx, name, result, err), fields)
+	envelope, finishErr := s.finishResponse(ctx, name, arguments, pendingResponse, response)
 	if finishErr != nil {
 		return nil, finishErr
 	}

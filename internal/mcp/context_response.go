@@ -4,12 +4,16 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"maps"
+	"reflect"
+	"slices"
+	"strings"
+
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/buildinfo"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/config"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/requesttrace"
 	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
-	"maps"
-	"reflect"
 )
 
 const ContextResponseCapability = "agentdock/context-response-v1"
@@ -102,6 +106,70 @@ func contextResponseOptions(ctx context.Context, meta map[string]any) (context.C
 		ctx = context.WithValue(ctx, structuredResultsKey{}, mode)
 	}
 	return ctx, nil
+}
+
+// _fields 属于 MCP 响应适配层，由适配器在工具参数校验和派发前取出。
+func takeResultFields(arguments map[string]any) ([]string, error) {
+	raw, exists := arguments["_fields"]
+	if !exists {
+		return nil, nil
+	}
+	delete(arguments, "_fields")
+	var values []any
+	switch v := raw.(type) {
+	case string:
+		for field := range strings.SplitSeq(v, ",") {
+			values = append(values, field)
+		}
+	case []any:
+		values = v
+	default:
+		return nil, fmt.Errorf("_fields must be a comma-separated string or an array of field names")
+	}
+	if len(values) < 1 || len(values) > 64 {
+		return nil, fmt.Errorf("_fields must contain between 1 and 64 field names")
+	}
+	fields := make([]string, 0, len(values))
+	for _, field := range values {
+		name, ok := field.(string)
+		name = strings.TrimSpace(name)
+		if !ok || name == "" || len(name) > 128 {
+			return nil, fmt.Errorf("_fields must contain nonempty field names of at most 128 bytes")
+		}
+		fields = append(fields, name)
+	}
+	return fields, nil
+}
+
+// 在 MCP SDK 编码前裁剪业务字段，使 JSON 和 SSE 共用同一响应。
+func projectSelectedResultFields(name string, envelope map[string]any, fields []string) map[string]any {
+	structured := asMap(envelope["structuredContent"])
+	if len(fields) == 0 || len(structured) == 0 || envelope["isError"] == true {
+		return envelope
+	}
+	projected := make(map[string]any, len(fields))
+	for _, field := range fields {
+		if value, exists := structured[field]; exists {
+			projected[field] = value
+		}
+	}
+	for _, field := range []string{"projection", "continuation", "next_cursor", "output_source", "call_id", "operation_status", "effect_state", "receipt"} {
+		if value, exists := structured[field]; exists {
+			projected[field] = value
+		}
+	}
+	result := maps.Clone(envelope)
+	result["structuredContent"] = projected
+	blocks := slices.Clone(envelopeBlocks(envelope["content"]))
+	originalText := toolResultText(name, structured)
+	for i, block := range blocks {
+		text, _ := asMap(block)["text"].(string)
+		if text != "" && (text == originalText || jsonTextMatches(text, structured)) {
+			blocks[i] = map[string]any{"type": "text", "text": pretty(projected)}
+		}
+	}
+	result["content"] = blocks
+	return result
 }
 
 func responseEnvelope(ctx context.Context, name string, result any, err error) map[string]any {
