@@ -26,6 +26,7 @@ var managedCoreEnvironment = []string{
 	"ACTOVO_COMMAND_ENV_FROM_ENV_JSON",
 	"ACTOVO_WINDOWS_COMMAND_SHELL",
 	"ACTOVO_AUTH_TOKEN",
+	"ACTOVO_ALLOW_ELEVATED",
 	"ACTOVO_HOST",
 	"ACTOVO_PORT",
 	"ACTOVO_LOG_LEVEL",
@@ -107,6 +108,10 @@ func platformPrepareCoreEnvironment(runtimeRoot string) error {
 		"ACTOVO_LOG_LEVEL":        settings.LogLevel,
 		"ACTOVO_MCP_APPS_ENABLED": strconv.FormatBool(settings.MCPAppsEnabled),
 		"ACTOVO_ACP_ENABLED":      strconv.FormatBool(settings.ACPEnabled),
+	}
+	if manifest.UsesScheduledTask() {
+		// 仅显式启用提权模式的桌面计划任务允许 Core 使用管理员令牌。
+		managed["ACTOVO_ALLOW_ELEVATED"] = "true"
 	}
 	if path := strings.TrimSpace(manifest.AgentDockHome); path != "" {
 		managed["ACTOVO_HOME"] = filepath.Clean(path)

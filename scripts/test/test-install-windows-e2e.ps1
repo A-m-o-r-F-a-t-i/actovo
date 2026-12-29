@@ -17,7 +17,7 @@ if (-not $InstallerPath) {
 $resolvedInstaller = Resolve-Path -LiteralPath $InstallerPath
 $testRoot = Join-Path ([IO.Path]::GetTempPath()) ('agentdock-installer-e2e-' + [Guid]::NewGuid().ToString('N'))
 $installDir = Join-Path $testRoot 'bin'
-$binaryPath = Join-Path $installDir 'actovo.exe'
+$binaryPath = Join-Path $installDir 'actovo-cli.exe'
 $trayBinaryPath = Join-Path $installDir 'ACTOVO.exe'
 $trayIconPath = Join-Path $installDir 'actovo.ico'
 $runtimeManifestPath = Join-Path $testRoot 'runtime.json'
@@ -34,26 +34,23 @@ if ($ReleaseBaseUrl) {
 }
 
 function Stop-TestAgentDock {
+    $generationRoot = [IO.Path]::GetFullPath((Join-Path $testRoot 'versions')) + '\'
     Get-Process -Name 'ACTOVO' -ErrorAction SilentlyContinue | Where-Object {
         try {
-            [string]::Equals([IO.Path]::GetFullPath($_.Path), [IO.Path]::GetFullPath($trayBinaryPath), [StringComparison]::OrdinalIgnoreCase)
+            $processPath = [IO.Path]::GetFullPath($_.Path)
+            $processPath.Equals($trayBinaryPath, [StringComparison]::OrdinalIgnoreCase) -or
+                $processPath.StartsWith($generationRoot, [StringComparison]::OrdinalIgnoreCase)
         } catch {
             $false
         }
     } | Stop-Process -Force -ErrorAction SilentlyContinue
 
-    Get-Process -Name 'agentdock' -ErrorAction SilentlyContinue | Where-Object {
-        try {
-            [string]::Equals(
-                [IO.Path]::GetFullPath($_.Path),
-                [IO.Path]::GetFullPath($binaryPath),
-                [StringComparison]::OrdinalIgnoreCase
-            )
+    if ((Test-Path -LiteralPath $binaryPath -PathType Leaf) -and (Test-Path -LiteralPath $runtimeManifestPath -PathType Leaf)) {
+        & $binaryPath service stop --runtime-root $testRoot | Out-Null
+        if ($LASTEXITCODE -ne 0) {
+            Write-Warning "Test Core stop failed: $LASTEXITCODE"
         }
-        catch {
-            $false
-        }
-    } | Stop-Process -Force -ErrorAction SilentlyContinue
+    }
 }
 
 function Assert-AgentDockHealthy {
@@ -145,7 +142,7 @@ function Assert-AgentDockHealthy {
 }
 
 function Assert-RedirectedManifestRecovery {
-    $stableBinary = Join-Path $installDir 'actovo.exe'
+    $stableBinary = $binaryPath
     if (-not (Test-Path -LiteralPath $stableBinary -PathType Leaf)) {
         throw "AgentDock stable binary was not installed: $stableBinary"
     }
@@ -153,9 +150,9 @@ function Assert-RedirectedManifestRecovery {
     $manifest = Get-Content -LiteralPath $runtimeManifestPath -Raw | ConvertFrom-Json
     $staleRoot = Join-Path ([IO.Path]::GetTempPath()) ('agentdock-msix-stale-' + [Guid]::NewGuid().ToString('N'))
     $manifest.install_root = $staleRoot
-    $manifest.agentdock_binary = Join-Path $staleRoot 'bin\actovo.exe'
+    $manifest.agentdock_binary = Join-Path $staleRoot 'bin\actovo-cli.exe'
     $manifest.tray_binary = Join-Path $staleRoot 'bin\ACTOVO.exe'
-    $manifest.agentdock_launcher = Join-Path $staleRoot 'start-agentdock.ps1'
+    $manifest | Add-Member -Force -NotePropertyName agentdock_launcher -NotePropertyValue (Join-Path $staleRoot 'start-agentdock.ps1')
     if ($null -ne $manifest.PSObject.Properties['cloudflared_binary'] -and
         -not [string]::IsNullOrWhiteSpace([string] $manifest.cloudflared_binary)) {
         $manifest.cloudflared_binary = Join-Path $staleRoot 'bin\cloudflared.exe'

@@ -18,6 +18,7 @@ func TestDesktopStartupIsolatesStaleInheritedRuntimeParameters(t *testing.T) {
 		t.Setenv(key, value)
 	}
 	t.Setenv("ACTOVO_WINDOWS_COMMAND_SHELL", "cmd")
+	t.Setenv("ACTOVO_ALLOW_ELEVATED", "true")
 	manifest := Manifest{SchemaVersion: SchemaVersion, InstallRoot: root, AgentDockBinary: filepath.Join(root, "actovo.exe"), AgentDockHome: filepath.Join(root, "home"), AgentDockDefaultDir: filepath.Join(root, "workspace"), Host: "127.0.0.1", Port: 19879, LocalMCPURL: "http://127.0.0.1:19879/mcp", TunnelMode: "none", InstallChannel: "test"}
 	if err := Save(filepath.Join(root, "runtime.json"), manifest); err != nil {
 		t.Fatal(err)
@@ -27,6 +28,20 @@ func TestDesktopStartupIsolatesStaleInheritedRuntimeParameters(t *testing.T) {
 	}
 	if os.Getenv("ACTOVO_INSTRUCTIONS_FILE") != "" || os.Getenv("ACTOVO_STDIO") != "" || os.Getenv("ACTOVO_DEFAULT_DIR") != manifest.AgentDockDefaultDir || os.Getenv("ACTOVO_WINDOWS_COMMAND_SHELL") != "pwsh" {
 		t.Fatal("stale parameters remained effective")
+	}
+	if _, inherited := os.LookupEnv("ACTOVO_ALLOW_ELEVATED"); inherited {
+		t.Fatal("standard startup inherited elevated permission")
+	}
+	manifest.PrivilegeMode = "elevated"
+	manifest.AgentDockTaskName = "ACTOVO"
+	if err := Save(filepath.Join(root, "runtime.json"), manifest); err != nil {
+		t.Fatal(err)
+	}
+	if err := platformPrepareCoreEnvironment(root); err != nil {
+		t.Fatal(err)
+	}
+	if os.Getenv("ACTOVO_ALLOW_ELEVATED") != "true" {
+		t.Fatal("explicit elevated task did not authorize elevated Core startup")
 	}
 	options := defaultRuntimeOptions()
 	options.DefaultDir = manifest.AgentDockDefaultDir
