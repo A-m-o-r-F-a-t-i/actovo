@@ -9,6 +9,7 @@ const (
 	ToolFileEdit        = "file_edit"
 	ToolFileOutline     = "get_file_outline"
 	ToolStructuredQuery = "query_structured_data"
+	ToolGitInspect      = "git_inspect"
 
 	structuredPatchGrammarDescription = ` Structured envelope format:
 *** Begin Patch
@@ -34,6 +35,13 @@ func InputSchema(name string) (map[string]any, bool) {
 	var required []string
 
 	switch name {
+	case ToolGitInspect:
+		props["action"] = map[string]any{"type": "string", "enum": gitInspectActions}
+		props["path"] = stringProp("Literal repository-relative path. Required for blame.")
+		props["ref"] = stringProp("Revision or branch for diff, log or show.")
+		props["limit"] = boundedIntProp("Maximum log entries.", 1, 100)
+		props["max_bytes"] = boundedIntProp("Maximum output bytes.", 1, 4096)
+		return toolcontract.InputObject(props, "action"), true
 	case ToolFileOutline, ToolStructuredQuery:
 		props["path"] = stringProp("Path within the selected native Host workspace.")
 		if name == ToolFileOutline {
@@ -169,6 +177,12 @@ func OutputSchema(name string) (map[string]any, bool) {
 	var required []string
 
 	switch name {
+	case ToolGitInspect:
+		props["action"] = stringProp("Git inspection action.")
+		props["output"] = stringProp("Git command output.")
+		props["truncated"] = toolcontract.Boolean("Whether the output reached the byte limit.")
+		props["read_only"] = toolcontract.Boolean("Whether the action is read-only.")
+		return toolcontract.OutputObject(props, "action", "output", "truncated", "read_only"), true
 	case ToolFileOutline:
 		props["path"] = stringProp("Workspace-relative path.")
 		props["language"] = stringProp("Source language.")

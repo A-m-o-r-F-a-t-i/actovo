@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -96,6 +97,65 @@ func TestWorkspaceAnalysisToolsAreReadOnlyAndConfined(t *testing.T) {
 	}
 	if _, err := r.Call(ctx, "get_file_outline", map[string]any{"path": outside}); err == nil {
 		t.Fatal("符号大纲读取了工作区外的文件")
+	}
+}
+
+func TestGitInspectReadsRepositoryDuringEmergencyReadOnly(t *testing.T) {
+	git, err := exec.LookPath("git")
+	if err != nil {
+		t.Skip("Git 未安装")
+	}
+	r := executionTestRuntime(t)
+	root := r.cfg.AgentDockDefaultDir
+	ctx := context.Background()
+	runGit := func(args ...string) {
+		t.Helper()
+		cmd := exec.CommandContext(ctx, git, append([]string{"-C", root}, args...)...)
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %s (%v)", args, out, err)
+		}
+	}
+	runGit("init")
+	for name, contents := range map[string]string{".gitattributes": "tracked.txt filter=inspect-test\n", "tracked.txt": "before\n"} {
+		if err := os.WriteFile(filepath.Join(root, name), []byte(contents), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	runGit("add", ".gitattributes", "tracked.txt")
+	runGit("-c", "user.name=ACTOVO Test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false", "commit", "-m", "initial")
+	runGit("config", "filter.inspect-test.clean", "actovo-git-filter-must-not-run")
+	runGit("config", "filter.inspect-test.required", "true")
+	if err := os.WriteFile(filepath.Join(root, "tracked.txt"), []byte("after and modified\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	r.SetEmergencyReadOnly(true)
+	for _, call := range []struct {
+		action, expected string
+	}{
+		{"status", " M tracked.txt"},
+		{"diff", "+after and modified"},
+		{"log", "initial"},
+		{"branches", "initial"},
+		{"show", "+before"},
+		{"blame", "before"},
+	} {
+		args := map[string]any{"action": call.action}
+		if call.action == "blame" {
+			args["path"] = "tracked.txt"
+		}
+		result, err := r.Call(ctx, "git_inspect", args)
+		if err != nil || result["read_only"] != true || !strings.Contains(stringArg(result, "output"), call.expected) {
+			t.Fatalf("%s: %+v, %v", call.action, result, err)
+		}
+		assertToolResultMatchestestOutputSchema(t, "git_inspect", result)
+	}
+	for _, args := range []map[string]any{
+		{"action": "diff", "path": "../outside"},
+		{"action": "show", "ref": "--format=raw"},
+	} {
+		if _, err := r.Call(ctx, "git_inspect", args); err == nil {
+			t.Fatalf("接受了受限的 Git 参数: %v", args)
+		}
 	}
 }
 

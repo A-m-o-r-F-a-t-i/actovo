@@ -48,8 +48,8 @@ var builtinBundles = []Bundle{
 	},
 	{
 		Name:        BundleWorkspaceAnalysis,
-		Description: "Read source symbols and query structured data within the selected workspace.",
-		Tools:       []string{"get_file_outline", "query_structured_data"},
+		Description: "Read source symbols, query structured data, and inspect Git within the selected workspace.",
+		Tools:       []string{"get_file_outline", "query_structured_data", "git_inspect"},
 	},
 	{
 		Name:        "android-device",

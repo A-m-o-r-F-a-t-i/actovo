@@ -110,7 +110,7 @@ func TestTrustedToolDirectoriesLoadLowFrequencyBundlesPerConversation(t *testing
 		t.Fatalf("workspace analysis bundle load failed: %#v", analysis)
 	}
 	analysisTools := listToolsForHost(t, harness, hostA)
-	for _, name := range []string{"get_file_outline", "query_structured_data"} {
+	for _, name := range []string{"get_file_outline", "query_structured_data", "git_inspect"} {
 		if initialA[name] != nil || analysisTools[name] == nil || other[name] != nil {
 			t.Fatalf("unexpected workspace analysis visibility for %s", name)
 		}

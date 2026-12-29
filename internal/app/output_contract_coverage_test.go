@@ -27,6 +27,7 @@ var outputContractCoverageInventory = map[string]outputContractCoverageEntry{
 	"search_text":               {Variants: []string{"success"}},
 	"get_file_outline":          {Variants: []string{"success"}},
 	"query_structured_data":     {Variants: []string{"success"}},
+	"git_inspect":               {Variants: []string{"status", "diff", "log", "branches", "show", "blame"}},
 	"apply_patch":               {Variants: []string{"success"}},
 	"exec_command":              {Variants: []string{"success"}},
 	"list_sessions":             {Variants: []string{"success"}},
