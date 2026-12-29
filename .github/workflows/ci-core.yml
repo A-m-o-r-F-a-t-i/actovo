@@ -15,9 +15,11 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
+      - name: Verify Go dependencies
+        run: go mod verify
       - name: Go vet
         run: go vet ./...
       - name: Go test with race detector
-        run: go test -race ./internal/auth/... ./internal/httpx/... ./internal/mcp/... ./internal/snapshot/... ./internal/tool/core/... ./internal/tool/code/... ./internal/tool/office/... ./internal/tool/mcp/... ./internal/workspace/... ./internal/recall/...
+        run: go test -race ./...
       - name: Build Core CLI
         run: go build ./cmd/actovo

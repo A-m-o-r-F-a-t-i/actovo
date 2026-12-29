@@ -40,7 +40,7 @@ func TestAuthorizePagePostsToCleanAuthorizeEndpoint(t *testing.T) {
 	writeAuthorizeForm(response, values, "", "Test Client")
 
 	body := response.Body.String()
-	if !strings.Contains(body, `<form method="post" action="/oauth/authorize" autocomplete="on">`) {
+	if !strings.Contains(body, `<form method="post" action="/oauth/authorize" autocomplete="off">`) {
 		t.Fatalf("authorization form does not post to the clean endpoint: %s", body)
 	}
 	if strings.Contains(body, `action="/oauth/authorize?`) {

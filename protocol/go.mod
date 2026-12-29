@@ -1,3 +1,3 @@
 module github.com/A-m-o-r-F-a-t-i/actovo/protocol
 
-go 1.26.5
+go 1.26.12

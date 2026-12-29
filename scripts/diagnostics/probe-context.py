@@ -148,7 +148,7 @@ class Probe:
         payload = {"jsonrpc": "2.0", "method": method, "params": params}
         if not notification:
             payload["id"] = request_id
-        headers = {"Content-Type": "application/json", "Accept": "application/json, text/event-stream", HEADER: request_id}
+        headers = {"Content-Type": "application/json", "Accept": "application/json", HEADER: request_id}
         if self.token:
             headers["Authorization"] = "Bearer " + self.token
         if self.protocol:

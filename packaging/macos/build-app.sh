@@ -44,7 +44,7 @@ if (( $# > 1 )); then
   exit 2
 fi
 
-for command_name in codesign ditto file go hdiutil iconutil lipo plutil shasum sips swiftc unzip xcrun; do
+for command_name in codesign ditto file go hdiutil iconutil lipo npm plutil shasum sips swiftc unzip wails xcrun; do
   command -v "$command_name" >/dev/null 2>&1 || die "缺少命令：$command_name"
 done
 case "$CODESIGN_TIMESTAMP" in
@@ -65,8 +65,7 @@ if [[ "$CODESIGN_IDENTITY" != "-" ]]; then
 elif [[ -n "$CODESIGN_KEYCHAIN" ]]; then
   die "设置 ACTOVO_CODESIGN_KEYCHAIN 时必须同时设置 ACTOVO_CODESIGN_IDENTITY"
 fi
-[[ -d "$SOURCE_DIR" ]] || die "缺少 macOS App 源码：$SOURCE_DIR"
-[[ -d "$LOCALIZATION_DIR" ]] || die "缺少 macOS App 本地化资源：$LOCALIZATION_DIR"
+[[ -f "$WAILS_APP_DIR/wails.json" ]] || die "缺少桌面应用配置：$WAILS_APP_DIR/wails.json"
 [[ -f "$APP_ICON_SOURCE" && ! -L "$APP_ICON_SOURCE" ]] || die "缺少 macOS App 图标：$APP_ICON_SOURCE"
 [[ -f "$LOGIN_HELPER_SOURCE" && ! -L "$LOGIN_HELPER_SOURCE" ]] || die "缺少 macOS 登录代理源码：$LOGIN_HELPER_SOURCE"
 [[ -n "$OFFLINE_PAYLOAD_DIR" ]] || die "构建 macOS DMG 必须设置 ACTOVO_MACOS_OFFLINE_PAYLOAD_DIR"
@@ -94,6 +93,11 @@ rm -rf \
 
 IFS=',' read -rA architectures <<< "$ARCH_LIST"
 (( ${#architectures[@]} > 0 )) || die "没有可构建的架构"
+(
+  cd "$WAILS_APP_DIR/frontend"
+  npm ci
+  npm run build
+)
 compiled_binaries=()
 login_helper_binaries=()
 release_architectures=()
@@ -107,14 +111,12 @@ for architecture in "${architectures[@]}"; do
   release_architectures+=("$release_architecture")
   binary="$TMP_DIR/ACTOVO-$architecture"
   print -- "==> 编译 ACTOVO.app：$architecture"
-  xcrun swiftc \
-    -swift-version 5 \
-    -O \
-    -whole-module-optimization \
-    -target "$architecture-apple-macosx$MIN_VERSION" \
-    -sdk "$SDK_PATH" \
-    "$SOURCE_DIR"/*.swift \
-    -o "$binary"
+  (
+    cd "$WAILS_APP_DIR"
+    GOWORK=off MACOSX_DEPLOYMENT_TARGET="$MIN_VERSION" \
+      wails build -platform "darwin/$release_architecture" -s -nopackage -o ACTOVO
+  )
+  cp -p "$WAILS_APP_DIR/build/bin/ACTOVO" "$binary"
   compiled_binaries+=("$binary")
 
   login_helper="$TMP_DIR/ACTOVOLoginHelper-$architecture"
@@ -138,11 +140,6 @@ LAUNCH_AGENTS_DIR="$CONTENTS_DIR/Library/LaunchAgents"
 MENU_LOGIN_HELPER="$HELPERS_DIR/ACTOVOLoginHelper"
 mkdir -p "$MACOS_DIR" "$RESOURCES_DIR" "$HELPERS_DIR" "$LAUNCH_AGENTS_DIR"
 cp "$ROOT_DIR/LICENSE" "$RESOURCES_DIR/LICENSE"
-for localization in en zh-Hans; do
-  source_lproj="$LOCALIZATION_DIR/$localization.lproj"
-  [[ -d "$source_lproj" && ! -L "$source_lproj" ]] || die "缺少 macOS 本地化目录：$source_lproj"
-  ditto "$source_lproj" "$RESOURCES_DIR/$localization.lproj"
-done
 
 if (( ${#compiled_binaries[@]} == 1 )); then
   cp -p "$compiled_binaries[1]" "$MACOS_DIR/ACTOVO"

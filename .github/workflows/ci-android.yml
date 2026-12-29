@@ -1,25 +1,36 @@
 name: CI Android
 
 on:
+  workflow_dispatch:
   push:
     branches: [main]
     paths:
       - 'mobile/android/**'
+      - 'scripts/ci/parallel-android/prepare-runner-sdk.sh'
       - '.github/workflows/ci-android.yml'
   pull_request:
     paths:
       - 'mobile/android/**'
+      - 'scripts/ci/parallel-android/prepare-runner-sdk.sh'
       - '.github/workflows/ci-android.yml'
 
 jobs:
   android-build:
     runs-on: ubuntu-latest
+    env:
+      ANDROID_COMPILE_SDK: '37'
+      ANDROID_BUILD_TOOLS: '37.0.0'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.4.1'
+      - name: Prepare Android SDK, NDK and CMake
+        run: bash scripts/ci/parallel-android/prepare-runner-sdk.sh --native
       - name: Gradle assembleDebug
         working-directory: mobile/android
-        run: ./gradlew assembleDebug
+        run: gradle assembleDebug

@@ -25,6 +25,8 @@ jobs:
 
   wails-bridge-check:
     runs-on: windows-latest
+    env:
+      GOWORK: 'off'
     defaults:
       run:
         working-directory: desktop/app
@@ -33,4 +35,20 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: desktop/app/go.mod
+          cache-dependency-path: desktop/app/go.sum
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: desktop/app/frontend/package-lock.json
+      - name: Build embedded frontend
+        working-directory: desktop/app/frontend
+        run: |
+          npm ci
+          npm run build
+      - run: go vet ./...
       - run: go test ./bridge/...
+      - name: Build Windows desktop
+        run: |
+          go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.4
+          wails build -platform windows/amd64 -o ACTOVO.exe -s

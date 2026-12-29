@@ -1,6 +1,6 @@
 module github.com/A-m-o-r-F-a-t-i/actovo-desktop
 
-go 1.26.5
+go 1.26.12
 
 require github.com/wailsapp/wails/v2 v2.17.4
 

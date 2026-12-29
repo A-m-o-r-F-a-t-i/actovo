@@ -2,7 +2,6 @@ package workspace
 
 import (
 	"errors"
-	"runtime"
 	"strings"
 )
 
@@ -23,15 +22,12 @@ func ValidatePathSafety(raw string) error {
 	if strings.HasPrefix(trimmed, `\\`) || strings.HasPrefix(trimmed, `//`) {
 		return errors.New("UNC network share paths are not permitted")
 	}
-	// Windows 下除盘符位置（如 C:\...）外的冒号均可能是 NTFS Alternate Data Stream（file.txt:stream）。
-	if runtime.GOOS == "windows" || (len(trimmed) >= 2 && isASCIIAlpha(trimmed[0]) && trimmed[1] == ':') {
-		check := trimmed
-		if len(check) >= 2 && isASCIIAlpha(check[0]) && check[1] == ':' {
-			check = check[2:]
-		}
-		if strings.Contains(check, ":") {
-			return errors.New("NTFS alternate data stream colon syntax is not permitted")
-		}
+	// 工作区路径可跨平台传递，所有平台均拒绝盘符之外的 ADS 冒号语法。
+	if len(trimmed) >= 2 && isASCIIAlpha(trimmed[0]) && trimmed[1] == ':' {
+		trimmed = trimmed[2:]
+	}
+	if strings.Contains(trimmed, ":") {
+		return errors.New("NTFS alternate data stream colon syntax is not permitted")
 	}
 	return nil
 }

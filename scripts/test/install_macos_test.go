@@ -14,6 +14,9 @@ func TestMacOSAppBuildPublishesDesktopUpdateArchive(t *testing.T) {
 	}
 	build := string(buildData)
 	for _, want := range []string{
+		`WAILS_APP_DIR="$ROOT_DIR/desktop/app"`,
+		`wails build -platform "darwin/$release_architecture" -s -nopackage -o ACTOVO`,
+		`cp -p "$WAILS_APP_DIR/build/bin/ACTOVO" "$binary"`,
 		`ditto -c -k --keepParent "$APP_DIR" "$ZIP_PATH"`,
 		`unzip -tq "$ZIP_PATH"`,
 		`shasum -a 256 "${ZIP_PATH:t}" > "${ZIP_PATH:t}.sha256"`,

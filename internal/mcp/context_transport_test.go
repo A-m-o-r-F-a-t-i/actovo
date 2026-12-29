@@ -45,14 +45,23 @@ func assertContextMeasurements(t *testing.T, result *sdk.CallToolResult) {
 	if len(projection) == 0 {
 		return
 	}
-	bodyChars, _ := projection["chars"].(float64)
-	bodyBudget, _ := projection["budget_chars"].(float64)
-	wireChars, _ := projection["wire_chars"].(float64)
-	wireBudget, _ := projection["wire_budget_chars"].(float64)
-	if int(bodyBudget) != toolcontract.ModelVisibleBodyChars || bodyChars > bodyBudget {
+	projectionJSON, err := json.Marshal(projection)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var measures struct {
+		BodyChars  int `json:"chars"`
+		BodyBudget int `json:"budget_chars"`
+		WireChars  int `json:"wire_chars"`
+		WireBudget int `json:"wire_budget_chars"`
+	}
+	if err := json.Unmarshal(projectionJSON, &measures); err != nil {
+		t.Fatal(err)
+	}
+	if measures.BodyBudget != toolcontract.ModelVisibleBodyChars || measures.BodyChars <= 0 || measures.BodyChars > measures.BodyBudget {
 		t.Fatalf("body projection chars=%v budget=%v", projection["chars"], projection["budget_chars"])
 	}
-	if int(wireBudget) != toolcontract.ModelVisibleTotalChars || wireChars > wireBudget {
+	if measures.WireBudget != toolcontract.ModelVisibleTotalChars || measures.WireChars <= 0 || measures.WireChars > measures.WireBudget {
 		t.Fatalf("wire projection chars=%v budget=%v", projection["wire_chars"], projection["wire_budget_chars"])
 	}
 }

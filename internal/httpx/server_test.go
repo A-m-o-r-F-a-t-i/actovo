@@ -517,6 +517,7 @@ func TestRegisterOAuthRoutesExposesOnlyCanonicalEndpoints(t *testing.T) {
 		wantStatus int
 	}{
 		{path: "/.well-known/oauth-authorization-server", wantStatus: http.StatusOK},
+		{path: "/.well-known/oauth-protected-resource", wantStatus: http.StatusOK},
 		{path: "/.well-known/oauth-protected-resource/mcp", wantStatus: http.StatusOK},
 		{path: "/register", wantStatus: http.StatusMethodNotAllowed},
 		{path: "/oauth/authorize", wantStatus: http.StatusBadRequest},
@@ -534,7 +535,6 @@ func TestRegisterOAuthRoutesExposesOnlyCanonicalEndpoints(t *testing.T) {
 		"/authorize",
 		"/token",
 		"/.well-known/openid-configuration",
-		"/.well-known/oauth-protected-resource",
 		"/mcp/.well-known/oauth-protected-resource",
 	} {
 		recorder := httptest.NewRecorder()

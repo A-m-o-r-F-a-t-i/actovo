@@ -171,10 +171,18 @@ jobs:
             shasum -a 256 -c cloudflared_darwin_arm64.sha256
           )
 
-      - name: Validate menu app
-        run: ./scripts/test/test-macos-app.sh
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: desktop/app/frontend/package-lock.json
 
-      - name: Build universal menu app
+      - name: Install Wails CLI
+        env:
+          GOWORK: 'off'
+        run: go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.4
+
+      - name: Build universal desktop app
         env:
           ACTOVO_MACOS_ARCHES: arm64,x86_64
           ACTOVO_MACOS_APP_OUTPUT_DIR: dist/macos-app
@@ -211,10 +219,22 @@ jobs:
           go-version-file: go.mod
           cache: true
 
-      - name: Setup .NET
-        uses: actions/setup-dotnet@v5
+      - uses: actions/setup-node@v4
         with:
-          dotnet-version: '8.0.x'
+          node-version: 22
+          cache: npm
+          cache-dependency-path: desktop/app/frontend/package-lock.json
+
+      - name: Install Wails CLI
+        env:
+          GOWORK: 'off'
+        run: go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.4
+
+      - name: Build desktop frontend
+        working-directory: desktop/app/frontend
+        run: |
+          npm ci
+          npm run build
 
       - name: Test Windows private storage
         shell: powershell
@@ -264,20 +284,23 @@ jobs:
           $buildDate = [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ')
           $sourceCommit = (git rev-parse HEAD).Trim()
           $ldflags = "-s -w -X github.com/A-m-o-r-F-a-t-i/actovo/internal/buildinfo.Commit=$sourceCommit -X github.com/A-m-o-r-F-a-t-i/actovo/internal/buildinfo.BuildDate=$buildDate"
-          $runtimeIdentifier = if ($env:GOARCH -eq 'arm64') { 'win-arm64' } else { 'win-x64' }
           New-Item -ItemType Directory -Path dist -Force | Out-Null
-          go build -trimpath -ldflags $ldflags -o dist/actovo.exe ./cmd/actovo
+          go build -trimpath -ldflags $ldflags -o dist/actovo-core.exe ./cmd/actovo
           go build -trimpath -ldflags '-s -w' -o dist/actovo-migrate.exe ./cmd/actovo-migrate
           go build -trimpath -ldflags '-s -w' -o dist/actovo-arbiter.exe ./cmd/actovo-arbiter
           go build -trimpath -ldflags '-s -w' -o dist/actovo-shim.exe ./cmd/actovo-shim
           go build -trimpath -ldflags '-s -w -H=windowsgui' -o dist/actovo-tray-shim.exe ./cmd/actovo-shim
           & .\packaging\windows\build-wsl-helper-payload.ps1 -OutputDirectory .\dist\wsl-helper
-          dotnet publish .\desktop\windows\control-panel\Actovo.Workbench.csproj `
-            -c Release `
-            -r $runtimeIdentifier `
-            --self-contained true `
-            -o dist\control-panel
-          Copy-Item .\dist\control-panel\ACTOVO.Workbench.exe .\dist\ACTOVO.Workbench.exe -Force
+
+      - name: Build Wails desktop
+        shell: pwsh
+        working-directory: desktop/app
+        env:
+          GOWORK: 'off'
+        run: |
+          wails build -platform 'windows/${{ matrix.goarch }}' -o ACTOVO.exe -s
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Copy-Item .\build\bin\ACTOVO.exe ..\..\dist\ACTOVO.exe
 
       - name: Smoke test current binary as standard user
         if: matrix.goarch == 'amd64'
@@ -285,7 +308,7 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           & .\scripts\test\test-windows-current-binary-as-standard-user.ps1 `
-            -BinaryPath .\dist\actovo.exe
+            -BinaryPath .\dist\actovo-core.exe
 
       - name: Authenticode sign and verify
         shell: pwsh
@@ -294,9 +317,9 @@ jobs:
           WINDOWS_SIGNING_CERT_PASSWORD: ${{ secrets.WINDOWS_SIGNING_CERT_PASSWORD }}
         run: |
           .\packaging\windows\sign-windows.ps1 -Path @(
-            '.\dist\actovo.exe',
+            '.\dist\actovo-core.exe',
             '.\dist\actovo-migrate.exe',
-            '.\dist\ACTOVO.Workbench.exe',
+            '.\dist\ACTOVO.exe',
             '.\dist\actovo-arbiter.exe',
             '.\dist\actovo-shim.exe',
             '.\dist\actovo-tray-shim.exe'
@@ -314,7 +337,7 @@ jobs:
           # v0.8.2/v0.8.3 updater 将 manage-windows.ps1 视为桌面归档必需项。
           # 当前运行时不再调用它；这里只保留 Release 契约，迁移成功后会从安装目录清理。
           Copy-Item .\packaging\windows\compat\manage-windows.ps1 dist\manage-windows.ps1 -Force
-          Compress-Archive -Path dist\actovo.exe, dist\actovo-migrate.exe, dist\ACTOVO.Workbench.exe, dist\actovo-arbiter.exe, dist\actovo-shim.exe, dist\actovo-tray-shim.exe, dist\actovo.ico, dist\manage-windows.ps1, dist\share, dist\wsl-helper -DestinationPath $asset -Force
+          Compress-Archive -Path dist\actovo-core.exe, dist\actovo-migrate.exe, dist\ACTOVO.exe, dist\actovo-arbiter.exe, dist\actovo-shim.exe, dist\actovo-tray-shim.exe, dist\actovo.ico, dist\manage-windows.ps1, dist\share, dist\wsl-helper -DestinationPath $asset -Force
           $hash = (Get-FileHash -LiteralPath $asset -Algorithm SHA256).Hash.ToLowerInvariant()
           [IO.File]::WriteAllText("$asset.sha256", "$hash  $asset`n", [Text.UTF8Encoding]::new($false))
 

@@ -29,6 +29,7 @@ func TestContextTransportProtocolErrorsRemainCorrelated(t *testing.T) {
 	} {
 		t.Run(row.stage, func(t *testing.T) {
 			req := newMCPRequest("POST", "/mcp", strings.NewReader(`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":`+row.params+`}`))
+			req.Header.Set("Accept", "application/json")
 			rec := httptest.NewRecorder()
 			handler.ServeHTTP(rec, req)
 			var response struct {

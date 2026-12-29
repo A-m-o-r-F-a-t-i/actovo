@@ -8,7 +8,7 @@ import (
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/executioncompat"
 )
 
-const Version = "0.0.2"
+const Version = "0.0.3"
 
 // ProductName is the ACTOVO display name.
 const ProductName = "ACTOVO"

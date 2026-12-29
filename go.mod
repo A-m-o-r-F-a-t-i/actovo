@@ -1,6 +1,6 @@
 module github.com/A-m-o-r-F-a-t-i/actovo
 
-go 1.26.5
+go 1.26.12
 
 require (
 	filippo.io/age v1.2.1

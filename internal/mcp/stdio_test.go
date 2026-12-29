@@ -29,11 +29,12 @@ func TestServeStdioUsesOfficialSDKTransport(t *testing.T) {
 	)
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()
-	session, err := client.Connect(ctx, &mcpsdk.IOTransport{Reader: clientInput, Writer: clientOutput}, nil)
+	session, err := client.Connect(ctx, &mcpsdk.IOTransport{Reader: clientInput, Writer: clientOutput},
+		&mcpsdk.ClientSessionOptions{ProtocolVersion: "2025-11-25"})
 	if err != nil {
 		t.Fatalf("Connect() error = %v", err)
 	}
-	if result := session.InitializeResult(); result == nil || result.ProtocolVersion == "" {
+	if result := session.InitializeResult(); result == nil || result.ProtocolVersion != "2025-11-25" {
 		t.Fatalf("InitializeResult() = %#v", result)
 	}
 	if err := session.Ping(ctx, nil); err != nil {
