@@ -108,9 +108,7 @@ func run() error {
 		}
 	}
 
-	command := exec.Command(target, os.Args[1:]...)
-	processctl.Configure(command)
-	command.Dir = root
+	command := generationCommand(target, root, tray, os.Args[1:])
 	if !tray || trayRequiresWait(os.Args[1:]) {
 		command.Stdin = os.Stdin
 		command.Stdout = os.Stdout
@@ -148,12 +146,22 @@ func run() error {
 		return nil
 	}
 
-	command.SysProcAttr = &syscall.SysProcAttr{CreationFlags: windows.CREATE_NEW_PROCESS_GROUP}
-	processctl.Configure(command)
 	if err := command.Start(); err != nil {
 		return fmt.Errorf("start AgentDock tray generation: %w", err)
 	}
 	return command.Process.Release()
+}
+
+func generationCommand(target, root string, gui bool, args []string) *exec.Cmd {
+	command := exec.Command(target, args...)
+	command.Dir = root
+	if !gui {
+		processctl.Configure(command)
+	} else if !trayRequiresWait(args) {
+		// Wails 通过 --background 决定窗口可见性，Win32 启动参数不覆盖它的首次显示。
+		command.SysProcAttr = &syscall.SysProcAttr{CreationFlags: windows.CREATE_NEW_PROCESS_GROUP}
+	}
+	return command
 }
 
 // Only inspection and recovery commands may reach an old Core with policy

@@ -13,7 +13,24 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"golang.org/x/sys/windows"
 )
+
+func TestGenerationCommandPreservesWailsWindowVisibility(t *testing.T) {
+	root := t.TempDir()
+	gui := filepath.Join(root, "ACTOVO.exe")
+	for _, args := range [][]string{nil, {"--status-window"}, {"--background"}} {
+		command := generationCommand(gui, root, true, args)
+		if command.Dir != root || command.SysProcAttr != nil && command.SysProcAttr.HideWindow {
+			t.Fatalf("Wails %q received hidden startup configuration: %+v", args, command.SysProcAttr)
+		}
+	}
+	core := generationCommand(filepath.Join(root, "actovo-core.exe"), root, false, nil)
+	if core.SysProcAttr == nil || !core.SysProcAttr.HideWindow || core.SysProcAttr.CreationFlags&windows.CREATE_NO_WINDOW == 0 {
+		t.Fatalf("Core must start without a visible console: %+v", core.SysProcAttr)
+	}
+}
 
 func TestTrayRequiresWaitOnlyDetachesNormalBackgroundLaunches(t *testing.T) {
 	tests := []struct {
