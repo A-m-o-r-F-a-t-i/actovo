@@ -245,7 +245,11 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $downloadedInstaller = Join-Path $env:RUNNER_TEMP 'install-downloaded.ps1'
-          $installerUrl = 'https://raw.githubusercontent.com/${{ github.repository }}/${{ github.sha }}/scripts/install/install.ps1'
+          $sourceCommit = git rev-parse HEAD
+          if ($LASTEXITCODE -ne 0 -or $sourceCommit -notmatch '^[0-9a-f]{40}$') {
+            throw '无法解析当前检出的发布提交'
+          }
+          $installerUrl = "https://raw.githubusercontent.com/${{ github.repository }}/$sourceCommit/scripts/install/install.ps1"
           & .\scripts\test\test-install-windows-download.ps1 `
             -Url $installerUrl `
             -ExpectedInstallerPath .\scripts\install\install.ps1 `
