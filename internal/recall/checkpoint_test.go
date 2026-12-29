@@ -1,6 +1,8 @@
 package recall
 
 import (
+	"context"
+	"slices"
 	"testing"
 )
 
@@ -28,6 +30,115 @@ func TestSessionCheckpointAndWikilinkExtraction(t *testing.T) {
 	links := ExtractWikilinks(loaded.Summary)
 	if len(links) != 2 || links[0] != "OAuth21" || links[1] != "UndoStack" {
 		t.Fatalf("ExtractWikilinks = %v, want [OAuth21 UndoStack]", links)
+	}
+}
+
+func TestRecallWikilinksMigrateAndFollowCurrentScope(t *testing.T) {
+	ctx := t.Context()
+	home := t.TempDir()
+	store, err := Open(ctx, home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = store.Close() })
+	for _, input := range []WriteRequest{
+		{Path: "security/oauth.md", Action: "create", Content: "[[clients#settings|配置]] [[../protocol.md]] [[../../outside]]"},
+		{Path: "security/clients.md", Action: "create", Content: "客户端配置"},
+		{Path: "protocol.md", Action: "create", Content: "协议版本"},
+		{Path: "project.md", Action: "create", Scope: "project", Content: "[[security/oauth]]"},
+		{Path: "unrelated.md", Action: "create", Content: "独立条目"},
+	} {
+		if _, err := store.Write(ctx, input, input.Path); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := store.db.ExecContext(ctx, "DROP TABLE entry_wikilinks"); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Close(); err != nil {
+		t.Fatal(err)
+	}
+	store, err = Open(ctx, home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertPaths := func(ctx context.Context, request SearchRequest, expected ...string) {
+		t.Helper()
+		entries, err := store.Search(ctx, request)
+		paths := []string{}
+		for _, entry := range entries {
+			paths = append(paths, entry.Path)
+		}
+		slices.Sort(paths)
+		if err != nil || !slices.Equal(paths, expected) {
+			t.Fatalf("Recall 关联文档 %s = %v, want %v, err=%v", request.RelatedTo, paths, expected, err)
+		}
+	}
+	assertPaths(ctx, SearchRequest{RelatedTo: "security/oauth.md"}, "project.md", "protocol.md", "security/clients.md")
+	assertPaths(ctx, SearchRequest{RelatedTo: "security/clients.md"}, "security/oauth.md")
+	assertPaths(ctx, SearchRequest{RelatedTo: "security/oauth.md", Query: "协议版本"}, "protocol.md")
+	public := context.WithValue(ctx, entryAccessKey{}, entryAccess{scopes: []string{"global"}})
+	assertPaths(public, SearchRequest{RelatedTo: "security/oauth.md"}, "protocol.md", "security/clients.md")
+	assertPaths(public, SearchRequest{RelatedTo: "project.md"})
+	if _, err := store.Write(ctx, WriteRequest{Path: "security/oauth.md", Action: "replace", Content: "[[../protocol.md]]"}, "revision"); err != nil {
+		t.Fatal(err)
+	}
+	assertPaths(ctx, SearchRequest{RelatedTo: "security/clients.md"})
+	assertPaths(ctx, SearchRequest{RelatedTo: "security/oauth.md"}, "project.md", "protocol.md")
+}
+
+func TestRecallApprovedConflictSupersedesOnlySameSubjectRevision(t *testing.T) {
+	ctx := t.Context()
+	store, err := Open(ctx, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = store.Close() })
+	write := func(name, scope, port string) WriteRequest {
+		return WriteRequest{
+			Path: name, Action: "create", Title: "MCP 配置", Scope: scope, Content: "这份配置用于验证监听端口。",
+			Metadata: &EntryMetadata{Project: "actovo", Facts: map[string]string{"mcp.port": port}},
+		}
+	}
+	old, err := store.Write(ctx, write("old.md", "global", "8764"), "old")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, note := range []WriteRequest{write("other-scope.md", "project", "8764"), write("agreement.md", "global", "8765")} {
+		if _, err := store.Write(ctx, note, note.Path); err != nil {
+			t.Fatal(err)
+		}
+	}
+	proposed := write("new.md", "global", "8765")
+	proposed.SupersedeConflicts = true
+	draft, err := store.capture(ctx, proposed, "draft")
+	if err != nil {
+		t.Fatal(err)
+	}
+	visible, err := store.Search(ctx, SearchRequest{})
+	if err != nil || len(visible) != 3 {
+		t.Fatalf("待审核候选不应改变现有资料: %+v, %v", visible, err)
+	}
+	if _, err := store.resolveCapture(ctx, CaptureRequest{Action: "accept", ID: draft.ID}); err != nil {
+		t.Fatal(err)
+	}
+	current, err := store.Read(ctx, ReadRequest{Path: proposed.Path})
+	if err != nil {
+		t.Fatal(err)
+	}
+	visible, err = store.Search(ctx, SearchRequest{})
+	if err != nil || len(visible) != 3 || slices.ContainsFunc(visible, func(entry Entry) bool { return entry.ID == old.Entry.ID }) {
+		t.Fatalf("默认检索应隐藏且仅隐藏同主题的旧矛盾修订: %+v, %v", visible, err)
+	}
+	audit, err := store.Search(ctx, SearchRequest{IncludeSuperseded: true})
+	if err != nil || len(audit) != 4 || !slices.ContainsFunc(audit, func(entry Entry) bool {
+		return entry.ID == old.Entry.ID && entry.SupersededBy == current.ID && entry.Citation == old.Entry.Citation
+	}) {
+		t.Fatalf("审计检索没有保留旧引用和替代关系: %+v, %v", audit, err)
+	}
+	original, err := store.Read(ctx, ReadRequest{Path: old.Entry.Path, Revision: old.Entry.Revision})
+	if err != nil || original.SupersededBy != current.ID || original.Facts["mcp.port"] != "8764" {
+		t.Fatalf("旧修订内容或替代关系丢失: %+v, %v", original, err)
 	}
 }
 

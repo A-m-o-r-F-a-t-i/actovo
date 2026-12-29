@@ -83,7 +83,7 @@ func (r *Router) Maintain(ctx context.Context, input MaintenanceRequest, request
 func (s *Store) Versions(ctx context.Context, path string) ([]Version, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	query := "SELECT version_json FROM versions WHERE path=? ORDER BY revision DESC"
+	query := "SELECT " + recallVersionWithSupersession + " FROM versions v LEFT JOIN entry_supersessions r ON r.revision=v.revision WHERE v.path=? ORDER BY v.revision DESC"
 	access, restricted := restrictedEntries(ctx)
 	if !restricted {
 		query += " LIMIT 100"
@@ -167,14 +167,14 @@ func (s *Store) Reindex(ctx context.Context) error {
 		return err
 	}
 	defer tx.Rollback()
-	rows, err := tx.QueryContext(ctx, "SELECT id,title,revision FROM entries ORDER BY id")
+	rows, err := tx.QueryContext(ctx, "SELECT id,path,title,revision FROM entries ORDER BY id")
 	if err != nil {
 		return err
 	}
 	var entries []Entry
 	for rows.Next() {
 		var entry Entry
-		if err := rows.Scan(&entry.ID, &entry.Title, &entry.Revision); err != nil {
+		if err := rows.Scan(&entry.ID, &entry.Path, &entry.Title, &entry.Revision); err != nil {
 			_ = rows.Close()
 			return err
 		}
@@ -189,6 +189,9 @@ func (s *Store) Reindex(ctx context.Context) error {
 		return err
 	}
 	if _, err := tx.ExecContext(ctx, "DELETE FROM entry_substrings"); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, "DELETE FROM entry_wikilinks"); err != nil {
 		return err
 	}
 	if _, err := tx.ExecContext(ctx, createEmbeddingTable); err != nil {
@@ -206,6 +209,9 @@ func (s *Store) Reindex(ctx context.Context) error {
 			return err
 		}
 		if _, err := tx.ExecContext(ctx, "INSERT INTO entry_substrings VALUES (?,?,?)", entry.ID, entry.Title, string(content)); err != nil {
+			return err
+		}
+		if err := indexWikilinks(ctx, tx, entry.ID, entry.Path, string(content)); err != nil {
 			return err
 		}
 	}

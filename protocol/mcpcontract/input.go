@@ -45,6 +45,7 @@ func InputSchema(name string) (map[string]any, bool) {
 			"max_results":        boundedIntegerProperty("Maximum number of entries.", 1, 100),
 			"include_snippet":    booleanField,
 			"include_superseded": booleanProperty("Include entries that have been superseded."),
+			"related_to":         map[string]any{"type": "string", "maxLength": 512, "description": "Recall path whose outgoing wiki links and backlinks restrict the search."},
 		}
 		metadata := recallMetadataProperties()
 		for _, field := range []string{"tags", "workspace", "project", "task", "agent"} {
@@ -80,6 +81,7 @@ func InputSchema(name string) (map[string]any, bool) {
 		props["metadata"] = strictObject(recallMetadataProperties())
 		props["fact_key"] = map[string]any{"type": "string", "minLength": 1, "maxLength": 96}
 		props["fact_value"] = map[string]any{"type": "string", "maxLength": 512}
+		props["supersede_conflicts"] = booleanProperty("Mark older entries for the same subject and scope as superseded when a structured fact has a different value.")
 		required = []string{"path", "action"}
 	default:
 		return nil, false

@@ -50,7 +50,7 @@ func recallToolSpecs() []ToolSpec {
 				err = remarshal(response.TaskDirectory, &result)
 				return result, err
 			})},
-		{Name: "recall_search", Contract: recallAuthorityContract, Title: "Search Recall", Description: "Search indexed knowledge by query, scope, kind, tags, associated work, or update time. Results carry a revision-specific citation.", Annotations: readOnlyToolAnnotations(false), Handler: typedToolHandler("recall_search", func(ctx context.Context, r *Runtime, request recall.SearchRequest) (Result, error) {
+		{Name: "recall_search", Contract: recallAuthorityContract, Title: "Search Recall", Description: "Search indexed knowledge by query, scope, wiki links and backlinks, kind, tags, associated work, or update time. Results carry a revision-specific citation.", Annotations: readOnlyToolAnnotations(false), Handler: typedToolHandler("recall_search", func(ctx context.Context, r *Runtime, request recall.SearchRequest) (Result, error) {
 			return recallAuthorityResult(r.recallRouter.Search(ctx, request))
 		})},
 		{Name: "recall_read", Contract: recallAuthorityContract, Title: "Read Recall entry", Description: "Read an entry by path or use its entry ID and revision to resolve a citation.", Annotations: readOnlyToolAnnotations(false), Handler: typedToolHandler("recall_read", func(ctx context.Context, r *Runtime, request recall.ReadRequest) (Result, error) {

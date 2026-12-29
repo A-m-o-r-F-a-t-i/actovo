@@ -76,6 +76,7 @@ type SearchRequest struct {
 	MaxResults        int        `json:"max_results,omitempty"`
 	IncludeSnippet    bool       `json:"include_snippet,omitempty"`
 	IncludeSuperseded bool       `json:"include_superseded,omitempty"`
+	RelatedTo         string     `json:"related_to,omitempty"`
 	Tags              []string   `json:"tags,omitempty"`
 	Workspace         string     `json:"workspace,omitempty"`
 	Project           string     `json:"project,omitempty"`
@@ -92,19 +93,20 @@ type ReadRequest struct {
 }
 
 type WriteRequest struct {
-	Path             string         `json:"path"`
-	Kind             string         `json:"kind,omitempty"`
-	Scope            string         `json:"scope,omitempty"`
-	Title            string         `json:"title,omitempty"`
-	Content          string         `json:"content,omitempty"`
-	Old              string         `json:"old,omitempty"`
-	New              string         `json:"new,omitempty"`
-	Action           string         `json:"action"`
-	ExpectedRevision *uint64        `json:"expected_revision,omitempty"`
-	Preview          bool           `json:"preview,omitempty"`
-	Metadata         *EntryMetadata `json:"metadata,omitempty"`
-	FactKey          string         `json:"fact_key,omitempty"`
-	FactValue        *string        `json:"fact_value,omitempty"`
+	Path               string         `json:"path"`
+	Kind               string         `json:"kind,omitempty"`
+	Scope              string         `json:"scope,omitempty"`
+	Title              string         `json:"title,omitempty"`
+	Content            string         `json:"content,omitempty"`
+	Old                string         `json:"old,omitempty"`
+	New                string         `json:"new,omitempty"`
+	Action             string         `json:"action"`
+	ExpectedRevision   *uint64        `json:"expected_revision,omitempty"`
+	Preview            bool           `json:"preview,omitempty"`
+	Metadata           *EntryMetadata `json:"metadata,omitempty"`
+	FactKey            string         `json:"fact_key,omitempty"`
+	FactValue          *string        `json:"fact_value,omitempty"`
+	SupersedeConflicts bool           `json:"supersede_conflicts,omitempty"`
 }
 
 type WriteResult struct {
@@ -117,10 +119,11 @@ type WriteResult struct {
 }
 
 type pendingWrite struct {
-	Result      WriteResult `json:"result"`
-	Body        string      `json:"body,omitempty"`
-	RequestID   string      `json:"request_id,omitempty"`
-	Fingerprint string      `json:"fingerprint,omitempty"`
+	Result             WriteResult `json:"result"`
+	Body               string      `json:"body,omitempty"`
+	RequestID          string      `json:"request_id,omitempty"`
+	Fingerprint        string      `json:"fingerprint,omitempty"`
+	SupersedeConflicts bool        `json:"supersede_conflicts,omitempty"`
 }
 
 type Store struct {
@@ -246,6 +249,7 @@ func (s *Store) initialize(ctx context.Context) error {
 		"CREATE TABLE IF NOT EXISTS private_notes (id TEXT PRIMARY KEY, path TEXT NOT NULL UNIQUE, revision INTEGER NOT NULL, deleted BOOLEAN NOT NULL)",
 		"CREATE TABLE IF NOT EXISTS versions (path TEXT NOT NULL, revision INTEGER NOT NULL, version_json BLOB NOT NULL, PRIMARY KEY(path,revision))",
 		"CREATE INDEX IF NOT EXISTS versions_revision ON versions(revision)",
+		"CREATE TABLE IF NOT EXISTS entry_supersessions (revision INTEGER PRIMARY KEY, superseded_by TEXT NOT NULL, replacing_revision INTEGER NOT NULL)",
 		"CREATE VIRTUAL TABLE IF NOT EXISTS entry_search USING fts5(id UNINDEXED, title, body, tokenize='unicode61')",
 		createEmbeddingTable,
 		"CREATE TABLE IF NOT EXISTS store_state (id INTEGER PRIMARY KEY CHECK (id=1), revision INTEGER NOT NULL)",
@@ -260,6 +264,9 @@ func (s *Store) initialize(ctx context.Context) error {
 		}
 	}
 	if err := s.initializeSubstringSearch(ctx); err != nil {
+		return err
+	}
+	if err := s.initializeWikilinks(ctx); err != nil {
 		return err
 	}
 	return s.recover(ctx)
@@ -300,9 +307,25 @@ func (s *Store) Search(ctx context.Context, input SearchRequest) ([]Entry, error
 	kind := canonicalEntryKind(input.Kind)
 	args := []any{input.Scope, input.Scope, kind, kind, kind}
 	if !input.IncludeSuperseded {
-		cond += " AND COALESCE(json_extract(CAST(v.version_json AS TEXT), '$.superseded_by'), '') = ''"
+		cond += " AND r.revision IS NULL AND COALESCE(json_extract(CAST(v.version_json AS TEXT), '$.superseded_by'), '') = ''"
 	}
 	access, _ := restrictedEntries(ctx)
+	if input.RelatedTo != "" {
+		if !validRecallPath(input.RelatedTo) {
+			return nil, errors.New("related_to must be a relative Recall document path")
+		}
+		anchor, err := s.find(ctx, input.RelatedTo, "")
+		if errors.Is(err, ErrEntryNotFound) || err == nil && !access.permits(anchor.Scope, anchor.Kind) {
+			return []Entry{}, nil
+		}
+		if err != nil {
+			return nil, err
+		}
+		cond += ` AND e.id<>? AND (
+			e.path IN (SELECT target FROM entry_wikilinks WHERE source=?) OR
+			e.id IN (SELECT source FROM entry_wikilinks WHERE target=?))`
+		args = append(args, anchor.ID, anchor.ID, anchor.Path)
+	}
 	kinds := slices.Clone(access.kinds)
 	for i, allowed := range kinds {
 		kinds[i] = canonicalEntryKind(allowed)
@@ -342,8 +365,8 @@ func (s *Store) Search(ctx context.Context, input SearchRequest) ([]Entry, error
 			args = append(args, strings.TrimSuffix(bound.value.UTC().Format(time.RFC3339Nano), "Z"))
 		}
 	}
-	const columns = "SELECT e.id,e.path,e.kind,e.scope,e.title,e.revision,e.updated_at,v.version_json,"
-	const metadata = " LEFT JOIN versions v ON v.path=e.path AND v.revision=e.revision "
+	const columns = "SELECT e.id,e.path,e.kind,e.scope,e.title,e.revision,e.updated_at," + recallVersionWithSupersession + ","
+	const metadata = " LEFT JOIN versions v ON v.path=e.path AND v.revision=e.revision LEFT JOIN entry_supersessions r ON r.revision=v.revision "
 	query := columns + "'' FROM entries e" + metadata + cond + " ORDER BY e.revision DESC LIMIT ?"
 	if len(words) > 0 {
 		for i := range words {
@@ -423,6 +446,14 @@ func (s *Store) Read(ctx context.Context, input ReadRequest) (Entry, error) {
 	}
 	if access, restricted := restrictedEntries(ctx); restricted && !access.permits(entry.Scope, entry.Kind) {
 		return Entry{}, ErrEntryNotFound
+	}
+	var replacement string
+	err = s.db.QueryRowContext(ctx, "SELECT superseded_by FROM entry_supersessions WHERE revision=?", entry.Revision).Scan(&replacement)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return Entry{}, err
+	}
+	if replacement != "" {
+		entry.SupersededBy = replacement
 	}
 	raw, err := os.ReadFile(s.versionPath(entry))
 	if err != nil {
@@ -595,7 +626,7 @@ func (s *Store) write(ctx context.Context, input WriteRequest, requestID, restor
 		return WriteResult{}, errors.New("Recall entry exceeds its size limit")
 	}
 	result := WriteResult{Action: input.Action, Preview: input.Preview, StoreRevision: revision, Entry: entry}
-	if exists && input.Action != "delete" && body == previous && entry.Title == original.Title &&
+	if exists && input.Action != "delete" && !input.SupersedeConflicts && body == previous && entry.Title == original.Title &&
 		entry.Scope == original.Scope && reflect.DeepEqual(entry.EntryMetadata, original.EntryMetadata) {
 		result.Duplicate = true
 		if requestID != "" && !input.Preview {
@@ -624,7 +655,7 @@ func (s *Store) write(ctx context.Context, input WriteRequest, requestID, restor
 		}
 	}
 	result.Committed, result.StoreRevision = true, entry.Revision
-	pending := pendingWrite{Result: result, Body: body, RequestID: requestID, Fingerprint: fingerprint}
+	pending := pendingWrite{Result: result, Body: body, RequestID: requestID, Fingerprint: fingerprint, SupersedeConflicts: input.SupersedeConflicts}
 	if err := writeJSON(s.journalPath(), pending); err != nil {
 		return WriteResult{}, err
 	}
@@ -635,9 +666,7 @@ func (s *Store) write(ctx context.Context, input WriteRequest, requestID, restor
 }
 
 func validateWrite(input WriteRequest) error {
-	if input.Path == "" || input.Path == "." || path.Clean(input.Path) != input.Path ||
-		path.IsAbs(input.Path) || strings.HasPrefix(input.Path, "../") || input.Path == ".." ||
-		strings.ContainsAny(input.Path, "\\:\x00") || len(input.Path) > 512 {
+	if !validRecallPath(input.Path) {
 		return errors.New("Recall path must be a relative document path")
 	}
 	switch input.Action {
@@ -656,6 +685,11 @@ func validateWrite(input WriteRequest) error {
 		return errors.New("unsupported Recall entry scope")
 	}
 	return nil
+}
+
+func validRecallPath(name string) bool {
+	return name != "" && name != "." && name != ".." && path.Clean(name) == name &&
+		!path.IsAbs(name) && !strings.HasPrefix(name, "../") && !strings.ContainsAny(name, "\\:\x00") && len(name) <= 512
 }
 
 func normalizeEntryTags(values []string) ([]string, error) {
@@ -779,6 +813,9 @@ func (s *Store) commit(ctx context.Context, pending pendingWrite) error {
 	if _, err := tx.ExecContext(ctx, "DELETE FROM entry_substrings WHERE id=?", entry.ID); err != nil {
 		return err
 	}
+	if _, err := tx.ExecContext(ctx, "DELETE FROM entry_wikilinks WHERE source=?", entry.ID); err != nil {
+		return err
+	}
 	if deleted {
 		if _, err := tx.ExecContext(ctx, "DELETE FROM entry_embeddings WHERE id=?", entry.ID); err != nil {
 			return err
@@ -797,6 +834,9 @@ func (s *Store) commit(ctx context.Context, pending pendingWrite) error {
 		if _, err := tx.ExecContext(ctx, "INSERT INTO entry_substrings VALUES (?,?,?)", entry.ID, entry.Title, pending.Body); err != nil {
 			return err
 		}
+		if err := indexWikilinks(ctx, tx, entry.ID, entry.Path, pending.Body); err != nil {
+			return err
+		}
 	}
 	version, err := json.Marshal(Version{Entry: entry, Action: pending.Result.Action})
 	if err != nil {
@@ -804,6 +844,11 @@ func (s *Store) commit(ctx context.Context, pending pendingWrite) error {
 	}
 	if _, err := tx.ExecContext(ctx, "INSERT INTO versions VALUES (?,?,?)", entry.Path, entry.Revision, version); err != nil {
 		return err
+	}
+	if !deleted && pending.SupersedeConflicts && len(entry.Facts) != 0 {
+		if err := supersedeConflictingFacts(ctx, tx, entry, version); err != nil {
+			return err
+		}
 	}
 	if _, err := tx.ExecContext(ctx, "UPDATE store_state SET revision=? WHERE id=1", entry.Revision); err != nil {
 		return err
