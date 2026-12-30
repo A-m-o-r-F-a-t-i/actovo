@@ -78,6 +78,14 @@ func TestReleaseVerifiesPublishedGHCRImages(t *testing.T) {
 	}
 }
 
+func TestReleaseValidatesItsDesktopAndCoreAssets(t *testing.T) {
+	workflow := readWorkflow(t, "release.yml")
+	if !strings.Contains(workflow, "\n          go run ./tools/release verify-dist dist --desktop\n") ||
+		strings.Contains(workflow, "\n            go run ./tools/release verify-dist dist\n") {
+		t.Fatal("桌面与 Core 发布的资产校验必须适用于预发布和正式版")
+	}
+}
+
 func TestReleaseVerifiesUnsignedWindowsSetup(t *testing.T) {
 	workflow := readWorkflow(t, "release.yml")
 	for _, forbidden := range []string{"WINDOWS_SIGNING_CERT_", "-SignedBuild", "sign-windows.ps1"} {

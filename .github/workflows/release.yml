@@ -454,11 +454,8 @@ jobs:
               shasum -a 256 "$file" > "$file.sha256"
             done
           )
-          if [ "$RELEASE_TAG" = "v0.0.3" ]; then
-            go run ./tools/release verify-dist dist --desktop-preview
-          else
-            go run ./tools/release verify-dist dist
-          fi
+          # 此工作流产出桌面与 Core 资产，Android 的测试签名包由独立 CI 验证。
+          go run ./tools/release verify-dist dist --desktop
 
       - name: Validate macOS release assets
         shell: bash
