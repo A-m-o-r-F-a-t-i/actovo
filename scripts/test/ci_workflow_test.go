@@ -82,7 +82,9 @@ func TestReleaseRequiresVerifiedAndroidAPK(t *testing.T) {
 	workflow := readWorkflow(t, "release.yml")
 	for _, required := range []string{
 		"needs: [build-linux, build-android, build-macos, build-macos-app, build-windows, build-windows-setup]",
-		"sha256sum --check actovo_linux_arm64.tar.gz.sha256",
+		"python3 packaging/build-unix-release.py --android-core --os linux --arch arm64",
+		"needs: build-android-core",
+		"sha256sum --check actovo-core-arm64.tgz.sha256",
 		"python3 scripts/release/sign-android-release.py",
 		"\n          go run ./tools/release verify-dist dist\n",
 		"dist/*.{tar.gz,dmg,deb,rpm,pkg,zip,sh,ps1,exe,apk}{,.sha256}",

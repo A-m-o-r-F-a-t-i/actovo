@@ -53,9 +53,35 @@ jobs:
           path: dist/release/*
           if-no-files-found: error
 
+  build-android-core:
+    name: Build and verify the embedded Android Core
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.tag }}
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - name: Build Android-role ARM64 Core
+        run: |
+          set -euo pipefail
+          output="$RUNNER_TEMP/android-core"
+          python3 packaging/build-unix-release.py --android-core --os linux --arch arm64 \
+            --commit "$(git rev-parse HEAD)" --output "$output"
+          cd "$output"
+          sha256sum --check actovo_linux_arm64.tar.gz.sha256
+          mv actovo_linux_arm64.tar.gz actovo-core-arm64.tgz
+          sha256sum actovo-core-arm64.tgz > actovo-core-arm64.tgz.sha256
+      - uses: actions/upload-artifact@v7
+        with:
+          name: actovo-android-core-arm64
+          path: ${{ runner.temp }}/android-core/actovo-core-arm64.tgz*
+          if-no-files-found: error
+
   build-android:
     name: Build and sign Android APK
-    needs: build-linux
+    needs: build-android-core
     runs-on: ubuntu-latest
     env:
       ANDROID_COMPILE_SDK: '37'
@@ -73,15 +99,15 @@ jobs:
           gradle-version: '9.4.1'
       - uses: actions/download-artifact@v8
         with:
-          name: actovo-linux-arm64
+          name: actovo-android-core-arm64
           path: android-input
       - name: Prepare Android SDK, NDK and CMake
         run: bash scripts/ci/parallel-android/prepare-runner-sdk.sh --native
-      - name: Build release APK with the verified Linux ARM64 Core
+      - name: Build release APK with the verified Android Core
         run: |
           set -euo pipefail
-          (cd android-input && sha256sum --check actovo_linux_arm64.tar.gz.sha256)
-          cp android-input/actovo_linux_arm64.tar.gz mobile/android/termux/actovo-core-arm64.tgz
+          (cd android-input && sha256sum --check actovo-core-arm64.tgz.sha256)
+          cp android-input/actovo-core-arm64.tgz mobile/android/termux/actovo-core-arm64.tgz
           gradle -p mobile/android :app:assembleRelease \
             -PagentdockCandidateSha="$(git rev-parse HEAD)" \
             -PagentdockAndroidSigningLabel=release
@@ -96,7 +122,7 @@ jobs:
           test -n "$ANDROID_RELEASE_KEYSTORE_PASSWORD" && test -n "$ANDROID_RELEASE_KEY_PASSWORD"
           python3 scripts/release/sign-android-release.py \
             --apk mobile/android/app/build/outputs/apk/release/app-release.apk \
-            --core android-input/actovo_linux_arm64.tar.gz \
+            --core android-input/actovo-core-arm64.tgz \
             --output dist/release --version "${RELEASE_TAG#v}" --commit "$(git rev-parse HEAD)"
       - uses: actions/upload-artifact@v7
         with:

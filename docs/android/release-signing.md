@@ -4,7 +4,7 @@
 
 Android CI 候选继续使用临时 debug 身份，用于 lint、JVM、仪器测试和 API 26/33/34/35/37 模拟器验收。候选文件名包含 `test-signed`，只作为发布器输入，不进入 GitHub Release。
 
-公开安装包由 `.github/workflows/release.yml` 从发布标签构建。流程检验 Linux ARM64 Core 归档的 SHA-256，再将该归档嵌入 APK 的 `assets/actovo-core-arm64.tgz`。`scripts/release/sign-android-release.py` 校验 APK 包名和版本，使用固定发布密钥签名，并再次核对证书指纹与内置 Core。公开文件名为 `ACTOVO-Android-arm64-v<version>.apk`，同时发布 SHA-256 校验文件。
+公开安装包由 `.github/workflows/release.yml` 从发布标签构建。流程原生构建 Android ARM64 Core，检验归档的 SHA-256，再将它嵌入 APK 的 `assets/actovo-core-arm64.tgz`。`scripts/release/sign-android-release.py` 校验 APK 包名和版本，使用固定发布密钥签名，并再次核对证书指纹与内置 Core。公开文件名为 `ACTOVO-Android-arm64-v<version>.apk`，同时发布 SHA-256 校验文件。
 
 当前发布身份：
 
