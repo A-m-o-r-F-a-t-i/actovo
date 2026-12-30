@@ -21,7 +21,7 @@ interface MCPToolReview {
   definition: { description?: string; input_schema?: unknown; output_schema?: unknown; annotations?: { readOnlyHint?: boolean; destructiveHint?: boolean } };
 }
 
-export function MCPToolReviewPanel() {
+function MCPToolReviewPanel() {
   const [tools, setTools] = useState<MCPToolReview[]>([]);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');

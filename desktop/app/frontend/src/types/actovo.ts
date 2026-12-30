@@ -1,4 +1,4 @@
-export type PrimaryRoute = 'tasks' | 'kanban' | 'undo' | 'extensions' | 'devices' | 'connect' | 'settings';
+export type PrimaryRoute = 'tasks' | 'undo' | 'extensions' | 'devices' | 'connect' | 'settings';
 
 export type ExtensionSection = 'plugins' | 'skills' | 'mcp' | 'agents' | 'cua';
 
@@ -106,18 +106,6 @@ export interface QuarantineToolItem {
   last_seen_hash: string;
   status: 'pending' | 'approved' | 'drifted';
   updated_at: string;
-}
-
-export type KanbanColumn = 'backlog' | 'running' | 'waiting_approval' | 'review_diff' | 'done';
-
-export interface KanbanTaskItem {
-  id: string;
-  title: string;
-  column: KanbanColumn;
-  branch?: string;
-  worktreePath?: string;
-  diffSummary?: string;
-  updatedAt: string;
 }
 
 export interface HealthSnapshot {

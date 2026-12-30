@@ -13,7 +13,6 @@ import { useAppStore } from '../store/useAppStore';
 
 const PRIMARY_TITLES = {
   tasks: '任务',
-  kanban: 'Worktree 看板',
   undo: '撤销历史',
   extensions: '扩展',
   devices: '设备互联与 Recall',
@@ -66,6 +65,7 @@ export function AppTopBar() {
   const goBack = useAppStore((s) => s.goBack);
   const goForward = useAppStore((s) => s.goForward);
   const toggleSidebar = useAppStore((s) => s.toggleSidebar);
+  const sidebarCollapsed = useAppStore((s) => s.prefs.sidebar_collapsed);
   const setCommandPaletteOpen = useAppStore((s) => s.setCommandPaletteOpen);
   const navigate = useAppStore((s) => s.navigate);
   const setSettingsSection = useAppStore((s) => s.setSettingsSection);
@@ -105,8 +105,10 @@ export function AppTopBar() {
         <button
           type="button"
           onClick={toggleSidebar}
-          title="切换侧栏 (Ctrl+B)"
-          aria-label="切换侧栏"
+          title={sidebarCollapsed ? '展开侧栏 (Ctrl+B)' : '收起侧栏 (Ctrl+B)'}
+          aria-label={sidebarCollapsed ? '展开侧栏' : '收起侧栏'}
+          aria-expanded={!sidebarCollapsed}
+          disabled={primary === 'undo'}
           className="flex h-7 w-7 items-center justify-center rounded-[6px] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] wails-no-drag"
         >
           <PanelLeft size={16} strokeWidth={1.75} />

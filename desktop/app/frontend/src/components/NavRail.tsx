@@ -1,11 +1,9 @@
-import { Blocks, History, KanbanSquare, MessageSquareText, Network, Plug, Settings } from 'lucide-react';
+import { Blocks, History, Network, Plug, Settings, type LucideIcon } from 'lucide-react';
 import { BrandIcon } from './BrandIcon';
 import { useAppStore } from '../store/useAppStore';
 import type { PrimaryRoute } from '../types/actovo';
 
-const PRIMARY_ITEMS: Array<{ id: PrimaryRoute; label: string; icon: typeof MessageSquareText }> = [
-  { id: 'tasks', label: '任务', icon: MessageSquareText },
-  { id: 'kanban', label: 'Worktree 看板与隔离区', icon: KanbanSquare },
+const PRIMARY_ITEMS: Array<{ id: PrimaryRoute; label: string; icon: LucideIcon }> = [
   { id: 'undo', label: '撤销历史', icon: History },
   { id: 'extensions', label: '扩展', icon: Blocks },
   { id: 'devices', label: '设备互联与 Recall', icon: Network },
@@ -16,7 +14,7 @@ export function NavRail() {
   const primary = useAppStore((s) => s.primary);
   const navigate = useAppStore((s) => s.navigate);
 
-  const renderItem = (id: PrimaryRoute, label: string, Icon: typeof MessageSquareText) => {
+  const renderItem = (id: PrimaryRoute, label: string, Icon?: LucideIcon) => {
     const active = primary === id;
     return (
       <button
@@ -38,7 +36,7 @@ export function NavRail() {
             aria-hidden="true"
           />
         )}
-        <Icon size={19} strokeWidth={1.75} />
+        {Icon ? <Icon size={19} strokeWidth={1.75} /> : <BrandIcon size={24} />}
       </button>
     );
   };
@@ -49,12 +47,7 @@ export function NavRail() {
       className="flex h-full w-[56px] shrink-0 flex-col items-center justify-between border-r border-[var(--border-subtle)] bg-[var(--bg-rail)] py-3"
     >
       <div className="flex flex-col items-center gap-1.5">
-        <div
-          className="mb-3 flex h-10 w-10 items-center justify-center text-[var(--text-primary)]"
-          title="ACTOVO"
-        >
-          <BrandIcon size={24} />
-        </div>
+        <div className="mb-3">{renderItem('tasks', '任务主页')}</div>
         {PRIMARY_ITEMS.map((item) => renderItem(item.id, item.label, item.icon))}
       </div>
 

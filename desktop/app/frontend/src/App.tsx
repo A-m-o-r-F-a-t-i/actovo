@@ -3,7 +3,7 @@ import { desktopApi } from './api/client';
 import { ApprovalOverlay } from './components/ApprovalOverlay';
 import { AppTopBar } from './components/AppTopBar';
 import { CommandPalette } from './components/CommandPalette';
-import { FloatingPill } from './components/FloatingPill';
+import { StatusToolbar } from './components/StatusToolbar';
 import { NavRail } from './components/NavRail';
 import { useAppStore } from './store/useAppStore';
 import type { ApprovalRequest } from './types/actovo';
@@ -13,7 +13,6 @@ import { ExtensionsView } from './views/ExtensionsView';
 import { SettingsView } from './views/SettingsView';
 import { TasksView } from './views/TasksView';
 import { UndoHistoryView } from './views/UndoHistoryView';
-import { WorkspaceKanbanView } from './views/WorkspaceKanbanView';
 
 export default function App({ statusWindow }: { statusWindow: boolean }) {
   const primary = useAppStore((s) => s.primary);
@@ -117,8 +116,7 @@ export default function App({ statusWindow }: { statusWindow: boolean }) {
     }
   };
 
-  const pill = <FloatingPill pendingApprovals={health.reachable ? approvalQueue.length : 0} coreReachable={health.reachable} standalone={statusWindow} />;
-  if (statusWindow) return pill;
+  if (statusWindow) return <StatusToolbar pendingApprovals={health.reachable ? approvalQueue.length : 0} coreReachable={health.reachable} />;
 
   return (
     <div className="flex h-full w-full flex-col overflow-hidden bg-[var(--bg-window)] text-[var(--text-primary)]">
@@ -126,7 +124,6 @@ export default function App({ statusWindow }: { statusWindow: boolean }) {
       <div className="flex min-h-0 flex-1 overflow-hidden">
         <NavRail />
         {primary === 'tasks' && <TasksView />}
-        {primary === 'kanban' && <WorkspaceKanbanView />}
         {primary === 'undo' && <UndoHistoryView />}
         {primary === 'extensions' && <ExtensionsView />}
         {primary === 'devices' && <DevicesView />}
@@ -135,7 +132,6 @@ export default function App({ statusWindow }: { statusWindow: boolean }) {
       </div>
       <CommandPalette />
       <ApprovalOverlay queue={approvalQueue} error={approvalError} onDecision={handleApprovalDecision} />
-      {pill}
     </div>
   );
 }

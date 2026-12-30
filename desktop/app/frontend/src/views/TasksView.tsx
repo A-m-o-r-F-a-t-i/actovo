@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   FileDiff,
   FolderOpen,
-  MoreHorizontal,
+  GitBranch,
   Plus,
   RefreshCw,
   Search,
@@ -11,6 +11,7 @@ import { desktopApi } from '../api/client';
 import { CallInspector } from '../components/CallInspector';
 import { ExecutionGroupCard } from '../components/ExecutionGroupCard';
 import { TaskComposer } from '../components/TaskComposer';
+import { TaskWorktrees } from '../components/TaskWorktrees';
 import { useAppStore } from '../store/useAppStore';
 import type { ConversationItem, ExecutionGroupItem } from '../types/actovo';
 
@@ -27,6 +28,7 @@ export function TasksView() {
   const setSelectedCall = useAppStore((s) => s.setSelectedCall);
 
   const [query, setQuery] = useState('');
+  const [showWorktrees, setShowWorktrees] = useState(false);
   const [timelineQuery, setTimelineQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'running' | 'failed' | 'pending'>('all');
   const [conversations, setConversations] = useState<ConversationItem[]>([]);
@@ -258,31 +260,39 @@ export function TasksView() {
           </div>
 
           <div className="flex shrink-0 items-center gap-1.5">
+            {activeConversation && !showWorktrees && (
+              <button
+                type="button"
+                onClick={toggleFileEditsOnly}
+                aria-pressed={fileEditsOnly}
+                className={`flex h-7 items-center gap-1.5 rounded-[7px] border px-2.5 text-[12px] transition-colors ${
+                  fileEditsOnly
+                    ? 'border-[var(--accent-action)] bg-[var(--accent-soft)] text-[var(--accent-action)]'
+                    : 'border-[var(--border-subtle)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                <FileDiff size={13} strokeWidth={1.75} />
+                <span>只显示文件编辑</span>
+              </button>
+            )}
             <button
               type="button"
-              onClick={toggleFileEditsOnly}
-              className={`flex h-7 items-center gap-1.5 rounded-[7px] border px-2.5 text-[12px] transition-colors ${
-                fileEditsOnly
-                  ? 'border-[var(--accent-action)] bg-[var(--accent-soft)] text-[var(--accent-action)]'
-                  : 'border-[var(--border-subtle)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]'
+              aria-expanded={showWorktrees}
+              aria-controls={showWorktrees ? 'task-worktrees' : undefined}
+              onClick={() => setShowWorktrees((visible) => !visible)}
+              className={`flex h-7 items-center gap-1.5 rounded-[7px] px-2.5 text-[12px] ${
+                showWorktrees ? 'bg-[var(--bg-selected)] text-[var(--text-primary)]' :
+                  'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]'
               }`}
             >
-              <FileDiff size={13} strokeWidth={1.75} />
-              <span>只显示文件编辑</span>
-            </button>
-            <button
-              type="button"
-              aria-label="更多操作"
-              title="更多操作"
-              className="flex h-7 w-7 items-center justify-center rounded-[7px] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
-            >
-              <MoreHorizontal size={15} />
+              <GitBranch size={14} />
+              {showWorktrees ? '返回任务记录' : '工作区'}
             </button>
           </div>
         </div>
 
         {/* 紧凑筛选条（仅选中对话后显示） */}
-        {activeConversation && (
+        {activeConversation && !showWorktrees && (
           <div className="flex shrink-0 items-center gap-2 border-b border-[var(--border-subtle)] px-6 py-2">
             <div className="flex h-7 w-48 items-center gap-1.5 rounded-[7px] border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-2">
               <Search size={12} className="text-[var(--text-secondary)]" />
@@ -310,7 +320,9 @@ export function TasksView() {
         {/* 时间线主画布 */}
         <div className="flex-1 overflow-y-auto px-6 py-6">
           <div className="mx-auto w-full max-w-[880px]">
-            {!activeConversation ? (
+            {showWorktrees ? (
+              <TaskWorktrees currentTaskID={activeConversation?.activeTaskId} coreReachable={health.reachable} />
+            ) : !activeConversation ? (
               <div className="flex flex-col items-center justify-center py-24 text-center">
                 <h2 className="text-[26px] font-semibold tracking-tight text-[var(--text-primary)]">
                   ACTOVO
@@ -341,9 +353,9 @@ export function TasksView() {
           key={activeConversationId}
           conversationId={activeConversationId}
           goalEligible={Boolean(activeConversation?.activeTaskId)}
-          mode={activeConversation?.status === 'running' ? 'running' : 'draft'}
+          mode={activeConversation?.status === 'running' ? (health.reachable ? 'running' : 'offline') : 'draft'}
           contextLabel={activeConversation ? activeConversation.workspace : '本地草稿'}
-          permissionLabel="默认权限 · 系统硬保护已启用"
+          coreReachable={health.reachable}
           hostLabel={health.reachable ? `Core :${runtime?.listen_port ?? 8765}` : 'Core 未连接'}
           onSend={handleSend}
         />

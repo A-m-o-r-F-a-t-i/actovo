@@ -1,15 +1,17 @@
 import { useEffect, useState } from 'react';
-import { ArrowUp, ShieldCheck, Target } from 'lucide-react';
+import { ArrowUp, Target } from 'lucide-react';
 import { desktopApi } from '../api/client';
 import type { GoalStatus } from '../api/client';
 import { useAppStore } from '../store/useAppStore';
+import { ComposerPermissions } from './ComposerPermissions';
+import { EmergencyReadOnly } from './EmergencyReadOnly';
 
 interface TaskComposerProps {
   conversationId: string | null;
   goalEligible: boolean;
   mode: 'draft' | 'running' | 'offline';
   contextLabel: string;
-  permissionLabel: string;
+  coreReachable: boolean;
   hostLabel: string;
   onSend: (text: string) => Promise<void>;
 }
@@ -19,13 +21,11 @@ export function TaskComposer({
   goalEligible,
   mode,
   contextLabel,
-  permissionLabel,
+  coreReachable,
   hostLabel,
   onSend,
 }: TaskComposerProps) {
   const showGoalMode = useAppStore((s) => s.prefs.show_goal_mode);
-  const navigate = useAppStore((s) => s.navigate);
-  const setSettingsSection = useAppStore((s) => s.setSettingsSection);
 
   const [text, setText] = useState('');
   const [composing, setComposing] = useState(false);
@@ -148,19 +148,9 @@ export function TaskComposer({
         />
 
         <div className="mt-2 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                navigate('settings');
-                setSettingsSection('permissions');
-              }}
-              className="flex items-center gap-1 rounded-[7px] px-2 py-1 text-[12px] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
-              title="查看当前权限与保护规则"
-            >
-              <ShieldCheck size={13} strokeWidth={1.75} className="text-[var(--accent-action)]" />
-              <span>{permissionLabel}</span>
-            </button>
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <ComposerPermissions conversationId={conversationId} coreReachable={coreReachable} />
+            <EmergencyReadOnly coreReachable={coreReachable} />
 
             {renderGoalMode && (
               <button
