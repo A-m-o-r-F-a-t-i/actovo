@@ -44,9 +44,8 @@ changed behavior; do not remove tests or weaken assertions to obtain a green bui
 Use injected time for activity boundaries. Verify concurrent conversations, calls
 without tasks, old records, rejected writes and asynchronous command completion.
 
-Build the final Windows package with `.github/workflows/windows-package.yml` in
-`A-m-o-r-F-a-t-i/actovo`. Publish the complete platform matrix through
-`.github/workflows/workbench-release.yml` from the resolved `main` commit.
+Build the final Windows package and publish the complete platform matrix through
+`.github/workflows/release.yml` in `A-m-o-r-F-a-t-i/actovo` from a tag on the verified `main` commit.
 Keep `v0.0.1` on the prerelease channel. Source, tests, package construction, installation tests
 and publication are separate delivery states. Report unexecuted checks honestly.
 
