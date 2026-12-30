@@ -169,6 +169,11 @@ func toolResultSummary(name string, envelope map[string]any) string {
 		verb = "returned"
 	}
 	parts := []string{displayName + " " + verb}
+	// 部分网页客户端只向模型转发文本摘要，续页参数必须随摘要一起交付。
+	delivery := asMap(result["delivery"])
+	if cursor, _ := asMap(delivery["continuation"])["cursor"].(string); delivery["continuation_required"] == true && cursor != "" {
+		parts = append(parts, fmt.Sprintf("Continue with continue_tool_result(cursor=%q).", cursor))
+	}
 	if hasResponseAdditions(result) {
 		parts = append(parts, app.InsertionCompatibilitySummary)
 	}

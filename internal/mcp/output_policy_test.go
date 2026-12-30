@@ -78,6 +78,9 @@ func TestOutputBudgetBothAdaptersPreserveCopiesAndInsertion(t *testing.T) {
 			if cursor == "" || delivery["continuation_required"] != true {
 				t.Fatalf("adapter lost the retained result cursor: %#v", delivery)
 			}
+			if !strings.Contains(business, "continue_tool_result") || !strings.Contains(business, cursor) {
+				t.Fatal("compatibility text omitted the retained result cursor")
+			}
 			ack := call("insertion_ack", supplementReceipts(t, envelope))
 			if ack["isError"] == true {
 				t.Fatalf("supplement receipt failed: %v", ack)
