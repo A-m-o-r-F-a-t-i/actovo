@@ -13,8 +13,10 @@ fun productVersion(): String {
 
 val productVersion = productVersion()
 val (versionMajor, versionMinor, versionPatch) = productVersion.split(".").map(String::toInt)
+// 发布版本号在 v0.0.2 的工作流构建号之后递增。
 val androidVersionCode = providers.gradleProperty("agentdockAndroidVersionCode")
-    .orElse((versionMajor * 1_000_000 + versionMinor * 1_000 + versionPatch).toString()).get().toInt()
+    .orElse((102_000_000 + versionMajor * 1_000_000 + versionMinor * 1_000 + versionPatch).toString()).get().toInt()
+val signingLabel = providers.gradleProperty("agentdockAndroidSigningLabel").orElse("test-signed-debug").get()
 val candidateSha = providers.gradleProperty("agentdockCandidateSha").orElse("local").get()
 val candidateRunId = providers.gradleProperty("agentdockCandidateRunId").orElse("local").get()
 val candidateRunAttempt = providers.gradleProperty("agentdockCandidateRunAttempt").orElse("1").get()
@@ -38,7 +40,7 @@ android {
         buildConfigField("String", "CANDIDATE_SHA", "\"$candidateSha\"")
         buildConfigField("String", "CANDIDATE_RUN_ID", "\"$candidateRunId\"")
         buildConfigField("String", "CANDIDATE_RUN_ATTEMPT", "\"$candidateRunAttempt\"")
-        buildConfigField("String", "SIGNING_LABEL", "\"test-signed-debug\"")
+        buildConfigField("String", "SIGNING_LABEL", "\"$signingLabel\"")
     }
 
     buildFeatures {

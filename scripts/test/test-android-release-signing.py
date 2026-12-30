@@ -91,10 +91,13 @@ class AndroidReleaseSigningTest(unittest.TestCase):
         self.addCleanup(self.runner_patch.stop)
         self.report_certificate = CERTIFICATE
         self.verification_output = None
+        self.apk_metadata = f"package: name='io.github.amorfati.actovo' versionCode='103001009' versionName='{self.version}'\n"
 
     def fake_tool(self, tool: Path, *arguments: str):
         name = tool.name
-        if name == "zipalign":
+        if name == "aapt":
+            output = self.apk_metadata
+        elif name == "zipalign":
             shutil.copy2(arguments[-2], arguments[-1])
             output = "aligned"
         elif name == "apksigner" and arguments[0] == "sign":
@@ -143,6 +146,20 @@ class AndroidReleaseSigningTest(unittest.TestCase):
             f"V2 Signer: certificate SHA-256 digest: {CERTIFICATE}\n"
         )
         self.assertEqual(self.sign()["certificate_sha256"], CERTIFICATE)
+
+    def test_release_build_has_catalog_name_and_verified_checksum(self):
+        report = module.sign_release_build(self.candidate, self.output, self.version, self.core, self.keystore, self.config)
+        name = f"ACTOVO-Android-arm64-v{self.version}.apk"
+        self.assertEqual(report["apk"], name)
+        self.assertEqual(report["certificate_sha256"], CERTIFICATE)
+        self.assertEqual(report["core_sha256"], self.core_checksum)
+        self.assertEqual((self.output / f"{name}.sha256").read_text().strip(), f"{module.digest(self.output / name)}  {name}")
+
+    def test_release_build_rejects_wrong_package_version(self):
+        self.apk_metadata = self.apk_metadata.replace(self.version, "0.0.2")
+        with self.assertRaisesRegex(RuntimeError, "package identity or release version"):
+            module.sign_release_build(self.candidate, self.output, self.version, self.core, self.keystore, self.config)
+        self.assertFalse(self.output.exists())
 
     def test_multiple_apksigner_signers_are_rejected(self):
         self.verification_output = (

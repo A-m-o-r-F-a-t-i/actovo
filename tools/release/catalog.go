@@ -20,7 +20,7 @@ type Artifact struct {
 	PublicContract bool   `json:"public_contract"`
 }
 
-func verifyDist(dir string, desktopOnly bool, stdout io.Writer) error {
+func verifyDist(dir string, desktopPreview bool, stdout io.Writer) error {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return err
@@ -34,7 +34,7 @@ func verifyDist(dir string, desktopOnly bool, stdout io.Writer) error {
 	var missing []string
 	required := 0
 	for _, artifact := range ReleaseCatalog() {
-		if !artifact.Required || (desktopOnly && artifact.Platform == "android") {
+		if !artifact.Required || (desktopPreview && artifact.Platform == "android") {
 			continue
 		}
 		required++

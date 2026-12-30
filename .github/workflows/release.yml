@@ -53,6 +53,57 @@ jobs:
           path: dist/release/*
           if-no-files-found: error
 
+  build-android:
+    name: Build and sign Android APK
+    needs: build-linux
+    runs-on: ubuntu-latest
+    env:
+      ANDROID_COMPILE_SDK: '37'
+      ANDROID_BUILD_TOOLS: '37.0.0'
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.tag }}
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.4.1'
+      - uses: actions/download-artifact@v8
+        with:
+          name: actovo-linux-arm64
+          path: android-input
+      - name: Prepare Android SDK, NDK and CMake
+        run: bash scripts/ci/parallel-android/prepare-runner-sdk.sh --native
+      - name: Build release APK with the verified Linux ARM64 Core
+        run: |
+          set -euo pipefail
+          (cd android-input && sha256sum --check actovo_linux_arm64.tar.gz.sha256)
+          cp android-input/actovo_linux_arm64.tar.gz mobile/android/termux/actovo-core-arm64.tgz
+          gradle -p mobile/android :app:assembleRelease \
+            -PagentdockCandidateSha="$(git rev-parse HEAD)" \
+            -PagentdockAndroidSigningLabel=release
+      - name: Sign and verify the Android release
+        env:
+          RELEASE_TAG: ${{ inputs.tag }}
+          ANDROID_RELEASE_KEYSTORE_B64: ${{ secrets.ANDROID_RELEASE_KEYSTORE_B64 }}
+          ANDROID_RELEASE_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEYSTORE_PASSWORD }}
+          ANDROID_RELEASE_KEY_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test -n "$ANDROID_RELEASE_KEYSTORE_PASSWORD" && test -n "$ANDROID_RELEASE_KEY_PASSWORD"
+          python3 scripts/release/sign-android-release.py \
+            --apk mobile/android/app/build/outputs/apk/release/app-release.apk \
+            --core android-input/actovo_linux_arm64.tar.gz \
+            --output dist/release --version "${RELEASE_TAG#v}" --commit "$(git rev-parse HEAD)"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: actovo-android-arm64
+          path: dist/release/ACTOVO-Android-arm64-v*.apk*
+          if-no-files-found: error
+
   build-macos:
     name: Build macOS ${{ matrix.goarch }}
     runs-on: ${{ matrix.runner }}
@@ -387,7 +438,7 @@ jobs:
   publish:
     if: inputs.tag != 'v0.0.1'
     name: Publish GitHub Release
-    needs: [build-linux, build-macos, build-macos-app, build-windows, build-windows-setup]
+    needs: [build-linux, build-android, build-macos, build-macos-app, build-windows, build-windows-setup]
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -454,8 +505,7 @@ jobs:
               shasum -a 256 "$file" > "$file.sha256"
             done
           )
-          # 此工作流产出桌面与 Core 资产，Android 的测试签名包由独立 CI 验证。
-          go run ./tools/release verify-dist dist --desktop
+          go run ./tools/release verify-dist dist
 
       - name: Validate macOS release assets
         shell: bash
@@ -496,7 +546,7 @@ jobs:
         run: |
           set -euo pipefail
           shopt -s nullglob
-          assets=(dist/*.{tar.gz,dmg,deb,rpm,pkg,zip,sh,ps1,exe}{,.sha256})
+          assets=(dist/*.{tar.gz,dmg,deb,rpm,pkg,zip,sh,ps1,exe,apk}{,.sha256})
           test "${#assets[@]}" -gt 0
           if ! existing="$(gh release view "$RELEASE_TAG" --json id 2>&1)"; then
             if [[ "$existing" != 'release not found' ]]; then

@@ -46,8 +46,8 @@ func run(args []string, stdout io.Writer) error {
 	case "catalog":
 		return json.NewEncoder(stdout).Encode(ReleaseCatalog())
 	case "verify-dist":
-		if len(args) < 2 || len(args) > 3 || (len(args) == 3 && args[2] != "--desktop" && args[2] != "--desktop-preview") {
-			return errors.New("用法：release verify-dist <目录> [--desktop]")
+		if len(args) < 2 || len(args) > 3 || (len(args) == 3 && args[2] != "--desktop-preview") {
+			return errors.New("用法：release verify-dist <目录> [--desktop-preview]")
 		}
 		return verifyDist(args[1], len(args) == 3, stdout)
 	case "checksum":

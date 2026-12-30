@@ -78,11 +78,18 @@ func TestReleaseVerifiesPublishedGHCRImages(t *testing.T) {
 	}
 }
 
-func TestReleaseValidatesItsDesktopAndCoreAssets(t *testing.T) {
+func TestReleaseRequiresVerifiedAndroidAPK(t *testing.T) {
 	workflow := readWorkflow(t, "release.yml")
-	if !strings.Contains(workflow, "\n          go run ./tools/release verify-dist dist --desktop\n") ||
-		strings.Contains(workflow, "\n            go run ./tools/release verify-dist dist\n") {
-		t.Fatal("桌面与 Core 发布的资产校验必须适用于预发布和正式版")
+	for _, required := range []string{
+		"needs: [build-linux, build-android, build-macos, build-macos-app, build-windows, build-windows-setup]",
+		"sha256sum --check actovo_linux_arm64.tar.gz.sha256",
+		"python3 scripts/release/sign-android-release.py",
+		"\n          go run ./tools/release verify-dist dist\n",
+		"dist/*.{tar.gz,dmg,deb,rpm,pkg,zip,sh,ps1,exe,apk}{,.sha256}",
+	} {
+		if !strings.Contains(workflow, required) {
+			t.Errorf("发布工作流缺少 Android 验证步骤 %q", required)
+		}
 	}
 }
 

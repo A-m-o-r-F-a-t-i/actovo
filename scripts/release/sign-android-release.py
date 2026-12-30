@@ -131,6 +131,69 @@ def verified_certificate_digest(output: str) -> str:
     return next(iter(certificates))
 
 
+def sign_apk(
+    candidate: Path,
+    public_path: Path,
+    keystore: Path,
+    key_alias: str,
+    expected_certificate: str,
+    core_checksum: str,
+) -> str:
+    bundled_core_asset = "assets/actovo-core-arm64.tgz"
+    if zip_member_digest(candidate, bundled_core_asset) != core_checksum:
+        raise RuntimeError("Android candidate does not contain the verified Linux ARM64 Core")
+    public_path.parent.mkdir(parents=True, exist_ok=True)
+    if public_path.is_symlink():
+        raise RuntimeError("Android public output must not be a symbolic link")
+    zipalign = locate_tool("zipalign")
+    apksigner = locate_tool("apksigner")
+    with tempfile.TemporaryDirectory(prefix="actovo-android-sign-", dir=public_path.parent) as temporary:
+        aligned = Path(temporary) / "aligned.apk"
+        signed = Path(temporary) / "signed.apk"
+        run_tool(zipalign, "-f", "4", str(candidate), str(aligned))
+        run_tool(
+            apksigner,
+            "sign",
+            "--ks",
+            str(keystore),
+            "--ks-key-alias",
+            key_alias,
+            "--ks-pass",
+            "env:ANDROID_RELEASE_KEYSTORE_PASSWORD",
+            "--key-pass",
+            "env:ANDROID_RELEASE_KEY_PASSWORD",
+            "--out",
+            str(signed),
+            str(aligned),
+        )
+        verification = run_tool(apksigner, "verify", "--verbose", "--print-certs", str(signed)).stdout
+        actual_certificate = verified_certificate_digest(verification)
+        if actual_certificate != expected_certificate:
+            raise RuntimeError("Android release certificate fingerprint mismatch")
+        if zip_member_digest(signed, bundled_core_asset) != core_checksum:
+            raise RuntimeError("Android signing changed or removed the bundled Core")
+        os.replace(signed, public_path)
+    return actual_certificate
+
+
+def sign_release_build(
+    candidate: Path, output: Path, version: str, core: Path, keystore: Path, config_path: Path
+) -> dict:
+    metadata = run_tool(locate_tool("aapt"), "dump", "badging", str(candidate)).stdout
+    match = re.search(
+        r"(?m)^package: name='io\.github\.amorfati\.actovo' versionCode='([0-9]+)' versionName='([^']+)'", metadata
+    )
+    if not match or match[2] != version or int(match[1]) < 102_000_000:
+        raise RuntimeError("Android package identity or release version does not match")
+    key_alias, expected_certificate = release_identity(config_path)
+    core_checksum = digest(core)
+    public_path = output / f"ACTOVO-Android-arm64-v{version}.apk"
+    fingerprint = sign_apk(candidate, public_path, keystore, key_alias, expected_certificate, core_checksum)
+    checksum = digest(public_path)
+    public_path.with_suffix(".apk.sha256").write_text(f"{checksum}  {public_path.name}\n", encoding="utf-8")
+    return {"apk": public_path.name, "sha256": checksum, "certificate_sha256": fingerprint, "core_sha256": core_checksum}
+
+
 def sign_candidate(
     inputs: Path,
     output: Path,
@@ -189,43 +252,9 @@ def sign_candidate(
     if core_sidecar != f"{core_checksum}  {core_name}":
         raise RuntimeError("Linux ARM64 Core checksum sidecar is invalid")
     bundled_core_asset = "assets/actovo-core-arm64.tgz"
-    if zip_member_digest(candidate, bundled_core_asset) != core_checksum:
-        raise RuntimeError("Android candidate does not contain the verified Linux ARM64 Core")
-
-    output.mkdir(parents=True, exist_ok=True)
     public_name = f"ACTOVO-Workbench-{version}-Android.apk"
     public_path = output / public_name
-    if public_path.is_symlink():
-        raise RuntimeError("Android public output must not be a symbolic link")
-    zipalign = locate_tool("zipalign")
-    apksigner = locate_tool("apksigner")
-    with tempfile.TemporaryDirectory(prefix="agentdock-android-sign-", dir=output) as temporary:
-        temporary_root = Path(temporary)
-        aligned = temporary_root / "aligned.apk"
-        signed = temporary_root / "signed.apk"
-        run_tool(zipalign, "-f", "4", str(candidate), str(aligned))
-        run_tool(
-            apksigner,
-            "sign",
-            "--ks",
-            str(keystore),
-            "--ks-key-alias",
-            key_alias,
-            "--ks-pass",
-            "env:ANDROID_RELEASE_KEYSTORE_PASSWORD",
-            "--key-pass",
-            "env:ANDROID_RELEASE_KEY_PASSWORD",
-            "--out",
-            str(signed),
-            str(aligned),
-        )
-        verification = run_tool(apksigner, "verify", "--verbose", "--print-certs", str(signed)).stdout
-        actual_certificate = verified_certificate_digest(verification)
-        if actual_certificate != expected_certificate:
-            raise RuntimeError("Android release certificate fingerprint mismatch")
-        if zip_member_digest(signed, bundled_core_asset) != core_checksum:
-            raise RuntimeError("Android signing changed or removed the bundled Core")
-        os.replace(signed, public_path)
+    actual_certificate = sign_apk(candidate, public_path, keystore, key_alias, expected_certificate, core_checksum)
 
     checksum = digest(public_path)
     (output / (public_name + ".sha256")).write_text(f"{checksum}  {public_name}\n", encoding="utf-8")
@@ -258,7 +287,10 @@ def sign_candidate(
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--input", type=Path, required=True)
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("--input", type=Path)
+    source.add_argument("--apk", type=Path)
+    parser.add_argument("--core", type=Path)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--version", required=True)
     parser.add_argument("--commit", required=True)
@@ -266,21 +298,27 @@ def main() -> None:
     parser.add_argument("--config", type=Path, default=ROOT / "packaging/android/release-signing.json")
     args = parser.parse_args()
     config_path = args.config.resolve()
-    if args.keystore is not None:
-        report = sign_candidate(
-            args.input.resolve(), args.output.resolve(), args.version, args.commit,
-            args.keystore.resolve(), config_path,
+    if (args.apk is None) != (args.core is None):
+        parser.error("--apk and --core must be specified together")
+
+    def sign(keystore: Path) -> dict:
+        if args.apk is not None:
+            return sign_release_build(
+                args.apk.resolve(), args.output.resolve(), args.version, args.core.resolve(), keystore, config_path
+            )
+        return sign_candidate(
+            args.input.resolve(), args.output.resolve(), args.version, args.commit, keystore, config_path
         )
+
+    if args.keystore is not None:
+        report = sign(args.keystore.resolve())
     else:
         payload = decode_keystore(os.environ.get("ANDROID_RELEASE_KEYSTORE_B64", ""))
         with tempfile.TemporaryDirectory(prefix="agentdock-android-keystore-") as temporary:
             keystore = Path(temporary) / "release.p12"
             keystore.write_bytes(payload)
             keystore.chmod(0o600)
-            report = sign_candidate(
-                args.input.resolve(), args.output.resolve(), args.version, args.commit,
-                keystore, config_path,
-            )
+            report = sign(keystore)
     print(json.dumps(report, ensure_ascii=False))
 
 

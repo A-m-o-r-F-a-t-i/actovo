@@ -124,19 +124,15 @@ func TestVerifyDistRequiresCatalogArtifacts(t *testing.T) {
 	if err := run([]string{"verify-dist", dir}, discard{}); err == nil {
 		t.Fatal("完整发布仍须包含 Android 制品")
 	}
-	for _, flag := range []string{"--desktop", "--desktop-preview"} {
-		if err := run([]string{"verify-dist", dir, flag}, discard{}); err != nil {
-			t.Fatalf("桌面资产校验 %s 失败: %v", flag, err)
-		}
+	if err := run([]string{"verify-dist", dir, "--desktop-preview"}, discard{}); err != nil {
+		t.Fatalf("桌面预览校验失败: %v", err)
 	}
 	setup := "ACTOVO-Setup-windows-arm64-v" + buildinfo.Version + ".exe"
 	if err := os.Remove(filepath.Join(dir, setup)); err != nil {
 		t.Fatal(err)
 	}
-	for _, flag := range []string{"--desktop", "--desktop-preview"} {
-		if err := run([]string{"verify-dist", dir, flag}, discard{}); err == nil {
-			t.Fatalf("桌面资产校验 %s 缺少 Windows ARM64 安装包时报错", flag)
-		}
+	if err := run([]string{"verify-dist", dir, "--desktop-preview"}, discard{}); err == nil {
+		t.Fatal("桌面预览缺少 Windows ARM64 安装包时应报错")
 	}
 }
 

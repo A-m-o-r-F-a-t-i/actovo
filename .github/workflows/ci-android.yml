@@ -8,12 +8,18 @@ on:
       - 'mobile/android/**'
       - 'internal/buildinfo/buildinfo.go'
       - 'scripts/ci/parallel-android/prepare-runner-sdk.sh'
+      - 'scripts/release/sign-android-release.py'
+      - 'scripts/test/test-android-release-signing.py'
+      - 'packaging/android/release-signing.json'
       - '.github/workflows/ci-android.yml'
   pull_request:
     paths:
       - 'mobile/android/**'
       - 'internal/buildinfo/buildinfo.go'
       - 'scripts/ci/parallel-android/prepare-runner-sdk.sh'
+      - 'scripts/release/sign-android-release.py'
+      - 'scripts/test/test-android-release-signing.py'
+      - 'packaging/android/release-signing.json'
       - '.github/workflows/ci-android.yml'
 
 jobs:
@@ -24,6 +30,8 @@ jobs:
       ANDROID_BUILD_TOOLS: '37.0.0'
     steps:
       - uses: actions/checkout@v5
+      - name: Test Android release signing
+        run: python3 -B scripts/test/test-android-release-signing.py
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
