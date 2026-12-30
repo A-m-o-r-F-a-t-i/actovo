@@ -10,6 +10,7 @@ require (
 	github.com/chromedp/chromedp v0.14.2
 	github.com/go-oauth2/oauth2/v4 v4.5.4
 	github.com/go-ole/go-ole v1.3.0
+	github.com/golang-jwt/jwt/v5 v5.3.1
 	github.com/modelcontextprotocol/go-sdk v1.9.1
 	github.com/odvcencio/gotreesitter v0.59.0
 	github.com/pelletier/go-toml/v2 v2.2.4
@@ -60,7 +61,6 @@ require (
 	github.com/A-m-o-r-F-a-t-i/actovo/protocol v0.0.1
 	github.com/dustin/go-humanize v1.0.1 // indirect
 	github.com/fsnotify/fsnotify v1.10.1
-	github.com/golang-jwt/jwt/v5 v5.3.1 // indirect
 	github.com/google/jsonschema-go v0.4.3 // indirect
 	github.com/google/uuid v1.6.0 // indirect
 	github.com/mattn/go-isatty v0.0.20 // indirect

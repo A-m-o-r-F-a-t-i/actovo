@@ -415,8 +415,8 @@ func TestOAuthMetadataUsesPublicPKCEClients(t *testing.T) {
 
 	metadata := oauthMetadata(cfg, httptest.NewRequest(http.MethodGet, "/.well-known/oauth-authorization-server", nil))
 	methods, ok := metadata["token_endpoint_auth_methods_supported"].([]string)
-	if !ok || !containsString(methods, "none") || !containsString(methods, "client_secret_post") {
-		t.Fatalf("auth methods = %#v, want none and client_secret_post", metadata["token_endpoint_auth_methods_supported"])
+	if !ok || !containsString(methods, "none") || !containsString(methods, "client_secret_post") || !containsString(methods, "private_key_jwt") {
+		t.Fatalf("auth methods = %#v, want none, client_secret_post and private_key_jwt", metadata["token_endpoint_auth_methods_supported"])
 	}
 	if supported, ok := metadata["resource_indicators_supported"].(bool); !ok || !supported {
 		t.Fatalf("resource_indicators_supported = %#v", metadata["resource_indicators_supported"])
@@ -446,28 +446,28 @@ func TestClientAuthenticationFailureReasonRequiresRegisteredPublicClient(t *test
 		return r
 	}
 	validValues := url.Values{"client_id": {clientID}, "redirect_uri": {redirectURI}}
-	if reason := clientAuthenticationFailureReason(request(validValues), "authorization_code", store); reason != "" {
+	if reason := clientAuthenticationFailureReason(request(validValues), "authorization_code", store, config.Config{}); reason != "" {
 		t.Fatalf("registered public client rejected: %s", reason)
 	}
 
 	withAuthorization := request(validValues)
 	withAuthorization.Header.Set("Authorization", "Bearer redacted")
-	if reason := clientAuthenticationFailureReason(withAuthorization, "authorization_code", store); reason != "authorization_header_present" {
+	if reason := clientAuthenticationFailureReason(withAuthorization, "authorization_code", store, config.Config{}); reason != "authorization_header_present" {
 		t.Fatalf("authorization header reason = %q", reason)
 	}
 
 	withEmptySecretValues := url.Values{"client_id": {clientID}, "redirect_uri": {redirectURI}, "client_secret": {""}}
-	if reason := clientAuthenticationFailureReason(request(withEmptySecretValues), "authorization_code", store); reason != "client_secret_present" {
+	if reason := clientAuthenticationFailureReason(request(withEmptySecretValues), "authorization_code", store, config.Config{}); reason != "client_secret_present" {
 		t.Fatalf("empty client_secret field reason = %q", reason)
 	}
 
 	unknownClientValues := url.Values{"client_id": {"unknown-client"}, "redirect_uri": {redirectURI}}
-	if reason := clientAuthenticationFailureReason(request(unknownClientValues), "authorization_code", store); reason != "client_id_unregistered" {
+	if reason := clientAuthenticationFailureReason(request(unknownClientValues), "authorization_code", store, config.Config{}); reason != "client_id_unregistered" {
 		t.Fatalf("unknown client reason = %q", reason)
 	}
 
 	wrongRedirectValues := url.Values{"client_id": {clientID}, "redirect_uri": {"https://other.example/callback"}}
-	if reason := clientAuthenticationFailureReason(request(wrongRedirectValues), "authorization_code", store); reason != "redirect_uri_mismatch" {
+	if reason := clientAuthenticationFailureReason(request(wrongRedirectValues), "authorization_code", store, config.Config{}); reason != "redirect_uri_mismatch" {
 		t.Fatalf("redirect mismatch reason = %q", reason)
 	}
 }

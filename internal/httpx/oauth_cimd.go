@@ -30,6 +30,8 @@ type cimdDocument struct {
 	GrantTypes              []string `json:"grant_types"`
 	ResponseTypes           []string `json:"response_types"`
 	TokenEndpointAuthMethod string   `json:"token_endpoint_auth_method"`
+	TokenEndpointAuthAlg    string   `json:"token_endpoint_auth_signing_alg"`
+	JWKSURI                 string   `json:"jwks_uri"`
 }
 
 type cachedCIMDEntry struct {
@@ -40,6 +42,7 @@ type cachedCIMDEntry struct {
 type cimdResolver struct {
 	mu         sync.Mutex
 	cache      map[string]cachedCIMDEntry
+	assertions map[clientAssertionID]time.Time
 	httpClient *http.Client
 }
 
@@ -69,7 +72,8 @@ func newCIMDResolver() *cimdResolver {
 		},
 	}
 	return &cimdResolver{
-		cache: map[string]cachedCIMDEntry{},
+		cache:      map[string]cachedCIMDEntry{},
+		assertions: map[clientAssertionID]time.Time{},
 		httpClient: &http.Client{
 			Timeout:   cimdFetchTimeout,
 			Transport: transport,
@@ -139,28 +143,8 @@ func (r *cimdResolver) fetch(ctx context.Context, clientID string, cfg config.Co
 	}
 	r.mu.Unlock()
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, clientID, nil)
-	if err != nil {
-		return cimdDocument{}, err
-	}
-	req.Header.Set("Accept", "application/json")
-	resp, err := r.httpClient.Do(req)
-	if err != nil {
-		return cimdDocument{}, err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return cimdDocument{}, fmt.Errorf("CIMD fetch returned status %d", resp.StatusCode)
-	}
-	data, err := io.ReadAll(io.LimitReader(resp.Body, cimdMaxBodyBytes+1))
-	if err != nil {
-		return cimdDocument{}, err
-	}
-	if len(data) > cimdMaxBodyBytes {
-		return cimdDocument{}, errors.New("CIMD document exceeds 64 KiB")
-	}
 	var doc cimdDocument
-	if err := json.Unmarshal(data, &doc); err != nil {
+	if err := r.readJSON(ctx, clientID, &doc); err != nil {
 		return cimdDocument{}, err
 	}
 	if strings.TrimSpace(doc.ClientID) != clientID {
@@ -178,20 +162,34 @@ func (r *cimdResolver) fetch(ctx context.Context, clientID string, cfg config.Co
 	if method == "" {
 		method = "none"
 	}
-	if method != "none" {
+	switch method {
+	case "none":
+	case "private_key_jwt":
+		if !isCIMDClientID(doc.JWKSURI) || (doc.TokenEndpointAuthAlg != "" && doc.TokenEndpointAuthAlg != "RS256") {
+			return cimdDocument{}, errors.New("invalid CIMD verification keys or client assertion algorithm")
+		}
+	default:
 		return cimdDocument{}, fmt.Errorf("CIMD token_endpoint_auth_method %q not supported", method)
 	}
 	doc.TokenEndpointAuthMethod = method
 	grantTypes, err := normalizeClientMetadataValues(
 		doc.GrantTypes,
 		[]string{"authorization_code", "refresh_token"},
-		map[string]struct{}{"authorization_code": {}, "refresh_token": {}},
+		map[string]struct{}{"authorization_code": {}, "refresh_token": {}, jwtBearerGrant: {}},
 		"grant_type",
 	)
 	if err != nil {
 		return cimdDocument{}, err
 	}
-	doc.GrantTypes = grantTypes
+	doc.GrantTypes = nil
+	for _, grant := range grantTypes {
+		if grant != jwtBearerGrant {
+			doc.GrantTypes = append(doc.GrantTypes, grant)
+		}
+	}
+	if !containsString(doc.GrantTypes, "authorization_code") {
+		return cimdDocument{}, errors.New("CIMD client must support the authorization code grant")
+	}
 	doc.ClientName = strings.TrimSpace(doc.ClientName)
 	if len(doc.ClientName) > 200 {
 		doc.ClientName = doc.ClientName[:200]
@@ -201,4 +199,28 @@ func (r *cimdResolver) fetch(ctx context.Context, clientID string, cfg config.Co
 	r.cache[clientID] = cachedCIMDEntry{doc: doc, expiresAt: now.Add(cimdCacheTTL)}
 	r.mu.Unlock()
 	return doc, nil
+}
+
+func (r *cimdResolver) readJSON(ctx context.Context, endpoint string, result any) error {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Accept", "application/json, application/jwk-set+json")
+	resp, err := r.httpClient.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("OAuth metadata fetch returned status %d", resp.StatusCode)
+	}
+	data, err := io.ReadAll(io.LimitReader(resp.Body, cimdMaxBodyBytes+1))
+	if err != nil {
+		return err
+	}
+	if len(data) > cimdMaxBodyBytes {
+		return errors.New("OAuth metadata exceeds 64 KiB")
+	}
+	return json.Unmarshal(data, result)
 }

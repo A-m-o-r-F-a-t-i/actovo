@@ -1,15 +1,21 @@
 package httpx
 
 import (
+	"crypto/rand"
+	"crypto/rsa"
+	"encoding/base64"
 	"encoding/json"
+	"math/big"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/auth"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/config"
+	"github.com/golang-jwt/jwt/v5"
 )
 
 const (
@@ -17,6 +23,91 @@ const (
 	oauthTestChallenge = "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM"
 	oauthTestRedirect  = "https://client.example/callback"
 )
+
+func TestOAuthCIMDPrivateKeyJWTCodeExchange(t *testing.T) {
+	t.Setenv("ACTOVO_OAUTH_PASSWORD", "")
+	t.Setenv("ACTOVO_OAUTH_TOKEN_SECRET", "token-signing-secret")
+	cfg := oauthTestConfig(t)
+	cfg.OAuthAllowedRedirectHosts = []string{"client.example"}
+	store := auth.NewOAuthStore()
+	key, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		origin := "https://" + r.Host
+		switch r.URL.Path {
+		case "/client.json":
+			writeJSON(w, cimdDocument{
+				ClientID: origin + r.URL.Path, ClientName: "ChatGPT protocol fixture",
+				RedirectURIs: []string{oauthTestRedirect}, GrantTypes: []string{"authorization_code", "refresh_token", jwtBearerGrant},
+				ResponseTypes: []string{"code"}, TokenEndpointAuthMethod: "private_key_jwt",
+				TokenEndpointAuthAlg: "RS256", JWKSURI: origin + "/jwks.json",
+			})
+		case "/jwks.json":
+			writeJSON(w, map[string]any{"keys": []map[string]string{{
+				"kid": "fixture", "kty": "RSA", "alg": "RS256", "use": "sig",
+				"n": base64.RawURLEncoding.EncodeToString(key.N.Bytes()),
+				"e": base64.RawURLEncoding.EncodeToString(big.NewInt(int64(key.E)).Bytes()),
+			}}})
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer server.Close()
+	resolver := newCIMDResolver()
+	resolver.httpClient = server.Client()
+	previousResolver := defaultCIMDResolver
+	defaultCIMDResolver = resolver
+	t.Cleanup(func() { defaultCIMDResolver = previousResolver })
+
+	clientID := server.URL + "/client.json"
+	authorizeValues := url.Values{
+		"response_type": {"code"}, "client_id": {clientID}, "redirect_uri": {oauthTestRedirect},
+		"code_challenge": {oauthTestChallenge}, "code_challenge_method": {"S256"},
+	}
+	authorizeResponse := httptest.NewRecorder()
+	handleAuthorizeForTest(authorizeResponse, httptest.NewRequest(http.MethodGet, "/oauth/authorize?"+authorizeValues.Encode(), nil), cfg, store)
+	location, err := url.Parse(authorizeResponse.Header().Get("Location"))
+	if err != nil || authorizeResponse.Code != http.StatusFound || location.Query().Get("code") == "" {
+		t.Fatalf("metadata authorization status = %d, body = %s", authorizeResponse.Code, authorizeResponse.Body)
+	}
+	if store.ClientAllowsGrant(clientID, jwtBearerGrant) {
+		t.Fatal("advertising a JWT client assertion also enabled the JWT bearer grant")
+	}
+	sign := func(audience string) string {
+		t.Helper()
+		assertion := jwt.NewWithClaims(jwt.SigningMethodRS256, jwt.RegisteredClaims{
+			Issuer: clientID, Subject: clientID, Audience: jwt.ClaimStrings{audience},
+			ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Minute)), ID: "oauth-assertion",
+		})
+		assertion.Header["kid"] = "fixture"
+		encoded, err := assertion.SignedString(key)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return encoded
+	}
+	tokenValues := url.Values{
+		"grant_type": {"authorization_code"}, "code": {location.Query().Get("code")},
+		"redirect_uri": {oauthTestRedirect}, "code_verifier": {oauthTestVerifier},
+		"client_assertion_type": {clientAssertionType}, "client_assertion": {sign("https://other.example")},
+	}
+	assertRejected := func() {
+		t.Helper()
+		res := postTokenRequest(t, cfg, store, tokenValues)
+		if res.Code != http.StatusBadRequest || !strings.Contains(res.Body.String(), "invalid_client") {
+			t.Fatalf("client assertion should be rejected, got %d: %s", res.Code, res.Body)
+		}
+	}
+	assertRejected()
+	tokenValues.Set("client_assertion", sign(cfg.OAuthServerURL))
+	res := postTokenRequest(t, cfg, store, tokenValues)
+	if res.Code != http.StatusOK {
+		t.Fatalf("valid assertion token exchange = %d: %s", res.Code, res.Body)
+	}
+	assertRejected()
+}
 
 func TestOAuthDynamicRegistrationAuthorizationCodeAndRefreshFlow(t *testing.T) {
 	t.Setenv("ACTOVO_OAUTH_PASSWORD", "")

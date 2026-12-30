@@ -440,19 +440,20 @@ func setBearerChallenge(w http.ResponseWriter, cfg config.Config, r *http.Reques
 func oauthMetadata(cfg config.Config, r *http.Request) map[string]any {
 	issuer := issuerFor(cfg, r)
 	return map[string]any{
-		"issuer":                                         issuer,
-		"authorization_endpoint":                         issuer + "/oauth/authorize",
-		"token_endpoint":                                 issuer + "/oauth/token",
-		"revocation_endpoint":                            issuer + "/oauth/revoke",
-		"registration_endpoint":                          issuer + "/register",
-		"response_types_supported":                       []string{"code"},
-		"grant_types_supported":                          []string{"authorization_code", "refresh_token"},
-		"code_challenge_methods_supported":               []string{"S256"},
-		"token_endpoint_auth_methods_supported":          []string{"none", "client_secret_post"},
-		"revocation_endpoint_auth_methods_supported":     []string{"none", "client_secret_post"},
-		"resource_indicators_supported":                  true,
-		"client_id_metadata_document_supported":          true,
-		"authorization_response_iss_parameter_supported": true,
+		"issuer":                                           issuer,
+		"authorization_endpoint":                           issuer + "/oauth/authorize",
+		"token_endpoint":                                   issuer + "/oauth/token",
+		"revocation_endpoint":                              issuer + "/oauth/revoke",
+		"registration_endpoint":                            issuer + "/register",
+		"response_types_supported":                         []string{"code"},
+		"grant_types_supported":                            []string{"authorization_code", "refresh_token"},
+		"code_challenge_methods_supported":                 []string{"S256"},
+		"token_endpoint_auth_methods_supported":            []string{"none", "client_secret_post", "private_key_jwt"},
+		"token_endpoint_auth_signing_alg_values_supported": []string{"RS256"},
+		"revocation_endpoint_auth_methods_supported":       []string{"none", "client_secret_post"},
+		"resource_indicators_supported":                    true,
+		"client_id_metadata_document_supported":            true,
+		"authorization_response_iss_parameter_supported":   true,
 	}
 }
 func issuerFor(cfg config.Config, r *http.Request) string {
@@ -707,7 +708,7 @@ func handleToken(w http.ResponseWriter, r *http.Request, cfg config.Config, stor
 		writeJSONStatus(w, http.StatusBadRequest, map[string]any{"error": "unsupported_grant_type"})
 		return
 	}
-	if reason := clientAuthenticationFailureReason(r, grantType, store); reason != "" {
+	if reason := clientAuthenticationFailureReason(r, grantType, store, cfg); reason != "" {
 		// 这里只记录固定枚举原因，避免把 client secret、授权码、令牌或回调地址写入日志。
 		slog.Warn("OAuth token client rejected", "reason", reason, "grant_type", grantType)
 		status := http.StatusBadRequest
@@ -743,7 +744,7 @@ func parseOAuthTokenForm(r *http.Request) error {
 	if len(r.URL.Query()["resource"]) != 0 {
 		return errors.New("parameter resource must be supplied in the request body")
 	}
-	singleValueFields := []string{"grant_type", "code", "redirect_uri", "client_id", "code_verifier", "refresh_token", "client_secret", "resource", "scope"}
+	singleValueFields := []string{"grant_type", "code", "redirect_uri", "client_id", "code_verifier", "refresh_token", "client_secret", "client_assertion", "client_assertion_type", "resource", "scope"}
 	for _, name := range singleValueFields {
 		if len(r.URL.Query()[name]) != 0 {
 			return fmt.Errorf("parameter %s must be supplied in the request body", name)
@@ -958,9 +959,9 @@ func isBuiltinTrustedOAuthRedirect(hostname, path string) bool {
 }
 
 func validClientAuthentication(r *http.Request, grantType string, store *auth.OAuthStore) bool {
-	return clientAuthenticationFailureReason(r, grantType, store) == ""
+	return clientAuthenticationFailureReason(r, grantType, store, config.Config{}) == ""
 }
-func clientAuthenticationFailureReason(r *http.Request, grantType string, store *auth.OAuthStore) string {
+func clientAuthenticationFailureReason(r *http.Request, grantType string, store *auth.OAuthStore, cfg config.Config) string {
 	if strings.TrimSpace(r.Header.Get("Authorization")) != "" {
 		return "authorization_header_present"
 	}
@@ -968,9 +969,16 @@ func clientAuthenticationFailureReason(r *http.Request, grantType string, store 
 		return "form_parse_failed"
 	}
 	clientID := strings.TrimSpace(r.PostForm.Get("client_id"))
+	if len(r.PostForm["client_id"]) == 0 {
+		clientID = clientAssertionSubject(r)
+	}
 	registration, ok := store.ClientRegistration(clientID)
 	if !ok {
 		return "client_id_unregistered"
+	}
+	if registration.TokenEndpointAuthMethod != "private_key_jwt" &&
+		(len(r.PostForm["client_assertion"]) != 0 || len(r.PostForm["client_assertion_type"]) != 0) {
+		return "client_assertion_unexpected"
 	}
 	if registration.TokenEndpointAuthMethod == "client_secret_post" {
 		if len(r.PostForm["client_secret"]) != 1 || !store.ValidateClientSecret(clientID, r.PostForm.Get("client_secret")) {
@@ -987,6 +995,14 @@ func clientAuthenticationFailureReason(r *http.Request, grantType string, store 
 	}
 	if grantType != "authorization_code" && grantType != "refresh_token" {
 		return "unsupported_grant_type"
+	}
+	if registration.TokenEndpointAuthMethod == "private_key_jwt" &&
+		(!registration.IsCIMD || !defaultCIMDResolver.verifyClientAssertion(r, cfg, clientID)) {
+		return "client_assertion_invalid"
+	}
+	if len(r.PostForm["client_id"]) == 0 {
+		r.PostForm.Set("client_id", clientID)
+		r.Form.Set("client_id", clientID)
 	}
 	return ""
 }
