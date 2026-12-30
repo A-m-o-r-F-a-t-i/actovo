@@ -148,7 +148,8 @@ scripts:
     class: packaging
     owner: release
     public_contract: false
-    notes: 将已完成五API验证的测试签名Android候选对齐并用固定发布身份重签，校验证书指纹后生成公开APK与来源绑定报告。
+    notes: 对齐并签名 Android APK，校验证书指纹和内置 Core，再生成公开 APK 与 SHA-256。
+    oversize_justification: 当前标签构建和旧版验证报告两种来源共用同一签名和验签路径，确保内置 Core 与证书检查一致。
   - path: scripts/test/check-workbench-brand.py
     class: test
     owner: release
