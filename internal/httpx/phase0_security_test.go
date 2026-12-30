@@ -154,6 +154,8 @@ func TestPhase0OAuthClientSecretPostAndRFC7009RevokeAndRFC9207Iss(t *testing.T) 
 		{"Claude", "https://claude.ai/api/mcp/auth_callback", "client_secret_post"},
 		{"ChatGPT", "https://chatgpt.com/connector_platform_oauth_redirect", "none"},
 		{"Gemini", "https://oauth-redirect.googleusercontent.com/r/actovo-test", "none"},
+		{"Gemini sandbox", "https://oauth-redirect-sandbox.googleusercontent.com/r/actovo-test", "none"},
+		{"Gemini test", "https://oauth-redirect-test.googleusercontent.com/a/actovo-test", "none"},
 		{"Codex", "http://127.0.0.1:49152/callback", "none"},
 	} {
 		t.Run(profile.name, func(t *testing.T) {

@@ -56,7 +56,8 @@ func writeAuthorizeFormAt(w http.ResponseWriter, values url.Values, errorText, c
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Pragma", "no-cache")
-	w.Header().Set("Referrer-Policy", "no-referrer")
+	// 仅保留来源，不发送含授权参数的完整 URL，同时让浏览器提交表单时保留 Origin。
+	w.Header().Set("Referrer-Policy", "strict-origin")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("X-Frame-Options", "DENY")
 	w.Header().Set("Permissions-Policy", "camera=(), microphone=(), geolocation=()")

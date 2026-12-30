@@ -953,6 +953,8 @@ func isBuiltinTrustedOAuthRedirect(hostname, path string) bool {
 		return path == "/connector_platform_oauth_redirect"
 	case "oauth-redirect.googleusercontent.com", "gemini.google.com":
 		return true
+	case "oauth-redirect-sandbox.googleusercontent.com", "oauth-redirect-test.googleusercontent.com":
+		return strings.HasPrefix(path, "/r/") || strings.HasPrefix(path, "/a/")
 	default:
 		return false
 	}

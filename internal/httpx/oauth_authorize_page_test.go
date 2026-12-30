@@ -69,6 +69,9 @@ func TestAuthorizationPageCSPDoesNotRestrictOAuthRedirectChain(t *testing.T) {
 	if got != authorizationPageCSP {
 		t.Fatalf("Content-Security-Policy = %q, want %q", got, authorizationPageCSP)
 	}
+	if got := response.Header().Get("Referrer-Policy"); got != "strict-origin" {
+		t.Fatalf("Referrer-Policy = %q, want strict-origin for same-origin consent POST", got)
+	}
 	if strings.Contains(got, "form-action") {
 		t.Fatalf("authorization page CSP must not constrain the OAuth redirect chain: %q", got)
 	}
