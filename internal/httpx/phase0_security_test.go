@@ -20,6 +20,7 @@ import (
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/config"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/mcp"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/permission"
+	"github.com/A-m-o-r-F-a-t-i/actovo/protocol"
 	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
@@ -470,6 +471,7 @@ func TestPhase0DNSRebindingMiddleware(t *testing.T) {
 
 func TestPhase0MCPHeaderBodyConsistencyAndSSENegotiation(t *testing.T) {
 	cfg := testConfig(t)
+	cfg.MCPAppsEnabled = true
 	runtime, err := app.NewRuntime(cfg)
 	if err != nil {
 		t.Fatalf("new runtime: %v", err)
@@ -493,6 +495,36 @@ func TestPhase0MCPHeaderBodyConsistencyAndSSENegotiation(t *testing.T) {
 	handler.ServeHTTP(badNameRec, badNameReq)
 	if badNameRec.Code != http.StatusBadRequest {
 		t.Fatalf("mismatched Mcp-Name status = %d, want 400", badNameRec.Code)
+	}
+
+	for _, tc := range []struct {
+		label      string
+		headerName string
+		uri        string
+		status     int
+	}{
+		{"资源 URI 匹配", protocol.ContextUIResourceURI, protocol.ContextUIResourceURI, http.StatusOK},
+		{"资源请求不带名称头", "", protocol.ContextUIResourceURI, http.StatusOK},
+		{"资源 URI 不匹配", "ui://actovo/other", protocol.ContextUIResourceURI, http.StatusBadRequest},
+	} {
+		t.Run(tc.label, func(t *testing.T) {
+			body := fmt.Sprintf(`{"jsonrpc":"2.0","id":3,"method":"resources/read","params":{"uri":%q}}`, tc.uri)
+			req := newMCPRequest(http.MethodPost, "/mcp/ro", strings.NewReader(body))
+			req.Header.Set("Accept", "application/json")
+			req.Header.Set("Mcp-Method", "resources/read")
+			if tc.headerName != "" {
+				req.Header.Set("Mcp-Name", tc.headerName)
+			}
+			rec := httptest.NewRecorder()
+			mcpScopedHandler(handler, true, nil, nil).ServeHTTP(rec, req)
+			if rec.Code != tc.status {
+				t.Fatalf("读取资源状态码 = %d，预期 %d：%s", rec.Code, tc.status, rec.Body.String())
+			}
+			if tc.status == http.StatusOK && (!strings.Contains(rec.Body.String(), `"uri":"`+tc.uri+`"`) ||
+				!strings.Contains(rec.Body.String(), protocol.MCPAppMIMEType)) {
+				t.Fatal("响应缺少 Workspace context 的 HTML 资源")
+			}
+		})
 	}
 
 	// Accept: text/event-stream negotiates SSE stream

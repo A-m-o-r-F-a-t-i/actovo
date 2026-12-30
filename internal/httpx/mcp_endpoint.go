@@ -149,8 +149,9 @@ func validateMCPHeaderBodyConsistency(r *http.Request, payload json.RawMessage) 
 	var envelope struct {
 		Method string `json:"method"`
 		Params struct {
-			Name            string `json:"name"`
-			ProtocolVersion string `json:"protocolVersion"`
+			Name            string          `json:"name"`
+			URI             json.RawMessage `json:"uri"`
+			ProtocolVersion string          `json:"protocolVersion"`
 		} `json:"params"`
 	}
 	if err := json.Unmarshal(payload, &envelope); err != nil {
@@ -159,8 +160,15 @@ func validateMCPHeaderBodyConsistency(r *http.Request, payload json.RawMessage) 
 	if headerMethod != "" && envelope.Method != "" && headerMethod != envelope.Method {
 		return errors.New("Mcp-Method header does not match JSON-RPC method")
 	}
-	if headerName != "" && envelope.Params.Name != headerName {
-		return errors.New("Mcp-Name header does not match JSON-RPC params.name")
+	if headerName != "" {
+		if envelope.Method == "resources/read" {
+			var uri string
+			if err := json.Unmarshal(envelope.Params.URI, &uri); err != nil || uri != headerName {
+				return errors.New("Mcp-Name header does not match JSON-RPC params.uri")
+			}
+		} else if envelope.Params.Name != headerName {
+			return errors.New("Mcp-Name header does not match JSON-RPC params.name")
+		}
 	}
 	if headerVersion != "" && envelope.Method == "initialize" && envelope.Params.ProtocolVersion != "" && headerVersion != envelope.Params.ProtocolVersion {
 		return errors.New("MCP-Protocol-Version header does not match initialize protocolVersion")

@@ -6,11 +6,13 @@ on:
     branches: [main]
     paths:
       - 'mobile/android/**'
+      - 'internal/buildinfo/buildinfo.go'
       - 'scripts/ci/parallel-android/prepare-runner-sdk.sh'
       - '.github/workflows/ci-android.yml'
   pull_request:
     paths:
       - 'mobile/android/**'
+      - 'internal/buildinfo/buildinfo.go'
       - 'scripts/ci/parallel-android/prepare-runner-sdk.sh'
       - '.github/workflows/ci-android.yml'
 

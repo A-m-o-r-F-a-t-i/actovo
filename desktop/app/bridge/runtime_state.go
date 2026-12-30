@@ -107,9 +107,10 @@ func ResolveCoreHome() string {
  * 返回值：当前平台、监听地址与配置路径信息。
  */
 func DiscoverRuntimeState() RuntimeState {
+	const defaultVersion = "0.0.4"
 	root := ResolveRuntimeRoot()
 	coreHome := ResolveCoreHome()
-	manifest := RuntimeManifest{Host: "127.0.0.1", Port: DefaultListenPort, Version: "0.0.3"}
+	manifest := RuntimeManifest{Host: "127.0.0.1", Port: DefaultListenPort, Version: defaultVersion}
 
 	if raw, err := os.ReadFile(filepath.Join(root, "runtime.json")); err == nil {
 		_ = json.Unmarshal(raw, &manifest)
@@ -129,7 +130,7 @@ func DiscoverRuntimeState() RuntimeState {
 		coreHome = strings.TrimSpace(manifest.AgentDockHome)
 	}
 	if strings.TrimSpace(manifest.Version) == "" {
-		manifest.Version = "0.0.3"
+		manifest.Version = defaultVersion
 	}
 
 	adminPort := manifest.AdminPort

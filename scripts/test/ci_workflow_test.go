@@ -52,7 +52,7 @@ func TestConsolidatedWorkflowsValidateBuildsAndDependencies(t *testing.T) {
 	for name, required := range map[string][]string{
 		"ci-core.yml":    {"go mod verify", "go vet ./...", "go build ./cmd/actovo", "go test -race ./... -count=1 -timeout=12m"},
 		"ci-desktop.yml": {"npx tsc --noEmit", "windows/amd64", "darwin/universal", "go test ./bridge/..."},
-		"ci-android.yml": {"gradle assembleDebug", "apksigner\" verify"},
+		"ci-android.yml": {"gradle assembleDebug", "apksigner\" verify", "internal/buildinfo/buildinfo.go"},
 		"security.yml":   {"govulncheck", "npm audit --package-lock-only"},
 	} {
 		workflow := readWorkflow(t, name)
