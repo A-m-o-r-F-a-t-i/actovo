@@ -137,6 +137,10 @@ func activateWindows(ctx context.Context, request Request, staged stagedInstall)
 		}
 	}
 
+	adminPort := 8766
+	if port > 0 && port < 65535 {
+		adminPort = port + 1
+	}
 	manifest := desktopruntime.Manifest{
 		SchemaVersion:               1,
 		InstallRoot:                 request.InstallRoot,
@@ -154,6 +158,7 @@ func activateWindows(ctx context.Context, request Request, staged stagedInstall)
 		CloudflaredStartupValueName: cloudflaredStartupValueName,
 		Host:                        host,
 		Port:                        port,
+		AdminPort:                   adminPort,
 		LocalMCPURL:                 localMCPURL(host, port),
 		TunnelMode:                  tunnelMode,
 		PublicURL:                   publicURL,

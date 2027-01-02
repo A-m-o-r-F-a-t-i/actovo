@@ -2,6 +2,7 @@ package installer
 
 import (
 	"context"
+	"net"
 	"os"
 	"path/filepath"
 	"testing"
@@ -56,6 +57,20 @@ func TestWindowsTailscaleInstallRejectsModeAndPortMutation(t *testing.T) {
 		if err := validateTailscaleInstallRequest(candidate, original); err == nil {
 			t.Errorf("accepted unsafe install change: %+v", candidate)
 		}
+	}
+}
+
+func TestWindowsTailscaleInstallAllowsPortShiftWhenExistingPortUnavailable(t *testing.T) {
+	request, original, _ := tailscaleInstallFixture(t)
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer listener.Close()
+	original.Port = listener.Addr().(*net.TCPAddr).Port
+	request.Port = original.Port + 100
+	if err := validateTailscaleInstallRequest(request, original); err != nil {
+		t.Fatalf("expected port shift to be allowed when existing port is unavailable: %v", err)
 	}
 }
 

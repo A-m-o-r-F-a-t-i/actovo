@@ -143,7 +143,11 @@ func DiscoverRuntimeState() RuntimeState {
 		}
 	}
 	if adminPort < 1 || adminPort > 65535 {
-		adminPort = DefaultAdminPort
+		if port > 0 && port < 65535 {
+			adminPort = port + 1
+		} else {
+			adminPort = DefaultAdminPort
+		}
 		if adminPort == port {
 			adminPort++
 		}

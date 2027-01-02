@@ -1023,6 +1023,42 @@ function Assert-AgentDockPortAvailable {
     throw "AgentDock cannot start because 127.0.0.1:$Port is already in use. $ownerText. Bind error: $lastError"
 }
 
+function Test-AgentDockTcpPortAvailable {
+    param([int] $Port)
+    if ($Port -lt 1 -or $Port -gt 65535) { return $false }
+    $probe = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, $Port)
+    try {
+        $probe.ExclusiveAddressUse = $true
+        $probe.Start()
+        return $true
+    } catch {
+        return $false
+    } finally {
+        $probe.Stop()
+    }
+}
+
+function Resolve-AgentDockAvailablePort {
+    param([int] $PreferredPort)
+    if ((Test-AgentDockTcpPortAvailable -Port $PreferredPort) -and
+        (Test-AgentDockTcpPortAvailable -Port ($PreferredPort + 1))) {
+        return $PreferredPort
+    }
+    foreach ($start in @(($PreferredPort + 1), 18765)) {
+        $base = [Math]::Max(1024, [int] $start)
+        for ($offset = 0; $offset -lt 4000; $offset++) {
+            $candidate = $base + $offset
+            if ($candidate -gt 65534) { break }
+            if ((Test-AgentDockTcpPortAvailable -Port $candidate) -and
+                (Test-AgentDockTcpPortAvailable -Port ($candidate + 1))) {
+                Write-Host "Port $PreferredPort is unavailable on 127.0.0.1; switching to $candidate (admin $($candidate + 1))."
+                return $candidate
+            }
+        }
+    }
+    return $PreferredPort
+}
+
 function Stop-AgentDockRuntimeForUpgrade {
     param(
         [string] $StableCorePath,
@@ -2241,6 +2277,7 @@ try {
         Stop-AgentDockRuntimeForUpgrade -StableCorePath $destinationBinary -StableTrayPath $destinationTrayBinary `
             -GenerationDirectories $stopGenerationDirectories `
             -CoreWasRunning ([ref] $processWasRunning) -TrayWasRunning ([ref] $trayProcessWasRunning)
+        $Port = Resolve-AgentDockAvailablePort -PreferredPort $Port
         Assert-AgentDockPortAvailable -Port $Port
 
         # Stable entries remain the rollback boundary for both legacy bootstrap and same-version repair.

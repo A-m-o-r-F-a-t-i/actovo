@@ -17,6 +17,7 @@ import (
 // App 为前端暴露统一的 Go 桌面绑定接口。
 type App struct {
 	ctx          context.Context
+	stateMu      sync.RWMutex
 	state        bridge.RuntimeState
 	prefsStore   *bridge.UIPrefsStore
 	core         *bridge.CoreClient
@@ -24,6 +25,21 @@ type App struct {
 	tunnelMu     sync.Mutex
 	frp          *bridge.FRPTunnel
 	statusWindow bool
+}
+
+func (a *App) reloadRuntimeState() bridge.RuntimeState {
+	latest := bridge.DiscoverRuntimeState()
+	a.stateMu.Lock()
+	if latest.ListenPort != a.state.ListenPort ||
+		latest.AdminPort != a.state.AdminPort ||
+		latest.LocalOrigin != a.state.LocalOrigin ||
+		latest.RuntimeRoot != a.state.RuntimeRoot {
+		a.state = latest
+		a.core = bridge.NewCoreClient(latest)
+	}
+	state := a.state
+	a.stateMu.Unlock()
+	return state
 }
 
 /**
@@ -61,6 +77,7 @@ func (a *App) ensureCoreRunning(ctx context.Context) {
 	if err := bridge.ControlService(startCtx, a.state, "start"); err != nil {
 		log.Printf("自动启动 ACTOVO Core 失败：%v", err)
 	}
+	a.reloadRuntimeState()
 	if a.ctx != nil {
 		runtime.EventsEmit(a.ctx, "core:health-changed")
 	}
@@ -109,7 +126,7 @@ func (a *App) StopGoalMode(id string) {
 
 // GetRuntimeState 返回本机 ACTOVO 运行时路径与连接信息。
 func (a *App) GetRuntimeState() bridge.RuntimeState {
-	return a.state
+	return a.reloadRuntimeState()
 }
 
 // IsStatusWindow 区分常驻状态窗口与主工作台。
@@ -254,6 +271,7 @@ func (a *App) ControlService(action string) (bridge.HealthSnapshot, error) {
 		ctx = context.Background()
 	}
 	err := bridge.ControlService(ctx, a.state, action)
+	a.reloadRuntimeState()
 	health := a.core.CheckHealth(ctx)
 	if a.ctx != nil {
 		runtime.EventsEmit(a.ctx, "core:health-changed")

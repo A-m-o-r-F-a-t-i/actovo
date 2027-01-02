@@ -17,6 +17,7 @@ import { UndoHistoryView } from './views/UndoHistoryView';
 export default function App({ statusWindow }: { statusWindow: boolean }) {
   const primary = useAppStore((s) => s.primary);
   const bootstrap = useAppStore((s) => s.bootstrap);
+  const refreshRuntime = useAppStore((s) => s.refreshRuntime);
   const refreshHealth = useAppStore((s) => s.refreshHealth);
   const refreshServiceStatus = useAppStore((s) => s.refreshServiceStatus);
   const health = useAppStore((s) => s.health);
@@ -75,6 +76,7 @@ export default function App({ statusWindow }: { statusWindow: boolean }) {
     void bootstrap();
     const timer = window.setInterval(() => void refreshHealth(), 10000);
     const unsubscribe = window.runtime?.EventsOn?.('core:health-changed', () => {
+      void refreshRuntime();
       void refreshHealth();
       void refreshServiceStatus();
     });
@@ -82,7 +84,7 @@ export default function App({ statusWindow }: { statusWindow: boolean }) {
       window.clearInterval(timer);
       unsubscribe?.();
     };
-  }, [bootstrap, refreshHealth, refreshServiceStatus]);
+  }, [bootstrap, refreshHealth, refreshRuntime, refreshServiceStatus]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {

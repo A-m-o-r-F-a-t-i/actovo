@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
@@ -46,6 +47,48 @@ func TestCoreListenAddressPreflightRejectsOccupiedPort(t *testing.T) {
 	err = ensureCoreListenAddressAvailable(Manifest{Host: "127.0.0.1", Port: port})
 	if err == nil || !strings.Contains(err.Error(), listener.Addr().String()) {
 		t.Fatalf("occupied address error = %v", err)
+	}
+}
+
+func TestResolveAvailableCorePortsShiftsPastOccupiedPort(t *testing.T) {
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer listener.Close()
+	occupiedPort := listener.Addr().(*net.TCPAddr).Port
+	root := t.TempDir()
+	manifest := Manifest{
+		SchemaVersion:   SchemaVersion,
+		InstallRoot:     root,
+		AgentDockBinary: filepath.Join(root, "bin", "actovo-cli.exe"),
+		Host:            "127.0.0.1",
+		Port:            occupiedPort,
+		AdminPort:       occupiedPort + 1,
+		LocalMCPURL:     "http://127.0.0.1:" + strconv.Itoa(occupiedPort) + "/mcp",
+		TunnelMode:      "none",
+		InstallChannel:  "setup",
+	}
+	if err := Save(filepath.Join(root, "runtime.json"), manifest); err != nil {
+		t.Fatal(err)
+	}
+	shifted, err := resolveAvailableCorePorts(manifest, root)
+	if err != nil {
+		t.Fatalf("resolveAvailableCorePorts failed: %v", err)
+	}
+	if shifted.Port == occupiedPort || shifted.AdminPort != shifted.Port+1 {
+		t.Fatalf("unexpected shifted ports: port=%d admin=%d occupied=%d", shifted.Port, shifted.AdminPort, occupiedPort)
+	}
+	wantURL := "http://127.0.0.1:" + strconv.Itoa(shifted.Port) + "/mcp"
+	if shifted.LocalMCPURL != wantURL {
+		t.Fatalf("LocalMCPURL=%q, want %q", shifted.LocalMCPURL, wantURL)
+	}
+	reloaded, err := Load(filepath.Join(root, "runtime.json"))
+	if err != nil {
+		t.Fatalf("reload runtime.json: %v", err)
+	}
+	if reloaded.Port != shifted.Port || reloaded.AdminPort != shifted.AdminPort {
+		t.Fatalf("persisted ports mismatch: got (%d,%d), want (%d,%d)", reloaded.Port, reloaded.AdminPort, shifted.Port, shifted.AdminPort)
 	}
 }
 

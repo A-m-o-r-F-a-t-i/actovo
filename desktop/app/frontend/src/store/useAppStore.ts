@@ -64,6 +64,7 @@ interface AppStore {
   historyIndex: number;
 
   bootstrap: () => Promise<void>;
+  refreshRuntime: () => Promise<void>;
   refreshHealth: () => Promise<void>;
   refreshServiceStatus: () => Promise<void>;
   setAutostart: (enabled: boolean) => Promise<void>;
@@ -138,6 +139,11 @@ export const useAppStore = create<AppStore>((set, get) => ({
     ]);
     applyThemeToDocument(prefs.theme);
     set({ initialized: true, runtime, prefs, health, serviceStatus });
+  },
+
+  refreshRuntime: async () => {
+    const runtime = await desktopApi.getRuntimeState();
+    set({ runtime });
   },
 
   refreshHealth: async () => {

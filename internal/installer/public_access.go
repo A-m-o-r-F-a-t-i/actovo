@@ -2,17 +2,38 @@ package installer
 
 import (
 	"fmt"
+	"net"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/desktopruntime"
 )
 
+func tcpPortBindable(host string, port int) bool {
+	if port < 1 || port > 65535 {
+		return false
+	}
+	targetHost := strings.TrimSpace(host)
+	if targetHost == "" {
+		targetHost = "127.0.0.1"
+	}
+	listener, err := net.Listen("tcp", net.JoinHostPort(targetHost, strconv.Itoa(port)))
+	if err != nil {
+		return false
+	}
+	_ = listener.Close()
+	return true
+}
+
 func validateTailscaleInstallRequest(request Request, existing desktopruntime.Manifest) error {
 	if request.TunnelMode != "" && request.TunnelMode != "none" || strings.TrimSpace(request.ServerURL) != "" || request.TunnelToken != "" || request.TunnelTokenFile != "" {
 		return fmt.Errorf("安装期间保留 Tailscale Funnel；请在控制面板切换公网访问方式后再安装")
 	}
-	if request.Port != 0 && request.Port != existing.Port || request.Host != "" && request.Host != existing.Host {
+	if request.Host != "" && request.Host != existing.Host {
+		return fmt.Errorf("安装期间不能更改已配置 Funnel 的监听地址；请先通过控制面板修改端口")
+	}
+	if request.Port != 0 && request.Port != existing.Port && tcpPortBindable(existing.Host, existing.Port) {
 		return fmt.Errorf("安装期间不能更改已配置 Funnel 的监听地址；请先通过控制面板修改端口")
 	}
 	return nil

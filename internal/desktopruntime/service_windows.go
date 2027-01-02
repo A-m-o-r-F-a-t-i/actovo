@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/buildinfo"
+	"github.com/A-m-o-r-F-a-t-i/actovo/internal/fs/atomicfile"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/fs/processlock"
 	"golang.org/x/sys/windows"
 )
@@ -114,10 +115,12 @@ func startCore(ctx context.Context, manifest Manifest, runtimeRoot string) error
 		}
 		return waitForCoreHealth(ctx, manifest, runtimeRoot, buildinfo.Version, windowsCoreStartTimeout, true)
 	}
-	if listenErr := ensureCoreListenAddressAvailable(manifest); listenErr != nil {
+	listenErr := ensureCoreListenAddressAvailable(manifest)
+	adminAvailable := isTCPPortAvailable("127.0.0.1", manifest.EffectiveAdminPort())
+	if listenErr != nil || !adminAvailable {
 		// Another start path can create the managed Core after the first process
-		// snapshot but before this port probe. Re-check ownership before reporting
-		// a foreign listener so a concurrent valid launch can finish normally.
+		// snapshot but before this port probe. Re-check ownership before shifting
+		// ports so a concurrent valid launch can finish normally.
 		running, processErr := coreProcessRunning(runtimeRoot, coreBinary)
 		if processErr != nil {
 			return errors.Join(listenErr, fmt.Errorf("重新识别 AgentDock Core 监听进程失败: %w", processErr))
@@ -125,7 +128,14 @@ func startCore(ctx context.Context, manifest Manifest, runtimeRoot string) error
 		if running {
 			return waitForCoreHealth(ctx, manifest, runtimeRoot, buildinfo.Version, windowsCoreStartTimeout, true)
 		}
-		return listenErr
+		shifted, shiftErr := resolveAvailableCorePorts(manifest, runtimeRoot)
+		if shiftErr != nil {
+			if listenErr != nil {
+				return errors.Join(listenErr, shiftErr)
+			}
+			return shiftErr
+		}
+		manifest = shifted
 	}
 	recoverAbandonedCoreLocks(manifest, runtimeRoot)
 	if manifest.UsesScheduledTask() {
@@ -148,6 +158,69 @@ func ensureCoreListenAddressAvailable(manifest Manifest) error {
 		return fmt.Errorf("释放 AgentDock Core 监听地址探针 %s 失败: %w", address, err)
 	}
 	return nil
+}
+
+func isTCPPortAvailable(host string, port int) bool {
+	if port < 1 || port > 65535 {
+		return false
+	}
+	address := net.JoinHostPort(host, strconv.Itoa(port))
+	listener, err := net.Listen("tcp", address)
+	if err != nil {
+		return false
+	}
+	_ = listener.Close()
+	return true
+}
+
+func findAvailableCorePortPair(host string, preferredPort, preferredAdminPort int) (int, int, error) {
+	if isTCPPortAvailable(host, preferredPort) && isTCPPortAvailable("127.0.0.1", preferredAdminPort) {
+		return preferredPort, preferredAdminPort, nil
+	}
+	starts := []int{preferredPort + 1, 18765}
+	for _, start := range starts {
+		if start < 1024 {
+			start = 1024
+		}
+		for offset := 0; offset < 4000; offset++ {
+			candidate := start + offset
+			if candidate > 65534 {
+				break
+			}
+			if isTCPPortAvailable(host, candidate) && isTCPPortAvailable("127.0.0.1", candidate+1) {
+				return candidate, candidate + 1, nil
+			}
+		}
+	}
+	return 0, 0, fmt.Errorf("未找到可用的 ACTOVO 监听端口对（主端口偏好 %d）", preferredPort)
+}
+
+func resolveAvailableCorePorts(manifest Manifest, runtimeRoot string) (Manifest, error) {
+	newPort, newAdminPort, err := findAvailableCorePortPair(manifest.Host, manifest.Port, manifest.EffectiveAdminPort())
+	if err != nil {
+		return manifest, err
+	}
+	if newPort == manifest.Port && newAdminPort == manifest.EffectiveAdminPort() {
+		return manifest, nil
+	}
+	manifest.Port = newPort
+	manifest.AdminPort = newAdminPort
+	manifest.LocalMCPURL = "http://" + net.JoinHostPort(strings.Trim(manifest.Host, "[]"), strconv.Itoa(newPort)) + "/mcp"
+	if err := Save(filepath.Join(runtimeRoot, "runtime.json"), manifest); err != nil {
+		return manifest, fmt.Errorf("保存自动顺延后的 runtime.json 端口失败: %w", err)
+	}
+	settingsPath := filepath.Join(runtimeRoot, "control-panel-settings.json")
+	if raw, readErr := os.ReadFile(settingsPath); readErr == nil {
+		var settings map[string]any
+		if json.Unmarshal(raw, &settings) == nil && settings != nil {
+			settings["port"] = newPort
+			if encoded, marshalErr := json.MarshalIndent(settings, "", "  "); marshalErr == nil {
+				encoded = append(encoded, '\n')
+				_ = atomicfile.Write(settingsPath, encoded, 0o600)
+			}
+		}
+	}
+	return manifest, nil
 }
 
 // coreProcessRunning requires a server entry point, in addition to excluding

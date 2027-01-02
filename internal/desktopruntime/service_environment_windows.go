@@ -29,6 +29,7 @@ var managedCoreEnvironment = []string{
 	"ACTOVO_ALLOW_ELEVATED",
 	"ACTOVO_HOST",
 	"ACTOVO_PORT",
+	"ACTOVO_ADMIN_PORT",
 	"ACTOVO_LOG_LEVEL",
 	"ACTOVO_MCP_APPS_ENABLED",
 	// Remove retired keys from the inherited environment before launching Core.
@@ -105,6 +106,7 @@ func platformPrepareCoreEnvironment(runtimeRoot string) error {
 		"ACTOVO_AUTH_TOKEN":       authToken,
 		"ACTOVO_HOST":             "127.0.0.1",
 		"ACTOVO_PORT":             strconv.Itoa(settings.Port),
+		"ACTOVO_ADMIN_PORT":       strconv.Itoa(manifest.EffectiveAdminPort()),
 		"ACTOVO_LOG_LEVEL":        settings.LogLevel,
 		"ACTOVO_MCP_APPS_ENABLED": strconv.FormatBool(settings.MCPAppsEnabled),
 		"ACTOVO_ACP_ENABLED":      strconv.FormatBool(settings.ACPEnabled),

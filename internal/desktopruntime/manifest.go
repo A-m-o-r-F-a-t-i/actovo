@@ -38,6 +38,7 @@ type Manifest struct {
 	CloudflaredStartupValueName string `json:"cloudflared_startup_value_name,omitempty"`
 	Host                        string `json:"host"`
 	Port                        int    `json:"port"`
+	AdminPort                   int    `json:"admin_port,omitempty"`
 	LocalMCPURL                 string `json:"local_mcp_url"`
 	TunnelMode                  string `json:"tunnel_mode"`
 	PublicURL                   string `json:"public_url,omitempty"`
@@ -46,6 +47,17 @@ type Manifest struct {
 	PublicAccessURL             string `json:"public_access_url,omitempty"`
 	TailscaleBinary             string `json:"tailscale_binary,omitempty"`
 	InstallChannel              string `json:"install_channel"`
+}
+
+// EffectiveAdminPort 返回当前运行时对应的本机管理端口，默认紧邻主监听端口。
+func (m Manifest) EffectiveAdminPort() int {
+	if m.AdminPort >= 1 && m.AdminPort <= 65535 && m.AdminPort != m.Port {
+		return m.AdminPort
+	}
+	if m.Port > 0 && m.Port < 65535 {
+		return m.Port + 1
+	}
+	return 8766
 }
 
 func PathForBinary(binaryPath string) string {
