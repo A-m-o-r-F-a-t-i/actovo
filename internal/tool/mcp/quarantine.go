@@ -274,6 +274,65 @@ func checkToolIntent(toolName, intent string, readOnlyHint, destructiveHint bool
 	return nil
 }
 
+// DeleteRecord 删除单条外部 MCP 工具审核记录，若记录不存在返回 false。
+func (q *QuarantineStore) DeleteRecord(ctx context.Context, serverID, toolName string) (bool, error) {
+	if q == nil {
+		return false, errors.New("quarantine store not initialized")
+	}
+	serverID = strings.TrimSpace(serverID)
+	toolName = strings.TrimSpace(toolName)
+	if serverID == "" || toolName == "" {
+		return false, errors.New("server_id and tool_name are required")
+	}
+	release, err := q.lockState(ctx)
+	if err != nil {
+		return false, err
+	}
+	defer release()
+	key := quarantineKey(serverID, toolName)
+	previous, ok := q.records[key]
+	if !ok {
+		return false, nil
+	}
+	delete(q.records, key)
+	if err := q.saveLocked(); err != nil {
+		q.records[key] = previous
+		return false, err
+	}
+	slog.Info("已删除外部 MCP 工具审核记录", "server", serverID, "tool", toolName)
+	return true, nil
+}
+
+// PruneServers 删除所有已不在 activeServers 集合中的 MCP 服务审核记录。
+func (q *QuarantineStore) PruneServers(ctx context.Context, activeServers map[string]bool) (int, error) {
+	if q == nil {
+		return 0, errors.New("quarantine store not initialized")
+	}
+	release, err := q.lockState(ctx)
+	if err != nil {
+		return 0, err
+	}
+	defer release()
+	removed := make(map[string]ToolApprovalRecord)
+	for key, rec := range q.records {
+		if !activeServers[strings.TrimSpace(rec.ServerID)] {
+			removed[key] = rec
+			delete(q.records, key)
+		}
+	}
+	if len(removed) == 0 {
+		return 0, nil
+	}
+	if err := q.saveLocked(); err != nil {
+		for key, rec := range removed {
+			q.records[key] = rec
+		}
+		return 0, err
+	}
+	slog.Info("已清理失效外部 MCP 工具审核记录", "removed", len(removed))
+	return len(removed), nil
+}
+
 // List 返回全部隔离记录，按 server_id 和 tool_name 排序。
 func (q *QuarantineStore) List() []ToolApprovalRecord {
 	records, _ := q.Records(context.Background())

@@ -23,6 +23,7 @@ type runtimeStub struct {
 	workspaceArgs    map[string]any
 	workspaceID      string
 	workspaceProject string
+	agentArgs        map[string]any
 }
 
 func (r *runtimeStub) RuntimeStatus() app.Result          { return app.Result{"status": "ok"} }
@@ -90,6 +91,10 @@ func (r *runtimeStub) RuntimePluginManage(_ context.Context, args map[string]any
 func (r *runtimeStub) RuntimeEvolve(context.Context, map[string]any) (app.Result, error) {
 	return app.Result{}, nil
 }
+func (r *runtimeStub) RuntimeAgentManage(_ context.Context, args map[string]any) (app.Result, error) {
+	r.agentArgs = args
+	return app.Result{"ok": true, "restart_required": true}, nil
+}
 
 func TestMethodContract(t *testing.T) {
 	tests := []struct {
@@ -108,6 +113,7 @@ func TestMethodContract(t *testing.T) {
 		{"POST", "/internal/runtime/workspaces", "GET, POST", true},
 		{"DELETE", "/internal/runtime/tasks/task-1", "GET, DELETE", true},
 		{"POST", "/internal/runtime/tasks/task-1", "GET, DELETE", false},
+		{"POST", "/internal/runtime/agents", "GET, POST", true},
 	}
 	for _, test := range tests {
 		t.Run(test.method+" "+test.path, func(t *testing.T) {
@@ -329,5 +335,20 @@ func TestDispatchPluginCatalogAndSkillInstallArgs(t *testing.T) {
 	}
 	if !reflect.DeepEqual(runtime.skillArgs, wantSkill) {
 		t.Fatalf("install skill args = %#v, want %#v", runtime.skillArgs, wantSkill)
+	}
+}
+
+func TestDispatchAgentManage(t *testing.T) {
+	runtime := &runtimeStub{}
+	result, err := Dispatch(context.Background(), runtime, Request{
+		Method: "POST",
+		Path:   "/internal/runtime/agents",
+		Body:   []byte(`{"action":"upsert","id":"codex","kind":"codex","command":"C:\\npm\\codex-acp.cmd","set_default":true}`),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result["ok"] != true || runtime.agentArgs["action"] != "upsert" || runtime.agentArgs["id"] != "codex" {
+		t.Fatalf("agent manage dispatch = result %#v args %#v", result, runtime.agentArgs)
 	}
 }

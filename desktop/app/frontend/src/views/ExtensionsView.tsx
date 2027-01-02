@@ -81,18 +81,63 @@ function MCPToolReviewPanel() {
       setBusy(false);
     }
   };
+  const deleteRecord = async (tool: MCPToolReview) => {
+    setBusy(true);
+    setMessage('');
+    try {
+      const qs = new URLSearchParams({ server_id: tool.server_id, tool_name: tool.tool_name }).toString();
+      const response = await desktopApi.coreRequest('DELETE', `/api/mcp/tool-review?${qs}`);
+      if (!response.ok) {
+        throw new Error(response.error || response.body || '删除审核记录失败');
+      }
+      setMessage(`已删除 ${tool.server_id} / ${tool.tool_name} 的审核记录`);
+      await refresh();
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : String(error));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const pruneStale = async () => {
+    setBusy(true);
+    setMessage('');
+    try {
+      const response = await desktopApi.coreRequest('DELETE', '/api/mcp/tool-review?stale=true');
+      if (!response.ok) {
+        throw new Error(response.error || response.body || '清理失效审核记录失败');
+      }
+      const parsed = JSON.parse(response.body) as { removed?: number };
+      const count = parsed.removed ?? 0;
+      setMessage(count > 0 ? `已清理 ${count} 条失效审核记录` : '当前没有失效审核记录');
+      await refresh();
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : String(error));
+    } finally {
+      setBusy(false);
+    }
+  };
   useEffect(() => {
     void update();
   }, []);
   return (
     <section className="mt-8 space-y-3 border-t border-[var(--border-subtle)] pt-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-medium text-[var(--text-primary)]">外部工具审核</h2>
-        <button type="button" disabled={busy} onClick={() => void update()} className="rounded-[7px] border border-[var(--border-subtle)] px-3 py-1 text-[12px] hover:bg-[var(--bg-hover)]">
-          刷新审核列表
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            disabled={busy || tools.length === 0}
+            onClick={() => void pruneStale()}
+            className="rounded-[7px] border border-[var(--border-subtle)] px-3 py-1 text-[12px] hover:bg-[var(--bg-hover)] disabled:opacity-45"
+          >
+            清理失效记录
+          </button>
+          <button type="button" disabled={busy} onClick={() => void update()} className="rounded-[7px] border border-[var(--border-subtle)] px-3 py-1 text-[12px] hover:bg-[var(--bg-hover)] disabled:opacity-45">
+            刷新审核列表
+          </button>
+        </div>
       </div>
-      {message && <p role="alert" className="text-[12px] text-[var(--status-warn)]">{message}</p>}
+      {message && <p role="alert" className="text-[12px] text-[var(--text-secondary)]">{message}</p>}
       {tools.length === 0 && !busy && !message && <p className="text-[12px] text-[var(--text-secondary)]">尚未发现外部 MCP 工具。</p>}
       {tools.map((tool) => (
         <details key={JSON.stringify([tool.server_id, tool.tool_name])} className="rounded-[8px] border border-[var(--border-subtle)] p-3">
@@ -106,16 +151,26 @@ function MCPToolReviewPanel() {
             annotations: tool.definition.annotations,
           }, null, 2)}</pre>
           <p className="break-all font-mono text-[11px]">{tool.last_seen_hash}</p>
-          {tool.status !== 'approved' && (
-            <button type="button" disabled={busy} onClick={() => void update(tool)} className="mt-2 rounded-[7px] border border-[var(--border-subtle)] px-3 py-1 text-[12px]">
-              放行此定义
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            {tool.status !== 'approved' && (
+              <button type="button" disabled={busy} onClick={() => void update(tool)} className="rounded-[7px] border border-[var(--border-subtle)] px-3 py-1 text-[12px] hover:bg-[var(--bg-hover)]">
+                放行此定义
+              </button>
+            )}
+            {tool.status === 'approved' && tool.definition.annotations?.readOnlyHint && !tool.definition.annotations.destructiveHint && (
+              <button type="button" disabled={busy} onClick={() => void update(tool, !tool.direct)} className="rounded-[7px] border border-[var(--border-subtle)] px-3 py-1 text-[12px] hover:bg-[var(--bg-hover)]">
+                {tool.direct ? '取消直接调用' : '启用直接调用'}
+              </button>
+            )}
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void deleteRecord(tool)}
+              className="rounded-[7px] border border-[var(--border-subtle)] px-3 py-1 text-[12px] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--status-warn)]"
+            >
+              删除记录
             </button>
-          )}
-          {tool.status === 'approved' && tool.definition.annotations?.readOnlyHint && !tool.definition.annotations.destructiveHint && (
-            <button type="button" disabled={busy} onClick={() => void update(tool, !tool.direct)} className="mt-2 rounded-[7px] border border-[var(--border-subtle)] px-3 py-1 text-[12px]">
-              {tool.direct ? '取消直接调用' : '启用直接调用'}
-            </button>
-          )}
+          </div>
         </details>
       ))}
     </section>
@@ -355,6 +410,27 @@ export function ExtensionsView() {
         action === 'remove' ? `已移除 MCP ${name}` : action === 'refresh' ? `已刷新 MCP ${name}` : `MCP ${name} 已${action === 'enable' ? '启用' : '停用'}`,
       );
       await loadAll();
+    } finally {
+      setBusyKey('');
+    }
+  };
+
+  const controlService = useAppStore((s) => s.controlService);
+
+  const agentAction = async (payload: Record<string, unknown>, successMsg: string) => {
+    const id = String(payload.id ?? '');
+    setBusyKey(`agent:${id}`);
+    setStatusMessage('');
+    try {
+      const resp = await desktopApi.coreRequest('POST', '/internal/runtime/agents', payload);
+      if (!resp.ok) {
+        setStatusMessage(parseErr(resp.body, resp.error));
+        return;
+      }
+      setStatusMessage(`${successMsg}，正在重启 Core 使其生效…`);
+      await controlService('restart');
+      await loadAll();
+      setStatusMessage(successMsg);
     } finally {
       setBusyKey('');
     }
@@ -675,12 +751,31 @@ export function ExtensionsView() {
                 <section className="space-y-2">
                   <h2 className="text-[14px] font-medium text-[var(--text-primary)]">已配置的 ACP Profiles</h2>
                   {acpState.profiles.map((profile) => (
-                    <div key={profile.id} className="flex items-center justify-between rounded-[9px] border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-4 py-3 text-[12px]">
-                      <div>
-                        <div className="font-medium text-[var(--text-primary)]">{profile.id} <span className="text-[var(--text-secondary)]">({profile.kind})</span></div>
-                        <div className="mt-0.5 font-mono text-[11px] text-[var(--text-secondary)]">{profile.command}</div>
+                    <div key={profile.id} className="flex flex-wrap items-center justify-between gap-3 rounded-[9px] border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-4 py-3 text-[12px]">
+                      <div className="min-w-0 flex-1">
+                        <div className="font-medium text-[var(--text-primary)]">
+                          {profile.id} <span className="text-[var(--text-secondary)]">({profile.kind})</span>
+                          {acpState.default_profile === profile.id && (
+                            <span className="ml-2 rounded bg-[var(--bg-selected)] px-1.5 py-0.5 text-[10px] text-[var(--text-secondary)]">默认</span>
+                          )}
+                        </div>
+                        <div className="mt-0.5 truncate font-mono text-[11px] text-[var(--text-secondary)]">{profile.command}</div>
                       </div>
-                      <span className="text-[var(--text-secondary)]">{profile.enabled ? '已启用' : '已停用'}</span>
+                      <button
+                        type="button"
+                        disabled={busyKey === `agent:${profile.id}`}
+                        onClick={() =>
+                          void agentAction(
+                            profile.enabled
+                              ? { action: 'disable', id: profile.id }
+                              : { action: 'upsert', id: profile.id, kind: profile.kind, command: profile.command, enabled: true },
+                            profile.enabled ? `已停用 ${profile.id}` : `已启用 ${profile.id}`,
+                          )
+                        }
+                        className="h-7 shrink-0 rounded-[7px] border border-[var(--border-subtle)] px-2.5 text-[11px] hover:bg-[var(--bg-hover)] disabled:opacity-45"
+                      >
+                        {busyKey === `agent:${profile.id}` ? '处理中…' : profile.enabled ? '停用并重启 Core' : '启用并重启 Core'}
+                      </button>
                     </div>
                   ))}
                 </section>
@@ -691,13 +786,34 @@ export function ExtensionsView() {
                 <div className="grid gap-2 sm:grid-cols-2">
                   {(['codex', 'claude'] as const).map((tool) => {
                     const item = toolchains.items[tool];
+                    const configured = acpState.profiles.find((p) => p.id === tool);
+                    const alreadyEnabled = Boolean(configured?.enabled);
                     return (
-                      <div key={tool} className="rounded-[9px] border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-4 py-3 text-[12px]">
-                        <div className="flex items-center gap-2 font-medium text-[var(--text-primary)]">
-                          <span className={`h-2 w-2 rounded-full ${item?.available ? 'bg-[var(--status-ok)]' : 'bg-[var(--text-disabled)]'}`} />
-                          <span>{tool}</span>
+                      <div key={tool} className="flex flex-col justify-between gap-2 rounded-[9px] border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-4 py-3 text-[12px]">
+                        <div>
+                          <div className="flex items-center gap-2 font-medium text-[var(--text-primary)]">
+                            <span className={`h-2 w-2 rounded-full ${item?.available ? 'bg-[var(--status-ok)]' : 'bg-[var(--text-disabled)]'}`} />
+                            <span>{tool}</span>
+                          </div>
+                          <div className="mt-1 truncate font-mono text-[11px] text-[var(--text-secondary)]" title={item?.path || ''}>
+                            {item?.path || '未检测到可执行文件'}
+                          </div>
                         </div>
-                        <div className="mt-1 truncate font-mono text-[11px] text-[var(--text-secondary)]">{item?.path || '未检测到可执行文件'}</div>
+                        {item?.available && !alreadyEnabled && (
+                          <button
+                            type="button"
+                            disabled={busyKey === `agent:${tool}`}
+                            onClick={() =>
+                              void agentAction(
+                                { action: 'upsert', id: tool, kind: tool, command: item.path, set_default: true },
+                                `已配置并启用 ${tool}`,
+                              )
+                            }
+                            className="h-7 self-end rounded-[7px] bg-[var(--accent-action)] px-2.5 text-[11px] font-medium text-white disabled:opacity-45"
+                          >
+                            {busyKey === `agent:${tool}` ? '启用中…' : '一键启用并重启 Core'}
+                          </button>
+                        )}
                       </div>
                     );
                   })}

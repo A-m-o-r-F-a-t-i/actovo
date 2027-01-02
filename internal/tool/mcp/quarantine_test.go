@@ -1,6 +1,7 @@
 package mcp
 
 import (
+	"context"
 	"strings"
 	"testing"
 )
@@ -44,5 +45,31 @@ func TestQuarantinePendingApproveDriftedAndIntentCheck(t *testing.T) {
 	}
 	if err := store.CheckAllowed("github-mcp", "delete_repo", "destructive", false, true); err == nil || !strings.Contains(err.Error(), "TOOL_QUARANTINED") {
 		t.Fatalf("drifted tool must be blocked, got %v", err)
+	}
+}
+
+func TestQuarantineDeleteRecordAndPruneServers(t *testing.T) {
+	root := t.TempDir()
+	store := NewQuarantineStore(root)
+	store.ObserveTool("active-srv", ToolDigestInput{Name: "tool-a", Description: "keep"})
+	store.ObserveTool("stale-1", ToolDigestInput{Name: "probe-1", Description: "old"})
+	store.ObserveTool("stale-2", ToolDigestInput{Name: "probe-2", Description: "old"})
+
+	deleted, err := store.DeleteRecord(context.Background(), "stale-1", "missing")
+	if err != nil || deleted {
+		t.Fatalf("delete missing = (%v, %v), want (false, nil)", deleted, err)
+	}
+	deleted, err = store.DeleteRecord(context.Background(), "stale-1", "probe-1")
+	if err != nil || !deleted {
+		t.Fatalf("delete existing = (%v, %v), want (true, nil)", deleted, err)
+	}
+	pruned, err := store.PruneServers(context.Background(), map[string]bool{"active-srv": true})
+	if err != nil || pruned != 1 {
+		t.Fatalf("prune stale = (%d, %v), want (1, nil)", pruned, err)
+	}
+	reloaded := NewQuarantineStore(root)
+	records, err := reloaded.Records(context.Background())
+	if err != nil || len(records) != 1 || records[0].ServerID != "active-srv" {
+		t.Fatalf("remaining records = %+v, err=%v", records, err)
 	}
 }

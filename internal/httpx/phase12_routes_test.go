@@ -24,7 +24,7 @@ func TestMCPToolReviewRequiresAuthenticatedLocalApproval(t *testing.T) {
 	store := toolmcp.NewQuarantineStore(t.TempDir())
 	record, _ := store.ObserveTool("fixture", toolmcp.ToolDigestInput{Name: "read", Description: "A fixture tool"})
 	mux := http.NewServeMux()
-	registerLocalMCPToolReview(mux, config.Config{AuthToken: "workbench-token"}, store)
+	registerLocalMCPToolReview(mux, config.Config{AuthToken: "workbench-token"}, store, nil)
 	for _, tc := range []struct {
 		address, token string
 		code           int
@@ -47,6 +47,40 @@ func TestMCPToolReviewRequiresAuthenticatedLocalApproval(t *testing.T) {
 		if approved := store.List()[0].Status == toolmcp.QuarantineStatusApproved; approved != (tc.code == http.StatusOK) {
 			t.Fatalf("审核状态与鉴权结果不符，状态码 %d", tc.code)
 		}
+	}
+}
+
+func TestMCPToolReviewDeleteAndPruneStale(t *testing.T) {
+	store := toolmcp.NewQuarantineStore(t.TempDir())
+	store.ObserveTool("active", toolmcp.ToolDigestInput{Name: "t1", Description: "active"})
+	store.ObserveTool("stale-a", toolmcp.ToolDigestInput{Name: "p1", Description: "stale"})
+	store.ObserveTool("stale-b", toolmcp.ToolDigestInput{Name: "p2", Description: "stale"})
+
+	mux := http.NewServeMux()
+	registerLocalMCPToolReview(mux, config.Config{AuthToken: "tok"}, store, func(context.Context) (map[string]bool, error) {
+		return map[string]bool{"active": true}, nil
+	})
+
+	req := httptest.NewRequest(http.MethodDelete, "http://127.0.0.1:8766/api/mcp/tool-review?server_id=stale-a&tool_name=p1", nil)
+	req.RemoteAddr = "127.0.0.1:19500"
+	req.Header.Set("Authorization", "Bearer tok")
+	resp := httptest.NewRecorder()
+	mux.ServeHTTP(resp, req)
+	if resp.Code != http.StatusOK || !strings.Contains(resp.Body.String(), `"removed":true`) {
+		t.Fatalf("single delete failed: %d %s", resp.Code, resp.Body.String())
+	}
+
+	req = httptest.NewRequest(http.MethodDelete, "http://127.0.0.1:8766/api/mcp/tool-review?stale=true", nil)
+	req.RemoteAddr = "127.0.0.1:19500"
+	req.Header.Set("Authorization", "Bearer tok")
+	resp = httptest.NewRecorder()
+	mux.ServeHTTP(resp, req)
+	if resp.Code != http.StatusOK || !strings.Contains(resp.Body.String(), `"removed":1`) {
+		t.Fatalf("stale prune failed: %d %s", resp.Code, resp.Body.String())
+	}
+	records := store.List()
+	if len(records) != 1 || records[0].ServerID != "active" {
+		t.Fatalf("unexpected remaining records: %+v", records)
 	}
 }
 

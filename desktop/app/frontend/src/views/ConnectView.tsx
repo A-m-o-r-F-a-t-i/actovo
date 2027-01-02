@@ -178,10 +178,13 @@ export function ConnectView() {
           null,
           2,
         );
-      case 'agent-prompt':
-        return `请连接本机 ACTOVO MCP 服务：\n- 读写地址：${endpointRW}\n- 只读地址：${endpointRO}\n- 认证方式：OAuth 2.1（一次性配对码授权）或本机 Bearer Token\n- 注意：不要填写 8766 管理端口，仅连接 8765 对外 MCP 端点。`;
+      case 'agent-prompt': {
+        const listenPort = runtime?.listen_port ?? 8765;
+        const adminPort = runtime?.admin_port ?? 8766;
+        return `请连接本机 ACTOVO MCP 服务：\n- 读写地址：${endpointRW}\n- 只读地址：${endpointRO}\n- 认证方式：OAuth 2.1（一次性配对码授权）或本机 Bearer Token\n- 注意：不要填写 ${adminPort} 管理端口，仅连接 ${listenPort} 对外 MCP 端点。`;
+      }
     }
-  }, [activeOrigin, client, endpointRO, endpointRW]);
+  }, [activeOrigin, client, endpointRO, endpointRW, runtime?.admin_port, runtime?.listen_port]);
 
   const copy = async (field: string, value: string) => {
     if (await desktopApi.copyText(value)) {
@@ -294,18 +297,52 @@ export function ConnectView() {
               </fieldset>
             )}
 
+            <p className="text-[12px] text-[var(--text-secondary)]">
+              {tunnelProvider === 'cloudflare' && '内置 cloudflared，零配置点击“启动隧道”即可获得临时公网 HTTPS 地址（重启隧道后域名会变化）。'}
+              {tunnelProvider === 'tailscale' && '需本机已登录 Tailscale 并在后台开启 Funnel，点击“启动隧道”映射到固定 *.ts.net 域名。'}
+              {tunnelProvider === 'frp' && '填写自有公网 frps 服务与反代 HTTPS 地址后点击“启动隧道”。'}
+            </p>
+
             <div className="flex flex-wrap items-center gap-2 text-[12px]">
-              <span role="status">{tunnel?.ready ? '公网端点已就绪' : tunnel?.running ? '隧道正在连接' : '隧道未连接'}</span>
-              <button type="button" className="rounded px-2 py-1 hover:bg-[var(--bg-hover)] disabled:opacity-50"
+              <span role="status" className="inline-flex items-center gap-1.5 text-[var(--text-primary)]">
+                <span
+                  className={`h-2 w-2 rounded-full ${
+                    tunnel?.ready && Boolean(tunnel?.public_url)
+                      ? 'bg-[var(--status-ok)]'
+                      : tunnel?.running
+                        ? 'bg-[var(--status-warn)]'
+                        : 'bg-[var(--text-disabled)]'
+                  }`}
+                />
+                {tunnel?.ready && Boolean(tunnel?.public_url)
+                  ? `公网端点已就绪（${tunnel.public_url}）`
+                  : tunnel?.running
+                    ? '隧道正在连接…'
+                    : '未启用公网隧道（当前仅本机访问）'}
+              </span>
+              <button
+                type="button"
+                className={
+                  tunnel?.running
+                    ? 'rounded-[7px] border border-[var(--border-subtle)] bg-[var(--bg-content)] px-3 py-1 text-[var(--text-primary)] hover:bg-[var(--bg-hover)] disabled:opacity-50'
+                    : 'rounded-[7px] bg-[var(--accent-action)] px-3 py-1 font-medium text-white disabled:opacity-50'
+                }
                 disabled={tunnelPending || !desktopApi.isNativeShell()}
-                onClick={() => void controlTunnel(tunnel?.running ? 'stop' : 'start')}>
-                {tunnel?.running ? '停止隧道' : '启动隧道'}
+                onClick={() => void controlTunnel(tunnel?.running ? 'stop' : 'start')}
+              >
+                {tunnelPending ? '处理中…' : tunnel?.running ? '停止隧道' : '启动隧道'}
               </button>
-              <button type="button" className="rounded px-2 py-1 hover:bg-[var(--bg-hover)] disabled:opacity-50"
-                disabled={tunnelPending || !desktopApi.isNativeShell()} onClick={() => void controlTunnel('status')}>
+              <button
+                type="button"
+                className="rounded-[7px] border border-[var(--border-subtle)] bg-[var(--bg-content)] px-3 py-1 text-[var(--text-primary)] hover:bg-[var(--bg-hover)] disabled:opacity-50"
+                disabled={tunnelPending || !desktopApi.isNativeShell()}
+                onClick={() => void controlTunnel('status')}
+              >
                 刷新状态
               </button>
-              {(tunnelError || tunnel?.diagnostic) && <p role="alert" className="basis-full">{tunnelError || tunnel?.diagnostic}</p>}
+              {(tunnelError || tunnel?.diagnostic) && (
+                <p role="alert" className="basis-full text-[var(--status-warn)]">{tunnelError || tunnel?.diagnostic}</p>
+              )}
             </div>
 
             {isWebClient && (

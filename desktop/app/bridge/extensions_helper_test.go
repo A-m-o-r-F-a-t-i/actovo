@@ -2,6 +2,8 @@ package bridge
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -32,5 +34,22 @@ func TestInstallLocalToolchainRejectsUnknownTool(t *testing.T) {
 	}
 	if len(result.Status.Items) == 0 {
 		t.Fatal("expected toolchain status snapshot in result")
+	}
+}
+
+func TestResolveToolchainPathDetectsCodexACP(t *testing.T) {
+	binDir := t.TempDir()
+	exeName := "codex-acp"
+	if os.PathSeparator == '\\' {
+		exeName = "codex-acp.cmd"
+	}
+	target := filepath.Join(binDir, exeName)
+	if err := os.WriteFile(target, []byte("@echo off\r\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", binDir)
+	got := resolveToolchainPath("codex")
+	if got == "" || !strings.Contains(strings.ToLower(got), "codex-acp") {
+		t.Fatalf("resolveToolchainPath(codex) = %q, want path containing codex-acp", got)
 	}
 }

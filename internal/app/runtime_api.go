@@ -2,6 +2,9 @@ package app
 
 import (
 	"context"
+	"errors"
+	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -253,6 +256,138 @@ func (r *Runtime) RuntimeAgents(_ context.Context) (Result, error) {
 		"default_profile": r.cfg.ACPDefaultProfile,
 		"profiles":        profiles,
 	}, nil
+}
+
+func (r *Runtime) RuntimeAgentManage(ctx context.Context, args map[string]any) (Result, error) {
+	action := strings.ToLower(strings.TrimSpace(stringArg(args, "action")))
+	id := strings.TrimSpace(stringArg(args, "id"))
+	if id == "" {
+		return nil, toolError("ACP_ID_REQUIRED", "ACP profile id is required", "validation")
+	}
+	settingsPath := strings.TrimSpace(r.cfg.SettingsFile)
+	if settingsPath == "" {
+		var err error
+		settingsPath, err = config.ResolveSettingsFile("")
+		if err != nil {
+			return nil, toolError("ACP_CONFIG_RESOLVE_FAILED", err.Error(), "runtime")
+		}
+	}
+	service := config.FileService{Path: settingsPath}
+	settings, err := service.Load()
+	expected := settings.Revision
+	if err != nil {
+		if !errors.Is(err, os.ErrNotExist) {
+			return nil, toolError("ACP_CONFIG_LOAD_FAILED", err.Error(), "runtime")
+		}
+		settings = config.DefaultFileSettings()
+		expected = 0
+	}
+
+	switch action {
+	case "upsert":
+		command := strings.TrimSpace(stringArg(args, "command"))
+		if command == "" || !filepath.IsAbs(command) {
+			return nil, toolError("ACP_COMMAND_INVALID", "ACP command must be an absolute executable path", "validation")
+		}
+		kind := strings.ToLower(strings.TrimSpace(stringArg(args, "kind")))
+		if kind == "" {
+			switch id {
+			case "codex", "claude", "grok":
+				kind = id
+			default:
+				kind = "custom"
+			}
+		}
+		enabled := true
+		if raw, ok := args["enabled"].(bool); ok {
+			enabled = raw
+		}
+		var profileArgs []string
+		if rawArgs, ok := args["args"].([]any); ok {
+			for _, item := range rawArgs {
+				if text, ok := item.(string); ok {
+					profileArgs = append(profileArgs, text)
+				}
+			}
+		}
+		profile := config.ACPProfile{
+			ID:      id,
+			Kind:    kind,
+			Command: filepath.Clean(command),
+			Args:    profileArgs,
+			Enabled: enabled,
+		}
+		updated := false
+		for i := range settings.ACP.Profiles {
+			if settings.ACP.Profiles[i].ID == id {
+				if len(profile.Args) == 0 && len(settings.ACP.Profiles[i].Args) > 0 {
+					profile.Args = settings.ACP.Profiles[i].Args
+				}
+				profile.EnvFromEnv = settings.ACP.Profiles[i].EnvFromEnv
+				profile.DisplayName = settings.ACP.Profiles[i].DisplayName
+				settings.ACP.Profiles[i] = profile
+				updated = true
+				break
+			}
+		}
+		if !updated {
+			settings.ACP.Profiles = append(settings.ACP.Profiles, profile)
+		}
+		if enabled {
+			settings.ACP.Enabled = true
+			if setDefault, _ := args["set_default"].(bool); setDefault || strings.TrimSpace(settings.ACP.DefaultProfile) == "" {
+				settings.ACP.DefaultProfile = id
+			}
+		} else {
+			reconcileDisabledACP(&settings.ACP, id)
+		}
+	case "disable":
+		found := false
+		for i := range settings.ACP.Profiles {
+			if settings.ACP.Profiles[i].ID == id {
+				settings.ACP.Profiles[i].Enabled = false
+				found = true
+				break
+			}
+		}
+		if !found {
+			return nil, toolError("ACP_PROFILE_NOT_FOUND", "ACP profile not found", "not_found")
+		}
+		reconcileDisabledACP(&settings.ACP, id)
+	default:
+		return nil, toolError("ACP_ACTION_UNSUPPORTED", "unsupported ACP agent action", "validation")
+	}
+
+	saved, err := service.Save(ctx, settings, expected)
+	if err != nil {
+		return nil, toolError("ACP_CONFIG_SAVE_FAILED", err.Error(), "runtime")
+	}
+	return Result{
+		"ok":               true,
+		"source":           runtimeAPISource,
+		"restart_required": true,
+		"enabled":          saved.ACP.Enabled,
+		"default_profile":  saved.ACP.DefaultProfile,
+		"profiles":         saved.ACP.Profiles,
+	}, nil
+}
+
+func reconcileDisabledACP(acp *config.ACPSettings, disabledID string) {
+	firstEnabled := ""
+	for _, p := range acp.Profiles {
+		if p.Enabled {
+			firstEnabled = p.ID
+			break
+		}
+	}
+	if firstEnabled == "" {
+		acp.Enabled = false
+		acp.DefaultProfile = ""
+		return
+	}
+	if acp.DefaultProfile == disabledID || strings.TrimSpace(acp.DefaultProfile) == "" {
+		acp.DefaultProfile = firstEnabled
+	}
 }
 
 func (r *Runtime) RuntimeCompletionNotifications(ctx context.Context, limit int) (Result, error) {

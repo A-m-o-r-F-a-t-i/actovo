@@ -99,11 +99,11 @@ export function AppTopBar() {
 
   return (
     <header
-      className="flex h-[50px] shrink-0 items-center justify-between border-b border-[var(--border-subtle)] bg-[var(--bg-window)] pl-3 select-none wails-drag"
+      className="grid h-[50px] shrink-0 grid-cols-[1fr_auto_1fr] items-center border-b border-[var(--border-subtle)] bg-[var(--bg-window)] pl-3 select-none wails-drag"
       onDoubleClick={() => desktopApi.toggleMaximise()}
     >
       {/* 左侧导航控制与面包屑 */}
-      <div className="flex min-w-0 items-center gap-1">
+      <div className="flex min-w-0 items-center gap-1 overflow-hidden">
         <button
           type="button"
           onClick={toggleSidebar}
@@ -149,11 +149,11 @@ export function AppTopBar() {
         </div>
       </div>
 
-      {/* 中间通用搜索触发器 */}
+      {/* 中间通用搜索触发器（固定居中，不随左侧面包屑文字长度偏移） */}
       <button
         type="button"
         onClick={() => (commandPaletteOpen ? setCommandPaletteOpen(false) : openCommandPalette('all'))}
-        className="mx-3 hidden h-7 w-72 items-center justify-between rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-2.5 text-[12px] text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] md:flex wails-no-drag"
+        className="mx-3 hidden h-7 w-72 items-center justify-between justify-self-center rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-2.5 text-[12px] text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] md:flex wails-no-drag"
       >
         <span className="flex items-center gap-1.5 truncate">
           <Search size={13} strokeWidth={1.75} className="shrink-0" />
@@ -165,7 +165,7 @@ export function AppTopBar() {
       </button>
 
       {/* 右侧状态与窗口控制 */}
-      <div className="flex h-full items-center wails-no-drag">
+      <div className="flex h-full items-center justify-self-end wails-no-drag">
         <button
           type="button"
           onClick={() => {

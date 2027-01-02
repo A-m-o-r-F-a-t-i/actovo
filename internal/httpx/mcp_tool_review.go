@@ -1,14 +1,21 @@
 package httpx
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
+	"strings"
 
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/config"
 	toolmcp "github.com/A-m-o-r-F-a-t-i/actovo/internal/tool/mcp"
 )
 
-func registerLocalMCPToolReview(mux *http.ServeMux, cfg config.Config, store *toolmcp.QuarantineStore) {
+func registerLocalMCPToolReview(
+	mux *http.ServeMux,
+	cfg config.Config,
+	store *toolmcp.QuarantineStore,
+	activeServers func(context.Context) (map[string]bool, error),
+) {
 	if store == nil {
 		return
 	}
@@ -44,8 +51,39 @@ func registerLocalMCPToolReview(mux *http.ServeMux, cfg config.Config, store *to
 				return
 			}
 			writeJSON(w, record)
+		case http.MethodDelete:
+			if strings.EqualFold(r.URL.Query().Get("stale"), "true") {
+				active := map[string]bool{}
+				if activeServers != nil {
+					var err error
+					active, err = activeServers(r.Context())
+					if err != nil {
+						http.Error(w, "failed to load active MCP servers", http.StatusServiceUnavailable)
+						return
+					}
+				}
+				removed, err := store.PruneServers(r.Context(), active)
+				if err != nil {
+					http.Error(w, err.Error(), http.StatusInternalServerError)
+					return
+				}
+				writeJSON(w, map[string]any{"ok": true, "removed": removed})
+				return
+			}
+			serverID := strings.TrimSpace(r.URL.Query().Get("server_id"))
+			toolName := strings.TrimSpace(r.URL.Query().Get("tool_name"))
+			if serverID == "" || toolName == "" {
+				http.Error(w, "server_id and tool_name are required", http.StatusBadRequest)
+				return
+			}
+			deleted, err := store.DeleteRecord(r.Context(), serverID, toolName)
+			if err != nil {
+				http.Error(w, err.Error(), http.StatusInternalServerError)
+				return
+			}
+			writeJSON(w, map[string]any{"ok": true, "removed": deleted})
 		default:
-			w.Header().Set("Allow", "GET, POST")
+			w.Header().Set("Allow", "GET, POST, DELETE")
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		}
 	}))

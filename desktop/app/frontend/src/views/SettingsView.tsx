@@ -1,8 +1,8 @@
-import { useEffect } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
-import { desktopVersion } from '../api/client';
+import { desktopApi, desktopVersion } from '../api/client';
 import { useAppStore } from '../store/useAppStore';
-import type { SettingsSection } from '../types/actovo';
+import type { SettingsSection, TunnelStatus } from '../types/actovo';
 
 const GROUPS: Array<{ title: string; items: Array<{ id: SettingsSection; label: string }> }> = [
   {
@@ -112,8 +112,159 @@ export function SettingsView() {
   const refreshHealth = useAppStore((s) => s.refreshHealth);
   const setAutostart = useAppStore((s) => s.setAutostart);
   const controlService = useAppStore((s) => s.controlService);
+  const navigate = useAppStore((s) => s.navigate);
   const highlightedSettingKey = useAppStore((s) => s.highlightedSettingKey);
   const setHighlightedSettingKey = useAppStore((s) => s.setHighlightedSettingKey);
+
+  const [configDoc, setConfigDoc] = useState<{ path: string; revision: string; toml: string } | null>(null);
+  const [configDraft, setConfigDraft] = useState('');
+  const [configMsg, setConfigMsg] = useState('');
+  const [configBusy, setConfigBusy] = useState(false);
+  const [workspaces, setWorkspaces] = useState<Array<{ workspace_id?: string; name?: string; root?: string; path?: string }>>([]);
+  const [oauthCount, setOAuthCount] = useState<number | null>(null);
+  const [tunnelState, setTunnelState] = useState<TunnelStatus | null>(null);
+  const [runtimeSummary, setRuntimeSummary] = useState<{
+    tool_count?: number;
+    auth_enabled?: boolean;
+    memory_enabled?: boolean;
+    version?: string;
+  } | null>(null);
+
+  const loadConfig = useCallback(async () => {
+    if (!health.reachable) return;
+    setConfigBusy(true);
+    setConfigMsg('');
+    try {
+      const resp = await desktopApi.coreRequest('GET', '/v1/config');
+      if (resp.ok && resp.body) {
+        const doc = JSON.parse(resp.body) as { path: string; revision: string; toml: string };
+        setConfigDoc(doc);
+        setConfigDraft(doc.toml);
+      } else {
+        setConfigMsg(resp.error || resp.body || `读取配置失败（HTTP ${resp.status}）`);
+      }
+    } finally {
+      setConfigBusy(false);
+    }
+  }, [health.reachable]);
+
+  const saveConfig = async () => {
+    if (!configDoc) return;
+    setConfigBusy(true);
+    setConfigMsg('');
+    try {
+      const resp = await desktopApi.coreRequest('PUT', '/v1/config', {
+        expected_revision: configDoc.revision,
+        toml: configDraft,
+      });
+      if (resp.ok && resp.body) {
+        const doc = JSON.parse(resp.body) as { path: string; revision: string; toml: string };
+        setConfigDoc(doc);
+        setConfigDraft(doc.toml);
+        setConfigMsg('配置已保存；部分字段需重启 Core 后生效。');
+      } else {
+        setConfigMsg(resp.error || resp.body || `保存配置失败（HTTP ${resp.status}）`);
+      }
+    } finally {
+      setConfigBusy(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!health.reachable) return;
+    if (['interconnect', 'network', 'data', 'updates'].includes(section)) {
+      void loadConfig();
+    }
+    if (section === 'connection') {
+      void desktopApi.coreRequest('GET', '/api/oauth/sessions').then((r) => {
+        if (r.ok && r.body) {
+          const parsed = JSON.parse(r.body) as { sessions?: unknown[] };
+          setOAuthCount(parsed.sessions?.length ?? 0);
+        }
+      });
+    }
+    if (section === 'network' && desktopApi.isNativeShell()) {
+      void desktopApi.controlTunnel('status').then(setTunnelState).catch(() => {});
+    }
+    if (section === 'workspaces') {
+      void desktopApi.coreRequest('GET', '/internal/runtime/workspaces').then((r) => {
+        if (r.ok && r.body) {
+          const parsed = JSON.parse(r.body) as { workspaces?: Array<{ workspace_id?: string; name?: string; root?: string; path?: string }> };
+          setWorkspaces(parsed.workspaces ?? []);
+        }
+      });
+    }
+    if (section === 'logs') {
+      void desktopApi.coreRequest('GET', '/internal/runtime/status').then((r) => {
+        if (r.ok && r.body) {
+          setRuntimeSummary(JSON.parse(r.body) as { tool_count?: number; auth_enabled?: boolean; memory_enabled?: boolean; version?: string });
+        }
+      });
+    }
+  }, [health.reachable, loadConfig, section]);
+
+  const parsedUpdateChannel = configDoc?.toml.match(/^\s*channel\s*=\s*['"]?([a-zA-Z-]+)['"]?/m)?.[1] ?? 'stable';
+  const parsedPeerEnabled = configDoc?.toml.match(/\[peer_monitor\][\s\S]*?^\s*enabled\s*=\s*(true|false)/m)?.[1] === 'true';
+
+  const revealSafe = async (target?: string) => {
+    if (!target) return;
+    try {
+      await desktopApi.revealInFileManager(target);
+    } catch (err) {
+      setConfigMsg(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const renderConfigEditor = () => (
+    <section className="mt-5 space-y-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 className="text-[14px] font-medium text-[var(--text-primary)]">config.toml 在线编辑</h2>
+          <p className="text-[11px] text-[var(--text-secondary)]">
+            {configDoc ? `版本校验：${configDoc.revision.slice(0, 12)}` : '保存时自动校验 TOML 结构与 revision 冲突'}
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            disabled={configBusy || !health.reachable}
+            onClick={() => void loadConfig()}
+            className="h-7 rounded-[7px] border border-[var(--border-subtle)] px-2.5 text-[12px] hover:bg-[var(--bg-hover)] disabled:opacity-45"
+          >
+            重新加载
+          </button>
+          <button
+            type="button"
+            disabled={configBusy || !configDoc || configDraft === configDoc.toml}
+            onClick={() => void saveConfig()}
+            className="h-7 rounded-[7px] bg-[var(--accent-action)] px-3 text-[12px] font-medium text-white disabled:opacity-45"
+          >
+            {configBusy ? '保存中…' : '保存配置'}
+          </button>
+          <button
+            type="button"
+            disabled={serviceBusy || !health.reachable}
+            onClick={() => void controlService('restart')}
+            className="h-7 rounded-[7px] border border-[var(--border-subtle)] px-2.5 text-[12px] hover:bg-[var(--bg-hover)] disabled:opacity-45"
+          >
+            重启 Core
+          </button>
+        </div>
+      </div>
+      {configMsg && (
+        <div className="rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3 py-2 text-[12px] text-[var(--text-secondary)]">
+          {configMsg}
+        </div>
+      )}
+      <textarea
+        value={configDraft}
+        onChange={(e) => setConfigDraft(e.target.value)}
+        spellCheck={false}
+        disabled={!configDoc}
+        className="h-[320px] w-full rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-sidebar)] p-3 font-mono text-[12px] text-[var(--text-primary)] outline-none disabled:opacity-50"
+      />
+    </section>
+  );
 
   useEffect(() => {
     if (!highlightedSettingKey) return;
@@ -434,12 +585,266 @@ export function SettingsView() {
               </>
             )}
 
-            {!['general', 'appearance', 'test-features', 'runtime', 'permissions', 'about'].includes(
-              section,
-            ) && (
-              <div className="mt-6 rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-5 py-10 text-center text-[13px] text-[var(--text-secondary)]">
-                {sectionLabel}配置将在连接本机 ACTOVO Core 后读取并保存（携带 revision 冲突检查）。
-              </div>
+            {section === 'connection' && (
+              <>
+                <SettingRow
+                  settingKey="connection.overview"
+                  highlighted={highlightedSettingKey === 'connection.overview'}
+                  label="本机 MCP 端点"
+                  description="供本地 IDE / CLI 客户端直连使用"
+                  control={
+                    <code className="font-mono text-[12px] text-[var(--text-secondary)]">
+                      {runtime?.local_mcp_url ?? 'http://127.0.0.1:8765/mcp'}
+                    </code>
+                  }
+                />
+                <SettingRow
+                  label="已授权 OAuth 会话"
+                  description={health.reachable ? '管理已绑定的云端 AI 连接器授权' : 'Core 未连接，启动本机 Core 后读取会话列表'}
+                  control={
+                    <span className="text-[13px] text-[var(--text-primary)]">
+                      {health.reachable ? (oauthCount ?? '—') : '未连接'}
+                    </span>
+                  }
+                />
+                <div className="mt-4">
+                  <button
+                    type="button"
+                    onClick={() => navigate('connect')}
+                    className="h-8 rounded-[8px] bg-[var(--accent-action)] px-3.5 text-[12px] font-medium text-white"
+                  >
+                    前往 MCP 接入与配对
+                  </button>
+                </div>
+              </>
+            )}
+
+            {section === 'interconnect' && (
+              <>
+                <SettingRow
+                  settingKey="interconnect.overview"
+                  highlighted={highlightedSettingKey === 'interconnect.overview'}
+                  label="跨设备互联状态"
+                  description={health.reachable ? '可在下方编辑 [peer_monitor] 与 [interconnect] 配置' : 'Core 未连接，启动本机 Core 后加载配置'}
+                  control={
+                    <span className="text-[13px] text-[var(--text-primary)]">
+                      {health.reachable ? (parsedPeerEnabled ? '已启用' : '未启用') : '未连接'}
+                    </span>
+                  }
+                />
+                <div className="mt-4 flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => navigate('devices')}
+                    className="h-8 rounded-[8px] bg-[var(--accent-action)] px-3.5 text-[12px] font-medium text-white"
+                  >
+                    前往设备互联
+                  </button>
+                </div>
+                {health.reachable && renderConfigEditor()}
+              </>
+            )}
+
+            {section === 'network' && (
+              <>
+                <SettingRow
+                  settingKey="network.overview"
+                  highlighted={highlightedSettingKey === 'network.overview'}
+                  label="公网隧道状态"
+                  description={
+                    tunnelState?.ready && tunnelState.public_url
+                      ? `公网地址：${tunnelState.public_url}`
+                      : tunnelState?.running
+                        ? '隧道正在连接…'
+                        : '当前未启用公网隧道（仅本机访问）'
+                  }
+                  control={
+                    <button
+                      type="button"
+                      onClick={() => navigate('connect')}
+                      className="h-8 rounded-[8px] bg-[var(--accent-action)] px-3 text-[12px] font-medium text-white"
+                    >
+                      前往配置公网隧道
+                    </button>
+                  }
+                />
+                {health.reachable ? (
+                  renderConfigEditor()
+                ) : (
+                  <div className="mt-5 rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-5 py-6 text-center text-[13px] text-[var(--text-secondary)]">
+                    Core 未连接，启动本机 Core 后可在线编辑 config.toml。
+                  </div>
+                )}
+              </>
+            )}
+
+            {section === 'workspaces' && (
+              <>
+                <SettingRow
+                  settingKey="workspaces.overview"
+                  highlighted={highlightedSettingKey === 'workspaces.overview'}
+                  label="Core 数据目录"
+                  control={
+                    <div className="flex items-center gap-2">
+                      <code className="font-mono text-[12px] text-[var(--text-secondary)]">{runtime?.core_home ?? '~/.actovo'}</code>
+                      <button
+                        type="button"
+                        onClick={() => void revealSafe(runtime?.core_home)}
+                        className="h-7 rounded-[7px] border border-[var(--border-subtle)] px-2.5 text-[12px] hover:bg-[var(--bg-hover)]"
+                      >
+                        打开目录
+                      </button>
+                    </div>
+                  }
+                />
+                <SettingRow
+                  label="配置文件"
+                  control={
+                    <div className="flex items-center gap-2">
+                      <code className="font-mono text-[12px] text-[var(--text-secondary)]">{runtime?.config_path ?? '~/.actovo/config.toml'}</code>
+                      <button
+                        type="button"
+                        onClick={() => void revealSafe(runtime?.config_path)}
+                        className="h-7 rounded-[7px] border border-[var(--border-subtle)] px-2.5 text-[12px] hover:bg-[var(--bg-hover)]"
+                      >
+                        定位文件
+                      </button>
+                    </div>
+                  }
+                />
+                <SettingRow
+                  label="运行时目录"
+                  control={
+                    <div className="flex items-center gap-2">
+                      <code className="font-mono text-[12px] text-[var(--text-secondary)]">{runtime?.runtime_root || '默认目录'}</code>
+                      <button
+                        type="button"
+                        onClick={() => void revealSafe(runtime?.runtime_root)}
+                        className="h-7 rounded-[7px] border border-[var(--border-subtle)] px-2.5 text-[12px] hover:bg-[var(--bg-hover)]"
+                      >
+                        打开目录
+                      </button>
+                    </div>
+                  }
+                />
+                <section className="mt-5 space-y-2">
+                  <h2 className="text-[14px] font-medium text-[var(--text-primary)]">
+                    已注册工作区（{health.reachable ? workspaces.length : '—'}）
+                  </h2>
+                  {!health.reachable ? (
+                    <div className="text-[12px] text-[var(--text-secondary)]">Core 未连接，启动本机 Core 后读取工作区列表。</div>
+                  ) : workspaces.length === 0 ? (
+                    <div className="text-[12px] text-[var(--text-secondary)]">当前尚未注册工作区。</div>
+                  ) : (
+                    workspaces.map((ws) => (
+                      <div key={ws.workspace_id || ws.name} className="rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3.5 py-2.5 text-[12px]">
+                        <div className="font-medium text-[var(--text-primary)]">{ws.name || ws.workspace_id}</div>
+                        <div className="mt-0.5 truncate font-mono text-[11px] text-[var(--text-secondary)]">{ws.root || ws.path || ws.workspace_id}</div>
+                      </div>
+                    ))
+                  )}
+                </section>
+              </>
+            )}
+
+            {section === 'data' && (
+              <>
+                <SettingRow
+                  settingKey="data.overview"
+                  highlighted={highlightedSettingKey === 'data.overview'}
+                  label="本地状态与数据目录"
+                  description="包含 config.toml、MCP 审核记录、任务历史与凭据"
+                  control={
+                    <button
+                      type="button"
+                      onClick={() => void revealSafe(runtime?.core_home)}
+                      className="h-8 rounded-[8px] border border-[var(--border-subtle)] px-3 text-[12px] hover:bg-[var(--bg-hover)]"
+                    >
+                      打开数据目录
+                    </button>
+                  }
+                />
+                {health.reachable ? (
+                  renderConfigEditor()
+                ) : (
+                  <div className="mt-5 rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-5 py-6 text-center text-[13px] text-[var(--text-secondary)]">
+                    Core 未连接，启动本机 Core 后可读取并编辑配置文件。
+                  </div>
+                )}
+              </>
+            )}
+
+            {section === 'updates' && (
+              <>
+                <SettingRow
+                  settingKey="updates.overview"
+                  highlighted={highlightedSettingKey === 'updates.overview'}
+                  label="当前版本"
+                  control={
+                    <span className="font-mono text-[13px] text-[var(--text-primary)]">
+                      {runtime?.version ?? desktopVersion}
+                    </span>
+                  }
+                />
+                <SettingRow
+                  label="更新通道"
+                  description="读取自 config.toml 的 [update] channel"
+                  control={
+                    <span className="font-mono text-[13px] text-[var(--text-secondary)]">
+                      {parsedUpdateChannel}
+                    </span>
+                  }
+                />
+                <div className="mt-4">
+                  <button
+                    type="button"
+                    onClick={() => desktopApi.openURL('https://github.com/A-m-o-r-F-a-t-i/actovo/releases')}
+                    className="h-8 rounded-[8px] bg-[var(--accent-action)] px-3.5 text-[12px] font-medium text-white"
+                  >
+                    前往 GitHub Releases 检查更新
+                  </button>
+                </div>
+              </>
+            )}
+
+            {section === 'logs' && (
+              <>
+                <SettingRow
+                  settingKey="logs.overview"
+                  highlighted={highlightedSettingKey === 'logs.overview'}
+                  label="运行诊断目录"
+                  description="安装器与 Core 运行日志保存在运行时目录的 logs 子目录"
+                  control={
+                    <button
+                      type="button"
+                      onClick={() => void revealSafe(runtime?.runtime_root)}
+                      className="h-8 rounded-[8px] border border-[var(--border-subtle)] px-3 text-[12px] hover:bg-[var(--bg-hover)]"
+                    >
+                      打开运行时目录
+                    </button>
+                  }
+                />
+                {health.reachable && runtimeSummary ? (
+                  <>
+                    <SettingRow
+                      label="已加载工具数"
+                      control={<span className="font-mono text-[13px] text-[var(--text-primary)]">{runtimeSummary.tool_count ?? '—'}</span>}
+                    />
+                    <SettingRow
+                      label="本机鉴权"
+                      control={<span className="text-[13px] text-[var(--text-secondary)]">{runtimeSummary.auth_enabled ? '已启用' : '未启用'}</span>}
+                    />
+                    <SettingRow
+                      label="Recall 记忆模块"
+                      control={<span className="text-[13px] text-[var(--text-secondary)]">{runtimeSummary.memory_enabled ? '已启用' : '未启用'}</span>}
+                    />
+                  </>
+                ) : (
+                  <div className="mt-5 rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-5 py-6 text-center text-[13px] text-[var(--text-secondary)]">
+                    Core 未连接，启动本机 Core 后显示运行诊断摘要。
+                  </div>
+                )}
+              </>
             )}
           </div>
         </div>

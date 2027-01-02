@@ -3,12 +3,14 @@ package httpx
 import (
 	"context"
 	"crypto/tls"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
 	"net"
 	"net/http"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/auth"
@@ -128,7 +130,29 @@ func Serve(ctx context.Context, server *mcp.Server, runtime runtimeapi.Runtime, 
 	if provider, ok := runtime.(interface {
 		ManagedMCPToolReview() *toolmcp.QuarantineStore
 	}); ok {
-		registerLocalMCPToolReview(managementTarget, cfg, provider.ManagedMCPToolReview())
+		activeServers := func(ctx context.Context) (map[string]bool, error) {
+			result, err := runtime.RuntimeMCPServers(ctx)
+			if err != nil {
+				return nil, err
+			}
+			active := map[string]bool{}
+			raw, err := json.Marshal(result["servers"])
+			if err != nil {
+				return active, nil
+			}
+			var servers []struct {
+				Name string `json:"name"`
+			}
+			if json.Unmarshal(raw, &servers) == nil {
+				for _, srv := range servers {
+					if name := strings.TrimSpace(srv.Name); name != "" {
+						active[name] = true
+					}
+				}
+			}
+			return active, nil
+		}
+		registerLocalMCPToolReview(managementTarget, cfg, provider.ManagedMCPToolReview(), activeServers)
 	}
 	registerLocalUndoAndSafetyRoutes(managementTarget, cfg, undoStore, emergencyRO)
 	registerObservabilityRoutes(managementTarget, cfg, observability)

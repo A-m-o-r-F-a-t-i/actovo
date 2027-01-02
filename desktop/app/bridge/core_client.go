@@ -218,7 +218,7 @@ func (c *CoreClient) Request(ctx context.Context, method, path, bodyJSON string)
 	}
 	origin := c.state.LocalOrigin
 	if c.state.AdminPort > 0 && c.state.AdminPort != c.state.ListenPort &&
-		(strings.HasPrefix(path, "/api/") || strings.HasPrefix(path, "/internal/runtime/")) {
+		(strings.HasPrefix(path, "/api/") || strings.HasPrefix(path, "/internal/runtime/") || strings.HasPrefix(path, "/v1/")) {
 		origin = "http://127.0.0.1:" + itoa(c.state.AdminPort)
 	}
 	resp, err := send(origin)

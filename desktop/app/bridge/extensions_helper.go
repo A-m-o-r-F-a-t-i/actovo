@@ -53,9 +53,23 @@ func DetectLocalToolchains() ToolchainStatus {
 	return ToolchainStatus{Items: items}
 }
 
+func toolchainAliases(name string) []string {
+	switch name {
+	case "codex":
+		// 优先匹配 ACP 适配器 codex-acp，其次匹配独立 codex CLI。
+		return []string{"codex-acp", "codex"}
+	case "claude":
+		return []string{"claude-code-acp", "claude-agent-acp", "claude"}
+	default:
+		return []string{name}
+	}
+}
+
 func resolveToolchainPath(name string) string {
-	if found, err := exec.LookPath(name); err == nil && found != "" {
-		return found
+	for _, alias := range toolchainAliases(name) {
+		if found, err := exec.LookPath(alias); err == nil && found != "" {
+			return found
+		}
 	}
 	for _, candidate := range fallbackToolchainPaths(name) {
 		if info, err := os.Stat(candidate); err == nil && !info.IsDir() {
@@ -94,16 +108,50 @@ func fallbackToolchainPaths(name string) []string {
 		case "python":
 			candidates = append(candidates, `E:\DevEnv\Python\python.exe`)
 		case "codex":
-			candidates = append(candidates, `C:\Program Files\nodejs\codex.cmd`)
-			if appData := os.Getenv("APPDATA"); appData != "" {
-				candidates = append(candidates, filepath.Join(appData, "npm", "codex.cmd"))
+			if home != "" {
+				candidates = append(candidates,
+					filepath.Join(home, "npm-global", "codex-acp.cmd"),
+					filepath.Join(home, "npm-global", "bin", "codex-acp.cmd"),
+					filepath.Join(home, "npm-global", "codex.cmd"),
+					filepath.Join(home, ".codex", ".sandbox-bin", "codex.exe"),
+					filepath.Join(home, ".codex", "plugins", ".plugin-appserver", "codex.exe"),
+				)
 			}
+			if appData := os.Getenv("APPDATA"); appData != "" {
+				candidates = append(candidates,
+					filepath.Join(appData, "npm", "codex-acp.cmd"),
+					filepath.Join(appData, "npm", "codex.cmd"),
+				)
+			}
+			if localAppData := os.Getenv("LOCALAPPDATA"); localAppData != "" {
+				candidates = append(candidates,
+					filepath.Join(localAppData, "pnpm", "bin", "codex-acp.cmd"),
+					filepath.Join(localAppData, "pnpm", "bin", "codex.cmd"),
+				)
+			}
+			candidates = append(candidates,
+				`C:\Program Files\nodejs\codex-acp.cmd`,
+				`C:\Program Files\nodejs\codex.cmd`,
+			)
 		case "claude":
 			if home != "" {
-				candidates = append(candidates, filepath.Join(home, ".local", "bin", "claude.exe"))
+				candidates = append(candidates,
+					filepath.Join(home, "npm-global", "claude-code-acp.cmd"),
+					filepath.Join(home, "npm-global", "claude.cmd"),
+					filepath.Join(home, ".local", "bin", "claude.exe"),
+				)
 			}
 			if appData := os.Getenv("APPDATA"); appData != "" {
-				candidates = append(candidates, filepath.Join(appData, "npm", "claude.cmd"))
+				candidates = append(candidates,
+					filepath.Join(appData, "npm", "claude-code-acp.cmd"),
+					filepath.Join(appData, "npm", "claude.cmd"),
+				)
+			}
+			if localAppData := os.Getenv("LOCALAPPDATA"); localAppData != "" {
+				candidates = append(candidates,
+					filepath.Join(localAppData, "pnpm", "bin", "claude-code-acp.cmd"),
+					filepath.Join(localAppData, "pnpm", "bin", "claude.cmd"),
+				)
 			}
 		}
 	} else {

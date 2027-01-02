@@ -24,7 +24,7 @@ func MethodAllowed(method, path string) bool {
 		_, ok := runtimeTaskID(cleanPath)
 		return ok
 	}
-	return method == http.MethodPost && (cleanPath == "/internal/runtime/capabilities" || cleanPath == "/internal/runtime/skills" || cleanPath == "/internal/runtime/plugins" || cleanPath == "/internal/runtime/mcp" || cleanPath == "/internal/runtime/tasks" || cleanPath == "/internal/runtime/workspaces")
+	return method == http.MethodPost && (cleanPath == "/internal/runtime/capabilities" || cleanPath == "/internal/runtime/skills" || cleanPath == "/internal/runtime/plugins" || cleanPath == "/internal/runtime/mcp" || cleanPath == "/internal/runtime/tasks" || cleanPath == "/internal/runtime/workspaces" || cleanPath == "/internal/runtime/agents")
 }
 
 func AllowHeader(path string) string {
@@ -32,7 +32,7 @@ func AllowHeader(path string) string {
 	if _, ok := runtimeTaskID(cleanPath); ok {
 		return "GET, DELETE"
 	}
-	if cleanPath == "/internal/runtime/capabilities" || cleanPath == "/internal/runtime/skills" || cleanPath == "/internal/runtime/plugins" || cleanPath == "/internal/runtime/mcp" || cleanPath == "/internal/runtime/tasks" || cleanPath == "/internal/runtime/workspaces" {
+	if cleanPath == "/internal/runtime/capabilities" || cleanPath == "/internal/runtime/skills" || cleanPath == "/internal/runtime/plugins" || cleanPath == "/internal/runtime/mcp" || cleanPath == "/internal/runtime/tasks" || cleanPath == "/internal/runtime/workspaces" || cleanPath == "/internal/runtime/agents" {
 		return "GET, POST"
 	}
 	return "GET"
@@ -108,6 +108,19 @@ func Dispatch(ctx context.Context, runtime Runtime, request Request) (map[string
 			return nil, &app.ToolError{Code: "MCP_NAME_REQUIRED", Message: "dynamic MCP server name is required", Category: "validation"}
 		}
 		result, err := runtime.RuntimeMCPServer(ctx, name)
+		return map[string]any(result), err
+	case path == "/internal/runtime/agents" && method == http.MethodPost:
+		args, err := decodeRuntimeObject(request.Body, "agent")
+		if err != nil {
+			return nil, err
+		}
+		manager, ok := runtime.(interface {
+			RuntimeAgentManage(context.Context, map[string]any) (app.Result, error)
+		})
+		if !ok {
+			return nil, &app.ToolError{Code: "NOT_FOUND", Message: "agent management route is unavailable", Category: "not_found"}
+		}
+		result, err := manager.RuntimeAgentManage(ctx, args)
 		return map[string]any(result), err
 	case path == "/internal/runtime/agents":
 		reader, ok := runtime.(interface {

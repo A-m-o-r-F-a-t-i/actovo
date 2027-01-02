@@ -156,6 +156,15 @@ func TestCoreClientUsesSeparateAdminListener(t *testing.T) {
 			_ = json.NewEncoder(w).Encode(map[string]bool{"read_only": confirmed.Load()})
 			return
 		}
+		if r.URL.Path == "/v1/config" {
+			if r.Method != http.MethodGet || r.Header.Get("Authorization") != "Bearer bridge-test-token" {
+				t.Error("/v1/config 未携带授权或方法错误")
+				w.WriteHeader(http.StatusBadRequest)
+				return
+			}
+			_, _ = w.Write([]byte(`{"revision":"rev-1","toml":"schema_version = 1\n"}`))
+			return
+		}
 		if r.URL.Path == "/internal/runtime/calls" {
 			if r.Method != http.MethodGet || r.URL.Query().Get("status") != "running" ||
 				r.URL.Query().Get("limit") != "1" || r.Header.Get("Authorization") != "Bearer bridge-test-token" {
@@ -193,6 +202,9 @@ func TestCoreClientUsesSeparateAdminListener(t *testing.T) {
 	}
 	if response := client.Request(context.Background(), http.MethodGet, "/internal/runtime/calls?status=running&limit=1", ""); !response.OK || !strings.Contains(response.Body, "workspace_context") {
 		t.Fatalf("状态窗未从独立管理端口收到运行中工具: %+v", response)
+	}
+	if response := client.Request(context.Background(), http.MethodGet, "/v1/config", ""); !response.OK || !strings.Contains(response.Body, "rev-1") {
+		t.Fatalf("/v1/config 未路由到独立管理端口: %+v", response)
 	}
 	if err := client.EnableReadOnly(context.Background()); err != nil {
 		t.Fatalf("菜单栏急停未通过独立管理端口生效: %v", err)
