@@ -134,7 +134,7 @@ function Remove-ACTOVOScheduledTask {
         [string] $TaskName
     )
 
-    if ([string]::IsNullOrWhiteSpace($TaskName) -or $TaskName -eq 'ACTOVO') {
+    if ([string]::IsNullOrWhiteSpace($TaskName)) {
         return
     }
     $task = Get-ScheduledTask -TaskName $TaskName -TaskPath '\' -ErrorAction SilentlyContinue

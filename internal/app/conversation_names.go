@@ -2,11 +2,31 @@ package app
 
 import (
 	"context"
+	"log/slog"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/activity"
 )
+
+func (r *Runtime) saveWorkspaceContextTitle(ctx context.Context, p *preparedExecution) {
+	id := p.state.binding.ConversationID
+	title := strings.TrimSpace(stringArg(p.args, "conversation_title"))
+	if id == "" || title == "" || p.source.ReadOnly || activity.IsDiagnostic(ctx) ||
+		strings.ContainsFunc(title, func(ch rune) bool { return unicode.IsControl(ch) || ch == '\u2028' || ch == '\u2029' }) {
+		return
+	}
+	title = r.executionRedactor(p.args).Text(title, 512)
+	r.executionMu.Lock()
+	defer r.executionMu.Unlock()
+	if r.emergencyReadOnly || ctx.Err() != nil {
+		return
+	}
+	if err := r.conversations.AutoName(ctx, id, title, "model"); err != nil && ctx.Err() == nil {
+		slog.Warn("workspace context conversation title could not be saved", "conversation_id", id, "error", err)
+	}
+}
 
 func conversationFallbackTitle(item activity.Conversation, workspaceName string) string {
 	if workspaceName == "" {

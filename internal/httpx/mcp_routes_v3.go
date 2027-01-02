@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/A-m-o-r-F-a-t-i/actovo/internal/activity"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/config"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/mcp"
 	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
@@ -176,6 +177,11 @@ func mcpScopedHandler(
 					}
 				}
 			}
+		}
+		if readOnly {
+			source := activity.SourceFromContext(r.Context())
+			source.ReadOnly = true
+			r = r.WithContext(activity.WithSource(r.Context(), source))
 		}
 		if readOnly || allowedTools != nil {
 			r = r.WithContext(mcp.WithToolDirectoryScope(r.Context(), func(tool *mcpsdk.Tool) bool {

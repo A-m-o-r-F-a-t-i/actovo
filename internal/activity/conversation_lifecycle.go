@@ -16,8 +16,10 @@ var ErrConversationDeleted = errors.New("conversation was permanently deleted")
 func titlePriority(source string) int {
 	switch source {
 	case "manual":
-		return 5
+		return 6
 	case "host":
+		return 5
+	case "model":
 		return 4
 	case "task":
 		return 3
@@ -55,6 +57,9 @@ func (r *ConversationRegistry) AutoName(ctx context.Context, id, title, source s
 		record, ok := state.Items[id]
 		if !ok || record.DeletedAt != nil {
 			return false, ErrConversationNotFound
+		}
+		if source == "model" && (record.TerminatedAt != nil || record.TrashedAt != nil) {
+			return false, nil
 		}
 		if !applyAutomaticTitle(&record.Conversation, title, source) {
 			return false, nil

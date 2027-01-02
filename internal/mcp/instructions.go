@@ -13,9 +13,14 @@ The host model retains the user goal, semantic decisions, cross-device coordinat
 and final acceptance.
 
 Call workspace_context when device, workspace, or rule scope is missing or changed.
+On the first workspace_context call in a conversation, set conversation_title to a short,
+single-line description of the user's goal in their language. Leave credentials and
+absolute paths out of the title. Omit the field on later calls.
 Reuse existing workspace, session, cursor, revision, and retained-source identities.
 Do not start parallel duplicate Context requests. A shared or unchanged Context reference
 is terminal for that request unless its explicit detail cursor is needed.
+After the required context is available, issue independent tool calls in parallel when
+the host supports it. Wait for a prerequisite result before issuing a dependent call.
 
 Use ACTOVO host tools directly. For device MCP, list a known server with device_mcp_list_tools
 or find a capability with device_mcp_search_tools. Describe the selected server and tool with
@@ -39,9 +44,11 @@ for project commands; use apply_patch for text-file changes.
 
 ` + contextguide.TaskUsageGuidance + `
 
-Reuse running command sessions and delivered completion events. Determine command success
-from command status and exit code. Continue independent work while a command runs and
-observe the same session only when the next decision requires its result. Reconcile
+Use exec_command to run a script in the selected workspace. Reuse delivered completion
+events and determine success from terminal status and exit code. Continue independent
+work while a command runs. If its result is needed before completion has been delivered,
+call write_stdin with the exact session_id, empty chars, and the suggested yield_time_ms.
+Reuse output_position when continuing from a cursor. Reconcile
 unknown effects before repeating a mutating operation.
 
 Apply loaded AGENTS.md and Skill instructions within their reported scope.

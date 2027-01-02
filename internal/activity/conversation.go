@@ -36,6 +36,7 @@ type Source struct {
 	Namespace          string
 	HostConversationID string
 	HostTitle          string // Optional adapter-owned title; never a tool argument.
+	ReadOnly           bool   // Set by a transport that limits the authenticated request to reads.
 	ConnectionID       string
 	// Set only by an adapter that guarantees one conversation per connection.
 	ConnectionIsConversation bool

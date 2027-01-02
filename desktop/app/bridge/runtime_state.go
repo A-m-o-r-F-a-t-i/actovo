@@ -107,7 +107,7 @@ func ResolveCoreHome() string {
  * 返回值：当前平台、监听地址与配置路径信息。
  */
 func DiscoverRuntimeState() RuntimeState {
-	const defaultVersion = "0.0.6"
+	const defaultVersion = "0.0.7"
 	root := ResolveRuntimeRoot()
 	coreHome := ResolveCoreHome()
 	manifest := RuntimeManifest{Host: "127.0.0.1", Port: DefaultListenPort, Version: defaultVersion}

@@ -4,8 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net/http"
 	"os"
 	"path/filepath"
+	"runtime"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -85,10 +88,24 @@ func TestExecutionSDKMetadataTwentyCallsAndReconnect(t *testing.T) {
 		if err != nil || len(page.Calls) != 21 {
 			t.Fatalf("wrong call inventory: %d %v", len(page.Calls), err)
 		}
-		for _, call := range page.Calls {
+		overlapped := false
+		for i, call := range page.Calls {
 			if call.TaskID != "" || call.BindingQuality != "host_metadata" {
 				t.Fatalf("fabricated task or source: %+v", call)
 			}
+			if call.ToolName == "workspace_context" || call.CompletedAt == nil {
+				continue
+			}
+			for _, peer := range page.Calls[:i] {
+				if peer.ToolName != "workspace_context" && peer.CompletedAt != nil &&
+					call.StartedAt.Before(*peer.CompletedAt) && peer.StartedAt.Before(*call.CompletedAt) {
+					overlapped = true
+					break
+				}
+			}
+		}
+		if !overlapped {
+			t.Fatalf("business calls did not overlap for %s", host)
 		}
 	}
 	// A new SDK connection generates a new transport session. Only the trusted
@@ -117,7 +134,7 @@ func TestExecutionSDKMetadataTwentyCallsAndReconnect(t *testing.T) {
 func TestExecutionSDKMissingMetadataRemainsUnattributed(t *testing.T) {
 	f := newExecutionHTTPFixture(t)
 	for i := 0; i < 3; i++ {
-		result, err := f.session.CallTool(context.Background(), &sdk.CallToolParams{Name: "workspace_context", Arguments: map[string]any{}})
+		result, err := f.session.CallTool(context.Background(), &sdk.CallToolParams{Name: "workspace_context", Arguments: map[string]any{"conversation_title": "没有对话归属"}})
 		if err != nil || result.IsError {
 			t.Fatalf("missing metadata request failed: %+v %v", result, err)
 		}
@@ -145,6 +162,83 @@ func TestExecutionSDKMissingMetadataRemainsUnattributed(t *testing.T) {
 	if err != nil || len(calls.Calls) != 3 {
 		t.Fatalf("unknown-source calls vanished: %d %v", len(calls.Calls), err)
 	}
+}
+
+func TestExecutionSDKWorkspaceContextNamesConversation(t *testing.T) {
+	f := newExecutionHTTPFixture(t)
+	const host = "title-fixture"
+	const title = "检查 MCP 工具调用"
+	ctx := context.Background()
+	f.runtime.SetEmergencyReadOnly(true)
+	blocked := f.call(t, host, "workspace_context", map[string]any{"conversation_title": "只读时提交的标题"})
+	f.runtime.SetEmergencyReadOnly(false)
+	id := blocked["conversation_id"].(string)
+	readTitle := func() map[string]any {
+		t.Helper()
+		body, status := f.request(t, http.MethodGet, "/internal/runtime/conversations/"+id, nil)
+		if status != http.StatusOK {
+			t.Fatalf("conversation lookup: %d %+v", status, body)
+		}
+		return body["conversation"].(map[string]any)
+	}
+	if got := readTitle(); got["title_source"] == "model" {
+		t.Fatalf("emergency read-only accepted a title: %+v", got)
+	}
+	readOnly := activity.WithSource(ctx, activity.Source{Principal: "http:static", Namespace: "mcp:http", Provider: "openai", HostConversationID: host, ReadOnly: true})
+	if _, err := f.runtime.Call(readOnly, "workspace_context", map[string]any{"conversation_title": "只读凭据提交的标题"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.callContext(ctx, host, "workspace_context", map[string]any{"workspace_id": "nonexistent", "conversation_title": "失败请求提交的标题"}); err == nil {
+		t.Fatal("invalid workspace request succeeded")
+	}
+	if got := readTitle(); got["title_source"] == "model" {
+		t.Fatalf("read-only or failed request accepted a title: %+v", got)
+	}
+	f.call(t, host, "workspace_context", map[string]any{"conversation_title": title})
+	page, status := f.request(t, http.MethodGet, "/internal/runtime/conversations", nil)
+	if status != http.StatusOK {
+		t.Fatalf("conversation list: %d %+v", status, page)
+	}
+	for _, entry := range page["conversations"].([]any) {
+		item := entry.(map[string]any)
+		if item["conversation_id"] == id && item["title"] == title && item["title_source"] == "model" {
+			return
+		}
+	}
+	t.Fatalf("model title missing from conversation list: %+v", page)
+}
+
+func TestExecutionSDKRunsScriptsAndObservesAsyncSession(t *testing.T) {
+	f := newExecutionHTTPFixture(t)
+	const host = "script-fixture"
+	f.call(t, host, "workspace_context", nil)
+	if result, status := f.request(t, http.MethodPost, "/internal/runtime/permissions", map[string]any{
+		"scope": "global", "mode": "full", "confirm_full": true, "expected_revision": 1,
+	}); status != http.StatusOK {
+		t.Fatalf("fixture permission setup failed: %d %+v", status, result)
+	}
+	command := "sleep 1; echo mcp-async-script"
+	if runtime.GOOS == "windows" {
+		command = "Start-Sleep -Seconds 1; Write-Output mcp-async-script"
+	}
+	verifyExit := func(result map[string]any, marker string) {
+		t.Helper()
+		stdout, _ := result["stdout"].(string)
+		if result["status"] != "exited" || result["exit_code"] != float64(0) || !strings.Contains(stdout, marker) {
+			t.Fatalf("unexpected command result: %+v", result)
+		}
+	}
+	verifyExit(f.call(t, host, "exec_command", map[string]any{"cmd": "echo mcp-sync-script", "execution_mode": "sync"}), "mcp-sync-script")
+	started := f.call(t, host, "exec_command", map[string]any{"cmd": command, "execution_mode": "async"})
+	sessionID, _ := started["session_id"].(string)
+	if started["status"] != "running" || sessionID == "" {
+		t.Fatalf("async script did not return a running session: %+v", started)
+	}
+	observed := f.call(t, host, "write_stdin", map[string]any{"chars": "", "session_id": sessionID, "yield_time_ms": 8000})
+	if observed["session_id"] != sessionID || observed["conversation_id"] != started["conversation_id"] {
+		t.Fatalf("session observation changed attribution: %+v", observed)
+	}
+	verifyExit(observed, "mcp-async-script")
 }
 
 func TestExecutionHTTPViewDoesNotBindAndExplicitCurrentTaskDoes(t *testing.T) {

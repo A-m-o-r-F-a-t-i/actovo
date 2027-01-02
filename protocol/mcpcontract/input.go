@@ -25,6 +25,7 @@ func InputSchema(name string) (map[string]any, bool) {
 	case ToolWorkspaceContext:
 		props = map[string]any{
 			"workspace_id":              stringProperty("Registered workspace identifier."),
+			"conversation_title":        map[string]any{"type": "string", "maxLength": 80, "description": "On the first workspace_context call in a conversation, provide a short, single-line title for the user's goal in their language. Omit it on later calls."},
 			"path":                      stringProperty("Authorized native directory to select."),
 			"workdir":                   stringProperty("Optional directory relative to the selected workspace."),
 			"target_kind":               map[string]any{"type": "string", "enum": []string{"source", "artifact", "scratch", "cache", "external"}},

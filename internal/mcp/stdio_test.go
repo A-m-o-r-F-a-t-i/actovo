@@ -95,7 +95,7 @@ func TestServeStdioAdvertisesStableContextInstructions(t *testing.T) {
 			if result == nil || result.Instructions != test.want {
 				t.Fatalf("InitializeResult() = %#v, want stable instructions %q", result, test.want)
 			}
-			for _, want := range []string{"workspace_context", "tools/list", "response_additions", "command status and exit code", "connection-class", "task__resume"} {
+			for _, want := range []string{"workspace_context", "tools/list", "response_additions", "terminal status and exit code", "connection-class", "task__resume"} {
 				if !strings.Contains(result.Instructions, want) {
 					t.Fatalf("device contract missing %q", want)
 				}

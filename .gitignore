@@ -50,3 +50,4 @@ __pycache__/
 /mobile/android/app/.cxx/
 /mobile/android/app/build/
 /mobile/android/local.properties
+/desktop/app/frontend/package.json.md5

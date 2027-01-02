@@ -12,6 +12,7 @@ import (
 
 type workspaceContextRequest struct {
 	WorkspaceID             string  `json:"workspace_id,omitempty"`
+	ConversationTitle       string  `json:"conversation_title,omitempty"`
 	Path                    string  `json:"path,omitempty"`
 	Workdir                 string  `json:"workdir,omitempty"`
 	TargetKind              string  `json:"target_kind,omitempty"`

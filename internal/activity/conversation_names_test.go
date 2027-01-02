@@ -73,3 +73,54 @@ func Test113CancelledBatchNamingDoesNotWrite(t *testing.T) {
 		t.Fatal("Cancelled request changed registry", err)
 	}
 }
+
+func TestConversationModelTitleKeepsFirstProposalAndYieldsToHostAndManual(t *testing.T) {
+	r, err := NewConversationRegistry(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	source := Source{Principal: "test", HostConversationID: "model-title"}
+	ctx := WithSource(context.Background(), source)
+	item, err := r.Resolve(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	start := make(chan struct{})
+	outcomes := make(chan error, 2)
+	for _, title := range []string{"检查工作区", "检查工具"} {
+		go func() {
+			<-start
+			outcomes <- r.AutoName(ctx, item.ID, title, "model")
+		}()
+	}
+	close(start)
+	for range 2 {
+		if err := <-outcomes; err != nil {
+			t.Fatal(err)
+		}
+	}
+	first, err := r.Get(ctx, item.ID)
+	if err != nil || first.TitleSource != "model" || first.Title != "检查工作区" && first.Title != "检查工具" {
+		t.Fatalf("first model title missing: %+v %v", first, err)
+	}
+	if _, err := r.AutoNameBatch(ctx, map[string]AutomaticTitle{item.ID: {Title: "任务标题", Source: "task"}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.AutoName(ctx, item.ID, "后来的模型标题", "model"); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := r.Get(ctx, item.ID); err != nil || got.Title != first.Title {
+		t.Fatalf("first model title was replaced: %+v %v", got, err)
+	}
+	source.HostTitle = "宿主标题"
+	ctx = WithSource(ctx, source)
+	if got, err := r.Resolve(ctx); err != nil || got.TitleSource != "host" || got.Title != source.HostTitle {
+		t.Fatalf("host title did not replace model title: %+v %v", got, err)
+	}
+	if _, err := r.Manage(ctx, item.ID, MetadataChange{Action: "rename", Title: "手动标题"}); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := r.Resolve(ctx); err != nil || got.TitleSource != "manual" || got.Title != "手动标题" {
+		t.Fatalf("host title replaced manual title: %+v %v", got, err)
+	}
+}
