@@ -70,7 +70,7 @@ func TestCoreStartFailureKeepsCauseBeforeBoundedLogTail(t *testing.T) {
 		t.Fatal(err)
 	}
 	log := strings.Repeat("old recovery information\n", 500) + "startup failed: configured executable is missing\n"
-	if err := os.WriteFile(filepath.Join(root, "logs", "agentdock.err.log"), []byte(log), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(root, "logs", "actovo.err.log"), []byte(log), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	cause := errors.New("Core exited before health became ready")

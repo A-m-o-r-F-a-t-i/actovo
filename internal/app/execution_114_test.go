@@ -18,7 +18,7 @@ func Test114PatchOperationsShareOneObservedRoot(t *testing.T) {
 		Namespace:          "mcp",
 		HostConversationID: "conversation-114-file-edit",
 	})
-	boot, err := runtime.Call(ctx, "agentdock_context", nil)
+	boot, err := runtime.Call(ctx, "actovo_context", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -64,10 +64,10 @@ func Test114PatchOperationsShareOneObservedRoot(t *testing.T) {
 		})
 	}
 
-	if _, err = os.Stat(filepath.Join(runtime.cfg.AgentDockDefaultDir, "moved.txt")); !os.IsNotExist(err) {
+	if _, err = os.Stat(filepath.Join(runtime.cfg.ACTOVODefaultDir, "moved.txt")); !os.IsNotExist(err) {
 		t.Fatalf("delete did not remove moved file: %v", err)
 	}
-	if data, err := os.ReadFile(filepath.Join(runtime.cfg.AgentDockDefaultDir, "extra.txt")); err != nil || normalizePatchText(data) != "extra\n" {
+	if data, err := os.ReadFile(filepath.Join(runtime.cfg.ACTOVODefaultDir, "extra.txt")); err != nil || normalizePatchText(data) != "extra\n" {
 		t.Fatalf("patch result = %q, %v", data, err)
 	}
 }
@@ -75,10 +75,10 @@ func Test114PatchOperationsShareOneObservedRoot(t *testing.T) {
 func Test114PatchApprovalPreviewAndPreflightFailureRemainVisible(t *testing.T) {
 	runtime := executionTestRuntime(t)
 	ctx := scopeHost("file-preview-114")
-	if _, err := runtime.Call(ctx, "agentdock_context", nil); err != nil {
+	if _, err := runtime.Call(ctx, "actovo_context", nil); err != nil {
 		t.Fatal(err)
 	}
-	path := filepath.Join(runtime.cfg.AgentDockDefaultDir, "preview.txt")
+	path := filepath.Join(runtime.cfg.ACTOVODefaultDir, "preview.txt")
 	if err := os.WriteFile(path, []byte("before\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -123,7 +123,7 @@ func Test114PatchApprovalPreviewAndPreflightFailureRemainVisible(t *testing.T) {
 		t.Fatalf("preflight facts: %+v", failed)
 	}
 	for _, name := range []string{"preflight-only.txt", "target.txt"} {
-		if _, err := os.Stat(filepath.Join(runtime.cfg.AgentDockDefaultDir, name)); !os.IsNotExist(err) {
+		if _, err := os.Stat(filepath.Join(runtime.cfg.ACTOVODefaultDir, name)); !os.IsNotExist(err) {
 			t.Fatalf("preflight created %s", name)
 		}
 	}
@@ -147,7 +147,7 @@ func Test114LocalManagementDoesNotRefreshConversationActivity(t *testing.T) {
 		Namespace:          "mcp",
 		HostConversationID: "conversation-114-activity",
 	})
-	boot, err := runtime.Call(ctx, "agentdock_context", nil)
+	boot, err := runtime.Call(ctx, "actovo_context", nil)
 	if err != nil {
 		t.Fatal(err)
 	}

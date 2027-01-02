@@ -23,7 +23,7 @@ func runInstallPrepareWindowsLegacy(ctx context.Context, args []string, stdout, 
 	flags := flag.NewFlagSet("actovo install prepare-windows-legacy", flag.ContinueOnError)
 	flags.SetOutput(stderr)
 	var request installer.WindowsLegacyBootstrapRequest
-	flags.StringVar(&request.InstallRoot, "install-root", "", "AgentDock Windows 安装根目录")
+	flags.StringVar(&request.InstallRoot, "install-root", "", "ACTOVO Windows 安装根目录")
 	flags.StringVar(&request.Version, "legacy-version", "", "当前 legacy 安装版本")
 	flags.StringVar(&request.CorePath, "legacy-core", "", "当前 legacy Core 路径")
 	flags.StringVar(&request.TrayPath, "legacy-tray", "", "当前 legacy Tray 路径")

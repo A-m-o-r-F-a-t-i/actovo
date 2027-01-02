@@ -85,7 +85,7 @@ func newMCPAppTestHarnessWithApps(t *testing.T, cfg config.Config, enabled bool)
 	go func() { serverDone <- server.sdk.Run(t.Context(), serverTransport) }()
 
 	client := mcpsdk.NewClient(
-		&mcpsdk.Implementation{Name: "agentdock-mcp-apps-test", Version: "1.0.0"},
+		&mcpsdk.Implementation{Name: "actovo-mcp-apps-test", Version: "1.0.0"},
 		&mcpsdk.ClientOptions{Capabilities: &mcpsdk.ClientCapabilities{}},
 	)
 	session, err := client.Connect(t.Context(), clientTransport, nil)
@@ -141,8 +141,8 @@ func TestUIResourcesMatchServedResourceRegistry(t *testing.T) {
 func TestMCPAppsCanBeDisabledWithoutRemovingTools(t *testing.T) {
 	root := t.TempDir()
 	harness := newMCPAppTestHarnessWithApps(t, config.Config{
-		AgentDockDefaultDir: root,
-		AgentDockHome:       filepath.Join(root, ".actovo"),
+		ACTOVODefaultDir: root,
+		ACTOVOHome:       filepath.Join(root, ".actovo"),
 	}, false)
 
 	const host = "mcp-apps-disabled"
@@ -190,8 +190,8 @@ func TestMCPAppsBindResourcesDirectlyToBusinessTools(t *testing.T) {
 	root := t.TempDir()
 	const widgetDomain = "https://dockmini.example.test"
 	harness := newMCPAppTestHarness(t, config.Config{
-		AgentDockDefaultDir: root,
-		AgentDockHome:       filepath.Join(root, ".actovo"),
+		ACTOVODefaultDir: root,
+		ACTOVOHome:       filepath.Join(root, ".actovo"),
 		OAuthServerURL:      widgetDomain + "/",
 	})
 
@@ -289,7 +289,7 @@ func TestMCPAppsBindResourcesDirectlyToBusinessTools(t *testing.T) {
 		t.Fatalf("agent context resource = %#v", contextRead.Contents)
 	}
 	contextHTML := contextRead.Contents[0].Text
-	for _, marker := range []string{`expectedView="agentdock_context"`, "renderAgentContext", "appendNodeAgentContext", "contextItems", "appendContextOverview", "appendContextSection", "contextPill", `contextItems(data.skills)`, `appendContextOverview(overview,skills.length,t("agentDockSkills"))`, `appendContextSection(groups,t("agentDockSkills"),skills,10)`, `contextPill(summary.skills.length,t("agentDockSkills"))`, `const commonSkillIndex=isObject(data.common_skills)?data.common_skills:{}`, `appendContextSection(groups,t("commonSkills"),commonSkills,10)`, `contextItems(data.dynamic_mcp)`, `contextPill(summary.recall?t("on"):t("off"),t("recall"))`, ".context-overview{display:grid;grid-template-columns:repeat(3", ".context-overview-card{min-width:0;padding:1px 12px;border-right:1px solid var(--ad-border)", ".context-overview-value{font-size:18px;font-weight:760;line-height:1;color:var(--ad-text-primary)", ".context-section+.context-section{border-top:1px solid var(--ad-border)", ".context-list{display:grid;grid-template-columns:repeat(2", ".context-item{min-width:0;padding:7px 0;border-bottom:1px solid var(--ad-border-soft)", ".context-section-title{font-size:11.5px;font-weight:750;letter-spacing:.01em;color:var(--ad-text-primary)", ".context-name{font-size:11.5px;font-weight:650;color:var(--ad-text-primary)", ".context-desc{margin-top:1px;min-width:0;color:var(--ad-text-muted)", ".compact-context"} {
+	for _, marker := range []string{`expectedView="actovo_context"`, "renderAgentContext", "appendNodeAgentContext", "contextItems", "appendContextOverview", "appendContextSection", "contextPill", `contextItems(data.skills)`, `appendContextOverview(overview,skills.length,t("actovoSkills"))`, `appendContextSection(groups,t("actovoSkills"),skills,10)`, `contextPill(summary.skills.length,t("actovoSkills"))`, `const commonSkillIndex=isObject(data.common_skills)?data.common_skills:{}`, `appendContextSection(groups,t("commonSkills"),commonSkills,10)`, `contextItems(data.dynamic_mcp)`, `contextPill(summary.recall?t("on"):t("off"),t("recall"))`, ".context-overview{display:grid;grid-template-columns:repeat(3", ".context-overview-card{min-width:0;padding:1px 12px;border-right:1px solid var(--ad-border)", ".context-overview-value{font-size:18px;font-weight:760;line-height:1;color:var(--ad-text-primary)", ".context-section+.context-section{border-top:1px solid var(--ad-border)", ".context-list{display:grid;grid-template-columns:repeat(2", ".context-item{min-width:0;padding:7px 0;border-bottom:1px solid var(--ad-border-soft)", ".context-section-title{font-size:11.5px;font-weight:750;letter-spacing:.01em;color:var(--ad-text-primary)", ".context-name{font-size:11.5px;font-weight:650;color:var(--ad-text-primary)", ".context-desc{margin-top:1px;min-width:0;color:var(--ad-text-muted)", ".compact-context"} {
 		if !strings.Contains(contextHTML, marker) {
 			t.Fatalf("agent context resource missing structured summary marker %q", marker)
 		}
@@ -446,8 +446,8 @@ func TestMCPAppsBindResourcesDirectlyToBusinessTools(t *testing.T) {
 func TestMCPAppsExposeRecallViewWhenBundleLoaded(t *testing.T) {
 	root := t.TempDir()
 	harness := newMCPAppTestHarness(t, config.Config{
-		AgentDockDefaultDir: root,
-		AgentDockHome:       filepath.Join(root, ".actovo"),
+		ACTOVODefaultDir: root,
+		ACTOVOHome:       filepath.Join(root, ".actovo"),
 	})
 
 	const host = "recall-app-test"
@@ -517,8 +517,8 @@ func TestMCPAppsExposeRecallViewWhenBundleLoaded(t *testing.T) {
 func TestReadActovoAppResource(t *testing.T) {
 	root := t.TempDir()
 	harness := newMCPAppTestHarness(t, config.Config{
-		AgentDockDefaultDir: root,
-		AgentDockHome:       filepath.Join(root, ".actovo"),
+		ACTOVODefaultDir: root,
+		ACTOVOHome:       filepath.Join(root, ".actovo"),
 		OAuthServerURL:      "https://dockmini.example.test/",
 	})
 
@@ -545,7 +545,7 @@ func TestReadActovoAppResource(t *testing.T) {
 	assertResourceUIMeta(t, meta, "https://dockmini.example.test")
 
 	if _, err := harness.server.ReadAppResource("ui://actovo/not-found"); err == nil {
-		t.Fatal("ReadAppResource() accepted an unknown AgentDock resource")
+		t.Fatal("ReadAppResource() accepted an unknown ACTOVO resource")
 	}
 }
 
@@ -556,8 +556,8 @@ func TestMCPAppsExposeACPViewOnlyWhenACPEnabled(t *testing.T) {
 	}
 	root := t.TempDir()
 	harness := newMCPAppTestHarness(t, config.Config{
-		AgentDockDefaultDir: root,
-		AgentDockHome:       filepath.Join(root, ".actovo"),
+		ACTOVODefaultDir: root,
+		ACTOVOHome:       filepath.Join(root, ".actovo"),
 		ACPEnabled:          true,
 		ACPProfiles: []config.ACPProfile{
 			{ID: "helper", Kind: "custom", Command: executable, Enabled: true},

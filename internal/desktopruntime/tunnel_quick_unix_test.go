@@ -90,7 +90,7 @@ func TestRunQuickTunnelWritesBackPublicURLAndRestartsCore(t *testing.T) {
 		ServiceManager:    serviceManager,
 		ServiceName:       "io.github.amorfati.actovo",
 		TunnelServiceName: "io.github.amorfati.actovo.cloudflared",
-		AgentDockBinary:   filepath.Join(root, "agentdock"),
+		ACTOVOBinary:   filepath.Join(root, "actovo"),
 		CloudflaredBinary: cloudflared,
 		EnvironmentFile:   envFile,
 	}

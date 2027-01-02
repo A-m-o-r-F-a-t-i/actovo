@@ -104,9 +104,9 @@ func TestTailscaleRealCoreAndFakeCLILifecycle(t *testing.T) {
 	if err := os.MkdirAll(workspace, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	manifest := Manifest{SchemaVersion: 1, InstallRoot: root, AgentDockBinary: coreBinary, AgentDockHome: home, AgentDockDefaultDir: workspace, CloudflaredBinary: filepath.Join(root, "missing-cloudflared.exe"),
+	manifest := Manifest{SchemaVersion: 1, InstallRoot: root, ACTOVOBinary: coreBinary, ACTOVOHome: home, ACTOVODefaultDir: workspace, CloudflaredBinary: filepath.Join(root, "missing-cloudflared.exe"),
 		Host: "127.0.0.1", Port: port, LocalMCPURL: localTailscaleOrigin(port) + "/mcp", TunnelMode: "none", PrivilegeMode: "standard", TailscaleBinary: fakeBinary,
-		CloudflaredStartupValueName: "AgentDockFunnelE2E-" + filepath.Base(root)}
+		CloudflaredStartupValueName: "ACTOVOFunnelE2E-" + filepath.Base(root)}
 	if err := Save(filepath.Join(root, "runtime.json"), manifest); err != nil {
 		t.Fatal(err)
 	}
@@ -129,7 +129,7 @@ func TestTailscaleRealCoreAndFakeCLILifecycle(t *testing.T) {
 	})
 	hooks := defaultPublicAccessHooks()
 	hooks.verifyOrigin = func(ctx context.Context, rt tunnelRuntime, origin string) error {
-		token, err := readProtectedText(filepath.Join(root, "auth-token.dpapi"), "agentdock.startup.v1")
+		token, err := readProtectedText(filepath.Join(root, "auth-token.dpapi"), "actovo.startup.v1")
 		if err != nil {
 			return err
 		}

@@ -209,12 +209,12 @@ fun DeploymentPage(state: WorkbenchUiState, model: WorkbenchViewModel, modifier:
                 }
                 cleanup?.let { Text("旧版本：${it.optJSONArray("versions") ?: "[]"}\n旧备份：${it.optJSONArray("backups") ?: "[]"}\n废弃安装事务：${it.optJSONArray("abandoned_transactions") ?: "[]"}") }
                 Text("完整卸载私有环境", style = MaterialTheme.typography.titleSmall)
-                Text("该操作停止 Core，并删除 AgentDock 私有运行数据、桥接脚本及由本应用创建的 PRoot。共享工作区、公共制品与 Termux 公共依赖继续保留，随后可从系统设置卸载 APK。")
+                Text("该操作停止 Core，并删除 ACTOVO 私有运行数据、桥接脚本及由本应用创建的 PRoot。共享工作区、公共制品与 Termux 公共依赖继续保留，随后可从系统设置卸载 APK。")
                 DeploymentRow {
                     TextButton(onClick = { model.runTermux("uninstall_preview") }, enabled = enabled) { Text("预览完整卸载") }
                     TextButton(onClick = {
                         val digest = uninstall?.optString("preview_digest").orEmpty()
-                        offer("完整卸载私有运行环境", "此操作会停止节点并删除 AgentDock 私有 Core、对话与任务数据、日志、备份、桥接脚本，以及明确标记为 AgentDock 创建的 PRoot。公共工作区、制品和共享 Termux 软件包保持不变。",
+                        offer("完整卸载私有运行环境", "此操作会停止节点并删除 ACTOVO 私有 Core、对话与任务数据、日志、备份、桥接脚本，以及明确标记为 ACTOVO 创建的 PRoot。公共工作区、制品和共享 Termux 软件包保持不变。",
                             "uninstall", JSONObject().put("confirm_uninstall", true).put("preview_digest", digest))
                     }, enabled = enabled && !uninstall?.optString("preview_digest").isNullOrBlank()) { Text("确认完整卸载") }
                 }

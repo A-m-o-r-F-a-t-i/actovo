@@ -190,7 +190,7 @@ func (c *sdkProtocolClient) cleanupProcess() error {
 	var result error
 	if c.controller != nil {
 		// SDK 会先关闭 stdin 让服务自行退出；这里再收口整个进程树，避免
-		// MCP Server 派生的子进程遗留在 AgentDock 生命周期之外。
+		// MCP Server 派生的子进程遗留在 ACTOVO 生命周期之外。
 		_ = c.controller.Terminate()
 		result = errors.Join(result, c.controller.Close())
 		c.controller = nil

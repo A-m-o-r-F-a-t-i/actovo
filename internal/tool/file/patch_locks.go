@@ -28,7 +28,7 @@ func acquirePatchPaths(ctx context.Context, paths []string) (func(), error) {
 	if err != nil {
 		return nil, err
 	}
-	root = filepath.Join(root, "agentdock", "file-locks")
+	root = filepath.Join(root, "actovo", "file-locks")
 	keys := []string{}
 	seen := map[string]bool{}
 	for _, path := range paths {

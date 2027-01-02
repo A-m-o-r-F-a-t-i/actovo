@@ -23,12 +23,12 @@ type Config struct {
 	Recall                          RecallSettings
 	Interconnect                    InterconnectSettings
 	ContextTimeoutMS                int
-	AgentDockHome                   string
-	AgentDockDefaultDir             string
-	AgentDockLegacyDefaultDir       string
-	AgentDockArtifactRoot           string
-	AgentDockScratchRoot            string
-	AgentDockCacheRoot              string
+	ACTOVOHome                   string
+	ACTOVODefaultDir             string
+	ACTOVOLegacyDefaultDir       string
+	ACTOVOArtifactRoot           string
+	ACTOVOScratchRoot            string
+	ACTOVOCacheRoot              string
 	CommandEnvFromEnv               map[string]string
 	WindowsCommandShell             string
 	BrowserExecutable               string

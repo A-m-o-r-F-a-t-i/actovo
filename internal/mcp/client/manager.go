@@ -38,8 +38,8 @@ type Manager struct {
 	states                  map[string]*serverState
 }
 
-func NewManager(agentDockHome string, provided ...*envstore.Store) (*Manager, error) {
-	registry := newStore(agentDockHome)
+func NewManager(actovoHome string, provided ...*envstore.Store) (*Manager, error) {
+	registry := newStore(actovoHome)
 	servers, err := registry.load()
 	if err != nil {
 		return nil, err
@@ -49,7 +49,7 @@ func NewManager(agentDockHome string, provided ...*envstore.Store) (*Manager, er
 		envs = provided[0]
 	}
 	if envs == nil {
-		envs, err = envstore.New(agentDockHome)
+		envs, err = envstore.New(actovoHome)
 		if err != nil {
 			return nil, err
 		}
@@ -63,7 +63,7 @@ func NewManager(agentDockHome string, provided ...*envstore.Store) (*Manager, er
 		return nil, err
 	}
 	catalogContext, cancelCatalog := context.WithCancel(context.Background())
-	manager := &Manager{catalogContext: catalogContext, cancelCatalog: cancelCatalog, store: registry, envs: envs, servers: servers, states: states, overridePath: overridePath(agentDockHome), runtimeOverrides: map[string]ConfigPatch{}, revisionInstance: instance, retired: map[*serverState]bool{}}
+	manager := &Manager{catalogContext: catalogContext, cancelCatalog: cancelCatalog, store: registry, envs: envs, servers: servers, states: states, overridePath: overridePath(actovoHome), runtimeOverrides: map[string]ConfigPatch{}, revisionInstance: instance, retired: map[*serverState]bool{}}
 	for name, cfg := range manager.servers {
 		manager.states[name] = manager.newCatalogState(cfg)
 		cfg.revision = manager.nextRevisionLocked()

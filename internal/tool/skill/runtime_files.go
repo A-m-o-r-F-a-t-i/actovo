@@ -48,7 +48,7 @@ func (s *Service) RuntimeSkillFiles(skill string) (Result, error) {
 }
 
 // RuntimeSkillFile 只读取当前激活 Skill 包内的普通 UTF-8 文本文件。
-// 路径解析和符号链接校验都在 AgentDock 内完成，调用方无需挂载宿主机目录。
+// 路径解析和符号链接校验都在 ACTOVO 内完成，调用方无需挂载宿主机目录。
 func (s *Service) RuntimeSkillFile(skill, relativePath string) (Result, error) {
 	selected, release, err := s.runtimeSelection(skill)
 	if err != nil {

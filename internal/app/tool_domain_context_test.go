@@ -100,12 +100,12 @@ func TestUniqueDynamicMCPSelectionKeepsDirectCallTemplate(t *testing.T) {
 
 func assertNestedMCPRoute(t *testing.T, result map[string]any, server, qualifiedName string) {
 	t.Helper()
-	origin := toolmcp.ScopeAgentDockMCP
+	origin := toolmcp.ScopeACTOVOMCP
 	if server != "" {
 		origin += ":" + server
 	}
 	for key, want := range map[string]string{
-		"scope": toolmcp.ScopeAgentDockMCP, "origin": origin,
+		"scope": toolmcp.ScopeACTOVOMCP, "origin": origin,
 		"discover_via": toolmcp.ToolList, "inspect_via": toolmcp.ToolInspect, "invoke_via": toolmcp.ToolCall,
 	} {
 		if result[key] != want {

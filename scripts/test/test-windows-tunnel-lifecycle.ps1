@@ -1,7 +1,7 @@
 #requires -Version 7.0
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory = $true)][string] $AgentDockBinary,
+    [Parameter(Mandatory = $true)][string] $ACTOVOBinary,
     [Parameter(Mandatory = $true)][string] $CloudflaredBinary,
     [Parameter(Mandatory = $true)][string] $HungCloudflaredBinary,
     [Parameter(Mandatory = $true)][string] $RuntimeRoot,
@@ -12,21 +12,21 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $root = [IO.Path]::GetFullPath($RuntimeRoot)
-$production = Join-Path $env:LOCALAPPDATA 'AgentDock'
+$production = Join-Path $env:LOCALAPPDATA 'ACTOVO'
 if (Test-Path -LiteralPath $root) { throw "Test requires a fresh isolated root: $root" }
 if ($root.StartsWith($production, [StringComparison]::OrdinalIgnoreCase)) { throw 'Production runtime is not a valid test target.' }
 if (Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue) { throw "Test port $Port is already occupied." }
-foreach ($path in @($AgentDockBinary, $CloudflaredBinary, $HungCloudflaredBinary)) {
+foreach ($path in @($ACTOVOBinary, $CloudflaredBinary, $HungCloudflaredBinary)) {
     if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw "Missing test binary: $path" }
 }
-$AgentDockBinary = (Resolve-Path $AgentDockBinary).Path
+$ACTOVOBinary = (Resolve-Path $ACTOVOBinary).Path
 $testHome = Join-Path $root 'test-home'
 $workspace = Join-Path $root 'test-workspace'
 $logRoot = Join-Path $root 'test-logs'
 New-Item -ItemType Directory -Path $root, $testHome, $workspace, $logRoot, (Join-Path $root 'bin') -Force | Out-Null
 $steps = [Collections.Generic.List[object]]::new()
 $runningControllers = [Collections.Generic.List[Diagnostics.Process]]::new()
-$controller = $AgentDockBinary
+$controller = $ACTOVOBinary
 $sequence = 0
 $failure = $null
 $startedAt = [DateTime]::UtcNow
@@ -122,16 +122,16 @@ try {
     $generation = Join-Path $root "versions\$version"
     New-Item -ItemType Directory -Path $generation -Force | Out-Null
     $script:controller = Join-Path $generation 'actovo-core.exe'
-    Copy-Item -LiteralPath $AgentDockBinary -Destination $controller
-    Copy-Item -LiteralPath $AgentDockBinary -Destination (Join-Path $root 'bin\actovo.exe')
+    Copy-Item -LiteralPath $ACTOVOBinary -Destination $controller
+    Copy-Item -LiteralPath $ACTOVOBinary -Destination (Join-Path $root 'bin\actovo.exe')
     $cloudflared = Join-Path $root 'bin\cloudflared.exe'
     $hungCloudflared = Join-Path $root 'bin\cloudflared-hang.exe'
     Copy-Item -LiteralPath $CloudflaredBinary -Destination $cloudflared
     Copy-Item -LiteralPath $HungCloudflaredBinary -Destination $hungCloudflared
-    $unique = 'AgentDockNativeTest-' + [Guid]::NewGuid().ToString('N')
+    $unique = 'ACTOVONativeTest-' + [Guid]::NewGuid().ToString('N')
     $manifest = [ordered]@{
-        schema_version = 1; install_root = $root; agentdock_binary = (Join-Path $root 'bin\actovo.exe')
-        agentdock_home = $testHome; agentdock_default_dir = $workspace; privilege_mode = 'standard'
+        schema_version = 1; install_root = $root; actovo_binary = (Join-Path $root 'bin\actovo.exe')
+        actovo_home = $testHome; actovo_default_dir = $workspace; privilege_mode = 'standard'
         cloudflared_binary = $cloudflared; host = '127.0.0.1'; port = $Port
         local_mcp_url = "http://127.0.0.1:$Port/mcp"; tunnel_mode = 'quick'; public_url = ''; install_channel = 'test'
         startup_value_name = $unique; tray_startup_value_name = "$unique-Tray"; cloudflared_startup_value_name = "$unique-Tunnel"
@@ -219,7 +219,7 @@ try {
     $report = [ordered]@{
         success = ($null -eq $failure); started_at = $startedAt.ToString('o'); completed_at = [DateTime]::UtcNow.ToString('o')
         runtime_root = $root; port = $Port; regeneration_cycles = $Cycles; steps = $steps.ToArray()
-        candidate_sha256 = (Get-FileHash -LiteralPath $AgentDockBinary -Algorithm SHA256).Hash.ToLowerInvariant()
+        candidate_sha256 = (Get-FileHash -LiteralPath $ACTOVOBinary -Algorithm SHA256).Hash.ToLowerInvariant()
         cloudflared_sha256 = (Get-FileHash -LiteralPath $CloudflaredBinary -Algorithm SHA256).Hash.ToLowerInvariant()
         error = $(if ($null -eq $failure) { '' } else { $failure.Exception.Message })
     }

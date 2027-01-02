@@ -67,7 +67,7 @@ func NewRouter(ctx context.Context, config config.Config) (*Router, error) {
 		return nil, errors.New("Android is a Recall client")
 	}
 	var err error
-	r.store, err = Open(ctx, config.AgentDockHome)
+	r.store, err = Open(ctx, config.ACTOVOHome)
 	if err != nil {
 		return nil, err
 	}

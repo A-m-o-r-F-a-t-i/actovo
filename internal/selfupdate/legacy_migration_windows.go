@@ -170,7 +170,7 @@ func runWindowsLegacyLayoutMigration(
 		return fmt.Errorf("Windows legacy migration 文件校验失败: %w", err)
 	}
 
-	tempRoot, err := os.MkdirTemp("", "agentdock-legacy-migration-*")
+	tempRoot, err := os.MkdirTemp("", "actovo-legacy-migration-*")
 	if err != nil {
 		return fmt.Errorf("创建 Windows legacy migration 临时目录失败: %w", err)
 	}
@@ -224,7 +224,7 @@ func runWindowsLegacyLayoutMigration(
 		return err
 	}
 
-	helperPath := filepath.Join(tempRoot, "agentdock-legacy-migration-helper.exe")
+	helperPath := filepath.Join(tempRoot, "actovo-legacy-migration-helper.exe")
 	if err := copyFileWindows(opts.ExecutablePath, helperPath); err != nil {
 		return fmt.Errorf("准备 Windows legacy migration helper 失败: %w", err)
 	}
@@ -405,7 +405,7 @@ func finalizeWindowsLegacyMigration(ctx context.Context, plan windowsLegacyMigra
 
 	runtimeStopAttempted = true
 	if manifest.UsesScheduledTask() {
-		_ = runWindowsCommand(ctx, "schtasks.exe", "/End", "/TN", windowsScheduledTaskPath(manifest.AgentDockTaskName))
+		_ = runWindowsCommand(ctx, "schtasks.exe", "/End", "/TN", windowsScheduledTaskPath(manifest.ACTOVOTaskName))
 	}
 	if serviceManagesTarget(ctx, plan.CorePath) {
 		_ = runWindowsCommand(ctx, "sc.exe", "stop", windowsServiceName)
@@ -445,7 +445,7 @@ func finalizeWindowsLegacyMigration(ctx context.Context, plan windowsLegacyMigra
 func waitForLegacyWindowsUpdaterExit(ctx context.Context, timeout time.Duration) error {
 	deadline := time.Now().Add(timeout)
 	for {
-		running, err := windowsProcessNameRunning("agentdock-update-helper.exe")
+		running, err := windowsProcessNameRunning("actovo-update-helper.exe")
 		if err != nil {
 			return fmt.Errorf("检查旧 Windows updater 状态失败: %w", err)
 		}

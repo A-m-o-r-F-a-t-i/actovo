@@ -43,11 +43,11 @@ func runSetupRuntimeHost(args []string) (int, error) {
 	if err != nil {
 		return 1, fmt.Errorf("decode setup runtime arguments: %w", err)
 	}
-	agentDockHome, err := decodeSetupRuntimeValue(*homeEncoded, false)
+	actovoHome, err := decodeSetupRuntimeValue(*homeEncoded, false)
 	if err != nil {
 		return 1, fmt.Errorf("decode ACTOVO_HOME: %w", err)
 	}
-	agentDockDefaultDir, err := decodeSetupRuntimeValue(*defaultDirEncoded, false)
+	actovoDefaultDir, err := decodeSetupRuntimeValue(*defaultDirEncoded, false)
 	if err != nil {
 		return 1, fmt.Errorf("decode ACTOVO_DEFAULT_DIR: %w", err)
 	}
@@ -70,8 +70,8 @@ func runSetupRuntimeHost(args []string) (int, error) {
 	exitCode, runErr := launchSetupRuntimeProcess(
 		filePath,
 		arguments,
-		agentDockHome,
-		agentDockDefaultDir,
+		actovoHome,
+		actovoDefaultDir,
 		stdoutPath,
 		stderrPath,
 		*waitForExit,
@@ -106,7 +106,7 @@ func decodeSetupRuntimeValue(encoded string, required bool) (string, error) {
 	return value, nil
 }
 
-func launchSetupRuntimeProcess(filePath, arguments, agentDockHome, agentDockDefaultDir, stdoutPath, stderrPath string, waitForExit bool) (int, error) {
+func launchSetupRuntimeProcess(filePath, arguments, actovoHome, actovoDefaultDir, stdoutPath, stderrPath string, waitForExit bool) (int, error) {
 	command := exec.Command(filePath)
 	creationFlags := uint32(windows.CREATE_NO_WINDOW)
 	if !waitForExit {
@@ -122,11 +122,11 @@ func launchSetupRuntimeProcess(filePath, arguments, agentDockHome, agentDockDefa
 		command.SysProcAttr.CmdLine = syscall.EscapeArg(filePath) + " " + arguments
 	}
 	command.Env = os.Environ()
-	if agentDockHome != "" {
-		command.Env = replaceWindowsEnvironment(command.Env, "ACTOVO_HOME", agentDockHome)
+	if actovoHome != "" {
+		command.Env = replaceWindowsEnvironment(command.Env, "ACTOVO_HOME", actovoHome)
 	}
-	if agentDockDefaultDir != "" {
-		command.Env = replaceWindowsEnvironment(command.Env, "ACTOVO_DEFAULT_DIR", agentDockDefaultDir)
+	if actovoDefaultDir != "" {
+		command.Env = replaceWindowsEnvironment(command.Env, "ACTOVO_DEFAULT_DIR", actovoDefaultDir)
 	}
 
 	if waitForExit {

@@ -14,11 +14,11 @@ import (
 
 func runCallControl(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 	if len(args) == 0 {
-		return controlErrorf(controlExitInvalid, "用法：agentdock call <list|show|events|logs|wait|follow|cancel|export|archive|unarchive|isolate|unisolate|trash|restore|delete> ...")
+		return controlErrorf(controlExitInvalid, "用法：actovo call <list|show|events|logs|wait|follow|cancel|export|archive|unarchive|isolate|unisolate|trash|restore|delete> ...")
 	}
 	action := strings.ToLower(args[0])
 	var raw controlOptions
-	flags := newControlFlagSet("agentdock call "+action, stderr, &raw)
+	flags := newControlFlagSet("actovo call "+action, stderr, &raw)
 	limit := flags.Int("limit", 100, "最大返回数量（调用 1-200；事件 1-500）")
 	after := flags.Uint64("after", 0, "从序号之后读取")
 	before := flags.Uint64("before", 0, "在序号之前读取")

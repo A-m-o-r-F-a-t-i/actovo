@@ -29,7 +29,7 @@ func EnableEmergencyReadOnly(ctx context.Context, root string, corePort int) err
 	if port == 0 {
 		port = corePort
 	}
-	token, err := readProtectedText(filepath.Join(root, "auth-token.dpapi"), "agentdock.startup.v1")
+	token, err := readProtectedText(filepath.Join(root, "auth-token.dpapi"), "actovo.startup.v1")
 	if err != nil {
 		return err
 	}
@@ -96,11 +96,11 @@ func defaultPublicAccessHooks() publicAccessHooks {
 		configureCloudflare: configureCloudflareTunnel,
 		verifyOrigin: func(ctx context.Context, runtime tunnelRuntime, origin string) error {
 			if !testHealth(ctx, runtime.localOrigin()+"/healthz") {
-				return tailscaleProblem("core_unhealthy", "AgentDock 本机健康检查失败")
+				return tailscaleProblem("core_unhealthy", "ACTOVO 本机健康检查失败")
 			}
-			token, err := readProtectedText(filepath.Join(runtime.root, "auth-token.dpapi"), "agentdock.startup.v1")
+			token, err := readProtectedText(filepath.Join(runtime.root, "auth-token.dpapi"), "actovo.startup.v1")
 			if err != nil {
-				return errors.New("无法读取 AgentDock Bearer Token，未执行公网认证验证")
+				return errors.New("无法读取 ACTOVO Bearer Token，未执行公网认证验证")
 			}
 			return verifyTailscalePublicOrigin(ctx, origin, token, newTailscaleHTTPClient())
 		},
@@ -166,7 +166,7 @@ func configurePublicAccess(ctx context.Context, runtime tunnelRuntime, request T
 func withTailscaleMutationLock(ctx context.Context, binary string, operation func() error) error {
 	goruntime.LockOSThread()
 	defer goruntime.UnlockOSThread()
-	// AgentDock runtime roots using the same installed client coordinate here.
+	// ACTOVO runtime roots using the same installed client coordinate here.
 	// This name is only a mutex identity; no file is created beside Tailscale.
 	key := filepath.Join(filepath.Dir(binary), ".actovo-funnel-443")
 	release, err := acquireTunnelOperation(ctx, key)
@@ -305,7 +305,7 @@ func configureTailscaleAccess(ctx context.Context, runtime tunnelRuntime, binary
 	for _, mutation := range change.mutations {
 		if mutation.path == "/mcp" && mutation.before != nil {
 			if mutation.before.Proxy != pending.LocalOrigin+"/mcp" {
-				return tailscaleProblem("pending_migration", "请先完成当前端口的临时 MCP 映射迁移，再修改 AgentDock 端口")
+				return tailscaleProblem("pending_migration", "请先完成当前端口的临时 MCP 映射迁移，再修改 ACTOVO 端口")
 			}
 			pending.LegacyMCPProxy = mutation.before.Proxy
 		}
@@ -369,7 +369,7 @@ func configureTailscaleAccess(ctx context.Context, runtime tunnelRuntime, binary
 	}
 	hostPort := node.DNSName + ":" + tailscaleFunnelPort
 	if !verifiedConfig.AllowFunnel[hostPort] || !verifiedConfig.handler(hostPort, "/").isProxy(runtime.localOrigin()) {
-		return tailscaleProblem("verification_failed", "验证期间 AgentDock Funnel 根映射发生变化")
+		return tailscaleProblem("verification_failed", "验证期间 ACTOVO Funnel 根映射发生变化")
 	}
 	if !sameTailscaleServe(unownedTailscaleServe(change.before, hostPort, change.paths()), unownedTailscaleServe(verifiedConfig, hostPort, change.paths())) {
 		return tailscaleProblem("configuration_changed", "验证期间其他 Tailscale 配置发生变化，已停止提交")
@@ -396,7 +396,7 @@ func stopTailscaleAccess(ctx context.Context, runtime tunnelRuntime, binary stri
 		return err
 	}
 	if state == nil {
-		return tailscaleProblem("ownership_required", "缺少 AgentDock Funnel 所有权记录，未删除任何映射")
+		return tailscaleProblem("ownership_required", "缺少 ACTOVO Funnel 所有权记录，未删除任何映射")
 	}
 	client := hooks.client(binary)
 	node, config, err := client.observe(ctx)
@@ -436,7 +436,7 @@ func leaveTailscaleAccess(ctx context.Context, runtime tunnelRuntime, binary str
 		return err
 	}
 	if state == nil {
-		return tailscaleProblem("ownership_required", "缺少 AgentDock Funnel 所有权记录，无法安全切换公网入口")
+		return tailscaleProblem("ownership_required", "缺少 ACTOVO Funnel 所有权记录，无法安全切换公网入口")
 	}
 	client := hooks.client(binary)
 	node, config, err := client.observe(ctx)

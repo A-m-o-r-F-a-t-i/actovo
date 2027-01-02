@@ -11,7 +11,7 @@ import (
 func TestContextOptionalDetailFailureKeepsBootstrapDelivered(t *testing.T) {
 	binding := activity.Binding{SourceOwnerKey: "owner", ConversationID: "conversation"}
 	retained := &structuredOutputSnapshot{
-		ID: "snapshot", Tool: "agentdock_context", Binding: binding,
+		ID: "snapshot", Tool: "actovo_context", Binding: binding,
 		Required: true, SourceComplete: true, Delivered: true, NextPage: 1,
 	}
 	runtime := &Runtime{structuredSnapshots: map[string]*structuredOutputSnapshot{"snapshot": retained}}
@@ -67,7 +67,7 @@ func TestSharedContextReferenceBypassesRequiredFullPagination(t *testing.T) {
 	runtime := executionTestRuntime(t)
 	p := &preparedExecution{
 		modelOutput: true,
-		spec:        ToolSpec{Name: "agentdock_context"},
+		spec:        ToolSpec{Name: "actovo_context"},
 		args:        map[string]any{},
 	}
 	result := Result{

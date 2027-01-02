@@ -329,7 +329,7 @@ func registeredToolAliases(tool Tool) []string {
 	}
 	appendAliases(tool.StandardMetadata["aliases"])
 	if metadata, ok := tool.StandardMetadata["_meta"].(map[string]any); ok {
-		appendAliases(metadata["agentdock/aliases"])
+		appendAliases(metadata["actovo/aliases"])
 	}
 	return result
 }

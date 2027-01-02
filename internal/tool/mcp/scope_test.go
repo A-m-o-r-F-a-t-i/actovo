@@ -10,7 +10,7 @@ func TestDynamicMCPRouteMetadataIsCanonical(t *testing.T) {
 	entry := map[string]any{}
 	annotateDynamicMCPTool(entry, "fixture", "fixture:echo")
 	for key, want := range map[string]any{
-		"scope": ScopeAgentDockMCP, "origin": "agentdock_mcp:fixture",
+		"scope": ScopeACTOVOMCP, "origin": "actovo_mcp:fixture",
 		"discover_via": ToolList, "inspect_via": ToolInspect, "invoke_via": ToolCall,
 		"qualified_name": "fixture:echo",
 	} {
@@ -21,7 +21,7 @@ func TestDynamicMCPRouteMetadataIsCanonical(t *testing.T) {
 
 	summary := mcpclient.ToolSummary{Server: "fixture", QualifiedName: "fixture:echo"}
 	annotateDynamicMCPToolSummary(&summary)
-	if summary.Scope != ScopeAgentDockMCP || summary.Origin != "agentdock_mcp:fixture" || summary.InvokeVia != ToolCall {
+	if summary.Scope != ScopeACTOVOMCP || summary.Origin != "actovo_mcp:fixture" || summary.InvokeVia != ToolCall {
 		t.Fatalf("dynamic summary metadata = %#v", summary)
 	}
 }
@@ -34,11 +34,11 @@ func TestCatalogResultCarriesDynamicMCPRouteMetadata(t *testing.T) {
 			"echo": {Name: "echo", Description: "Echo", InputSchema: map[string]any{"type": "object"}},
 		},
 	})
-	if result["scope"] != ScopeAgentDockMCP || result["origin"] != "agentdock_mcp:fixture" || result["invoke_via"] != ToolCall {
+	if result["scope"] != ScopeACTOVOMCP || result["origin"] != "actovo_mcp:fixture" || result["invoke_via"] != ToolCall {
 		t.Fatalf("catalog route metadata = %#v", result)
 	}
 	tools := result["tools"].([]map[string]any)
-	if len(tools) != 1 || tools[0]["qualified_name"] != "fixture:echo" || tools[0]["scope"] != ScopeAgentDockMCP || tools[0]["invoke_via"] != ToolCall {
+	if len(tools) != 1 || tools[0]["qualified_name"] != "fixture:echo" || tools[0]["scope"] != ScopeACTOVOMCP || tools[0]["invoke_via"] != ToolCall {
 		t.Fatalf("catalog tool metadata = %#v", tools)
 	}
 }

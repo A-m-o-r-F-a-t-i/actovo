@@ -35,7 +35,7 @@ func provenFreshPermissionHome(request Request) string {
 			"actovo.env", "active-version.json", "versions", "generations",
 			"install/transaction.json", "install/result.json", "install/results",
 			"update/transaction.json", "actovo", "actovo.exe",
-			"bin/actovo", "bin/actovo.exe", "bin/actovo-core.exe", "agentdock", "bin/agentdock",
+			"bin/actovo", "bin/actovo.exe", "bin/actovo-core.exe", "actovo", "bin/actovo",
 		} {
 			if _, err := os.Lstat(filepath.Join(root, filepath.FromSlash(relative))); !os.IsNotExist(err) {
 				return ""

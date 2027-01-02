@@ -12,8 +12,8 @@ import (
 func TestAndroidToolsEnterAndLeaveLiveMCPDirectoryWithBackend(t *testing.T) {
 	root := t.TempDir()
 	h := newMCPAppTestHarnessWithApps(t, config.Config{
-		AgentDockDefaultDir: root,
-		AgentDockHome:       filepath.Join(root, ".actovo"),
+		ACTOVODefaultDir: root,
+		ACTOVOHome:       filepath.Join(root, ".actovo"),
 	}, false)
 	const host = "android-backend"
 	assertVisible := func(visible bool) {

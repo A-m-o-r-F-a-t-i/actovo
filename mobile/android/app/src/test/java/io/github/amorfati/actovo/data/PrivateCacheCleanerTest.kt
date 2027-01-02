@@ -8,7 +8,7 @@ import java.nio.file.Files
 
 class PrivateCacheCleanerTest {
     @Test fun removesOnlyStaleOwnedTransferFiles() {
-        val root = Files.createTempDirectory("agentdock-private-cache").toFile()
+        val root = Files.createTempDirectory("actovo-private-cache").toFile()
         try {
             val transfers = root.resolve("project-transfers").apply { mkdirs() }
             val staleExport = root.resolve("workbench-export-stale.json").apply { writeText("stale") }

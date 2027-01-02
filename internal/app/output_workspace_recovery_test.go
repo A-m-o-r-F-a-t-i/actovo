@@ -37,7 +37,7 @@ func TestRetainedOutputWorkspaceMismatchGuidesAuthorizedReselection(t *testing.T
 	}
 	action := modelObject(problem.Details["required_action"])
 	arguments := modelObject(action["arguments"])
-	if action["action"] != "select_workspace" || action["tool"] != "agentdock_context" ||
+	if action["action"] != "select_workspace" || action["tool"] != "actovo_context" ||
 		action["required"] != true || stringArg(arguments, "workdir") != filepath.Join(record.Root, record.DefaultWorkdir) {
 		t.Fatalf("recovery needs an exact, non-executing context call: %#v", action)
 	}

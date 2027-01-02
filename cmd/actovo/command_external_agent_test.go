@@ -32,7 +32,7 @@ func TestRunExternalAgentBuildsLocalCodexConfiguration(t *testing.T) {
 }
 
 func TestRunExternalAgentBuildsPublicClaudeCodeConfiguration(t *testing.T) {
-	t.Setenv("ACTOVO_SERVER_URL", "https://agentdock.example.com")
+	t.Setenv("ACTOVO_SERVER_URL", "https://actovo.example.com")
 	t.Setenv("ACTOVO_OAUTH_ENABLED", "true")
 
 	var stdout bytes.Buffer
@@ -42,7 +42,7 @@ func TestRunExternalAgentBuildsPublicClaudeCodeConfiguration(t *testing.T) {
 		t.Fatal(err)
 	}
 	output := stdout.String()
-	if !strings.Contains(output, "claude mcp add --scope user --transport http actovo \"https://agentdock.example.com/mcp\"") ||
+	if !strings.Contains(output, "claude mcp add --scope user --transport http actovo \"https://actovo.example.com/mcp\"") ||
 		!strings.Contains(output, "Authenticate") {
 		t.Fatalf("unexpected Claude Code configuration:\n%s", output)
 	}
@@ -73,7 +73,7 @@ func TestRunExternalAgentAcceptsExplicitEndpointAndAuth(t *testing.T) {
 func TestRunExternalAgentRejectsInvalidSourceAndEndpoint(t *testing.T) {
 	for _, args := range [][]string{
 		{"external-agent", "--source", "unknown"},
-		{"external-agent", "--endpoint", "https://agentdock.example.com/healthz"},
+		{"external-agent", "--endpoint", "https://actovo.example.com/healthz"},
 		{"external-agent", "--format", "yaml"},
 	} {
 		if err := run(context.Background(), args, &bytes.Buffer{}, &bytes.Buffer{}); err == nil {

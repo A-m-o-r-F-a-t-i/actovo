@@ -14,7 +14,7 @@ const (
 )
 
 // HistoryEvent 是一次 session/load 期间由 Adapter 回放的原生会话事件。
-// AgentDock 只在当前调用内暂存这些事件，不把 transcript 写入本地 SessionRecord。
+// ACTOVO 只在当前调用内暂存这些事件，不把 transcript 写入本地 SessionRecord。
 type HistoryEvent struct {
 	Source              string          `json:"source"`
 	Type                string          `json:"type"`
@@ -104,7 +104,7 @@ func (m *Manager) beginHistoryReplay(remoteSessionID string) (*historyCollector,
 }
 
 // ReadRemoteHistory 显式调用标准 session/load，并只收集该调用期间 Adapter 回放的
-// session/update。它不会创建 acps_* 映射，也不会把历史写入 AgentDock 持久化状态。
+// session/update。它不会创建 acps_* 映射，也不会把历史写入 ACTOVO 持久化状态。
 func (m *Manager) ReadRemoteHistory(ctx context.Context, remoteSessionID, cwd string, additionalDirectories []string) (HistoryReplay, sessionLifecycleResponse, error) {
 	remoteSessionID = strings.TrimSpace(remoteSessionID)
 	if remoteSessionID == "" {

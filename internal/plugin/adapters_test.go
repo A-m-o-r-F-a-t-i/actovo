@@ -155,8 +155,8 @@ func TestGitSourcePinsResolvedCommitWithoutRunningWorktreeHooks(t *testing.T) {
 	}
 	repo := t.TempDir()
 	runGitTest(t, repo, "init")
-	runGitTest(t, repo, "config", "user.name", "AgentDock Test")
-	runGitTest(t, repo, "config", "user.email", "agentdock@example.invalid")
+	runGitTest(t, repo, "config", "user.name", "ACTOVO Test")
+	runGitTest(t, repo, "config", "user.email", "actovo@example.invalid")
 	writePortableAdapterPlugin(t, repo, "git-demo", "1.0.0")
 	runGitTest(t, repo, "add", ".")
 	runGitTest(t, repo, "commit", "-m", "plugin")
@@ -373,8 +373,8 @@ func TestGitSourceSelectorChangeRequiresExplicitRebind(t *testing.T) {
 	}
 	repo := t.TempDir()
 	runGitTest(t, repo, "init")
-	runGitTest(t, repo, "config", "user.name", "AgentDock Test")
-	runGitTest(t, repo, "config", "user.email", "agentdock@example.invalid")
+	runGitTest(t, repo, "config", "user.name", "ACTOVO Test")
+	runGitTest(t, repo, "config", "user.email", "actovo@example.invalid")
 	writePortableAdapterPlugin(t, repo, "selector-demo", "1.0.0")
 	runGitTest(t, repo, "add", ".")
 	runGitTest(t, repo, "commit", "-m", "plugin")

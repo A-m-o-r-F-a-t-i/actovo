@@ -51,7 +51,7 @@ func (s *Store) ImportHistory(ctx context.Context, task Task, threads []TaskThre
 	}
 	task.EvolutionBindings, task.EvolutionCandidates, task.GuidanceContext = nil, nil, nil
 	task.EvolutionGuidanceSeen, task.SourceTemplates, task.Template = nil, nil, nil
-	appendTaskEvent(&task, Event{Type: "legacy_import", Summary: "AgentDock Workbench " + source, CreatedAt: time.Now().UTC()})
+	appendTaskEvent(&task, Event{Type: "legacy_import", Summary: "ACTOVO Workbench " + source, CreatedAt: time.Now().UTC()})
 	for i := range threads {
 		thread := &threads[i]
 		thread.ID, thread.TaskID = mapping[thread.ID], task.ID

@@ -70,7 +70,7 @@ func TestSessionCheckpointSurvivesClientHandoffAndHonorsEmergencyReadOnly(t *tes
 	if err != nil || request["status"] != "pending_approval" || request["executed"] != false {
 		t.Fatalf("保存会话交接未进入审批: %+v, %v", request, err)
 	}
-	if _, err := os.Stat(filepath.Join(r.cfg.AgentDockDefaultDir, recall.SessionCheckpointFile)); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(r.cfg.ACTOVODefaultDir, recall.SessionCheckpointFile)); !os.IsNotExist(err) {
 		t.Fatalf("审批前已有检查点: %v", err)
 	}
 	if _, err := r.RuntimeApprovalDecision(source, stringArg(request, "approval_id"), "approve", false); err != nil {

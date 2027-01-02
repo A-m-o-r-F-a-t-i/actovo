@@ -9,7 +9,7 @@ import (
 type knownContextRevisionKey struct{}
 
 func withContextRevisionRequest(ctx context.Context, name string, args map[string]any) context.Context {
-	if name != "agentdock_context" && name != "workspace_context" {
+	if name != "actovo_context" && name != "workspace_context" {
 		return ctx
 	}
 	if cursor, _ := args["cursor"].(string); cursor != "" {
@@ -26,7 +26,7 @@ func projectContextReference(ctx context.Context, name string, result any, err e
 	if _, modern := asMap(result)["delivery"].(map[string]any); modern {
 		return result
 	}
-	if (name != "agentdock_context" && name != "workspace_context") || err != nil {
+	if (name != "actovo_context" && name != "workspace_context") || err != nil {
 		return result
 	}
 	known, _ := ctx.Value(knownContextRevisionKey{}).(string)

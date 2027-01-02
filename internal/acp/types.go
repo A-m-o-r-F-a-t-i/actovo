@@ -266,7 +266,7 @@ func (r *Run) appendEventLocked(event Event) {
 	event.Seq = r.nextSeq
 	r.nextSeq++
 	if event.Source == "" {
-		event.Source = "agentdock"
+		event.Source = "actovo"
 	}
 	event.SessionID = r.SessionID
 	event.RunID = r.ID
@@ -356,7 +356,7 @@ func boundedEventUpdate(update json.RawMessage) (json.RawMessage, bool, int) {
 	_ = json.Unmarshal(update, &typed)
 	preview := truncateUTF8(string(update), maxEventPreviewBytes)
 	summary := map[string]any{
-		"_agentdock": map[string]any{
+		"_actovo": map[string]any{
 			"truncated":      true,
 			"original_bytes": originalBytes,
 			"retained_bytes": len(preview),
@@ -368,7 +368,7 @@ func boundedEventUpdate(update json.RawMessage) (json.RawMessage, bool, int) {
 	}
 	encoded, err := json.Marshal(summary)
 	if err != nil {
-		encoded = []byte(`{"_agentdock":{"truncated":true}}`)
+		encoded = []byte(`{"_actovo":{"truncated":true}}`)
 	}
 	return encoded, true, originalBytes
 }

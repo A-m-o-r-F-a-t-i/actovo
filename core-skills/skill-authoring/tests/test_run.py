@@ -86,10 +86,10 @@ description: Demo.
 
         codes = {issue["code"] for issue in result["issues"]}
         self.assertFalse(result["portable"])
-        self.assertIn("HARDCODED_AGENTDOCK_MANAGED_PATH", codes)
+        self.assertIn("HARDCODED_ACTOVO_MANAGED_PATH", codes)
         self.assertIn("ACTOVO_ENV_FILE_ACCESS", codes)
 
-    def test_agentdock_home_installed_path_fails(self):
+    def test_actovo_home_installed_path_fails(self):
         temp, root = self.make_skill("""---
 name: demo-skill
 description: Demo.
@@ -105,9 +105,9 @@ python3 "$SKILL_DIR/run.py"
         _, result = self.run_skill({"skill_action": "lint", "source": str(root)})
 
         self.assertFalse(result["portable"])
-        self.assertIn("HARDCODED_AGENTDOCK_MANAGED_PATH", {issue["code"] for issue in result["issues"]})
+        self.assertIn("HARDCODED_ACTOVO_MANAGED_PATH", {issue["code"] for issue in result["issues"]})
 
-    def test_agentdock_private_directory_dependency_fails(self):
+    def test_actovo_private_directory_dependency_fails(self):
         temp, root = self.make_skill("""---
 name: demo-skill
 description: Demo.
@@ -160,14 +160,14 @@ description: Demo.
         self.assertFalse(result["portable"])
         self.assertIn("ACTOVO_SKILL_DIR_DEPENDENCY", {issue["code"] for issue in result["issues"]})
 
-    def test_agentdock_adapter_terms_are_warnings(self):
+    def test_actovo_adapter_terms_are_warnings(self):
         temp, root = self.make_skill("""---
 name: demo-skill
 description: Demo.
 ---
 
 通用执行：`python3 run.py`。
-AgentDock 可用 exec_command、skill_ref、SKILL_DATA_DIR 和 skill://managed/demo-skill/references/api.md 验证。
+ACTOVO 可用 exec_command、skill_ref、SKILL_DATA_DIR 和 skill://managed/demo-skill/references/api.md 验证。
 """)
         self.addCleanup(temp.cleanup)
 

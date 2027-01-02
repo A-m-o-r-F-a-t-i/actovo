@@ -162,8 +162,8 @@ func TestEnsureRejectsSymlinkedDataRoot(t *testing.T) {
 
 func testConfig(t *testing.T) config.Config {
 	t.Helper()
-	cfg := config.Config{AgentDockHome: filepath.Join(t.TempDir(), ".actovo")}
-	if err := os.MkdirAll(cfg.AgentDockHome, 0o700); err != nil {
+	cfg := config.Config{ACTOVOHome: filepath.Join(t.TempDir(), ".actovo")}
+	if err := os.MkdirAll(cfg.ACTOVOHome, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	return cfg

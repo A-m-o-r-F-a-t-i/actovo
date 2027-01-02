@@ -10,7 +10,7 @@ import (
 
 func TestMCPResponseRecordsFullDiagnosticsSeparatelyFromModelEnvelope(t *testing.T) {
 	fixture := newCatalogFixture(t, 1)
-	cfg := config.Config{AgentDockHome: t.TempDir(), AgentDockDefaultDir: t.TempDir()}
+	cfg := config.Config{ACTOVOHome: t.TempDir(), ACTOVODefaultDir: t.TempDir()}
 	if err := cfg.Normalize(); err != nil {
 		t.Fatal(err)
 	}

@@ -30,7 +30,7 @@ func adapterHealthFixture(t *testing.T, version string) (*Store, Transaction, Re
 	port, _ := strconv.Atoi(portText)
 	root := t.TempDir()
 	manifest, _ := json.Marshal(map[string]any{
-		"schema_version": 1, "install_root": root, "agentdock_binary": filepath.Join(root, "bin", "actovo.exe"),
+		"schema_version": 1, "install_root": root, "actovo_binary": filepath.Join(root, "bin", "actovo.exe"),
 		"host": host, "port": port, "privilege_mode": "standard", "tunnel_mode": "none",
 		"local_mcp_url": "http://" + server.Listener.Addr().String() + "/mcp", "install_channel": "setup",
 	})

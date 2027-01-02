@@ -3,9 +3,9 @@ param(
     [Parameter(Mandatory = $true)]
     [string] $InstallerPath,
     [Parameter(Mandatory = $true)]
-    [string] $AgentDockArchive,
+    [string] $ACTOVOArchive,
     [Parameter(Mandatory = $true)]
-    [string] $AgentDockChecksumFile,
+    [string] $ACTOVOChecksumFile,
     [Parameter(Mandatory = $true)]
     [string] $CloudflaredBinary,
     [int] $Port = 18795
@@ -16,10 +16,10 @@ $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 
 $resolvedInstaller = (Resolve-Path -LiteralPath $InstallerPath).Path
-$resolvedArchive = (Resolve-Path -LiteralPath $AgentDockArchive).Path
-$resolvedChecksum = (Resolve-Path -LiteralPath $AgentDockChecksumFile).Path
+$resolvedArchive = (Resolve-Path -LiteralPath $ACTOVOArchive).Path
+$resolvedChecksum = (Resolve-Path -LiteralPath $ACTOVOChecksumFile).Path
 $resolvedCloudflared = (Resolve-Path -LiteralPath $CloudflaredBinary).Path
-$testRoot = Join-Path ([IO.Path]::GetTempPath()) ('agentdock-setup-deferred-' + [Guid]::NewGuid().ToString('N'))
+$testRoot = Join-Path ([IO.Path]::GetTempPath()) ('actovo-setup-deferred-' + [Guid]::NewGuid().ToString('N'))
 $installerRoot = Join-Path $testRoot 'installer'
 $installDir = Join-Path $testRoot 'runtime\bin'
 $resultPath = Join-Path $testRoot 'result.ini'
@@ -27,9 +27,9 @@ $testInstaller = Join-Path $installerRoot 'install.ps1'
 $testBroker = Join-Path $installerRoot 'launch-windows-process.ps1'
 $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
 $suffix = [Guid]::NewGuid().ToString('N')
-$coreRunName = "AgentDockDeferredCore-$suffix"
-$trayRunName = "AgentDockDeferredTray-$suffix"
-$tunnelRunName = "AgentDockDeferredTunnel-$suffix"
+$coreRunName = "ACTOVODeferredCore-$suffix"
+$trayRunName = "ACTOVODeferredTray-$suffix"
+$tunnelRunName = "ACTOVODeferredTunnel-$suffix"
 $oldUserPath = [Environment]::GetEnvironmentVariable('Path', 'User')
 $oldHome = $env:ACTOVO_HOME
 $oldDefaultDir = $env:ACTOVO_DEFAULT_DIR
@@ -59,7 +59,7 @@ try {
         [Text.UTF8Encoding]::new($false)
     )
 
-    # Keep all mutable AgentDock state isolated from the real Tianyi installation.
+    # Keep all mutable ACTOVO state isolated from the real Tianyi installation.
     $env:ACTOVO_HOME = Join-Path $testRoot '.actovo'
     $env:ACTOVO_DEFAULT_DIR = Join-Path $testRoot 'workspace'
 
@@ -139,7 +139,7 @@ try {
     $binaryPath = Join-Path $installDir 'actovo.exe'
     $trayPath = Join-Path $installDir 'ACTOVO.exe'
     Stop-TestProcessByPath -ProcessName 'ACTOVO' -BinaryPath $trayPath
-    Stop-TestProcessByPath -ProcessName 'agentdock' -BinaryPath $binaryPath
+    Stop-TestProcessByPath -ProcessName 'actovo' -BinaryPath $binaryPath
     foreach ($name in @($coreRunName, $trayRunName, $tunnelRunName)) {
         Remove-ItemProperty -LiteralPath $runKey -Name $name -ErrorAction SilentlyContinue
     }

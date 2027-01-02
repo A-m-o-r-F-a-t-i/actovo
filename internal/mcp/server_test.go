@@ -39,7 +39,7 @@ func TestToolDescriptorsExposeSafetyAnnotations(t *testing.T) {
 
 func TestHostToolContractRevisionChangesWithPublishedSchema(t *testing.T) {
 	base := ToolDefinition{
-		Name: "agentdock_context", Title: "AgentDock context", Description: "context",
+		Name: "actovo_context", Title: "ACTOVO context", Description: "context",
 		InputSchema: map[string]any{
 			"type": "object", "properties": map[string]any{"cursor": map[string]any{"type": "string"}},
 		},
@@ -65,7 +65,7 @@ func TestHostToolContractRevisionChangesWithPublishedSchema(t *testing.T) {
 func TestInitializePublishesCurrentHostToolContract(t *testing.T) {
 	root := t.TempDir()
 	h := newMCPAppTestHarnessWithApps(t, config.Config{
-		AgentDockHome: filepath.Join(root, "home"), AgentDockDefaultDir: root,
+		ACTOVOHome: filepath.Join(root, "home"), ACTOVODefaultDir: root,
 	}, false)
 	expected := hostToolContractRevision(h.runtime.ToolDefinitions())
 	initialized := h.session.InitializeResult()
@@ -75,7 +75,7 @@ func TestInitializePublishesCurrentHostToolContract(t *testing.T) {
 	if want := mcpImplementationVersion(buildinfo.Version, expected); initialized.ServerInfo.Version != want {
 		t.Fatalf("server version = %q, want %q", initialized.ServerInfo.Version, want)
 	}
-	contract, _ := initialized.Capabilities.Experimental["agentdock/tool-contract-v1"].(map[string]any)
+	contract, _ := initialized.Capabilities.Experimental["actovo/tool-contract-v1"].(map[string]any)
 	if contract["revision"] != expected {
 		t.Fatalf("initialize tool contract revision = %#v, want %q", contract, expected)
 	}
@@ -88,7 +88,7 @@ func TestInitializePublishesCurrentHostToolContract(t *testing.T) {
 		schema, _ := tool.InputSchema.(map[string]any)
 		byName[tool.Name] = schema
 	}
-	contextProperties, _ := byName["agentdock_context"]["properties"].(map[string]any)
+	contextProperties, _ := byName["actovo_context"]["properties"].(map[string]any)
 	callProperties, _ := byName["mcp_tool_call"]["properties"].(map[string]any)
 	if contextProperties["max_response_bytes"] != nil || callProperties["reason"] != nil {
 		t.Fatalf("tools/list retained removed fields: context=%#v call=%#v", contextProperties, callProperties)
@@ -263,7 +263,7 @@ func TestToolEnvelopePassesThroughDynamicMCPContent(t *testing.T) {
 
 func TestOfficialSDKServerListsAndCallsACTOVOTools(t *testing.T) {
 	root := t.TempDir()
-	cfg := config.Config{AgentDockDefaultDir: root, AgentDockHome: filepath.Join(root, ".actovo")}
+	cfg := config.Config{ACTOVODefaultDir: root, ACTOVOHome: filepath.Join(root, ".actovo")}
 	if err := cfg.Normalize(); err != nil {
 		t.Fatalf("Normalize() error = %v", err)
 	}
@@ -279,7 +279,7 @@ func TestOfficialSDKServerListsAndCallsACTOVOTools(t *testing.T) {
 	go func() { serverDone <- server.sdk.Run(t.Context(), serverTransport) }()
 
 	client := mcpsdk.NewClient(
-		&mcpsdk.Implementation{Name: "agentdock-test", Version: "1.0.0"},
+		&mcpsdk.Implementation{Name: "actovo-test", Version: "1.0.0"},
 		&mcpsdk.ClientOptions{Capabilities: &mcpsdk.ClientCapabilities{}},
 	)
 	session, err := client.Connect(t.Context(), clientTransport, nil)
@@ -325,7 +325,7 @@ func TestOfficialSDKServerListsAndCallsACTOVOTools(t *testing.T) {
 	if err != nil || !rejected.IsError {
 		t.Fatalf("unknown arguments were not rejected: result=%#v err=%v", rejected, err)
 	}
-	journal, err := activity.New(filepath.Join(cfg.AgentDockHome, "tasks", "activity"), activity.Options{})
+	journal, err := activity.New(filepath.Join(cfg.ACTOVOHome, "tasks", "activity"), activity.Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -410,8 +410,8 @@ func serveStreamableHTTPRequest(t *testing.T, cfg config.Config) *httptest.Respo
 func toolDescriptorsForConfig(t *testing.T, names []string, cfg config.Config) []map[string]any {
 	t.Helper()
 	root := t.TempDir()
-	cfg.AgentDockDefaultDir = root
-	cfg.AgentDockHome = filepath.Join(root, ".actovo")
+	cfg.ACTOVODefaultDir = root
+	cfg.ACTOVOHome = filepath.Join(root, ".actovo")
 	if err := cfg.Normalize(); err != nil {
 		t.Fatalf("normalize runtime config: %v", err)
 	}

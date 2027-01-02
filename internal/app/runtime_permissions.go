@@ -47,7 +47,7 @@ func (r *Runtime) RuntimePermissionsUpdate(ctx context.Context, change permissio
 	if change.Rules != nil {
 		for _, rule := range *change.Rules {
 			if _, available := r.ToolDefinition(rule.Tool); !available {
-				return nil, errors.New("permission rules require an available AgentDock tool")
+				return nil, errors.New("permission rules require an available ACTOVO tool")
 			}
 			if rule.WorkspaceID != "" {
 				if _, err := r.workspaceRegistry.Select(ctx, rule.WorkspaceID, ""); err != nil {

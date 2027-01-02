@@ -19,7 +19,7 @@ spec.loader.exec_module(release)
 class ReleaseGate(unittest.TestCase):
     def test_public_release_contains_only_installers(self):
         self.assertEqual(release.public_installers('1.1.8'),[
-            'AgentDockSetup-amd64.exe','AgentDockSetup-arm64.exe','AgentDock-macos-universal.dmg',
+            'ACTOVOSetup-amd64.exe','ACTOVOSetup-arm64.exe','ACTOVO-macos-universal.dmg',
             'actovo-workbench_1.1.8_amd64.deb','actovo-workbench_1.1.8_arm64.deb',
             'actovo-workbench-1.1.8-1.x86_64.rpm','actovo-workbench-1.1.8-1.aarch64.rpm',
             'ACTOVO-Workbench-1.1.8-Android-test-signed.apk'])
@@ -42,17 +42,17 @@ class ReleaseGate(unittest.TestCase):
             'ACTOVO-1.1.9-Android-test-signed.apk',
             'ACTOVO-1.1.9-Android.apk',
             'ACTOVO-Workbench-1.1.9-Android-test-signed.apk',
-            'AgentDockSetup-amd64.exe','AgentDockSetup-arm64.exe',
+            'ACTOVOSetup-amd64.exe','ACTOVOSetup-arm64.exe',
             'ACTOVO-Workbench-Setup-amd64.exe','ACTOVO-Workbench-Setup-arm64.exe',
-            'AgentDock-macos-universal.dmg',
+            'ACTOVO-macos-universal.dmg',
             'ACTOVO-Setup-amd64.exe','ACTOVO-Setup-arm64.exe',
             'ACTOVO-macos-universal.dmg',
             'ACTOVO-1.1.9-Android-Core-arm64.tar.gz',
             'ACTOVO-1.1.9-Android-Core-arm64.manifest.json',
             'ACTOVO-1.1.9-Android-Core-arm64.manifest.sig',
-            'AgentDock-Workbench-1.1.9-Android-Core-arm64.tar.gz',
-            'AgentDock-Workbench-1.1.9-Android-Core-arm64.manifest.json',
-            'AgentDock-Workbench-1.1.9-Android-Core-arm64.manifest.sig'})
+            'ACTOVO-Workbench-1.1.9-Android-Core-arm64.tar.gz',
+            'ACTOVO-Workbench-1.1.9-Android-Core-arm64.manifest.json',
+            'ACTOVO-Workbench-1.1.9-Android-Core-arm64.manifest.sig'})
         self.assertTrue(set(names).isdisjoint(release.obsolete_public_installers('1.1.9')))
 
     def test_public_release_includes_all_built_in_update_payloads(self):
@@ -113,7 +113,7 @@ class ReleaseGate(unittest.TestCase):
             for arch in ['amd64','arm64']:
                 self.reports[f'verification-{system}-{arch}.json']=dict(base,platform=f'{system}/{arch}',native_execution='passed',assets={})
         self.reports['verification-macos-app.json']=dict(base,bundle_verification='passed',embedded_core='passed',architectures=['amd64','arm64'],codesign='ad-hoc',notarization='not_run',assets={})
-        self.reports['windows/build-report.json']=dict(base,channel='release',source_dirty=False,platforms=['windows/amd64','windows/arm64'],agentdock_authenticode='unsigned')
+        self.reports['windows/build-report.json']=dict(base,channel='release',source_dirty=False,platforms=['windows/amd64','windows/arm64'],actovo_authenticode='unsigned')
         self.reports['windows/verification.json']=[dict(base,channel='release',platform=f'windows/{arch}',native_execution=arch=='amd64',assets={}) for arch in ['amd64','arm64']]
         self.reports['windows/verification-scope.json']=dict(base,resolved_commit=self.commit,linux_tested_commit=self.commit)
         self.flush()
@@ -642,7 +642,7 @@ class PublicationGate(unittest.TestCase):
         self.assertIn('make_latest=true',self.mutations()[-1])
 
     def test_actovo_first_release_requires_new_repository_and_prerelease(self):
-        with patch.dict(os.environ,{'GITHUB_REPOSITORY':'A-m-o-r-F-a-t-i/AgentDock-Workbench'}):
+        with patch.dict(os.environ,{'GITHUB_REPOSITORY':'A-m-o-r-F-a-t-i/ACTOVO-Workbench'}):
             with self.assertRaisesRegex(RuntimeError,'ACTOVO repository'):
                 release.publish(self.dist,'0.0.1',self.commit,True)
         with self.assertRaisesRegex(RuntimeError,'published as a prerelease'):

@@ -47,7 +47,7 @@ func InputSchema(name string) (map[string]any, bool) {
 		return toolcontract.InputObject(props, "action"), true
 	case ToolLoad:
 		return toolcontract.InputObject(map[string]any{
-			"name": stringProp("Enabled plugin name from agentdock_context."),
+			"name": stringProp("Enabled plugin name from actovo_context."),
 		}, "name"), true
 	default:
 		return nil, false

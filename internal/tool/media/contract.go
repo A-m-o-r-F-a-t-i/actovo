@@ -20,8 +20,8 @@ func InputSchema(name string) (map[string]any, bool) {
 	props := map[string]any{}
 	switch name {
 	case ToolViewImage:
-		props["artifact_id"] = stringProp("Artifact id returned by an AgentDock image-producing tool.")
-		props["path"] = stringProp("Host image path. Relative paths resolve from ~/AgentDock.")
+		props["artifact_id"] = stringProp("Artifact id returned by an ACTOVO image-producing tool.")
+		props["path"] = stringProp("Host image path. Relative paths resolve from ~/ACTOVO.")
 		props["url"] = stringProp("Absolute HTTP(S) image URL.")
 		props["max_source_bytes"] = boundedIntProp("Maximum source bytes before processing. Defaults to 20971520 and is capped at 104857600.", 1, hardImageSourceBytes)
 		props["source_timeout_ms"] = boundedIntProp("HTTP(S) source timeout in milliseconds. Defaults to 15000 and is capped at 120000.", 1, 120000)
@@ -91,7 +91,7 @@ func InputSchema(name string) (map[string]any, bool) {
 				},
 			},
 		}
-		props["path"] = stringProp("Local file or directory path visible to this AgentDock instance. Relative paths resolve from ~/AgentDock.")
+		props["path"] = stringProp("Local file or directory path visible to this ACTOVO instance. Relative paths resolve from ~/ACTOVO.")
 		props["retention_seconds"] = boundedIntProp("Signed URL retention seconds. Zero uses the default 86400 and values are capped at 604800.", 0, int(publicartifacts.MaxRetention/time.Second))
 		schema := toolcontract.InputObject(props)
 		schema["oneOf"] = []map[string]any{

@@ -41,10 +41,10 @@ func compoundToolSpec() ToolSpec {
 		DefaultVisible: true,
 		Annotations:    mutatingToolAnnotations(true, true),
 		Availability: func(cfg config.Config) bool {
-			if cfg.AgentDockHome == "" {
+			if cfg.ACTOVOHome == "" {
 				return false
 			}
-			info, err := os.Lstat(filepath.Join(cfg.AgentDockHome, compoundFilename))
+			info, err := os.Lstat(filepath.Join(cfg.ACTOVOHome, compoundFilename))
 			return err == nil && info.Mode().IsRegular()
 		},
 		Contract: func(name string, _ config.Config) (ToolContract, bool) {
@@ -63,7 +63,7 @@ func compoundToolSpec() ToolSpec {
 }
 
 func (r *Runtime) loadCompoundRecipes() (map[string][]compoundStep, error) {
-	root, err := os.OpenRoot(r.cfg.AgentDockHome)
+	root, err := os.OpenRoot(r.cfg.ACTOVOHome)
 	if err != nil {
 		return nil, err
 	}

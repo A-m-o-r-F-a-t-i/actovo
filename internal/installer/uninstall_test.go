@@ -17,9 +17,9 @@ func TestWindowsManagedTaskNameRequiresOwnedElevatedManifest(t *testing.T) {
 	manifestPath := filepath.Join(root, "runtime.json")
 	manifest := desktopruntime.Manifest{
 		SchemaVersion:     1,
-		AgentDockBinary:   filepath.Join(root, "actovo.exe"),
+		ACTOVOBinary:   filepath.Join(root, "actovo.exe"),
 		PrivilegeMode:     "standard",
-		AgentDockTaskName: "ACTOVO",
+		ACTOVOTaskName: "ACTOVO",
 		Host:              "127.0.0.1",
 		Port:              8765,
 		LocalMCPURL:       "http://127.0.0.1:8765/mcp",
@@ -34,12 +34,12 @@ func TestWindowsManagedTaskNameRequiresOwnedElevatedManifest(t *testing.T) {
 	}
 
 	manifest.PrivilegeMode = "elevated"
-	manifest.AgentDockTaskName = "AgentDock-E2E"
+	manifest.ACTOVOTaskName = "ACTOVO-E2E"
 	if err := desktopruntime.Save(manifestPath, manifest); err != nil {
 		t.Fatal(err)
 	}
-	if got := windowsManagedTaskName(request); got != "AgentDock-E2E" {
-		t.Fatalf("elevated manifest task=%q, want AgentDock-E2E", got)
+	if got := windowsManagedTaskName(request); got != "ACTOVO-E2E" {
+		t.Fatalf("elevated manifest task=%q, want ACTOVO-E2E", got)
 	}
 
 	request.TaskName = "Explicit-Task"
@@ -57,9 +57,9 @@ func TestUninstallWindowsWithoutOwnedTaskDoesNotTouchTaskScheduler(t *testing.T)
 	root := t.TempDir()
 	manifest := desktopruntime.Manifest{
 		SchemaVersion:     1,
-		AgentDockBinary:   filepath.Join(root, "actovo.exe"),
+		ACTOVOBinary:   filepath.Join(root, "actovo.exe"),
 		PrivilegeMode:     "standard",
-		AgentDockTaskName: "ACTOVO",
+		ACTOVOTaskName: "ACTOVO",
 		Host:              "127.0.0.1",
 		Port:              8765,
 		LocalMCPURL:       "http://127.0.0.1:8765/mcp",
@@ -101,7 +101,7 @@ func TestUninstallSystemctlDisableFailureIsNotCommitted(t *testing.T) {
 		Action:          ActionUninstall,
 		InstallRoot:     installRoot,
 		RuntimeRoot:     runtimeRoot,
-		ServiceName:     "agentdock",
+		ServiceName:     "actovo",
 		ServiceManager:  "systemd",
 		SystemdDir:      systemdDir,
 		LaunchAgentsDir: filepath.Join(root, "agents"),
@@ -131,7 +131,7 @@ func TestUninstallAbsentSystemdUnitIsCommitted(t *testing.T) {
 		Action:          ActionUninstall,
 		InstallRoot:     filepath.Join(root, "opt"),
 		RuntimeRoot:     filepath.Join(root, "etc"),
-		ServiceName:     "agentdock",
+		ServiceName:     "actovo",
 		ServiceManager:  "systemd",
 		SystemdDir:      filepath.Join(root, "systemd"),
 		LaunchAgentsDir: filepath.Join(root, "agents"),
@@ -284,7 +284,7 @@ func TestIdempotentAbsenceClassification(t *testing.T) {
 		{name: "systemd not loaded", bin: "systemctl", output: "Failed to stop actovo.service: Unit actovo.service not loaded.", want: true},
 		{name: "systemd exit 23", bin: "systemctl", output: "Failed to disable unit: exit 23", want: false},
 		{name: "systemd dependency", bin: "systemctl", output: "Failed to disable unit: dependency not found", want: false},
-		{name: "openrc missing", bin: "rc-service", output: "* service agentdock does not exist", want: true},
+		{name: "openrc missing", bin: "rc-service", output: "* service actovo does not exist", want: true},
 		{name: "launchctl missing", bin: "launchctl", output: "Could not find specified service", want: true},
 		{name: "launchctl not privileged", bin: "launchctl", output: "Not privileged to print service.", want: false},
 		{name: "launchctl operation not permitted", bin: "launchctl", output: "Operation not permitted", want: false},
@@ -463,9 +463,9 @@ func TestUninstallResultCarriesManagedTaskName(t *testing.T) {
 	manifest := desktopruntime.Manifest{
 		SchemaVersion:     1,
 		InstallRoot:       installRoot,
-		AgentDockBinary:   filepath.Join(installRoot, "actovo.exe"),
+		ACTOVOBinary:   filepath.Join(installRoot, "actovo.exe"),
 		PrivilegeMode:     "elevated",
-		AgentDockTaskName: "ACTOVO",
+		ACTOVOTaskName: "ACTOVO",
 		Host:              "127.0.0.1",
 		Port:              8765,
 		LocalMCPURL:       "http://127.0.0.1:8765/mcp",
@@ -486,7 +486,7 @@ func TestUninstallResultCarriesManagedTaskName(t *testing.T) {
 		t.Fatal(err)
 	}
 	if result.TaskName != "ACTOVO" {
-		t.Fatalf("uninstall result task_name=%q, want AgentDock", result.TaskName)
+		t.Fatalf("uninstall result task_name=%q, want ACTOVO", result.TaskName)
 	}
 }
 
@@ -598,14 +598,14 @@ func (err stubExitError) Error() string { return "exit status 1" }
 func errExit(code int) error { return stubExitError{code: code} }
 
 // purge-data 的用户目录只能来自 Request；宿主进程里的 ACTOVO_HOME 不能成为隐式删除目标。
-func TestPurgeInstallDataIgnoresAmbientAgentDockHome(t *testing.T) {
+func TestPurgeInstallDataIgnoresAmbientACTOVOHome(t *testing.T) {
 	root := t.TempDir()
 	installRoot := filepath.Join(root, "install")
 	runtimeRoot := filepath.Join(root, "runtime")
-	agentDockHome := filepath.Join(root, "isolated", ".actovo")
+	actovoHome := filepath.Join(root, "isolated", ".actovo")
 	defaultDir := filepath.Join(root, "isolated", "ACTOVO")
 	hostHome := filepath.Join(root, "production", ".actovo")
-	for _, dir := range []string{installRoot, runtimeRoot, agentDockHome, defaultDir, hostHome} {
+	for _, dir := range []string{installRoot, runtimeRoot, actovoHome, defaultDir, hostHome} {
 		if err := os.MkdirAll(dir, 0o700); err != nil {
 			t.Fatal(err)
 		}
@@ -621,8 +621,8 @@ func TestPurgeInstallDataIgnoresAmbientAgentDockHome(t *testing.T) {
 		InstallRoot:         installRoot,
 		RuntimeRoot:         runtimeRoot,
 		PurgeData:           true,
-		AgentDockHome:       agentDockHome,
-		AgentDockDefaultDir: defaultDir,
+		ACTOVOHome:       actovoHome,
+		ACTOVODefaultDir: defaultDir,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -630,7 +630,7 @@ func TestPurgeInstallDataIgnoresAmbientAgentDockHome(t *testing.T) {
 	if err := purgeInstallData(request); err != nil {
 		t.Fatal(err)
 	}
-	for _, removed := range []string{installRoot, runtimeRoot, agentDockHome, defaultDir} {
+	for _, removed := range []string{installRoot, runtimeRoot, actovoHome, defaultDir} {
 		if _, err := os.Stat(removed); !os.IsNotExist(err) {
 			t.Fatalf("purge-data should remove explicit target %s, stat err=%v", removed, err)
 		}
@@ -672,7 +672,7 @@ func TestNormalizeRequestRejectsDangerousPurgeDataTarget(t *testing.T) {
 		InstallRoot:   filepath.Join(root, "install"),
 		RuntimeRoot:   filepath.Join(root, "runtime"),
 		PurgeData:     true,
-		AgentDockHome: filesystemRoot,
+		ACTOVOHome: filesystemRoot,
 	})
 	if err == nil || !strings.Contains(err.Error(), "根目录") {
 		t.Fatalf("filesystem root purge target must be rejected, got %v", err)
@@ -689,7 +689,7 @@ func TestNormalizeRequestRejectsDangerousPurgeDataTarget(t *testing.T) {
 		InstallRoot:   filepath.Join(root, "install"),
 		RuntimeRoot:   filepath.Join(root, "runtime"),
 		PurgeData:     true,
-		AgentDockHome: accountHome,
+		ACTOVOHome: accountHome,
 	})
 	if err == nil || !strings.Contains(err.Error(), "危险路径") {
 		t.Fatalf("whole account home purge target must be rejected, got %v", err)
@@ -700,7 +700,7 @@ func TestNormalizeRequestRejectsDangerousPurgeDataTarget(t *testing.T) {
 		InstallRoot:         filepath.Join(root, "install"),
 		RuntimeRoot:         filepath.Join(root, "runtime"),
 		PurgeData:           true,
-		AgentDockDefaultDir: root,
+		ACTOVODefaultDir: root,
 	})
 	if err == nil || !strings.Contains(err.Error(), "installer root") {
 		t.Fatalf("purge target containing installer roots must be rejected, got %v", err)
@@ -715,29 +715,29 @@ func TestUninstallIntentFreezesPurgeDataPaths(t *testing.T) {
 		RuntimeRoot:         filepath.Join(root, "runtime"),
 		PurgeConfig:         true,
 		PurgeData:           true,
-		AgentDockHome:       filepath.Join(root, "state"),
-		AgentDockDefaultDir: filepath.Join(root, "workspace"),
+		ACTOVOHome:       filepath.Join(root, "state"),
+		ACTOVODefaultDir: filepath.Join(root, "workspace"),
 	}
 	request := Request{
 		InstallRoot:         transaction.InstallRoot,
 		RuntimeRoot:         transaction.RuntimeRoot,
 		PurgeConfig:         true,
 		PurgeData:           true,
-		AgentDockHome:       transaction.AgentDockHome,
-		AgentDockDefaultDir: transaction.AgentDockDefaultDir,
+		ACTOVOHome:       transaction.ACTOVOHome,
+		ACTOVODefaultDir: transaction.ACTOVODefaultDir,
 	}
 	if err := ensureUninstallIntentMatches(transaction, request); err != nil {
 		t.Fatalf("matching cleanup intent rejected: %v", err)
 	}
 
 	drifted := request
-	drifted.AgentDockHome = filepath.Join(root, "other-state")
+	drifted.ACTOVOHome = filepath.Join(root, "other-state")
 	if err := ensureUninstallIntentMatches(transaction, drifted); err == nil || !strings.Contains(err.Error(), "actovo-home") {
 		t.Fatalf("actovo-home drift must be rejected, got %v", err)
 	}
 
 	drifted = request
-	drifted.AgentDockDefaultDir = filepath.Join(root, "other-workspace")
+	drifted.ACTOVODefaultDir = filepath.Join(root, "other-workspace")
 	if err := ensureUninstallIntentMatches(transaction, drifted); err == nil || !strings.Contains(err.Error(), "actovo-default-dir") {
 		t.Fatalf("actovo-default-dir drift must be rejected, got %v", err)
 	}

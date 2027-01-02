@@ -52,7 +52,7 @@ func (s *Service) loadImageSource(ctx context.Context, request ViewImageRequest)
 
 	switch {
 	case artifactID != "":
-		store := publicartifacts.New(s.cfg.AgentDockHome, s.cfg.OAuthServerURL, s.cfg.Port)
+		store := publicartifacts.New(s.cfg.ACTOVOHome, s.cfg.OAuthServerURL, s.cfg.Port)
 		meta, data, err := store.Read(artifactID, maxSourceBytes)
 		if err != nil {
 			return loadedImageSource{}, toolErrorDetails("IMAGE_ARTIFACT_READ_FAILED", "cannot read image artifact", "validation", map[string]any{"artifact_id": artifactID, "reason": err.Error()})

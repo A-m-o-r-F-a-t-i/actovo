@@ -37,8 +37,8 @@ func newWorkspaceContextRuntime(t *testing.T) (*Runtime, string) {
 	}
 	cfg := config.Config{
 		InstructionsFile:    filepath.Join(home, ".actovo", "AGENTS.md"),
-		AgentDockHome:       filepath.Join(home, "agentdock-state"),
-		AgentDockDefaultDir: filepath.Join(home, "default-workspace"),
+		ACTOVOHome:       filepath.Join(home, "actovo-state"),
+		ACTOVODefaultDir: filepath.Join(home, "default-workspace"),
 	}
 	if err := cfg.Normalize(); err != nil {
 		t.Fatal(err)
@@ -99,7 +99,7 @@ func TestWorkspaceContextLoadsConfiguredGlobalNestedRulesAndLocalSkills(t *testi
 		t.Fatal(err)
 	}
 	writeWorkspaceInstruction(t, filepath.Join(home, ".actovo"), "fixed-global")
-	writeWorkspaceInstruction(t, rt.cfg.AgentDockHome, "configured-home-must-not-load")
+	writeWorkspaceInstruction(t, rt.cfg.ACTOVOHome, "configured-home-must-not-load")
 	writeWorkspaceInstruction(t, root, "workspace-root")
 	writeWorkspaceInstruction(t, filepath.Dir(child), "workspace-service")
 	writeWorkspaceInstruction(t, child, "workspace-child")
@@ -128,7 +128,7 @@ func TestWorkspaceContextLoadsConfiguredGlobalNestedRulesAndLocalSkills(t *testi
 		t.Fatal(err)
 	}
 	if strings.Contains(string(encoded), "Follow this workflow") || strings.Contains(string(encoded), "configured-home-must-not-load") {
-		t.Fatalf("workspace context leaked Skill body or configured AgentDockHome rule: %s", encoded)
+		t.Fatalf("workspace context leaked Skill body or configured ACTOVOHome rule: %s", encoded)
 	}
 }
 

@@ -112,7 +112,7 @@ func TestSkillPackageRejectsLegacyManifest(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(source, "SKILL.md"), []byte("---\nname: legacy-skill\ndescription: Legacy package.\nversion: 1.0.0\n---\n\n# Legacy\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(source, "agentdock.yaml"), []byte("legacy"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(source, "actovo.yaml"), []byte("legacy"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	rt, _ := newSkillTestServiceAtRoot(t, root)

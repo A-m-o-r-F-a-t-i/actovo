@@ -49,7 +49,7 @@ func TestDynamicMCPForwardsResolvedConversationMetadata(t *testing.T) {
 		}
 	}))
 	defer upstream.Close()
-	cfg := config.Config{AgentDockDefaultDir: t.TempDir(), AgentDockHome: filepath.Join(t.TempDir(), ".actovo")}
+	cfg := config.Config{ACTOVODefaultDir: t.TempDir(), ACTOVOHome: filepath.Join(t.TempDir(), ".actovo")}
 	if err := cfg.Normalize(); err != nil {
 		t.Fatal(err)
 	}
@@ -66,7 +66,7 @@ func TestDynamicMCPForwardsResolvedConversationMetadata(t *testing.T) {
 	}
 	call := func(host string) string {
 		ctx := activity.WithSource(context.Background(), activity.Source{HostConversationID: host})
-		args := map[string]any{"target": "board-" + host, "_meta": map[string]any{"agentdock/conversation-id": "forged"}}
+		args := map[string]any{"target": "board-" + host, "_meta": map[string]any{"actovo/conversation-id": "forged"}}
 		called, err := runtime.Call(ctx, "mcp_tool_call", map[string]any{"name": "metadata:echo", "arguments": args})
 		if err != nil {
 			t.Errorf("forward: %v", err)
@@ -80,12 +80,12 @@ func TestDynamicMCPForwardsResolvedConversationMetadata(t *testing.T) {
 		}
 		conversation, _ := called["conversation_id"].(string)
 		if host == "" {
-			if meta["agentdock/conversation-id"] != nil {
+			if meta["actovo/conversation-id"] != nil {
 				t.Errorf("fabricated scope: %#v", meta)
 			}
 			return ""
 		}
-		if conversation == "" || meta["agentdock/conversation-id"] != conversation {
+		if conversation == "" || meta["actovo/conversation-id"] != conversation {
 			t.Errorf("host scope did not reach wire: conv=%s meta=%#v", conversation, meta)
 		}
 		return conversation

@@ -93,7 +93,7 @@ func applyWindowsGenerationUpdate(ctx context.Context, request applyRequest) (ap
 		SourceGeneration:  layout.GenerationDir(sourceVersion),
 		TargetGeneration:  layout.GenerationDir(request.TargetVersion),
 		HealthURLs:        []string{manifest.HealthURL()},
-		TaskName:          manifest.AgentDockTaskName,
+		TaskName:          manifest.ACTOVOTaskName,
 		PrivilegeMode:     manifest.PrivilegeMode,
 		CoreWasRunning:    coreWasRunning,
 		TrayWasRunning:    trayWasRunning,

@@ -87,8 +87,8 @@ func TestDynamicMCPToolsStaySeparateAndAppearLightweightInContext(t *testing.T) 
 	defer upstream.Close()
 
 	cfg := config.Config{
-		AgentDockDefaultDir: t.TempDir(),
-		AgentDockHome:       filepath.Join(t.TempDir(), ".actovo"),
+		ACTOVODefaultDir: t.TempDir(),
+		ACTOVOHome:       filepath.Join(t.TempDir(), ".actovo"),
 	}
 	if err := cfg.Normalize(); err != nil {
 		t.Fatal(err)
@@ -114,9 +114,9 @@ func TestDynamicMCPToolsStaySeparateAndAppearLightweightInContext(t *testing.T) 
 	}
 	assertToolResultMatchestestOutputSchema(t, "mcp_manage", added)
 
-	contextResult, err := runtime.Call(context.Background(), "agentdock_context", map[string]any{})
+	contextResult, err := runtime.Call(context.Background(), "actovo_context", map[string]any{})
 	if err != nil {
-		t.Fatalf("agentdock_context: %v", err)
+		t.Fatalf("actovo_context: %v", err)
 	}
 	var contextData capabilityContext
 	if err := remarshal(contextResult, &contextData); err != nil {
@@ -131,13 +131,13 @@ func TestDynamicMCPToolsStaySeparateAndAppearLightweightInContext(t *testing.T) 
 	}
 	for _, forbidden := range []string{upstream.URL, "streamable_http", "demo:echo", "inputSchema"} {
 		if strings.Contains(string(encodedContext), forbidden) {
-			t.Fatalf("agentdock_context leaked %q: %s", forbidden, encodedContext)
+			t.Fatalf("actovo_context leaked %q: %s", forbidden, encodedContext)
 		}
 	}
 	rules := strings.Join(contextData.Rules, "\n")
 	for _, required := range []string{deviceMCPSearch, deviceMCPDescribe, deviceMCPCall} {
 		if !strings.Contains(rules, required) {
-			t.Fatalf("agentdock_context rules missing %q: %s", required, rules)
+			t.Fatalf("actovo_context rules missing %q: %s", required, rules)
 		}
 	}
 
@@ -159,10 +159,10 @@ func TestDynamicMCPToolsStaySeparateAndAppearLightweightInContext(t *testing.T) 
 	}
 	guidance := runtime.executionGuidance("mcp_tool_search", map[string]any{"server": "demo", "query": "echo text"}, executionObservation{}, search, false)
 	steps, ok := guidance["next_required"].([]map[string]any)
-	if guidance["source"] != "agentdock" || !ok || len(steps) != 1 || steps[0]["action"] != "complete_dynamic_mcp_arguments" || steps[0]["tool"] != "mcp_tool_call" {
+	if guidance["source"] != "actovo" || !ok || len(steps) != 1 || steps[0]["action"] != "complete_dynamic_mcp_arguments" || steps[0]["tool"] != "mcp_tool_call" {
 		t.Fatalf("resolved search did not surface one trusted next action: %#v", guidance)
 	}
-	readyContextResult, err := runtime.Call(context.Background(), "agentdock_context", map[string]any{})
+	readyContextResult, err := runtime.Call(context.Background(), "actovo_context", map[string]any{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -250,13 +250,13 @@ func TestDynamicMCPToolsStaySeparateAndAppearLightweightInContext(t *testing.T) 
 
 	for _, name := range runtime.ToolNames() {
 		if name == "demo:echo" {
-			t.Fatal("dynamic upstream tool leaked into AgentDock built-in tools/list")
+			t.Fatal("dynamic upstream tool leaked into ACTOVO built-in tools/list")
 		}
 	}
 }
 
-func TestAgentDockContextReportsDynamicMCPRefreshErrorCode(t *testing.T) {
-	cfg := config.Config{AgentDockDefaultDir: t.TempDir(), AgentDockHome: filepath.Join(t.TempDir(), ".actovo")}
+func TestACTOVOContextReportsDynamicMCPRefreshErrorCode(t *testing.T) {
+	cfg := config.Config{ACTOVODefaultDir: t.TempDir(), ACTOVOHome: filepath.Join(t.TempDir(), ".actovo")}
 	if err := cfg.Normalize(); err != nil {
 		t.Fatal(err)
 	}
@@ -281,7 +281,7 @@ func TestAgentDockContextReportsDynamicMCPRefreshErrorCode(t *testing.T) {
 		t.Fatalf("refresh failure was not returned as non-authoritative discovery: %#v", search)
 	}
 
-	result, err := runtime.Call(context.Background(), "agentdock_context", map[string]any{})
+	result, err := runtime.Call(context.Background(), "actovo_context", map[string]any{})
 	if err != nil {
 		t.Fatal(err)
 	}

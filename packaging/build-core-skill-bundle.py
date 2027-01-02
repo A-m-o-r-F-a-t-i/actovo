@@ -31,7 +31,7 @@ def normalize_package_data(path: Path, data: bytes) -> bytes:
 
 
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Build AgentDock's official core Skill Bundle.")
+    parser = argparse.ArgumentParser(description="Build ACTOVO's official core Skill Bundle.")
     parser.add_argument("--repo-root", type=Path, default=Path(__file__).resolve().parent.parent)
     parser.add_argument("--output", type=Path, required=True)
     return parser.parse_args()

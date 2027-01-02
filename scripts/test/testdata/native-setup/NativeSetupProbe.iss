@@ -5,8 +5,8 @@
 #endif
 
 [Setup]
-AppId=AgentDock.NativeSetupRegression
-AppName=AgentDock Native Setup Regression
+AppId=ACTOVO.NativeSetupRegression
+AppName=ACTOVO Native Setup Regression
 AppVersion=1.0.1
 DefaultDirName={tmp}\ACTOVONativeProbe
 CreateAppDir=no
@@ -21,7 +21,7 @@ DisableReadyPage=yes
 DisableFinishedPage=yes
 SetupLogging=yes
 OutputDir={#OutputDirectory}
-OutputBaseFilename=AgentDockNativeProbe
+OutputBaseFilename=ACTOVONativeProbe
 Compression=lzma2
 SolidCompression=yes
 

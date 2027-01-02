@@ -20,7 +20,7 @@ import (
 
 func TestPostmergeSetupReceiptRecoversAfterExclusiveScannerHandle(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "result.json")
-	want := setupLaunchResult{TaskName: "AgentDock Setup Native fixture", PID: 123, ExitCode: 0}
+	want := setupLaunchResult{TaskName: "ACTOVO Setup Native fixture", PID: 123, ExitCode: 0}
 	if err := writeSetupJSON(path, want); err != nil {
 		t.Fatal(err)
 	}

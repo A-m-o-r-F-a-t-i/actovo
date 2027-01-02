@@ -4,7 +4,7 @@ set -euo pipefail
 ROOT_DIR="$(CDPATH='' cd -- "$(dirname -- "$0")/../.." && pwd)"
 [[ "$(uname -s)" == Darwin ]] || { print -u2 -- "macOS only"; exit 0; }
 
-TMP_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/agentdock-unified-macos-test.XXXXXX")"
+TMP_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/actovo-unified-macos-test.XXXXXX")"
 cleanup() { rm -rf "$TMP_ROOT"; }
 trap cleanup EXIT HUP INT TERM
 

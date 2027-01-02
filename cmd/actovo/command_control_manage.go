@@ -14,11 +14,11 @@ import (
 
 func runPermissionControl(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 	if len(args) == 0 {
-		return controlErrorf(controlExitInvalid, "用法：agentdock permission <show|effective|set> ...")
+		return controlErrorf(controlExitInvalid, "用法：actovo permission <show|effective|set> ...")
 	}
 	action := strings.ToLower(args[0])
 	var raw controlOptions
-	flags := newControlFlagSet("agentdock permission "+action, stderr, &raw)
+	flags := newControlFlagSet("actovo permission "+action, stderr, &raw)
 	scope := flags.String("scope", "", "权限作用域：global、workspace 或 conversation")
 	scopeID := flags.String("scope-id", "", "作用域 ID")
 	mode := flags.String("mode", "", "权限模式：readonly、rules 或 full")

@@ -96,8 +96,8 @@ class LocalCorePairingManager(
         const val ALGORITHM = "RSA-OAEP-SHA256-MGF1-SHA1"
         const val MAX_AGE_MS = 2 * 60 * 60 * 1000L
         private const val TRANSFORMATION = "RSA/ECB/OAEPWithSHA-256AndMGF1Padding"
-        private const val PREFERENCES = "agentdock_local_pairing"
-        private const val KEY_PREFIX = "agentdock.workbench.local-pairing."
+        private const val PREFERENCES = "actovo_local_pairing"
+        private const val KEY_PREFIX = "actovo.workbench.local-pairing."
         private val OAEP_SPEC = OAEPParameterSpec("SHA-256", "MGF1", MGF1ParameterSpec.SHA1, PSource.PSpecified.DEFAULT)
 
         fun loopbackOrigin(origin: URI): Boolean {

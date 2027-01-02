@@ -19,21 +19,21 @@ func TestDesktopStartupIsolatesStaleInheritedRuntimeParameters(t *testing.T) {
 	}
 	t.Setenv("ACTOVO_WINDOWS_COMMAND_SHELL", "cmd")
 	t.Setenv("ACTOVO_ALLOW_ELEVATED", "true")
-	manifest := Manifest{SchemaVersion: SchemaVersion, InstallRoot: root, AgentDockBinary: filepath.Join(root, "actovo.exe"), AgentDockHome: filepath.Join(root, "home"), AgentDockDefaultDir: filepath.Join(root, "workspace"), Host: "127.0.0.1", Port: 19879, LocalMCPURL: "http://127.0.0.1:19879/mcp", TunnelMode: "none", InstallChannel: "test"}
+	manifest := Manifest{SchemaVersion: SchemaVersion, InstallRoot: root, ACTOVOBinary: filepath.Join(root, "actovo.exe"), ACTOVOHome: filepath.Join(root, "home"), ACTOVODefaultDir: filepath.Join(root, "workspace"), Host: "127.0.0.1", Port: 19879, LocalMCPURL: "http://127.0.0.1:19879/mcp", TunnelMode: "none", InstallChannel: "test"}
 	if err := Save(filepath.Join(root, "runtime.json"), manifest); err != nil {
 		t.Fatal(err)
 	}
 	if err := platformPrepareCoreEnvironment(root); err != nil {
 		t.Fatal(err)
 	}
-	if os.Getenv("ACTOVO_INSTRUCTIONS_FILE") != "" || os.Getenv("ACTOVO_STDIO") != "" || os.Getenv("ACTOVO_DEFAULT_DIR") != manifest.AgentDockDefaultDir || os.Getenv("ACTOVO_WINDOWS_COMMAND_SHELL") != "pwsh" {
+	if os.Getenv("ACTOVO_INSTRUCTIONS_FILE") != "" || os.Getenv("ACTOVO_STDIO") != "" || os.Getenv("ACTOVO_DEFAULT_DIR") != manifest.ACTOVODefaultDir || os.Getenv("ACTOVO_WINDOWS_COMMAND_SHELL") != "pwsh" {
 		t.Fatal("stale parameters remained effective")
 	}
 	if _, inherited := os.LookupEnv("ACTOVO_ALLOW_ELEVATED"); inherited {
 		t.Fatal("standard startup inherited elevated permission")
 	}
 	manifest.PrivilegeMode = "elevated"
-	manifest.AgentDockTaskName = "ACTOVO"
+	manifest.ACTOVOTaskName = "ACTOVO"
 	if err := Save(filepath.Join(root, "runtime.json"), manifest); err != nil {
 		t.Fatal(err)
 	}
@@ -44,7 +44,7 @@ func TestDesktopStartupIsolatesStaleInheritedRuntimeParameters(t *testing.T) {
 		t.Fatal("explicit elevated task did not authorize elevated Core startup")
 	}
 	options := defaultRuntimeOptions()
-	options.DefaultDir = manifest.AgentDockDefaultDir
+	options.DefaultDir = manifest.ACTOVODefaultDir
 	options.InstructionsFile = filepath.Join(root, "missing-explicit.md")
 	raw, _ := json.Marshal(controlPanelSettings{Port: 19879, LogLevel: "info", MCPAppsEnabled: true, RuntimeOptions: &options})
 	if err := os.WriteFile(filepath.Join(root, "control-panel-settings.json"), raw, 0600); err != nil {

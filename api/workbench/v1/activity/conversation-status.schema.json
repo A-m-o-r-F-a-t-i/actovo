@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://agentdock.dev/api/workbench/v1/activity/conversation-status.schema.json",
+  "$id": "https://actovo.dev/api/workbench/v1/activity/conversation-status.schema.json",
   "title": "ACTOVO Workbench conversation activity projection",
   "type": "object",
   "additionalProperties": false,

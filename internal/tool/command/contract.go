@@ -25,7 +25,7 @@ func InputSchema(name string) (map[string]any, bool) {
 		AddRuntimeProperties(props)
 		props["skill"] = stringProp("Optional installed Skill name or exact scoped Skill reference. Explicit workdir keeps its normal priority.")
 		props["skill_env"] = stringProp("Optional isolated Skill environment without changing the default command directory.")
-		props["skill_ref"] = stringProp("Optional exact Skill reference returned by AgentDock context. When workdir is omitted, the command runs from that resolved Skill root and keeps its content read-locked for the command lifetime. Managed Skills also receive a private persistent SKILL_DATA_DIR.")
+		props["skill_ref"] = stringProp("Optional exact Skill reference returned by ACTOVO context. When workdir is omitted, the command runs from that resolved Skill root and keeps its content read-locked for the command lifetime. Managed Skills also receive a private persistent SKILL_DATA_DIR.")
 		props["origin_call_id"] = map[string]any{"type": "string", "maxLength": 37, "pattern": "^call_[a-f0-9]{32}$", "description": "Original connection-failed MCP call, required only for a declared recovery Skill. Validated against Activity before the command starts."}
 		props["env"] = map[string]any{"type": "object", "description": "Explicit command environment values. These override the selected managed Skill environment, except reserved runtime values such as SKILL_DATA_DIR.", "additionalProperties": map[string]any{"type": "string"}}
 		props["timeout_ms"] = boundedIntProp("Timeout in milliseconds. Must be positive and is capped at 86400000.", 1, 86400000)
@@ -154,7 +154,7 @@ func OutputSchema(name string) (map[string]any, bool) {
 	default:
 		return nil, false
 	}
-	props["observe_after_ms"] = intProp("Recommended wait_ms for the next session_observe status call. The server returns early when the process exits.")
+	props["observe_after_ms"] = intProp("Recommended yield_time_ms for write_stdin with empty chars. The server returns early when the process exits.")
 	if name == ToolExecCommand {
 		return toolcontract.OutputObject(props, "session_id", "status"), true
 	}

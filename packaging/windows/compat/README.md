@@ -2,8 +2,8 @@
 
 `manage-windows.ps1` is intentionally kept only as a Release ZIP compatibility asset.
 
-AgentDock v0.8.2 and v0.8.3 updaters require that filename while extracting a Windows
-desktop update. Current AgentDock no longer uses this script for runtime lifecycle
+ACTOVO v0.8.2 and v0.8.3 updaters require that filename while extracting a Windows
+desktop update. Current ACTOVO no longer uses this script for runtime lifecycle
 operations; after the one-time flat-to-generation migration succeeds, the installed
 compatibility copy is removed.
 

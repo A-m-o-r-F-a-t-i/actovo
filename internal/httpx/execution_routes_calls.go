@@ -53,7 +53,7 @@ func (h *activityHTTP) serveExecutionCalls(ctx context.Context, w http.ResponseW
 			}
 			if len(parts) == 2 && parts[1] == "export" {
 				query.IncludeOutput = true
-				w.Header().Set("Content-Disposition", `attachment; filename="agentdock-execution.json"`)
+				w.Header().Set("Content-Disposition", `attachment; filename="actovo-execution.json"`)
 			}
 			page, err := h.runtime.ActivityJournal().Calls(ctx, query)
 			finish(page, err)

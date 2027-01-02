@@ -430,7 +430,7 @@ func catalogPluginSourceRequest(entry catalogEntryDefinition, catalogRequest Sou
 		}
 		request.SHA256 = rawOptionalString(object, "sha256")
 	default:
-		return SourceRequest{}, "", pluginError("PLUGIN_CATALOG_SOURCE_UNSUPPORTED", "catalog.entry.source", fmt.Errorf("catalog source %s is not supported by AgentDock P3", kind))
+		return SourceRequest{}, "", pluginError("PLUGIN_CATALOG_SOURCE_UNSUPPORTED", "catalog.entry.source", fmt.Errorf("catalog source %s is not supported by ACTOVO P3", kind))
 	}
 	return request, "", nil
 }

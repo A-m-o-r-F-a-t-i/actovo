@@ -86,7 +86,7 @@ try {
         -r $rid `
         --self-contained true `
         --no-restore `
-        -p:AgentDockRuntimeSplit=false `
+        -p:ACTOVORuntimeSplit=false `
         -p:PublishSingleFile=true `
         -p:ContinuousIntegrationBuild=true `
         -p:Deterministic=true `
@@ -98,7 +98,7 @@ try {
         -r $rid `
         --self-contained false `
         --no-restore `
-        -p:AgentDockRuntimeSplit=true `
+        -p:ACTOVORuntimeSplit=true `
         -p:PublishSingleFile=false `
         -p:ContinuousIntegrationBuild=true `
         -p:Deterministic=true `
@@ -140,8 +140,8 @@ if (@($frameworks | Where-Object name -eq 'Microsoft.WindowsDesktop.App').Count 
     throw 'Runtime-split candidate does not declare Microsoft.WindowsDesktop.App.'
 }
 
-$baselineArchive = Join-Path $architectureRoot "agentdock-tray-$Architecture-baseline-self-contained.zip"
-$splitArchive = Join-Path $architectureRoot "agentdock-tray-$Architecture-runtime-split-candidate.zip"
+$baselineArchive = Join-Path $architectureRoot "actovo-tray-$Architecture-baseline-self-contained.zip"
+$splitArchive = Join-Path $architectureRoot "actovo-tray-$Architecture-runtime-split-candidate.zip"
 Compress-Archive -Path (Join-Path $baselineDirectory '*') -DestinationPath $baselineArchive -CompressionLevel Optimal -Force
 Compress-Archive -Path (Join-Path $splitDirectory '*') -DestinationPath $splitArchive -CompressionLevel Optimal -Force
 

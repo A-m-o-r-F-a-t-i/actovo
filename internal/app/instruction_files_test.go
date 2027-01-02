@@ -15,7 +15,7 @@ import (
 
 func newInstructionRuntime(t *testing.T, configure func(*config.Config)) *Runtime {
 	t.Helper()
-	cfg := config.Config{AgentDockHome: t.TempDir(), AgentDockDefaultDir: t.TempDir()}
+	cfg := config.Config{ACTOVOHome: t.TempDir(), ACTOVODefaultDir: t.TempDir()}
 	if configure != nil {
 		configure(&cfg)
 	}
@@ -48,11 +48,11 @@ func writeInstructionFixture(t *testing.T, dir, content string) string {
 
 func instructionContext(t *testing.T, rt *Runtime, args map[string]any) capabilityContext {
 	t.Helper()
-	result, err := rt.Call(t.Context(), "agentdock_context", args)
+	result, err := rt.Call(t.Context(), "actovo_context", args)
 	if err != nil {
 		t.Fatal(err)
 	}
-	assertToolResultMatchestestOutputSchema(t, "agentdock_context", result)
+	assertToolResultMatchestestOutputSchema(t, "actovo_context", result)
 	var got capabilityContext
 	if err := remarshal(result, &got); err != nil {
 		t.Fatal(err)
@@ -75,7 +75,7 @@ func instructionBodies(snapshot *agentinstructions.Snapshot) string {
 
 func TestInstructionContextLoadsGlobalAndWorkspaceWithoutACP(t *testing.T) {
 	rt := newInstructionRuntime(t, nil)
-	writeInstructionFixture(t, rt.cfg.AgentDockHome, "global rule")
+	writeInstructionFixture(t, rt.cfg.ACTOVOHome, "global rule")
 	writeInstructionFixture(t, rt.ws.Root(), "project rule")
 	got := instructionContext(t, rt, nil)
 	if body := instructionBodies(got.InstructionFiles); body != "global rule|project rule" {
@@ -92,7 +92,7 @@ func TestInstructionContextLoadsGlobalAndWorkspaceWithoutACP(t *testing.T) {
 func TestInstructionContextWorkspaceSelectionIsRequestLocal(t *testing.T) {
 	rt := newInstructionRuntime(t, nil)
 	root := rt.ws.Root()
-	writeInstructionFixture(t, rt.cfg.AgentDockHome, "global")
+	writeInstructionFixture(t, rt.cfg.ACTOVOHome, "global")
 	writeInstructionFixture(t, root, "default")
 	projectA, projectB := t.TempDir(), t.TempDir()
 	writeInstructionFixture(t, projectA, "project-a")
@@ -118,7 +118,7 @@ func TestInstructionContextWorkspaceSelectionIsRequestLocal(t *testing.T) {
 func TestInstructionContextConcurrentWorkspacesRemainIsolated(t *testing.T) {
 	rt := newInstructionRuntime(t, nil)
 	root := rt.ws.DefaultCWD()
-	writeInstructionFixture(t, rt.cfg.AgentDockHome, "global")
+	writeInstructionFixture(t, rt.cfg.ACTOVOHome, "global")
 	projects := []string{t.TempDir(), t.TempDir()}
 	writeInstructionFixture(t, projects[0], "first")
 	writeInstructionFixture(t, projects[1], "second")
@@ -127,7 +127,7 @@ func TestInstructionContextConcurrentWorkspacesRemainIsolated(t *testing.T) {
 		wg.Add(1)
 		go func(index int) {
 			defer wg.Done()
-			result, err := rt.Call(t.Context(), "agentdock_context", map[string]any{"workdir": projects[index%2]})
+			result, err := rt.Call(t.Context(), "actovo_context", map[string]any{"workdir": projects[index%2]})
 			if err != nil {
 				t.Error(err)
 				return
@@ -153,7 +153,7 @@ func TestInstructionContextRefreshesExplicitFileInsteadOfStartupCopy(t *testing.
 	explicitDir := t.TempDir()
 	path := writeInstructionFixture(t, explicitDir, "old-global-unique")
 	rt := newInstructionRuntime(t, func(cfg *config.Config) { cfg.InstructionsFile = path })
-	writeInstructionFixture(t, rt.cfg.AgentDockHome, "unused automatic global")
+	writeInstructionFixture(t, rt.cfg.ACTOVOHome, "unused automatic global")
 	writeInstructionFixture(t, rt.ws.Root(), "workspace")
 	before := instructionContext(t, rt, nil)
 	writeInstructionFixture(t, explicitDir, "new-global-unique")
@@ -188,7 +188,7 @@ func TestInstructionContextMissingSkippedAndDisabledStatesMatchSchema(t *testing
 		t.Fatal("oversized guidance not reported")
 	}
 	disabled := newInstructionRuntime(t, func(cfg *config.Config) { cfg.AgentsAutoLoadDisabled = true })
-	writeInstructionFixture(t, disabled.cfg.AgentDockHome, "not loaded")
+	writeInstructionFixture(t, disabled.cfg.ACTOVOHome, "not loaded")
 	writeInstructionFixture(t, disabled.ws.Root(), "not loaded")
 	got := instructionContext(t, disabled, nil)
 	if got.InstructionFiles.AutoLoad || len(got.InstructionFiles.Files) != 0 {
@@ -204,7 +204,7 @@ func TestInstructionContextRejectsInvalidWorkdirAndUnknownFields(t *testing.T) {
 		{"workdir": filepath.Join(rt.ws.Root(), "missing")},
 		{"workdir": "bad\x00path"}, {"unknown": true}, {"workdir": strings.Repeat("x", 4097)},
 	} {
-		_, err := rt.Call(t.Context(), "agentdock_context", args)
+		_, err := rt.Call(t.Context(), "actovo_context", args)
 		var toolErr *ToolError
 		if !errors.As(err, &toolErr) || toolErr.Code != "INVALID_ARGUMENT" {
 			t.Fatalf("args=%#v error=%v", args, err)
@@ -212,7 +212,7 @@ func TestInstructionContextRejectsInvalidWorkdirAndUnknownFields(t *testing.T) {
 	}
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	if _, err := rt.Call(ctx, "agentdock_context", nil); !errors.Is(err, context.Canceled) {
+	if _, err := rt.Call(ctx, "actovo_context", nil); !errors.Is(err, context.Canceled) {
 		t.Fatalf("cancellation=%v", err)
 	}
 }

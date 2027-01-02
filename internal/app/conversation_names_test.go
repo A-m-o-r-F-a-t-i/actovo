@@ -36,7 +36,7 @@ func Test113LegacyConversationListNamesInOneBatch(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = os.WriteFile(filepath.Join(r.cfg.AgentDockHome, "execution", "conversations.json"), data, 0600); err != nil {
+	if err = os.WriteFile(filepath.Join(r.cfg.ACTOVOHome, "execution", "conversations.json"), data, 0600); err != nil {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)

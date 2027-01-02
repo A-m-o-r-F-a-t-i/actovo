@@ -60,7 +60,7 @@ func (r *Runtime) contextContinuationStamp(ctx context.Context, workdir string, 
 	}
 	global := r.cfg.InstructionsFile
 	if global == "" {
-		global = filepath.Join(r.cfg.AgentDockHome, "AGENTS.md")
+		global = filepath.Join(r.cfg.ACTOVOHome, "AGENTS.md")
 	}
 	rulesRevision := ""
 	if r.contextSnapshots != nil && r.contextSnapshots.ruleFiles != nil {
@@ -123,7 +123,7 @@ func (r *Runtime) contextSourceState(ctx context.Context, workdir string, bindin
 	}
 	global := r.cfg.InstructionsFile
 	if global == "" {
-		global = filepath.Join(r.cfg.AgentDockHome, "AGENTS.md")
+		global = filepath.Join(r.cfg.ACTOVOHome, "AGENTS.md")
 	}
 	paths := snapshot.MetadataPaths(resolved, global)
 	if r.cfg.SettingsFile != "" {
@@ -183,7 +183,7 @@ func (r *Runtime) resumeContextOutput(ctx context.Context, p *preparedExecution)
 	if !p.modelOutput {
 		return nil, nil, nil
 	}
-	if p.spec.Name != "agentdock_context" && p.spec.Name != "workspace_context" {
+	if p.spec.Name != "actovo_context" && p.spec.Name != "workspace_context" {
 		return nil, nil, nil
 	}
 	if !contextReferenceRequested(p.args) {
@@ -293,7 +293,7 @@ func (r *Runtime) resumeContextOutput(ctx context.Context, p *preparedExecution)
 		}
 		r.refreshContextBootstrapReference(ctx, result, original)
 	}
-	if selected.Delivered && p.spec.Name == "agentdock_context" {
+	if selected.Delivered && p.spec.Name == "actovo_context" {
 		r.refreshContextVolatileFacts(ctx, result, selected.ContextWorkdir, p.state.binding)
 	}
 	return result, resume, nil
@@ -478,7 +478,7 @@ func (r *Runtime) executeContextHandler(ctx context.Context, p *preparedExecutio
 }
 
 func (r *Runtime) contextTaskRevision() (string, error) {
-	root := filepath.Join(r.cfg.AgentDockHome, "tasks")
+	root := filepath.Join(r.cfg.ACTOVOHome, "tasks")
 	entries, err := os.ReadDir(root)
 	if err != nil {
 		return "", err

@@ -33,7 +33,7 @@ function Start-Fixture {
     $start.UseShellExecute = $false; $start.CreateNoWindow = $true
     $start.RedirectStandardOutput = $true; $start.RedirectStandardError = $true
     foreach ($key in @($start.Environment.Keys)) {
-        if ($key.StartsWith('AGENTDOCK_',[StringComparison]::OrdinalIgnoreCase)) { [void]$start.Environment.Remove($key) }
+        if ($key.StartsWith('ACTOVO_',[StringComparison]::OrdinalIgnoreCase)) { [void]$start.Environment.Remove($key) }
     }
     $start.Environment['ACTOVO_HOME'] = $homePath
     $start.Environment['ACTOVO_DEFAULT_DIR'] = $workspace
@@ -166,7 +166,7 @@ try {
     $legacy | ConvertTo-Json -Depth 30 | Set-Content -LiteralPath $legacyPath -Encoding utf8NoBOM
     Remove-Item -LiteralPath (Join-Path $homePath "tasks\threads\$legacyId") -Recurse -Force
     Start-Fixture
-    $context = Invoke-Tool 'agentdock_context' @{}
+    $context = Invoke-Tool 'actovo_context' @{}
     $restored = @($context.tasks.items | Where-Object task_id -EQ $id)[0]
     Require ($restored.active_thread.thread_id -eq $thread -and $restored.active_thread.next_action -eq 'review recovered state') 'Restart lost the selected thread checkpoint.'
     $old = Invoke-Tool 'task_manage' @{action='get';task_id=$legacyId}

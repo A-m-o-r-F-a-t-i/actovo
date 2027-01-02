@@ -46,7 +46,7 @@ func activateLinux(ctx context.Context, request Request, staged stagedInstall) (
 		ServiceManager:    manager,
 		ServiceName:       request.ServiceName,
 		TunnelServiceName: tunnelName,
-		AgentDockBinary:   staged.LiveBinary,
+		ACTOVOBinary:   staged.LiveBinary,
 		CloudflaredBinary: cloudflared,
 		EnvironmentFile:   envFile,
 		TunnelEnvironment: tunnelEnv,

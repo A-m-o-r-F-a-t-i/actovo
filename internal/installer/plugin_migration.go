@@ -67,13 +67,13 @@ func migrateInstalledPlugins(ctx context.Context, request Request, journal *roll
 	if runtimeGOOS() != "windows" {
 		return nil
 	}
-	home := request.AgentDockHome
+	home := request.ACTOVOHome
 	if home == "" {
 		manifest, err := desktopruntime.Load(filepath.Join(request.RuntimeRoot, "runtime.json"))
 		if err != nil {
 			return err
 		}
-		home = manifest.AgentDockHome
+		home = manifest.ACTOVOHome
 	}
 	if home == "" {
 		return nil
@@ -86,7 +86,7 @@ func migrateInstalledPlugins(ctx context.Context, request Request, journal *roll
 		return nil
 	}
 	for _, service := range journal.Services {
-		if service.Manager == "windows" && service.Name == "agentdock" {
+		if service.Manager == "windows" && service.Name == "actovo" {
 			if err := stopJournalService(ctx, request, service); err != nil {
 				return err
 			}

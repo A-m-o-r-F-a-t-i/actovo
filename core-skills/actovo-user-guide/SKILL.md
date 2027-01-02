@@ -24,4 +24,4 @@ ACTOVO Core 在指定设备上执行获授权的 MCP 调用，并保留任务和
 - [Windows](references/windows.md) · [macOS](references/macos.md) · [Linux 与独立 Core](references/linux.md) · [Docker](references/docker.md)
 - [Coding Agent 与 ACP](references/acp.md) · [Windows Tailscale Funnel](references/tailscale.md)
 
-从 AgentDock Workbench 切换时，可在非 Android 安装器中选择旧目录并预览导入。确认 ACTOVO 的工作区和权限后，在 MCP 客户端配置新端点。
+从 ACTOVO Workbench 切换时，可在非 Android 安装器中选择旧目录并预览导入。确认 ACTOVO 的工作区和权限后，在 MCP 客户端配置新端点。

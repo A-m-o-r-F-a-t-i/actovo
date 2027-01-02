@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-func TestDockerComposeBoundsAgentDockAndTunnelLogs(t *testing.T) {
+func TestDockerComposeBoundsACTOVOAndTunnelLogs(t *testing.T) {
 	data, err := os.ReadFile("../../docker-compose.yml")
 	if err != nil {
 		t.Fatalf("read docker-compose.yml: %v", err)
@@ -20,7 +20,7 @@ func TestDockerComposeBoundsAgentDockAndTunnelLogs(t *testing.T) {
 	}
 }
 
-func TestLinuxOpenRCUsesAgentDockManagedRotatingLogs(t *testing.T) {
+func TestLinuxOpenRCUsesACTOVOManagedRotatingLogs(t *testing.T) {
 	// OpenRC unit 由 Go Installer Engine 生成（internal/installer/units.go），
 	// 平台脚本不再保留第二份单元模板；日志治理策略断言跟着权威实现走。
 	data, err := os.ReadFile("../../internal/installer/units.go")

@@ -11,7 +11,7 @@ import java.util.concurrent.atomic.AtomicInteger
 
 private const val TEMP_CLEANUP_ATTEMPTS = 20
 private const val TEMP_CLEANUP_RETRY_MS = 25L
-private val TEMP_CLEANUP_FAILURE = "AgentDock private temporary directory cleanup failed\n".toByteArray(Charsets.UTF_8)
+private val TEMP_CLEANUP_FAILURE = "ACTOVO private temporary directory cleanup failed\n".toByteArray(Charsets.UTF_8)
 
 /** Short control calls; each admitted process has its own independent supervisor. */
 internal class OwnedShellRegistry(private val uid: Int, private val tempRoot: File = File(ShellProtocol.TEMP_ROOT)) {
@@ -105,7 +105,7 @@ private class OwnedJob(private val spec: ShellSpec, private val budget: AtomicIn
     private val deadline = started + spec.timeoutMs * 1_000_000L
     @Volatile var finishedAt = 0L; private set
     @Volatile var finished = false; private set
-    private val thread = Thread(::supervise, "agentdock-owned-shell").apply { isDaemon = true }
+    private val thread = Thread(::supervise, "actovo-owned-shell").apply { isDaemon = true }
     @Synchronized fun reapable(): Boolean = finished && state in ShellProtocol.terminal
     fun launch() { thread.start() }
     @Synchronized fun cancel() { cancelRequested = true }

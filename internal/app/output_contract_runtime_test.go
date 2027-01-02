@@ -38,7 +38,7 @@ func assertToolResultMatchestestOutputSchema(t *testing.T, name string, result R
 
 	compiler := jsonschema.NewCompiler()
 	compiler.DefaultDraft(jsonschema.Draft2020)
-	resource := "urn:agentdock:test:output:" + name
+	resource := "urn:actovo:test:output:" + name
 	if err := compiler.AddResource(resource, schema); err != nil {
 		t.Fatalf("load %s output schema: %v", name, err)
 	}
@@ -54,7 +54,7 @@ func assertToolResultMatchestestOutputSchema(t *testing.T, name string, result R
 
 func TestRuntimeOutputContractDefaultToolSuccessPaths(t *testing.T) {
 	runtime := newRuntimeValidationTestRuntime(t)
-	root := runtime.Config().AgentDockDefaultDir
+	root := runtime.Config().ACTOVODefaultDir
 	if err := os.WriteFile(filepath.Join(root, "contract.txt"), []byte("contract-marker\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -63,7 +63,7 @@ func TestRuntimeOutputContractDefaultToolSuccessPaths(t *testing.T) {
 		name string
 		args map[string]any
 	}{
-		{name: "agentdock_context", args: map[string]any{}},
+		{name: "actovo_context", args: map[string]any{}},
 		{name: "capability_load", args: map[string]any{"action": "list"}},
 		{name: "workspace_context"},
 		{name: "load_tool_bundle", args: map[string]any{"bundle": "workspace-management"}},
@@ -94,8 +94,8 @@ func TestRuntimeOutputContractDefaultToolSuccessPaths(t *testing.T) {
 func TestRuntimeOutputContractRecallReadMaintain(t *testing.T) {
 	root := t.TempDir()
 	cfg := config.Config{
-		AgentDockDefaultDir: root,
-		AgentDockHome:       filepath.Join(root, ".actovo"),
+		ACTOVODefaultDir: root,
+		ACTOVOHome:       filepath.Join(root, ".actovo"),
 		Recall: config.RecallSettings{
 			Mode: "host", TaskDirectory: config.RecallTaskDirectorySettings{Enabled: true},
 		},
@@ -242,8 +242,8 @@ func TestRuntimeOutputContractACPInfoNormalizesOmittedInitializeFields(t *testin
 	}
 	root := t.TempDir()
 	cfg := config.Config{
-		AgentDockHome:       filepath.Join(root, ".actovo"),
-		AgentDockDefaultDir: root,
+		ACTOVOHome:       filepath.Join(root, ".actovo"),
+		ACTOVODefaultDir: root,
 		ACPEnabled:          true,
 		ACPProfiles: []config.ACPProfile{{
 			ID: "output-contract-helper", Kind: "custom", Command: executable,
@@ -285,8 +285,8 @@ func TestRuntimeOutputContractACPOptionalFields(t *testing.T) {
 	}
 	root := t.TempDir()
 	cfg := config.Config{
-		AgentDockHome:       filepath.Join(root, ".actovo"),
-		AgentDockDefaultDir: root,
+		ACTOVOHome:       filepath.Join(root, ".actovo"),
+		ACTOVODefaultDir: root,
 		ACPEnabled:          true,
 		ACPProfiles: []config.ACPProfile{{
 			ID: "output-contract-helper", Kind: "custom", Command: executable,

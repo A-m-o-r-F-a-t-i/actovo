@@ -121,7 +121,7 @@ func (s *Store) ReplaceBundledSkills(ctx context.Context, skills []string) error
 		changes = append(changes, classificationChange{name: name, from: true})
 	}
 
-	marker := []byte("managed by AgentDock\n")
+	marker := []byte("managed by ACTOVO\n")
 	markerPath := filepath.Join(s.root, systemDirectory, systemSkillsMarker)
 	if err := atomicfile.Write(markerPath, marker, 0o600); err != nil {
 		return rollback(fmt.Errorf("write system Skill marker: %w", err))

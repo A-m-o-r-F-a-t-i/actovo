@@ -50,7 +50,7 @@ func activateDarwin(ctx context.Context, request Request, staged stagedInstall) 
 		if err := os.MkdirAll(logDir, 0o700); err != nil {
 			return activatedInstall{}, err
 		}
-		for _, name := range []string{"agentdock.out.log", "agentdock.err.log"} {
+		for _, name := range []string{"actovo.out.log", "actovo.err.log"} {
 			path := filepath.Join(logDir, name)
 			file, err := os.OpenFile(path, os.O_CREATE|os.O_RDONLY, 0o600)
 			if err != nil {
@@ -84,7 +84,7 @@ func activateDarwin(ctx context.Context, request Request, staged stagedInstall) 
 		ServiceManager:    "launchd",
 		ServiceName:       darwinCLICoreLabel,
 		TunnelServiceName: darwinCLITunnelLabel,
-		AgentDockBinary:   staged.LiveBinary,
+		ACTOVOBinary:   staged.LiveBinary,
 		CloudflaredBinary: cloudflared,
 		EnvironmentFile:   envFile,
 		TunnelEnvironment: filepath.Join(request.RuntimeRoot, "cloudflared.env"),

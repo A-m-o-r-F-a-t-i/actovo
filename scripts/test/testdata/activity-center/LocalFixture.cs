@@ -49,7 +49,7 @@ internal static partial class Program
         public void WriteRuntime(string root)
         {
             File.WriteAllText(Path.Combine(root, "runtime.json"), JsonSerializer.Serialize(new { port = Port, public_url = "https://never-use-for-activity.example" }));
-            var encoded = ProtectedData.Protect(Encoding.UTF8.GetBytes(Credential), Encoding.UTF8.GetBytes("agentdock.startup.v1"), DataProtectionScope.CurrentUser);
+            var encoded = ProtectedData.Protect(Encoding.UTF8.GetBytes(Credential), Encoding.UTF8.GetBytes("actovo.startup.v1"), DataProtectionScope.CurrentUser);
             File.WriteAllText(Path.Combine(root, "auth-token.dpapi"), Convert.ToBase64String(encoded));
         }
 
@@ -128,7 +128,7 @@ internal static partial class Program
 
         private ActivityTask TaskRecord() => new()
         {
-            Id = TaskId, Title = "AgentDock 1.1.1 任务活动中心 · 隔离测试", Goal = "验证命令、线程与检查点的展示", Project = "ACTOVO", Status = "active",
+            Id = TaskId, Title = "ACTOVO 1.1.1 任务活动中心 · 隔离测试", Goal = "验证命令、线程与检查点的展示", Project = "ACTOVO", Status = "active",
             ActiveThreadId = "main", WorkspaceId = "wsp_fixture", UpdatedAt = DateTimeOffset.UtcNow,
             CompletedStepCount = 1, StepCount = 2, ActiveThread = Threads()[0], Steps = Threads()[0].Steps,
             Conditions = [new ActivityCondition { Id = "cond_01", Text = "输出与退出码按真实事件展示，断线后能够续传。" }, new ActivityCondition { Id = "cond_02", Text = "原有任务与其他线程不受影响。" }],

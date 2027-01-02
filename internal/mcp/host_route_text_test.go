@@ -9,7 +9,7 @@ func TestHostRouteTextUsesNestedTrustedDetails(t *testing.T) {
 	text := toolResultText("mcp_tool_search", map[string]any{
 		"code": "HOST_BUILTIN_NOT_DYNAMIC_MCP",
 		"details": map[string]any{
-			"scope": "agentdock_builtin", "route_kind": "host_builtin", "resolved": true, "terminal": true,
+			"scope": "actovo_builtin", "route_kind": "host_builtin", "resolved": true, "terminal": true,
 			"required_host_tools": []any{"exec_command"},
 		},
 	})

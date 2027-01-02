@@ -5,7 +5,7 @@ import java.nio.file.Files
 
 internal data class PrivateCacheCleanupResult(val deleted: Int, val deferred: Int)
 
-/** Reclaim only AgentDock-owned cache files left by an interrupted transfer. */
+/** Reclaim only ACTOVO-owned cache files left by an interrupted transfer. */
 internal object PrivateCacheCleaner {
     const val RETENTION_MS = 24 * 60 * 60 * 1000L
     private const val MAX_FILES_PER_RUN = 512

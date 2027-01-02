@@ -55,15 +55,15 @@ type Store struct {
 	tempRoot       string
 }
 
-func New(agentDockHome string, budgets ...time.Duration) (*Store, error) {
+func New(actovoHome string, budgets ...time.Duration) (*Store, error) {
 	budget := 5 * time.Second
 	if len(budgets) > 0 && budgets[0] > 0 {
 		budget = budgets[0]
 	}
-	if strings.TrimSpace(agentDockHome) == "" {
-		return nil, newError("PLUGIN_STORE_INVALID", "AgentDock home is required for the plugin store", nil, nil)
+	if strings.TrimSpace(actovoHome) == "" {
+		return nil, newError("PLUGIN_STORE_INVALID", "ACTOVO home is required for the plugin store", nil, nil)
 	}
-	root := filepath.Join(agentDockHome, "plugins")
+	root := filepath.Join(actovoHome, "plugins")
 	store := &Store{budget: budget,
 		root:     root,
 		lockPath: filepath.Join(root, ".locks", "store.lock"),

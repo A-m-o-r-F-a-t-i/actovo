@@ -14,7 +14,7 @@ func TestRuntimeStatusDescribesExternalAgentAccess(t *testing.T) {
 		Host:           "0.0.0.0",
 		Port:           8765,
 		OAuthEnabled:   true,
-		OAuthServerURL: "https://agentdock.example.com",
+		OAuthServerURL: "https://actovo.example.com",
 	}}
 	result := runtime.RuntimeStatus()
 	if result["runtime_api"] != runtimeAPIName || result["runtime_contract_revision"] != runtimeAPIContractRevision || result["minimum_client_revision"] != runtimeAPIMinimumClientRevision {
@@ -31,7 +31,7 @@ func TestRuntimeStatusDescribesExternalAgentAccess(t *testing.T) {
 	if access.LocalEndpoint != "http://127.0.0.1:8765/mcp" {
 		t.Fatalf("local endpoint = %q", access.LocalEndpoint)
 	}
-	if access.PublicEndpoint != "https://agentdock.example.com/mcp" {
+	if access.PublicEndpoint != "https://actovo.example.com/mcp" {
 		t.Fatalf("public endpoint = %q", access.PublicEndpoint)
 	}
 	if access.AuthMode != externalagent.AuthOAuth {

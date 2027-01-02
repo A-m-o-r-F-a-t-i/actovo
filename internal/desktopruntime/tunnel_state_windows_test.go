@@ -38,7 +38,7 @@ func TestNormalizeHTTPSOriginRejectsOtherPaths(t *testing.T) {
 func TestReadOrCreateProtectedTextRegeneratesUndecryptable(t *testing.T) {
 	root := t.TempDir()
 	path := filepath.Join(root, "auth-token.dpapi")
-	const entropy = "agentdock.startup.v1"
+	const entropy = "actovo.startup.v1"
 
 	first, err := readOrCreateProtectedText(path, entropy, 32, "Bearer Token")
 	if err != nil {
@@ -96,7 +96,7 @@ func TestReadOrCreateProtectedTextRegeneratesUndecryptable(t *testing.T) {
 func TestReadOrCreateProtectedTextRejectsCredentialOwnerSIDMismatch(t *testing.T) {
 	root := t.TempDir()
 	path := filepath.Join(root, "auth-token.dpapi")
-	const entropy = "agentdock.startup.v1"
+	const entropy = "actovo.startup.v1"
 
 	if _, err := readOrCreateProtectedText(path, entropy, 32, "Bearer Token"); err != nil {
 		t.Fatal(err)
@@ -131,7 +131,7 @@ func TestReadOrCreateProtectedTextRejectsCredentialOwnerSIDMismatch(t *testing.T
 func TestReadOrCreateProtectedTextRetriesBeforeRecovery(t *testing.T) {
 	root := t.TempDir()
 	path := filepath.Join(root, "auth-token.dpapi")
-	const entropy = "agentdock.startup.v1"
+	const entropy = "actovo.startup.v1"
 	const existing = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 
 	if err := writeProtectedText(path, existing, entropy); err != nil {
@@ -169,7 +169,7 @@ func TestReadOrCreateProtectedTextRetriesBeforeRecovery(t *testing.T) {
 func TestReadOrCreateProtectedTextBoundsUnreadableBackups(t *testing.T) {
 	root := t.TempDir()
 	path := filepath.Join(root, "auth-token.dpapi")
-	const entropy = "agentdock.startup.v1"
+	const entropy = "actovo.startup.v1"
 
 	if _, err := readOrCreateProtectedText(path, entropy, 32, "Bearer Token"); err != nil {
 		t.Fatal(err)
@@ -194,7 +194,7 @@ func TestReadOrCreateProtectedTextBoundsUnreadableBackups(t *testing.T) {
 
 func TestReadOrCreateProtectedTextConcurrentCreateReturnsPersistedValue(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "auth-token.dpapi")
-	assertConcurrentProtectedTextValue(t, path, "agentdock.startup.v1")
+	assertConcurrentProtectedTextValue(t, path, "actovo.startup.v1")
 }
 
 func TestReadOrCreateProtectedTextConcurrentRecoveryReturnsPersistedValue(t *testing.T) {
@@ -203,7 +203,7 @@ func TestReadOrCreateProtectedTextConcurrentRecoveryReturnsPersistedValue(t *tes
 	if err := os.WriteFile(path, []byte(garbage), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	assertConcurrentProtectedTextValue(t, path, "agentdock.startup.v1")
+	assertConcurrentProtectedTextValue(t, path, "actovo.startup.v1")
 }
 
 func assertConcurrentProtectedTextValue(t *testing.T, path, entropy string) {

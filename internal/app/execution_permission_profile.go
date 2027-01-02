@@ -92,7 +92,7 @@ func (r *Runtime) profileFacts(f permission.Facts, args map[string]any, state ex
 				f.Network = true
 			}
 			// A confined write must not modify its own permissions or host config.
-			if f.Filesystem == permission.FileWrite && pathOverlaps(resolved.ResolvedPath, r.cfg.AgentDockHome) {
+			if f.Filesystem == permission.FileWrite && pathOverlaps(resolved.ResolvedPath, r.cfg.ACTOVOHome) {
 				f.EffectsKnown = false
 				f.WorkspaceBound = false
 			}
@@ -133,7 +133,7 @@ func (r *Runtime) profileFacts(f permission.Facts, args map[string]any, state ex
 		// Stopping a process cannot grant it new filesystem/network access.
 		f.EffectsKnown = f.Action == "kill" || f.Action == "kill_all"
 		f.WorkspaceBound = f.EffectsKnown
-	case "exec_command", "mcp_tool_call", deviceMCPCall, deviceMCPList, deviceMCPSearch, deviceMCPDescribe, "agentdock_context", "workspace_context", "plugin_load", "mcp_tool_search", "mcp_tool_list", "mcp_tool_inspect":
+	case "exec_command", "mcp_tool_call", deviceMCPCall, deviceMCPList, deviceMCPSearch, deviceMCPDescribe, "actovo_context", "workspace_context", "plugin_load", "mcp_tool_search", "mcp_tool_list", "mcp_tool_inspect":
 		// Discovery may start external MCP processes or open remote connections.
 		f.Network = true
 	case recallQueryTasksTool, "recall_search", "recall_read", "recall_maintain", "recall_write", "private_note_manage":

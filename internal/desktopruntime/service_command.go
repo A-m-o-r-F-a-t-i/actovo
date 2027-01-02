@@ -58,7 +58,7 @@ func RunServiceCommand(ctx context.Context, args []string, stdout, stderr io.Wri
 	case "logs":
 		flags := flag.NewFlagSet("actovo service logs", flag.ContinueOnError)
 		flags.SetOutput(stderr)
-		runtimeRoot := flags.String("runtime-root", "", "AgentDock 桌面运行目录")
+		runtimeRoot := flags.String("runtime-root", "", "ACTOVO 桌面运行目录")
 		lines := flags.Int("lines", 200, "返回最近日志行数（1-10000）")
 		follow := flags.Bool("follow", false, "持续输出新增日志，按 Ctrl+C 停止")
 		if err := flags.Parse(args[1:]); err != nil {
@@ -71,7 +71,7 @@ func RunServiceCommand(ctx context.Context, args []string, stdout, stderr io.Wri
 	case "autostart":
 		flags := flag.NewFlagSet("actovo service autostart", flag.ContinueOnError)
 		flags.SetOutput(stderr)
-		runtimeRoot := flags.String("runtime-root", "", "AgentDock 桌面运行目录")
+		runtimeRoot := flags.String("runtime-root", "", "ACTOVO 桌面运行目录")
 		component := flags.String("component", "", "启动组件：core 或 tray")
 		enabled := flags.String("enabled", "", "是否启用：true 或 false")
 		if err := flags.Parse(args[1:]); err != nil {
@@ -126,7 +126,7 @@ func PrepareCoreEnvironment(runtimeRoot string) error {
 func parseRuntimeRoot(name string, args []string, stderr io.Writer) (string, error) {
 	flags := flag.NewFlagSet(name, flag.ContinueOnError)
 	flags.SetOutput(stderr)
-	runtimeRoot := flags.String("runtime-root", "", "AgentDock 桌面运行目录")
+	runtimeRoot := flags.String("runtime-root", "", "ACTOVO 桌面运行目录")
 	if err := flags.Parse(args); err != nil {
 		return "", err
 	}

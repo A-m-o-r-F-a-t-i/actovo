@@ -18,7 +18,7 @@ param(
         'task-stop'
     )]
     [string] $Action,
-    [string] $RuntimeRoot = (Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'AgentDock'),
+    [string] $RuntimeRoot = (Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'ACTOVO'),
     [ValidateSet('none', 'quick', 'named')]
     [string] $Mode = 'none',
     [string] $ServerUrl = '',
@@ -301,10 +301,10 @@ $RunKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
 
 $Manifest = Read-JsonFile -Path $ManifestPath
 $RecordedInstallRoot = [string] (Get-ObjectProperty -Object $Manifest -Name 'install_root' -Default '')
-$AgentDockBinary = Resolve-RuntimeManagedPath `
+$ACTOVOBinary = Resolve-RuntimeManagedPath `
     -CurrentRuntimeRoot $RuntimeRoot `
     -RecordedRuntimeRoot $RecordedInstallRoot `
-    -RecordedPath ([string] (Get-ObjectProperty -Object $Manifest -Name 'agentdock_binary' -Default '')) `
+    -RecordedPath ([string] (Get-ObjectProperty -Object $Manifest -Name 'actovo_binary' -Default '')) `
     -FallbackRelativePath 'bin\actovo-cli.exe' `
     -Required
 $TrayBinary = Resolve-RuntimeManagedPath `
@@ -312,11 +312,11 @@ $TrayBinary = Resolve-RuntimeManagedPath `
     -RecordedRuntimeRoot $RecordedInstallRoot `
     -RecordedPath ([string] (Get-ObjectProperty -Object $Manifest -Name 'tray_binary' -Default '')) `
     -FallbackRelativePath 'bin\ACTOVO.exe'
-$AgentDockLauncher = Resolve-RuntimeManagedPath `
+$ACTOVOLauncher = Resolve-RuntimeManagedPath `
     -CurrentRuntimeRoot $RuntimeRoot `
     -RecordedRuntimeRoot $RecordedInstallRoot `
-    -RecordedPath ([string] (Get-ObjectProperty -Object $Manifest -Name 'agentdock_launcher' -Default '')) `
-    -FallbackRelativePath 'start-agentdock.ps1'
+    -RecordedPath ([string] (Get-ObjectProperty -Object $Manifest -Name 'actovo_launcher' -Default '')) `
+    -FallbackRelativePath 'start-actovo.ps1'
 $CloudflaredLauncher = Resolve-RuntimeManagedPath `
     -CurrentRuntimeRoot $RuntimeRoot `
     -RecordedRuntimeRoot $RecordedInstallRoot `
@@ -328,10 +328,10 @@ $CloudflaredBinary = Resolve-RuntimeManagedPath `
     -RecordedPath ([string] (Get-ObjectProperty -Object $Manifest -Name 'cloudflared_binary' -Default '')) `
     -FallbackRelativePath 'bin\cloudflared.exe'
 $PrivilegeMode = [string] (Get-ObjectProperty -Object $Manifest -Name 'privilege_mode' -Default 'standard')
-$TaskName = [string] (Get-ObjectProperty -Object $Manifest -Name 'agentdock_task_name' -Default 'AgentDock')
-$CoreStartupValueName = [string] (Get-ObjectProperty -Object $Manifest -Name 'startup_value_name' -Default 'AgentDock')
-$TrayStartupValueName = [string] (Get-ObjectProperty -Object $Manifest -Name 'tray_startup_value_name' -Default 'AgentDockTray')
-$CloudflaredStartupValueName = [string] (Get-ObjectProperty -Object $Manifest -Name 'cloudflared_startup_value_name' -Default 'AgentDockCloudflared')
+$TaskName = [string] (Get-ObjectProperty -Object $Manifest -Name 'actovo_task_name' -Default 'ACTOVO')
+$CoreStartupValueName = [string] (Get-ObjectProperty -Object $Manifest -Name 'startup_value_name' -Default 'ACTOVO')
+$TrayStartupValueName = [string] (Get-ObjectProperty -Object $Manifest -Name 'tray_startup_value_name' -Default 'ACTOVOTray')
+$CloudflaredStartupValueName = [string] (Get-ObjectProperty -Object $Manifest -Name 'cloudflared_startup_value_name' -Default 'ACTOVOCloudflared')
 $InstalledManagerPath = Join-Path $RuntimeRoot 'installer\manage-windows.ps1'
 $ManagerPath = if (Test-Path -LiteralPath $InstalledManagerPath -PathType Leaf) { $InstalledManagerPath } else { $PSCommandPath }
 
@@ -371,9 +371,9 @@ function Update-RuntimeManifest {
     $Manifest.PSObject.Properties.Remove('version')
     Set-ObjectProperty -Object $Manifest -Name 'schema_version' -Value 1
     Set-ObjectProperty -Object $Manifest -Name 'install_root' -Value $RuntimeRoot
-    Set-ObjectProperty -Object $Manifest -Name 'agentdock_binary' -Value $AgentDockBinary
+    Set-ObjectProperty -Object $Manifest -Name 'actovo_binary' -Value $ACTOVOBinary
     Set-ObjectProperty -Object $Manifest -Name 'tray_binary' -Value $TrayBinary
-    Set-ObjectProperty -Object $Manifest -Name 'agentdock_launcher' -Value $AgentDockLauncher
+    Set-ObjectProperty -Object $Manifest -Name 'actovo_launcher' -Value $ACTOVOLauncher
     Set-ObjectProperty -Object $Manifest -Name 'cloudflared_binary' -Value $CloudflaredBinary
     Set-ObjectProperty -Object $Manifest -Name 'cloudflared_launcher' -Value $CloudflaredLauncher
     Set-ObjectProperty -Object $Manifest -Name 'startup_value_name' -Value $CoreStartupValueName
@@ -389,13 +389,13 @@ function Update-RuntimeManifest {
 
 function Ensure-Credentials {
     if ([string]::IsNullOrWhiteSpace((Read-TextFile -Path $AuthTokenPath))) {
-        Write-ProtectedText -Path $AuthTokenPath -Value (New-RandomHex -ByteCount 32) -Entropy 'agentdock.startup.v1'
+        Write-ProtectedText -Path $AuthTokenPath -Value (New-RandomHex -ByteCount 32) -Entropy 'actovo.startup.v1'
     }
     if ([string]::IsNullOrWhiteSpace((Read-TextFile -Path $OAuthPasswordPath))) {
-        Write-ProtectedText -Path $OAuthPasswordPath -Value (New-RandomHex -ByteCount 12) -Entropy 'agentdock.oauth.password.v1'
+        Write-ProtectedText -Path $OAuthPasswordPath -Value (New-RandomHex -ByteCount 12) -Entropy 'actovo.oauth.password.v1'
     }
     if ([string]::IsNullOrWhiteSpace((Read-TextFile -Path $OAuthSecretPath))) {
-        Write-ProtectedText -Path $OAuthSecretPath -Value (New-RandomHex -ByteCount 32) -Entropy 'agentdock.oauth.secret.v1'
+        Write-ProtectedText -Path $OAuthSecretPath -Value (New-RandomHex -ByteCount 32) -Entropy 'actovo.oauth.secret.v1'
     }
 }
 
@@ -454,7 +454,7 @@ function Invoke-ElevatedManagerAction {
     param([string] $InternalEnabled = 'false')
 
     if (-not (Test-Path -LiteralPath $TrayBinary -PathType Leaf)) {
-        throw "找不到 AgentDock 管理程序：$TrayBinary"
+        throw "找不到 ACTOVO 管理程序：$TrayBinary"
     }
     $currentSid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
     $arguments = "--task-admin set-enabled --enabled $InternalEnabled --user-sid `"$currentSid`""
@@ -473,18 +473,18 @@ function Write-Launchers {
     $settings = Get-ControlPanelSettings
     $escapedManager = Escape-SingleQuoted -Value $ManagerPath
     $escapedRoot = Escape-SingleQuoted -Value $RuntimeRoot
-    $escapedAgentDockBinary = Escape-SingleQuoted -Value $AgentDockBinary
+    $escapedACTOVOBinary = Escape-SingleQuoted -Value $ACTOVOBinary
 
     # 旧版本升级仍可能由自更新逻辑识别该文件，因此暂时保留兼容启动器。
     # 新安装和桌面端均直接调用 actovo service；支持的旧版本淘汰后可删除此文件。
     $coreLauncher = @"
 `$ErrorActionPreference = 'Stop'
 `$env:ACTOVO_PORT = '$($settings.port)'
-`$agentDockBinary = '$escapedAgentDockBinary'
-& '$escapedAgentDockBinary' service launch-core --runtime-root '$escapedRoot'
+`$actovoBinary = '$escapedACTOVOBinary'
+& '$escapedACTOVOBinary' service launch-core --runtime-root '$escapedRoot'
 exit `$LASTEXITCODE
 "@
-    Write-TextAtomically -Path $AgentDockLauncher -Value $coreLauncher
+    Write-TextAtomically -Path $ACTOVOLauncher -Value $coreLauncher
 
     $tunnelLauncher = @"
 `$ErrorActionPreference = 'Stop'
@@ -526,31 +526,31 @@ function Set-TaskStartupState {
 }
 
 function Invoke-LaunchCore {
-    if (-not (Test-Path -LiteralPath $AgentDockBinary -PathType Leaf)) {
-        throw "找不到 AgentDock 核心程序：$AgentDockBinary"
+    if (-not (Test-Path -LiteralPath $ACTOVOBinary -PathType Leaf)) {
+        throw "找不到 ACTOVO 核心程序：$ACTOVOBinary"
     }
 
     Ensure-Credentials
     # 兼容入口也统一交给原生 launch-core 恢复设置和 DPAPI 凭据，避免形成第二套启动配置逻辑。
-    & $AgentDockBinary service launch-core --runtime-root $RuntimeRoot
+    & $ACTOVOBinary service launch-core --runtime-root $RuntimeRoot
     return $LASTEXITCODE
 }
 
 function Invoke-NativeCoreCommand {
     param([ValidateSet('start', 'stop', 'restart')] [string] $Command)
 
-    & $AgentDockBinary service $Command --runtime-root $RuntimeRoot
+    & $ACTOVOBinary service $Command --runtime-root $RuntimeRoot
     if ($LASTEXITCODE -ne 0) {
-        throw "AgentDock 原生服务命令执行失败：$Command，退出码：$LASTEXITCODE"
+        throw "ACTOVO 原生服务命令执行失败：$Command，退出码：$LASTEXITCODE"
     }
 }
 
 function Invoke-NativeTunnelCommand {
     param([ValidateSet('start', 'stop', 'restart', 'regenerate')] [string] $Command)
 
-    & $AgentDockBinary tunnel $Command --runtime-root $RuntimeRoot
+    & $ACTOVOBinary tunnel $Command --runtime-root $RuntimeRoot
     if ($LASTEXITCODE -ne 0) {
-        throw "AgentDock 原生 Tunnel 命令执行失败：$Command，退出码：$LASTEXITCODE"
+        throw "ACTOVO 原生 Tunnel 命令执行失败：$Command，退出码：$LASTEXITCODE"
     }
 }
 
@@ -567,8 +567,8 @@ function Restart-Core {
 }
 
 function Invoke-LaunchTunnel {
-    # 兼容启动器也只进入原生 Tunnel 生命周期；cloudflared 输出由 AgentDock 监督进程轮转。
-    & $AgentDockBinary tunnel start --runtime-root $RuntimeRoot
+    # 兼容启动器也只进入原生 Tunnel 生命周期；cloudflared 输出由 ACTOVO 监督进程轮转。
+    & $ACTOVOBinary tunnel start --runtime-root $RuntimeRoot
     return $LASTEXITCODE
 }
 
@@ -613,9 +613,9 @@ function Set-TunnelMode {
     if (-not [string]::IsNullOrWhiteSpace($RequestedTokenFile)) {
         $arguments += @('--token-file', $RequestedTokenFile)
     }
-    & $AgentDockBinary @arguments
+    & $ACTOVOBinary @arguments
     if ($LASTEXITCODE -ne 0) {
-        throw "AgentDock 原生 Tunnel 配置失败，退出码：$LASTEXITCODE"
+        throw "ACTOVO 原生 Tunnel 配置失败，退出码：$LASTEXITCODE"
     }
 }
 
@@ -630,26 +630,26 @@ function Set-ComponentStartup {
     )
 
     $enabledValue = $ShouldEnable.ToString().ToLowerInvariant()
-    & $AgentDockBinary service autostart `
+    & $ACTOVOBinary service autostart `
         --runtime-root $RuntimeRoot `
         --component $TargetComponent `
         --enabled $enabledValue
     if ($LASTEXITCODE -ne 0) {
-        throw "AgentDock 原生开机启动命令执行失败，退出码：$LASTEXITCODE"
+        throw "ACTOVO 原生开机启动命令执行失败，退出码：$LASTEXITCODE"
     }
 }
 
-function Start-AgentDockRuntime {
+function Start-ACTOVORuntime {
     Start-Core
     Start-Tunnel
 }
 
-function Stop-AgentDockRuntime {
+function Stop-ACTOVORuntime {
     Stop-Tunnel
     Stop-Core
 }
 
-function Restart-AgentDockRuntime {
+function Restart-ACTOVORuntime {
     $modeValue = (Read-TextFile -Path $TunnelModePath).ToLowerInvariant()
     Stop-Tunnel
     Stop-Core
@@ -692,17 +692,17 @@ switch ($Action) {
         }
         Stop-ScheduledTask -TaskName $TaskName -TaskPath '\' -ErrorAction SilentlyContinue
         Start-Sleep -Milliseconds 500
-        Stop-ProcessesAtPath -ProcessName 'agentdock' -BinaryPath $AgentDockBinary
+        Stop-ProcessesAtPath -ProcessName 'actovo' -BinaryPath $ACTOVOBinary
         exit 0
     }
     'start' {
-        Start-AgentDockRuntime
+        Start-ACTOVORuntime
     }
     'stop' {
-        Stop-AgentDockRuntime
+        Stop-ACTOVORuntime
     }
     'restart' {
-        Restart-AgentDockRuntime
+        Restart-ACTOVORuntime
     }
     'start-tunnel' {
         Start-Tunnel
@@ -711,10 +711,10 @@ switch ($Action) {
         Stop-Tunnel
     }
     'update' {
-        if (-not (Test-Path -LiteralPath $AgentDockBinary -PathType Leaf)) {
-            throw "找不到 AgentDock 核心程序：$AgentDockBinary"
+        if (-not (Test-Path -LiteralPath $ACTOVOBinary -PathType Leaf)) {
+            throw "找不到 ACTOVO 核心程序：$ACTOVOBinary"
         }
-        & $AgentDockBinary update
+        & $ACTOVOBinary update
         if ($LASTEXITCODE -ne 0) {
             exit $LASTEXITCODE
         }

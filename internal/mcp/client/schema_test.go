@@ -75,7 +75,7 @@ func TestValidateToolArgumentsPreservesNullableCompatibility(t *testing.T) {
 	}
 }
 
-func TestValidateToolArgumentsReturnsAgentDockErrorDetails(t *testing.T) {
+func TestValidateToolArgumentsReturnsACTOVOErrorDetails(t *testing.T) {
 	tool := Tool{
 		Name: "echo",
 		InputSchema: map[string]any{

@@ -28,7 +28,7 @@ class Rule:
 
 RULES = (
     Rule(
-        "HARDCODED_AGENTDOCK_MANAGED_PATH",
+        "HARDCODED_ACTOVO_MANAGED_PATH",
         "error",
         re.compile(
             r"(?:"
@@ -46,14 +46,14 @@ RULES = (
     Rule(
         "ACTOVO_SKILL_DIR_DEPENDENCY",
         "error",
-        re.compile(r"\bAGENTDOCK_SKILL_DIR\b"),
+        re.compile(r"\bACTOVO_SKILL_DIR\b"),
         "Skill 核心运行流程不应依赖 ACTOVO 专属目录变量。",
         "让运行宿主切换到 Skill 包根目录，包内只使用相对路径。",
     ),
     Rule(
         "ACTOVO_PRIVATE_DIR_DEPENDENCY",
         "error",
-        re.compile(r"\bAGENTDOCK_(?:DIR|HOME)\b"),
+        re.compile(r"\bACTOVO_(?:DIR|HOME)\b"),
         "Skill 核心运行流程不应依赖 ACTOVO 私有目录变量。",
         "改用业务专属环境变量、XDG 目录或包内相对路径。",
     ),

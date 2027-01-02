@@ -12,8 +12,8 @@ type RuntimePolicies struct {
 
 type ContextPolicy struct {
 	HistoryOwner                  string `json:"history_owner"`
-	AgentDockPersistsTranscript   bool   `json:"agentdock_persists_transcript"`
-	AgentDockReplaysTranscript    bool   `json:"agentdock_replays_transcript"`
+	ACTOVOPersistsTranscript   bool   `json:"actovo_persists_transcript"`
+	ACTOVOReplaysTranscript    bool   `json:"actovo_replays_transcript"`
 	ManagedSessionAutoReactivates bool   `json:"managed_session_auto_reactivates"`
 	HistoryReadUsesAdapterLoad    bool   `json:"history_read_uses_adapter_load"`
 }
@@ -47,8 +47,8 @@ type SteeringPolicy struct {
 func CurrentPolicies() RuntimePolicies {
 	return RuntimePolicies{
 		Context: ContextPolicy{
-			HistoryOwner: "adapter", AgentDockPersistsTranscript: false,
-			AgentDockReplaysTranscript: false, ManagedSessionAutoReactivates: true,
+			HistoryOwner: "adapter", ACTOVOPersistsTranscript: false,
+			ACTOVOReplaysTranscript: false, ManagedSessionAutoReactivates: true,
 			HistoryReadUsesAdapterLoad: true,
 		},
 		Events: EventPolicy{

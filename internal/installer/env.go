@@ -52,16 +52,16 @@ func hydrateExistingRuntime(request Request) (Request, error) {
 	if runtimeGOOS() == "linux" {
 		// DataDir defaults apply only to a fresh layout. Service activation and
 		// Skill bootstrap must share the same resolved Home on upgrades.
-		if strings.TrimSpace(request.AgentDockHome) == "" {
-			request.AgentDockHome = strings.TrimSpace(core["ACTOVO_HOME"])
-			if request.AgentDockHome == "" && request.DataDir != "" {
-				request.AgentDockHome = filepath.Join(request.DataDir, ".actovo")
+		if strings.TrimSpace(request.ACTOVOHome) == "" {
+			request.ACTOVOHome = strings.TrimSpace(core["ACTOVO_HOME"])
+			if request.ACTOVOHome == "" && request.DataDir != "" {
+				request.ACTOVOHome = filepath.Join(request.DataDir, ".actovo")
 			}
 		}
-		if strings.TrimSpace(request.AgentDockDefaultDir) == "" {
-			request.AgentDockDefaultDir = strings.TrimSpace(core["ACTOVO_DEFAULT_DIR"])
-			if request.AgentDockDefaultDir == "" && request.DataDir != "" {
-				request.AgentDockDefaultDir = filepath.Join(request.DataDir, "ACTOVO")
+		if strings.TrimSpace(request.ACTOVODefaultDir) == "" {
+			request.ACTOVODefaultDir = strings.TrimSpace(core["ACTOVO_DEFAULT_DIR"])
+			if request.ACTOVODefaultDir == "" && request.DataDir != "" {
+				request.ACTOVODefaultDir = filepath.Join(request.DataDir, "ACTOVO")
 			}
 		}
 	}
@@ -87,11 +87,11 @@ func writeCoreEnvironment(path string, request Request) error {
 
 	// Core data paths must follow the installer contract, not the service
 	// account's default HOME. Empty repair fields preserve existing values.
-	if request.AgentDockHome != "" {
-		existing["ACTOVO_HOME"] = request.AgentDockHome
+	if request.ACTOVOHome != "" {
+		existing["ACTOVO_HOME"] = request.ACTOVOHome
 	}
-	if request.AgentDockDefaultDir != "" {
-		existing["ACTOVO_DEFAULT_DIR"] = request.AgentDockDefaultDir
+	if request.ACTOVODefaultDir != "" {
+		existing["ACTOVO_DEFAULT_DIR"] = request.ACTOVODefaultDir
 	}
 
 	if strings.TrimSpace(request.Host) != "" {

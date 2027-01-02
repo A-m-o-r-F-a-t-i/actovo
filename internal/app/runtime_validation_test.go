@@ -151,7 +151,7 @@ func TestRuntimeCallRejectsRemovedListDirArguments(t *testing.T) {
 
 func TestRuntimeCallRejectsUnknownArgumentsForCanonicalTools(t *testing.T) {
 	runtime := newRuntimeValidationTestRuntime(t)
-	assertInvalidToolArguments(t, runtime, "agentdock_context", map[string]any{"future_field": true})
+	assertInvalidToolArguments(t, runtime, "actovo_context", map[string]any{"future_field": true})
 }
 
 func assertInvalidToolArguments(t *testing.T, runtime *Runtime, tool string, args map[string]any) {
@@ -171,8 +171,8 @@ func newRuntimeValidationTestRuntime(t *testing.T) *Runtime {
 	t.Helper()
 	root := t.TempDir()
 	cfg := config.Config{
-		AgentDockDefaultDir: root,
-		AgentDockHome:       filepath.Join(root, ".actovo"),
+		ACTOVODefaultDir: root,
+		ACTOVOHome:       filepath.Join(root, ".actovo"),
 	}
 	if err := cfg.Normalize(); err != nil {
 		t.Fatal(err)

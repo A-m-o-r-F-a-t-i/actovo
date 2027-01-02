@@ -19,7 +19,7 @@ import (
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/desktopruntime"
 )
 
-const windowsServiceName = "agentdock"
+const windowsServiceName = "actovo"
 
 type windowsUpdatePlan struct {
 	ParentPID         int      `json:"parent_pid"`
@@ -44,7 +44,7 @@ func applyPlatformUpdate(ctx context.Context, request applyRequest) (applyResult
 	if _, _, generationAware := windowsGenerationInstall(request.CurrentPath); generationAware {
 		return applyWindowsGenerationUpdate(ctx, request)
 	}
-	helperDir, err := os.MkdirTemp("", "agentdock-update-helper-*")
+	helperDir, err := os.MkdirTemp("", "actovo-update-helper-*")
 	if err != nil {
 		return applyResult{}, fmt.Errorf("创建 Windows 更新辅助目录失败: %w", err)
 	}
@@ -55,8 +55,8 @@ func applyPlatformUpdate(ctx context.Context, request applyRequest) (applyResult
 		}
 	}()
 
-	helperPath := filepath.Join(helperDir, "agentdock-update-helper.exe")
-	stagedPath := filepath.Join(helperDir, "agentdock-new.exe")
+	helperPath := filepath.Join(helperDir, "actovo-update-helper.exe")
+	stagedPath := filepath.Join(helperDir, "actovo-new.exe")
 	bundlePath := filepath.Join(helperDir, "core-skills")
 	desktopStagedPath := ""
 	planPath := filepath.Join(helperDir, "update-plan.json")
@@ -78,15 +78,15 @@ func applyPlatformUpdate(ctx context.Context, request applyRequest) (applyResult
 
 	restartMode := "none"
 	runtimeRoot := filepath.Dir(filepath.Dir(request.CurrentPath))
-	launcherPath := filepath.Join(runtimeRoot, "start-agentdock.ps1")
+	launcherPath := filepath.Join(runtimeRoot, "start-actovo.ps1")
 	taskName := ""
 	manifest, manifestErr := desktopruntime.LoadForBinary(request.CurrentPath)
 	if serviceManagesTarget(ctx, request.CurrentPath) {
 		restartMode = "service"
 	} else if manifestErr == nil && manifest.UsesScheduledTask() &&
-		scheduledTaskManagesTarget(ctx, manifest.AgentDockTaskName, manifest.TrayBinary) {
+		scheduledTaskManagesTarget(ctx, manifest.ACTOVOTaskName, manifest.TrayBinary) {
 		restartMode = "task"
-		taskName = manifest.AgentDockTaskName
+		taskName = manifest.ACTOVOTaskName
 	} else if manifestErr == nil && nativeStartupManagesTarget(ctx, manifest, runtimeRoot) {
 		restartMode = "native"
 	} else if launcherManagesTarget(ctx, launcherPath, request.CurrentPath) {
@@ -203,7 +203,7 @@ func finalizeWindowsUpdate(ctx context.Context, plan windowsUpdatePlan) error {
 		_ = runWindowsCommand(ctx, "schtasks.exe", "/End", "/TN", `\`+plan.TaskName)
 	}
 	if err := desktopruntime.StopBinaryProcesses(ctx, plan.TargetPath, 15*time.Second); err != nil {
-		return fmt.Errorf("停止旧 AgentDock 进程失败: %w", err)
+		return fmt.Errorf("停止旧 ACTOVO 进程失败: %w", err)
 	}
 	if desktopUpdate != nil {
 		if err := desktopUpdate.StopTray(ctx); err != nil {
@@ -283,7 +283,7 @@ func finalizeWindowsUpdate(ctx context.Context, plan windowsUpdatePlan) error {
 	}
 	if plan.RestartMode != "none" {
 		if err := restartWindowsMode(ctx, plan); err != nil {
-			return rollback(fmt.Errorf("重新启动 Windows AgentDock 失败: %w", err))
+			return rollback(fmt.Errorf("重新启动 Windows ACTOVO 失败: %w", err))
 		}
 		if err := waitForVersion(ctx, plan.HealthURLs, plan.TargetVersion, 30*time.Second); err != nil {
 			return rollback(fmt.Errorf("Windows 新版本健康检查失败: %w", err))
@@ -310,7 +310,7 @@ func finalizeWindowsUpdate(ctx context.Context, plan windowsUpdatePlan) error {
 	}
 	recoveryPending = false
 	if plan.RestartMode == "none" {
-		fmt.Printf("Windows 更新完成到 %s；当前未检测到托管服务，请重新启动 AgentDock。\n", plan.TargetVersion)
+		fmt.Printf("Windows 更新完成到 %s；当前未检测到托管服务，请重新启动 ACTOVO。\n", plan.TargetVersion)
 	} else {
 		fmt.Printf("Windows 更新完成并已重启到 %s\n", plan.TargetVersion)
 	}
@@ -324,7 +324,7 @@ func platformHealthCandidates(_ context.Context, targetPath string) []string {
 
 	// Older installations do not have runtime.json. Keep the launcher fallback
 	// until all supported Windows releases have migrated to the manifest.
-	launcherPath := filepath.Join(filepath.Dir(filepath.Dir(targetPath)), "start-agentdock.ps1")
+	launcherPath := filepath.Join(filepath.Dir(filepath.Dir(targetPath)), "start-actovo.ps1")
 	data, err := os.ReadFile(launcherPath)
 	if err != nil {
 		return nil
@@ -338,7 +338,7 @@ func platformHealthCandidates(_ context.Context, targetPath string) []string {
 
 func launcherManagesTarget(ctx context.Context, launcherPath, targetPath string) bool {
 	if manifest, err := desktopruntime.LoadForBinary(targetPath); err == nil {
-		launcherPath = manifest.AgentDockLauncher
+		launcherPath = manifest.ACTOVOLauncher
 	}
 	data, err := os.ReadFile(launcherPath)
 	if err != nil || !strings.Contains(strings.ToLower(string(data)), strings.ToLower(filepath.Clean(targetPath))) {
@@ -420,7 +420,7 @@ func restartWindowsMode(ctx context.Context, plan windowsUpdatePlan) error {
 			return errors.New("Windows 计划任务名称为空")
 		}
 		if err := desktopruntime.StartInteractiveScheduledTask(ctx, plan.RuntimeRoot, plan.TaskName); err != nil {
-			return fmt.Errorf("启动 Windows AgentDock 计划任务失败: %w", err)
+			return fmt.Errorf("启动 Windows ACTOVO 计划任务失败: %w", err)
 		}
 		return nil
 	case "native":
@@ -428,7 +428,7 @@ func restartWindowsMode(ctx context.Context, plan windowsUpdatePlan) error {
 			return errors.New("Windows 原生启动计划缺少运行目录")
 		}
 		if err := runWindowsCommand(ctx, plan.TargetPath, "service", "start", "--runtime-root", plan.RuntimeRoot); err != nil {
-			return fmt.Errorf("通过原生服务命令启动 Windows AgentDock 失败: %w", err)
+			return fmt.Errorf("通过原生服务命令启动 Windows ACTOVO 失败: %w", err)
 		}
 		return nil
 	case "launcher":
@@ -438,7 +438,7 @@ func restartWindowsMode(ctx context.Context, plan windowsUpdatePlan) error {
 		command := hiddenWindowsCommand("powershell.exe", "-NoLogo", "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-ExecutionPolicy", "Bypass", "-File", plan.LauncherPath)
 		command.SysProcAttr.CreationFlags |= windows.CREATE_NEW_PROCESS_GROUP | windows.DETACHED_PROCESS
 		if err := command.Start(); err != nil {
-			return fmt.Errorf("启动 Windows AgentDock launcher 失败: %w", err)
+			return fmt.Errorf("启动 Windows ACTOVO launcher 失败: %w", err)
 		}
 		return nil
 	case "none":

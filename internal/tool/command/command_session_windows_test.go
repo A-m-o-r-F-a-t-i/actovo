@@ -129,7 +129,7 @@ func visibleWindowsForProcesses(processes map[uint32]struct{}) ([]uintptr, error
 
 func TestWindowsSessionActKillTerminatesNativeChildTree(t *testing.T) {
 	service, cfg := newCommandTestService(t)
-	root := cfg.AgentDockDefaultDir
+	root := cfg.ACTOVODefaultDir
 	defer service.Close()
 	testBinary, err := os.Executable()
 	if err != nil {

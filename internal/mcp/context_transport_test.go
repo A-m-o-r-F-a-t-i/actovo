@@ -67,9 +67,9 @@ func assertContextMeasurements(t *testing.T, result *sdk.CallToolResult) {
 }
 
 func TestContextTransportNegotiationPreservesRulesAndMeasuresSDKResult(t *testing.T) {
-	h := newMCPAppTestHarnessWithApps(t, config.Config{AgentDockHome: t.TempDir(), AgentDockDefaultDir: t.TempDir()}, false)
+	h := newMCPAppTestHarnessWithApps(t, config.Config{ACTOVOHome: t.TempDir(), ACTOVODefaultDir: t.TempDir()}, false)
 	rule := strings.Repeat("中文规则必须保留。", 1000)
-	if err := os.WriteFile(filepath.Join(h.runtime.Config().AgentDockDefaultDir, "AGENTS.md"), []byte(rule), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(h.runtime.Config().ACTOVODefaultDir, "AGENTS.md"), []byte(rule), 0600); err != nil {
 		t.Fatal(err)
 	}
 	for _, mode := range []string{"full", "summary"} {
@@ -137,7 +137,7 @@ func TestContextTransportLargeResponsePreservesFullStructure(t *testing.T) {
 
 func TestContextTransportProjectionCannotStripBootstrap(t *testing.T) {
 	workspace := t.TempDir()
-	h := newMCPAppTestHarness(t, config.Config{AgentDockHome: t.TempDir(), AgentDockDefaultDir: workspace})
+	h := newMCPAppTestHarness(t, config.Config{ACTOVOHome: t.TempDir(), ACTOVODefaultDir: workspace})
 	host := insertion.Transport{HostType: "fixture", OuterCallID: "one", Passthrough: true}
 	final, err := h.server.InvokeProjected(WithStructuredContext(t.Context()), "workspace_context", map[string]any{"path": workspace}, host, countOnlyProjection, nil)
 	if err != nil || final["isError"] == true {
@@ -201,7 +201,7 @@ func TestContextTransportPreDispatchAndEncodeErrorsAreTyped(t *testing.T) {
 	if !errors.As(err, &failure) || failure.Stage != "host_validation" || failure.CallID != "" || failure.HandlerDispatched {
 		t.Fatalf("bad validation: %v", err)
 	}
-	h := newMCPAppTestHarness(t, config.Config{AgentDockHome: t.TempDir(), AgentDockDefaultDir: t.TempDir()})
+	h := newMCPAppTestHarness(t, config.Config{ACTOVOHome: t.TempDir(), ACTOVODefaultDir: t.TempDir()})
 	ctx, _ := requesttrace.Ensure(t.Context(), "")
 	ctx, pending := app.BeginToolResponse(ctx)
 	_, err = h.server.finishResponse(ctx, "workspace_context", nil, pending, map[string]any{"content": make(chan int)})
@@ -211,9 +211,9 @@ func TestContextTransportPreDispatchAndEncodeErrorsAreTyped(t *testing.T) {
 }
 
 func TestModelV2ContextFinalBudgetAndAutomaticPaging(t *testing.T) {
-	h := newMCPAppTestHarnessWithApps(t, config.Config{AgentDockHome: t.TempDir(), AgentDockDefaultDir: t.TempDir()}, false)
+	h := newMCPAppTestHarnessWithApps(t, config.Config{ACTOVOHome: t.TempDir(), ACTOVODefaultDir: t.TempDir()}, false)
 	rule := strings.Repeat("新规则💡\"\\\n", 2400)
-	if err := os.WriteFile(filepath.Join(h.runtime.Config().AgentDockDefaultDir, "AGENTS.md"), []byte(rule), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(h.runtime.Config().ACTOVODefaultDir, "AGENTS.md"), []byte(rule), 0600); err != nil {
 		t.Fatal(err)
 	}
 	revision := ""
@@ -271,9 +271,9 @@ func TestModelV2ContextFinalBudgetAndAutomaticPaging(t *testing.T) {
 }
 
 func TestModelV2ExplicitTextOnlyBudgetAndContinuation(t *testing.T) {
-	h := newMCPAppTestHarnessWithApps(t, config.Config{AgentDockHome: t.TempDir(), AgentDockDefaultDir: t.TempDir()}, false)
+	h := newMCPAppTestHarnessWithApps(t, config.Config{ACTOVOHome: t.TempDir(), ACTOVODefaultDir: t.TempDir()}, false)
 	body := strings.Repeat("只读💡\"\\\n", 2600)
-	file := filepath.Join(h.runtime.Config().AgentDockDefaultDir, "text-only-page.txt")
+	file := filepath.Join(h.runtime.Config().ACTOVODefaultDir, "text-only-page.txt")
 	if err := os.WriteFile(file, []byte(body), 0600); err != nil {
 		t.Fatal(err)
 	}

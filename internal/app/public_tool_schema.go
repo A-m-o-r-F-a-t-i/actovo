@@ -22,7 +22,7 @@ func completeToolContract(name string, contract ToolContract) ToolContract {
 }
 
 // publishedToolOutputSchema intentionally omits outputSchema from the public
-// MCP directory. AgentDock structuredContent combines the capability result
+// MCP directory. ACTOVO structuredContent combines the capability result
 // with a server-owned execution envelope and a pending-approval alternative;
 // publishing only one layer would advertise a false result contract. The full
 // executable contract remains available as ToolDefinition.ValidationOutputSchema.
@@ -49,7 +49,7 @@ var publicToolHiddenFields = map[string][]string{
 }
 
 var publicToolRemovedFields = map[string][]string{
-	"agentdock_context": {"max_response_bytes"},
+	"actovo_context": {"max_response_bytes"},
 	"workspace_context": {"max_response_bytes"},
 	"mcp_tool_call":     {"reason"},
 }
@@ -98,13 +98,13 @@ func compactPublicExecutionDescriptions(properties map[string]any) {
 	setSchemaDescription(properties, "execution_mode", "auto waits up to 10s then returns a session; sync waits for exit; async returns immediately.")
 	setSchemaDescription(properties, "skill", "Installed Skill name or exact reference; explicit workdir takes priority.")
 	setSchemaDescription(properties, "skill_env", "Optional isolated Skill environment.")
-	setSchemaDescription(properties, "skill_ref", "Exact Skill reference from AgentDock context; uses its resolved root and managed environment.")
+	setSchemaDescription(properties, "skill_ref", "Exact Skill reference from ACTOVO context; uses its resolved root and managed environment.")
 	setSchemaDescription(properties, "env", "Command environment overrides; reserved runtime values remain protected.")
 }
 
 func compactPublicToolDescriptions(name string, properties map[string]any) {
 	switch name {
-	case "agentdock_context":
+	case "actovo_context":
 		setSchemaDescription(properties, "workdir", "Existing workspace directory; omit to inherit the conversation workspace. Complete context coordinates binding; running sessions stay unchanged.")
 		setSchemaDescription(properties, "known_context_revision", "Revision of complete context held by the caller; matching, revalidated context may return a compact reference. Omit after context loss.")
 	case "apply_patch":

@@ -20,7 +20,7 @@ func (c Config) AuthRequired() bool {
 
 func (c Config) ValidateAuth() error {
 	// stdio 不开放网络监听；HTTP 模式只允许回环地址在无认证下启动。
-	// AgentDock 暴露命令和文件写入能力，非回环无认证不是可接受的默认配置。
+	// ACTOVO 暴露命令和文件写入能力，非回环无认证不是可接受的默认配置。
 	if !c.Stdio && !c.AuthRequired() && !isLoopbackBindHost(c.Host) {
 		return fmt.Errorf("non-loopback host %q requires ACTOVO_AUTH_TOKEN or OAuth", c.Host)
 	}

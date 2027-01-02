@@ -176,13 +176,13 @@ func TestLocalContextCatalogRevisionOutputContract(t *testing.T) {
 	if _, err := r.capabilityManager.Add(mcpclient.ServerConfig{Name: "contract_mcp", Description: "local output contract fixture", Transport: mcpclient.TransportStreamableHTTP, URL: "http://127.0.0.1:9/mcp", Enabled: true}); err != nil {
 		t.Fatal(err)
 	}
-	result, err := r.Call(scopeHost("catalog-contract"), "agentdock_context", map[string]any{})
+	result, err := r.Call(scopeHost("catalog-contract"), "actovo_context", map[string]any{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	// The shared test helper uses Nexus mode. Validate this local-only extension
 	// against the exact schema exposed by this Runtime instead.
-	definition, ok := r.ToolDefinition("agentdock_context")
+	definition, ok := r.ToolDefinition("actovo_context")
 	if !ok {
 		t.Fatal("local context definition missing")
 	}
@@ -204,10 +204,10 @@ func TestLocalContextCatalogRevisionOutputContract(t *testing.T) {
 	}
 	compiler := jsonschema.NewCompiler()
 	compiler.DefaultDraft(jsonschema.Draft2020)
-	if err = compiler.AddResource("urn:agentdock:local-context", schema); err != nil {
+	if err = compiler.AddResource("urn:actovo:local-context", schema); err != nil {
 		t.Fatal(err)
 	}
-	compiled, err := compiler.Compile("urn:agentdock:local-context")
+	compiled, err := compiler.Compile("urn:actovo:local-context")
 	if err != nil {
 		t.Fatal(err)
 	}

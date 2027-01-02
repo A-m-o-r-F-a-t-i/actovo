@@ -13,14 +13,14 @@ const maxInsertionInputBytes = 64 * 1024
 
 func runInsertionControl(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 	if len(args) == 0 {
-		return controlErrorf(controlExitInvalid, "用法：agentdock insertion <list|show|send|wait|cancel|retry> ...")
+		return controlErrorf(controlExitInvalid, "用法：actovo insertion <list|show|send|wait|cancel|retry> ...")
 	}
 	action := strings.ToLower(args[0])
 	if action == "enqueue" {
 		action = "send"
 	}
 	var raw controlOptions
-	flags := newControlFlagSet("agentdock insertion "+action, stderr, &raw)
+	flags := newControlFlagSet("actovo insertion "+action, stderr, &raw)
 	text := flags.String("text", "", "插入文本")
 	textFile := flags.String("file", "", "从 UTF-8 文件读取插入文本；- 表示 stdin")
 	submissionID := flags.String("submission-id", "", "幂等提交 ID；省略时自动生成")

@@ -78,7 +78,7 @@ func transactionStateDir(workdir string) (string, error) {
 		stateHome = filepath.Join(home, ".local", "state")
 	}
 	sum := sha256.Sum256([]byte(workdir))
-	root := filepath.Join(stateHome, "agentdock", "wsl-patch-transactions", hex.EncodeToString(sum[:]))
+	root := filepath.Join(stateHome, "actovo", "wsl-patch-transactions", hex.EncodeToString(sum[:]))
 	if err := os.MkdirAll(root, 0o700); err != nil {
 		return "", err
 	}

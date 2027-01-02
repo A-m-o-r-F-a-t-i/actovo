@@ -300,7 +300,7 @@ exec_command
 
 明确禁止生成或恢复：
 
-- `agentdock.yaml`；
+- `actovo.yaml`；
 - `skill_run`；
 - `skill_env_manage`；
 - `ACTOVO_OPERATION`；

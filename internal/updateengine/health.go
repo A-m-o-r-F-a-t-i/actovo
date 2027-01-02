@@ -56,7 +56,7 @@ func WaitForVersion(ctx context.Context, endpoints []string, targetVersion strin
 
 type errorsNoHealthEndpoint struct{}
 
-func (errorsNoHealthEndpoint) Error() string { return "no healthy AgentDock health endpoint" }
+func (errorsNoHealthEndpoint) Error() string { return "no healthy ACTOVO health endpoint" }
 
 func readHealth(ctx context.Context, client *http.Client, endpoint string) (HealthResponse, error) {
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)

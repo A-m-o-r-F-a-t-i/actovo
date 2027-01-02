@@ -32,7 +32,7 @@ func TestBuiltinToolBundlesIsolateScopesAndGateRuntimeCalls(t *testing.T) {
 	ctxA := builtinToolTestContext("bundle-scope-a")
 	ctxB := builtinToolTestContext("bundle-scope-b")
 
-	contextResult, err := runtime.Call(ctxA, "agentdock_context", map[string]any{})
+	contextResult, err := runtime.Call(ctxA, "actovo_context", map[string]any{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -108,7 +108,7 @@ func TestBuiltinToolBundlesIsolateScopesAndGateRuntimeCalls(t *testing.T) {
 		t.Fatalf("revealed mcp_manage call failed: %v", err)
 	}
 
-	afterResult, err := runtime.Call(ctxA, "agentdock_context", map[string]any{})
+	afterResult, err := runtime.Call(ctxA, "actovo_context", map[string]any{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -125,7 +125,7 @@ func TestBuiltinToolBundlesIsolateScopesAndGateRuntimeCalls(t *testing.T) {
 
 	conversationID := stringArg(afterResult, "conversation_id")
 	if conversationID == "" {
-		t.Fatalf("agentdock_context returned no conversation id: %#v", afterResult)
+		t.Fatalf("actovo_context returned no conversation id: %#v", afterResult)
 	}
 	if _, err := runtime.RuntimeConversationLifecycle(activity.WithLocalManagement(ctxA), conversationID, "terminate", ConversationLifecycleRequest{Confirm: true}); err != nil {
 		t.Fatal(err)

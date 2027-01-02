@@ -93,12 +93,12 @@ func FromEnv() (Config, error) {
 	}
 	return Config{
 		ContextTimeoutMS:                contextTimeoutMS,
-		AgentDockHome:                   strings.TrimSpace(os.Getenv("ACTOVO_HOME")),
-		AgentDockDefaultDir:             strings.TrimSpace(os.Getenv("ACTOVO_DEFAULT_DIR")),
-		AgentDockLegacyDefaultDir:       strings.TrimSpace(os.Getenv("ACTOVO_LEGACY_DEFAULT_DIR")),
-		AgentDockArtifactRoot:           strings.TrimSpace(os.Getenv("ACTOVO_ARTIFACT_ROOT")),
-		AgentDockScratchRoot:            strings.TrimSpace(os.Getenv("ACTOVO_SCRATCH_ROOT")),
-		AgentDockCacheRoot:              strings.TrimSpace(os.Getenv("ACTOVO_CACHE_ROOT")),
+		ACTOVOHome:                   strings.TrimSpace(os.Getenv("ACTOVO_HOME")),
+		ACTOVODefaultDir:             strings.TrimSpace(os.Getenv("ACTOVO_DEFAULT_DIR")),
+		ACTOVOLegacyDefaultDir:       strings.TrimSpace(os.Getenv("ACTOVO_LEGACY_DEFAULT_DIR")),
+		ACTOVOArtifactRoot:           strings.TrimSpace(os.Getenv("ACTOVO_ARTIFACT_ROOT")),
+		ACTOVOScratchRoot:            strings.TrimSpace(os.Getenv("ACTOVO_SCRATCH_ROOT")),
+		ACTOVOCacheRoot:              strings.TrimSpace(os.Getenv("ACTOVO_CACHE_ROOT")),
 		CommandEnvFromEnv:               commandEnvFromEnv,
 		WindowsCommandShell:             windowsCommandShell,
 		Host:                            getenv("ACTOVO_HOST", "127.0.0.1"),

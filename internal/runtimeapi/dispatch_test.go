@@ -165,12 +165,12 @@ func TestDispatchTaskManagementAndWorkspaceReads(t *testing.T) {
 
 	result, err = Dispatch(context.Background(), runtime, Request{
 		Method: "GET", Path: "/internal/runtime/workspaces/wsp_0123456789abcdef",
-		Query: url.Values{"project": {"agentdock"}},
+		Query: url.Values{"project": {"actovo"}},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if runtime.workspaceID != "wsp_0123456789abcdef" || runtime.workspaceProject != "agentdock" || result["workspace_id"] != runtime.workspaceID {
+	if runtime.workspaceID != "wsp_0123456789abcdef" || runtime.workspaceProject != "actovo" || result["workspace_id"] != runtime.workspaceID {
 		t.Fatalf("workspace dispatch = result %#v id=%q project=%q", result, runtime.workspaceID, runtime.workspaceProject)
 	}
 }

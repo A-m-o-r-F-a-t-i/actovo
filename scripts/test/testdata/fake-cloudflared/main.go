@@ -12,7 +12,7 @@ import (
 
 func main() {
 	if len(os.Args) > 1 && os.Args[1] == "--version" {
-		fmt.Println("cloudflared version agentdock-test")
+		fmt.Println("cloudflared version actovo-test")
 		return
 	}
 
@@ -69,7 +69,7 @@ func runNamedTunnel(root string) {
 
 	// 这个固定测试值只用于驱动真实的 Named readiness 失败路径；生产代码没有测试 hook。
 	// 无效 Token 仍保持进程存活，确保 readiness 失败来自认证日志，而不是瞬时进程竞态。
-	if token == "agentdock-test-invalid-named-token" {
+	if token == "actovo-test-invalid-named-token" {
 		fmt.Fprintln(os.Stderr, "ERR Provided Tunnel token is not valid.")
 		waitForStop()
 		return

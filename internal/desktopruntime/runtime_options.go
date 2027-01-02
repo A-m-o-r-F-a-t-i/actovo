@@ -32,7 +32,7 @@ type RuntimeOptions struct {
 
 type RuntimeOptionsView struct {
 	Options       RuntimeOptions `json:"options"`
-	AgentDockHome string         `json:"agentdock_home"`
+	ACTOVOHome string         `json:"actovo_home"`
 	SettingsPath  string         `json:"settings_path"`
 	ManifestPath  string         `json:"manifest_path"`
 }

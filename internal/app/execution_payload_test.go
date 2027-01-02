@@ -79,7 +79,7 @@ func TestExecutionRequestVisibleBeforeToolCompletes(t *testing.T) {
 	if err != nil || response.Payload.State != "complete" || !strings.Contains(response.Text, "actual tool output") {
 		t.Fatalf("actual response lost: %+v %v", response, err)
 	}
-	replay, err := activity.New(filepath.Join(r.cfg.AgentDockHome, "tasks", "activity"), activity.Options{})
+	replay, err := activity.New(filepath.Join(r.cfg.ACTOVOHome, "tasks", "activity"), activity.Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -109,7 +109,7 @@ func TestExecutionAdapterPersistsFinalEnvelopeOnce(t *testing.T) {
 	}
 	envelope := map[string]any{
 		"content":           []any{map[string]any{"type": "text", "text": "original result"}, map[string]any{"type": "text", "text": "service catalog"}, map[string]any{"type": "text", "text": "ACTOVO_USER_INSERT_V1 fixture"}},
-		"structuredContent": map[string]any{"result": result, "agentdock_guidance": map[string]any{"response_additions": []any{map[string]any{"insertion_id": "ins_fixture", "text": "trusted fixture"}}}},
+		"structuredContent": map[string]any{"result": result, "actovo_guidance": map[string]any{"response_additions": []any{map[string]any{"insertion_id": "ins_fixture", "text": "trusted fixture"}}}},
 		"isError":           false,
 	}
 	r.RecordToolResponse(pending, envelope)

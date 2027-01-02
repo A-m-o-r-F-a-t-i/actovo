@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/A-m-o-r-F-a-t-i/actovo/internal/activity"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/config"
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/mcp"
 	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
@@ -112,7 +113,7 @@ var readOnlyToolWhitelist = map[string]bool{
 	"search_files":              true,
 	"search_text":               true,
 	"continue_tool_result":      true,
-	"agentdock_context":         true,
+	"actovo_context":         true,
 	"capability_load":           true,
 	"device_mcp_list_tools":     true,
 	"device_mcp_search_tools":   true,
@@ -176,6 +177,11 @@ func mcpScopedHandler(
 					}
 				}
 			}
+		}
+		if readOnly {
+			source := activity.SourceFromContext(r.Context())
+			source.ReadOnly = true
+			r = r.WithContext(activity.WithSource(r.Context(), source))
 		}
 		if readOnly || allowedTools != nil {
 			r = r.WithContext(mcp.WithToolDirectoryScope(r.Context(), func(tool *mcpsdk.Tool) bool {

@@ -405,11 +405,11 @@ func (service FileService) RuntimeConfig(settings FileSettings) (Config, error) 
 		}
 	}
 	runtime := Config{
-		SettingsFile: service.Path, AgentDockHome: stateRoot, AgentDockDefaultDir: settings.Runtime.WorkspaceRoot,
+		SettingsFile: service.Path, ACTOVOHome: stateRoot, ACTOVODefaultDir: settings.Runtime.WorkspaceRoot,
 		BrowserExecutable:     settings.Runtime.BrowserExecutable,
 		AllowElevated:         settings.Security.AllowElevated,
-		AgentDockArtifactRoot: settings.Runtime.ArtifactRoot, AgentDockScratchRoot: settings.Runtime.ScratchRoot,
-		AgentDockCacheRoot: settings.Runtime.CacheRoot, LogLevel: settings.Runtime.LogLevel,
+		ACTOVOArtifactRoot: settings.Runtime.ArtifactRoot, ACTOVOScratchRoot: settings.Runtime.ScratchRoot,
+		ACTOVOCacheRoot: settings.Runtime.CacheRoot, LogLevel: settings.Runtime.LogLevel,
 		Host: settings.Server.Host, Port: settings.Server.Port, AdminPort: adminPort, Stdio: settings.Server.Stdio,
 		OAuthEnabled: settings.Server.OAuthEnabled, OAuthServerURL: settings.Server.OAuthServerURL,
 		OAuthAccessTokenTTLSeconds: settings.Server.OAuthAccessTokenTTLSeconds, OAuthAccessTokenNeverExpires: settings.Server.OAuthAccessTokenNeverExpires,
@@ -465,9 +465,9 @@ func (service FileService) InitializeManaged(ctx context.Context, runtime Config
 	}
 	settings := DefaultFileSettings()
 	settings.Runtime = RuntimeSettings{
-		StateRoot: runtime.AgentDockHome, WorkspaceRoot: runtime.AgentDockDefaultDir,
-		ArtifactRoot: runtime.AgentDockArtifactRoot, ScratchRoot: runtime.AgentDockScratchRoot,
-		CacheRoot: runtime.AgentDockCacheRoot, LogLevel: runtime.LogLevel,
+		StateRoot: runtime.ACTOVOHome, WorkspaceRoot: runtime.ACTOVODefaultDir,
+		ArtifactRoot: runtime.ACTOVOArtifactRoot, ScratchRoot: runtime.ACTOVOScratchRoot,
+		CacheRoot: runtime.ACTOVOCacheRoot, LogLevel: runtime.LogLevel,
 		BrowserExecutable: runtime.BrowserExecutable,
 	}
 	settings.Server = ServerSettings{

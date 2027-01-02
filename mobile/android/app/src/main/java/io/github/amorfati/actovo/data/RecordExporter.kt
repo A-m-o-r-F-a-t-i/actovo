@@ -15,7 +15,7 @@ import kotlin.coroutines.coroutineContext
 class RecordExporter(private val context: Context) {
     suspend fun write(uri: Uri, records: JSONObject) = withContext(Dispatchers.IO) {
         val envelope = JSONObject().put("schema_version", 1).put("exported_at", Instant.now().toString())
-            .put("source", "AgentDock Core explicit client export").put("records", records)
+            .put("source", "ACTOVO Core explicit client export").put("records", records)
         val bytes = envelope.toString(2).toByteArray(Charsets.UTF_8)
         require(bytes.size <= 16 * 1024 * 1024) { "导出超过 16 MiB，请缩小筛选范围" }
         val temporary = File.createTempFile("workbench-export-", ".json", context.cacheDir)

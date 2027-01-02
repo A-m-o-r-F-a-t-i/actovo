@@ -17,7 +17,7 @@ import (
 
 func newAuditDiscoveryRuntime(t *testing.T) *Runtime {
 	t.Helper()
-	cfg := config.Config{AgentDockDefaultDir: t.TempDir(), AgentDockHome: filepath.Join(t.TempDir(), "home")}
+	cfg := config.Config{ACTOVODefaultDir: t.TempDir(), ACTOVOHome: filepath.Join(t.TempDir(), "home")}
 	if err := cfg.Normalize(); err != nil {
 		t.Fatal(err)
 	}
@@ -100,7 +100,7 @@ func TestAuditInspectRoutesHostBuiltinsWithoutDynamicQualification(t *testing.T)
 			t.Fatalf("host members lost: %#v", result)
 		}
 		for _, item := range builtins {
-			if item.Scope != toolmcp.ScopeAgentDockBuiltin || item.Origin != toolmcp.ScopeAgentDockBuiltin || item.InvokeVia != toolmcp.InvokeDirect {
+			if item.Scope != toolmcp.ScopeACTOVOBuiltin || item.Origin != toolmcp.ScopeACTOVOBuiltin || item.InvokeVia != toolmcp.InvokeDirect {
 				t.Fatalf("wrong host route: %+v", item)
 			}
 		}

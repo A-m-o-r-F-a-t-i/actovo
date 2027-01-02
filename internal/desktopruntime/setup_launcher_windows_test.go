@@ -35,7 +35,7 @@ func setupWorkerTestRequest(t *testing.T, mode string) (string, SetupLaunchReque
 	return filepath.Join(requestRoot, "request.json"), SetupLaunchRequest{
 		FilePath: executable, Arguments: "-test.run=^TestSetupLaunchTestChild$",
 		WaitForExit: true, TimeoutSeconds: 5, OwnerSID: sid,
-		TaskName:    "AgentDock Setup Native test-" + filepath.Base(root),
+		TaskName:    "ACTOVO Setup Native test-" + filepath.Base(root),
 		Environment: map[string]string{"ACTOVO_DEFAULT_DIR": root},
 	}
 }

@@ -14,9 +14,9 @@ import (
 )
 
 const (
-	agentDockRepositoryURL    = "https://github.com/A-m-o-r-F-a-t-i/actovo"
-	agentDockReleasesURL      = agentDockRepositoryURL + "/releases"
-	agentDockDocumentationURL = agentDockRepositoryURL + "/tree/main/docs"
+	actovoRepositoryURL    = "https://github.com/A-m-o-r-F-a-t-i/actovo"
+	actovoReleasesURL      = actovoRepositoryURL + "/releases"
+	actovoDocumentationURL = actovoRepositoryURL + "/tree/main/docs"
 	statusPageCSP             = "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'"
 )
 
@@ -171,9 +171,9 @@ func statusPageHandler(server *mcp.Server, cfg config.Config) http.HandlerFunc {
 			RecallStatus:     enabledLabel(text, recallEnabled),
 			AuthEnabled:      authEnabled,
 			AuthStatus:       authLabel(text, cfg),
-			RepositoryURL:    agentDockRepositoryURL,
-			ReleasesURL:      agentDockReleasesURL,
-			DocumentationURL: agentDockDocumentationURL,
+			RepositoryURL:    actovoRepositoryURL,
+			ReleasesURL:      actovoReleasesURL,
+			DocumentationURL: actovoDocumentationURL,
 		}
 
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")

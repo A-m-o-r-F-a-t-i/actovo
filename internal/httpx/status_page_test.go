@@ -9,7 +9,7 @@ import (
 
 func TestStatusPageRendersConnectionAndResourceLinks(t *testing.T) {
 	cfg := testConfig(t)
-	cfg.OAuthServerURL = "https://agentdock.example.com"
+	cfg.OAuthServerURL = "https://actovo.example.com"
 	cfg.OAuthEnabled = true
 	cfg.ACPEnabled = true
 	cfg.Recall.Mode = "host"
@@ -40,7 +40,7 @@ func TestStatusPageRendersConnectionAndResourceLinks(t *testing.T) {
 		"ACTOVO",
 		"AI Agent task and execution workbench",
 		"Workbench instance is ready.",
-		"https://agentdock.example.com/mcp",
+		"https://actovo.example.com/mcp",
 		"https://github.com/A-m-o-r-F-a-t-i/actovo",
 		"https://github.com/A-m-o-r-F-a-t-i/actovo/releases",
 		"https://github.com/A-m-o-r-F-a-t-i/actovo/tree/main/docs",
@@ -57,8 +57,8 @@ func TestStatusPageRendersConnectionAndResourceLinks(t *testing.T) {
 		}
 	}
 	for _, unexpected := range []string{
-		"github.com/uvwt/agentdock",
-		"uvwt.github.io/agentdock-docs",
+		"github.com/uvwt/actovo",
+		"uvwt.github.io/actovo-docs",
 		"1081337019",
 		"QQ Group",
 	} {

@@ -1,4 +1,4 @@
-# AgentDock 脚本治理清单。
+# ACTOVO 脚本治理清单。
 # 分类：bootstrap / runtime-adapter / packaging / test / dev / legacy / ci
 # 公开入口不得改名删除。legacy 脚本禁止新增产品能力。
 # 超过 review_threshold_lines 的新增脚本必须写 oversize_justification。
@@ -215,13 +215,13 @@ scripts:
     deletable: false
     notes: 对 GitHub Windows x64 构建产物执行版本、提交、通道、平台、文件集合、SHA-256 与 Setup 元数据复核。
 
-  - path: scripts/migrate/migrate-agentdock-home.ps1
+  - path: scripts/migrate/migrate-actovo-home.ps1
     class: dev
     owner: skill-runtime
     public_contract: false
     deletable: true
     oversize_justification: 显式、离线、可回滚地迁移旧 Skill store 与独立 MCP 到 Codex 风格 Skill 树和自包含重插件；需要在一个事务入口内处理多版本归档、核心 Skill 替换、MCP 实现复制、源目录指纹、迁移报告和 Windows ACL。
-    notes: 只允许源目录与目标目录不同；不原地修改运行中的 AgentDock home，也不会生成 plugins/cache 或中央 plugins.json。
+    notes: 只允许源目录与目标目录不同；不原地修改运行中的 ACTOVO home，也不会生成 plugins/cache 或中央 plugins.json。
 
   - path: scripts/install/install.sh
     class: bootstrap
@@ -498,7 +498,7 @@ scripts:
     owner: installer
     public_contract: false
     deletable: false
-    notes: 独立目录、端口、用户数据与启动项下验证历史版本升级、失败回滚和同版本覆盖；拒绝操作固定 AgentDock 管理员任务。
+    notes: 独立目录、端口、用户数据与启动项下验证历史版本升级、失败回滚和同版本覆盖；拒绝操作固定 ACTOVO 管理员任务。
 
   - path: packaging/windows/includes/native-launch.iss
     class: packaging

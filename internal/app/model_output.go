@@ -49,12 +49,12 @@ func (r *Runtime) prepareModelOutput(p *preparedExecution, result Result) Result
 					continue
 				}
 				routes = append(routes, map[string]any{
-					"name": name, "scope": toolmcp.ScopeAgentDockBuiltin, "origin": toolmcp.ScopeAgentDockBuiltin,
+					"name": name, "scope": toolmcp.ScopeACTOVOBuiltin, "origin": toolmcp.ScopeACTOVOBuiltin,
 					"invoke_via": toolmcp.InvokeDirect, "dynamic_mcp_search": false,
 				})
 			}
 			out["permission"] = p.decision
-			if p.spec.Name == "agentdock_context" {
+			if p.spec.Name == "actovo_context" {
 				out["host_tools"] = routes
 			}
 			r.prepareContextBootstrap(ctx, out, p.state.binding)
@@ -140,7 +140,7 @@ func (r *Runtime) prepareModelOutput(p *preparedExecution, result Result) Result
 	}
 	out["capture"] = capture
 	out["operation"] = modelOperation(result, p.state.executed)
-	if p.spec.Name == "agentdock_context" || p.spec.Name == "workspace_context" {
+	if p.spec.Name == "actovo_context" || p.spec.Name == "workspace_context" {
 		projectContextFacts(out)
 	}
 	return out
@@ -239,7 +239,7 @@ func (r *Runtime) finishModelOutput(p *preparedExecution, result Result) Result 
 	hasMore := stringArg(result, "next_cursor") != "" || result["has_more"] == true
 	available := hasMore || !complete && stringArg(capture, "source_ref") != ""
 	required := class == toolcontract.OutputRequiredFull && hasMore
-	bootstrapReady := p.spec.Name == "agentdock_context" && result["bootstrap_complete"] == true
+	bootstrapReady := p.spec.Name == "actovo_context" && result["bootstrap_complete"] == true
 	if bootstrapReady {
 		class = toolcontract.OutputRecoverablePreview
 		required = false
@@ -279,13 +279,13 @@ func (r *Runtime) finishModelOutput(p *preparedExecution, result Result) Result 
 		}
 	}
 	result["truncation_stage"] = stage
-	if p.spec.Name == "agentdock_context" || p.spec.Name == "workspace_context" {
+	if p.spec.Name == "actovo_context" || p.spec.Name == "workspace_context" {
 		diagnostics := modelObject(result["context_diagnostics"])
 		result["context_ready"] = diagnostics["complete"] == true && (!required || bootstrapReady)
 		if p.spec.Name == "workspace_context" {
 			result["context_ready"] = diagnostics["complete"] == true && delivery["sequence_complete"] == true
 		}
-		if hasMore && p.spec.Name == "agentdock_context" {
+		if hasMore && p.spec.Name == "actovo_context" {
 			action := map[string]any{"category": "detail", "required": !bootstrapReady, "execution_performed": false, "reason_code": "context_details_paged"}
 			if cursor := stringArg(result, "next_cursor"); cursor != "" {
 				action["action"], action["tool"] = "continue_structured_output", p.spec.Name

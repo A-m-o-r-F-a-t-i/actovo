@@ -228,7 +228,7 @@ func (r *Router) draftAuthority(settings config.RecallSettings) (Authority, erro
 }
 
 func (r *Router) draftPath() string {
-	return filepath.Join(r.config.AgentDockHome, "recall-local", "drafts.json")
+	return filepath.Join(r.config.ACTOVOHome, "recall-local", "drafts.json")
 }
 
 func (r *Router) updateDrafts(ctx context.Context, update func(map[string]LocalDraft) (bool, error)) error {

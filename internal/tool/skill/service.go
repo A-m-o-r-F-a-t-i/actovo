@@ -13,7 +13,7 @@ import (
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/workspace"
 )
 
-const runtimeAPISource = "agentdock-api"
+const runtimeAPISource = "actovo-api"
 
 type PluginMembershipLookup func(string) (plugin string, enabled bool, owned bool, err error)
 

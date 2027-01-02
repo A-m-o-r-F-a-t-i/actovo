@@ -283,7 +283,7 @@ func TestManagerRecoveryMarksRunningSessionInterrupted(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if loaded.Status != SessionInterrupted || loaded.LastStopReason != "agentdock_restart" {
+	if loaded.Status != SessionInterrupted || loaded.LastStopReason != "actovo_restart" {
 		t.Fatalf("recovered session = %#v", loaded)
 	}
 }
@@ -328,7 +328,7 @@ func TestManagerCloseMarksActivePromptInterrupted(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if record.Status != SessionInterrupted || record.LastStopReason != "agentdock_shutdown" {
+	if record.Status != SessionInterrupted || record.LastStopReason != "actovo_shutdown" {
 		t.Fatalf("shutdown record = %#v", record)
 	}
 }

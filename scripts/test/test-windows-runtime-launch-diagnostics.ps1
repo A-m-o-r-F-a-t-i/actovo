@@ -3,7 +3,7 @@ param(
     [string] $LauncherPath = '',
     [Parameter(Mandatory = $true)]
     [ValidateNotNullOrEmpty()]
-    [string] $AgentDockBinary
+    [string] $ACTOVOBinary
 )
 
 Set-StrictMode -Version Latest
@@ -13,17 +13,17 @@ if ([string]::IsNullOrWhiteSpace($LauncherPath)) {
     $LauncherPath = Join-Path $PSScriptRoot '..\install\launch-windows-process.ps1'
 }
 $resolvedLauncher = (Resolve-Path -LiteralPath $LauncherPath).Path
-$resolvedAgentDockBinary = (Resolve-Path -LiteralPath $AgentDockBinary).Path
-$nativeLauncher = Join-Path (Split-Path $resolvedAgentDockBinary) 'actovo-tray-shim.exe'
+$resolvedACTOVOBinary = (Resolve-Path -LiteralPath $ACTOVOBinary).Path
+$nativeLauncher = Join-Path (Split-Path $resolvedACTOVOBinary) 'actovo-tray-shim.exe'
 $image = [IO.File]::ReadAllBytes($nativeLauncher)
 $peOffset = [BitConverter]::ToInt32($image, 0x3c)
 if ([BitConverter]::ToUInt16($image, $peOffset + 24 + 68) -ne 2) {
     throw 'Native Setup launcher is not a GUI-subsystem executable.'
 }
-$testRoot = Join-Path ([IO.Path]::GetTempPath()) ('agentdock runtime diagnostics test ' + [Guid]::NewGuid().ToString('N'))
+$testRoot = Join-Path ([IO.Path]::GetTempPath()) ('actovo runtime diagnostics test ' + [Guid]::NewGuid().ToString('N'))
 $childScript = Join-Path $testRoot 'child.ps1'
-$taskPrefix = 'AgentDock Setup Native '
-$tempPrefix = 'agentdock-setup-runtime-'
+$taskPrefix = 'ACTOVO Setup Native '
+$tempPrefix = 'actovo-setup-runtime-'
 $beforeTasks = @(Get-ScheduledTask -ErrorAction Stop | Where-Object { $_.TaskName.StartsWith($taskPrefix) } | ForEach-Object TaskName)
 $beforeTempDirs = @(Get-ChildItem -LiteralPath ([IO.Path]::GetTempPath()) -Directory -Filter "$tempPrefix*" -ErrorAction SilentlyContinue | ForEach-Object FullName)
 $longChildPid = 0
@@ -50,7 +50,7 @@ try {
     try {
         & $resolvedLauncher `
             -FilePath (Join-Path $PSHOME 'powershell.exe') `
-            -AgentDockBinary $resolvedAgentDockBinary `
+            -ACTOVOBinary $resolvedACTOVOBinary `
             -Arguments $arguments `
             -WaitForExit `
             -TimeoutSeconds 30
@@ -79,7 +79,7 @@ try {
     )
     & $resolvedLauncher `
         -FilePath (Join-Path $PSHOME 'powershell.exe') `
-        -AgentDockBinary $resolvedAgentDockBinary `
+        -ACTOVOBinary $resolvedACTOVOBinary `
         -Arguments $arguments `
         -WaitForExit `
         -TimeoutSeconds 30
@@ -90,13 +90,13 @@ try {
         "[Console]::OutputEncoding=[Text.Encoding]::UTF8; [Console]::WriteLine('" + $payload + "'); exit 0",
         [Text.UTF8Encoding]::new($true))
     $returned = & $resolvedLauncher -FilePath (Join-Path $PSHOME 'powershell.exe') `
-        -AgentDockBinary $resolvedAgentDockBinary -Arguments $arguments -WaitForExit -PassThruOutput
+        -ACTOVOBinary $resolvedACTOVOBinary -Arguments $arguments -WaitForExit -PassThruOutput
     if ($returned.Trim() -ne $payload) { throw 'UTF-8 Engine JSON was not preserved.' }
 
     # Repeated fast no-wait launches must acknowledge Process.Start, not a timestamp.
     for ($i = 0; $i -lt 5; $i++) {
         & $resolvedLauncher -FilePath (Join-Path $env:WINDIR 'System32\cmd.exe') `
-            -AgentDockBinary $resolvedAgentDockBinary -Arguments '/c exit 0'
+            -ACTOVOBinary $resolvedACTOVOBinary -Arguments '/c exit 0'
     }
 
     # Task completion/deletion must not terminate the released background Tray.
@@ -107,7 +107,7 @@ try {
         "[IO.File]::WriteAllText('$escapedPidPath', [string]`$PID); Start-Sleep -Seconds 30",
         [Text.UTF8Encoding]::new($false))
     $longArguments = "-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$longChildScript`""
-    & $resolvedLauncher -FilePath (Join-Path $PSHOME 'powershell.exe') -AgentDockBinary $resolvedAgentDockBinary -Arguments $longArguments
+    & $resolvedLauncher -FilePath (Join-Path $PSHOME 'powershell.exe') -ACTOVOBinary $resolvedACTOVOBinary -Arguments $longArguments
     $deadline = [DateTime]::UtcNow.AddSeconds(5)
     while (-not (Test-Path $pidPath) -and [DateTime]::UtcNow -lt $deadline) { Start-Sleep -Milliseconds 50 }
     if (-not (Test-Path $pidPath)) { throw 'Released child never acknowledged its start.' }
@@ -151,16 +151,16 @@ try {
     $encodedMarker = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($detachedMarker))
     [IO.File]::WriteAllText(
         $childScript,
-        "Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class AgentDockConsoleProbe { [DllImport(`"kernel32.dll`")] public static extern IntPtr GetConsoleWindow(); }'`r`n" +
+        "Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class ACTOVOConsoleProbe { [DllImport(`"kernel32.dll`")] public static extern IntPtr GetConsoleWindow(); }'`r`n" +
             "`$marker = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('$encodedMarker'))`r`n" +
-            "`$state = if ([AgentDockConsoleProbe]::GetConsoleWindow() -eq [IntPtr]::Zero) { 'hidden' } else { 'visible' }`r`n" +
+            "`$state = if ([ACTOVOConsoleProbe]::GetConsoleWindow() -eq [IntPtr]::Zero) { 'hidden' } else { 'visible' }`r`n" +
             "[IO.File]::WriteAllText(`$marker, `$state, [Text.UTF8Encoding]::new(`$false))`r`n" +
             "Start-Sleep -Milliseconds 750`r`nexit 0`r`n",
         [Text.UTF8Encoding]::new($false)
     )
     & $resolvedLauncher `
         -FilePath (Join-Path $PSHOME 'powershell.exe') `
-        -AgentDockBinary $resolvedAgentDockBinary `
+        -ACTOVOBinary $resolvedACTOVOBinary `
         -Arguments $arguments `
         -TimeoutSeconds 30
 

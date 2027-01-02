@@ -21,7 +21,7 @@ func TestStorageConfigIgnoresUnrelatedStaleEnvironment(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.AgentDockHome != home || cfg.InstructionsFile != "" || cfg.AgentDockDefaultDir != "" {
+	if cfg.ACTOVOHome != home || cfg.InstructionsFile != "" || cfg.ACTOVODefaultDir != "" {
 		t.Fatalf("unexpected storage config: %#v", cfg)
 	}
 	if _, err := os.Stat(home); err != nil {

@@ -19,7 +19,7 @@ import (
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/workspace"
 )
 
-const product = "AgentDock Workbench"
+const product = "ACTOVO Workbench"
 const maxMetadata = 16 << 20
 
 var importIDPattern = regexp.MustCompile("^[0-9]{1,24}$")
@@ -88,7 +88,7 @@ func paths(source, destination string) (string, string, error) {
 
 func knownCategories() []Category {
 	return []Category{
-		{ID: "settings", Selected: true, Paths: []string{"agentdock.env"}},
+		{ID: "settings", Selected: true, Paths: []string{"actovo.env"}},
 		{ID: "workspaces", Selected: true, Paths: []string{"workspaces.json"}},
 		{ID: "tasks", Selected: true, Paths: []string{"tasks"}},
 		{ID: "conversations", Selected: true, Paths: []string{"execution/conversations.json"}},
@@ -148,7 +148,7 @@ func Inspect(source, destination string) (Inspection, error) {
 		}
 	}
 	if !formatRecognized {
-		return Inspection{}, errors.New("no recognized AgentDock Workbench data was found")
+		return Inspection{}, errors.New("no recognized ACTOVO Workbench data was found")
 	}
 	result.ActiveWrites, err = sourceBusy(root)
 	return result, err
@@ -180,7 +180,7 @@ func Import(ctx context.Context, source, destination, selectionFile string, port
 		return Report{}, err
 	}
 	if inspection.ActiveWrites {
-		return Report{}, errors.New("AgentDock is writing state; stop that instance before importing")
+		return Report{}, errors.New("ACTOVO is writing state; stop that instance before importing")
 	}
 	destination = inspection.Destination
 	var selection Selection
@@ -271,7 +271,7 @@ func Import(ctx context.Context, source, destination, selectionFile string, port
 	}
 	if busy, err := sourceBusy(root); err != nil || busy {
 		if err == nil {
-			err = errors.New("AgentDock changed state during import; retry after stopping it")
+			err = errors.New("ACTOVO changed state during import; retry after stopping it")
 		}
 		return Report{}, err
 	}

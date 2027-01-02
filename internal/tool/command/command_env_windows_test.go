@@ -22,7 +22,7 @@ func newWindowsCommandEnvTestService(t *testing.T) *Service {
 		t.Fatal(err)
 	}
 	return New(
-		func() config.Config { return config.Config{AgentDockHome: home, AgentDockDefaultDir: home} },
+		func() config.Config { return config.Config{ACTOVOHome: home, ACTOVODefaultDir: home} },
 		nil,
 		envs,
 		nil,
@@ -213,13 +213,13 @@ func TestCommandEnvExpandsSystemDriveInCmd(t *testing.T) {
 	}
 }
 
-func TestCommandEnvUsesAgentDockTempOnWindows(t *testing.T) {
+func TestCommandEnvUsesACTOVOTempOnWindows(t *testing.T) {
 	svc := newWindowsCommandEnvTestService(t)
 	t.Setenv("TEMP", `C:\host-temp`)
 	t.Setenv("TMP", `C:\host-tmp`)
 
 	values := windowsCommandEnvValues(t, svc)
-	want := filepath.Join(svc.config().AgentDockHome, "tmp")
+	want := filepath.Join(svc.config().ACTOVOHome, "tmp")
 	for _, key := range []string{"TEMP", "TMP", "TMPDIR"} {
 		if values[key] != want {
 			t.Fatalf("%s = %q, want %q", key, values[key], want)

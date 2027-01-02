@@ -259,7 +259,7 @@ func normalizeExternalManifest(raw map[string]json.RawMessage, request SourceReq
 	if version == "" {
 		if source.Type == "local" {
 			version = VersionLocal
-			warnings = append(warnings, "external local Plugin omits version; AgentDock treats it as version=local")
+			warnings = append(warnings, "external local Plugin omits version; ACTOVO treats it as version=local")
 		} else if candidate := semverFromGitRef(request.GitRef); candidate != "" {
 			version = candidate
 			warnings = append(warnings, "external Plugin version derived from SemVer git_ref")
@@ -329,7 +329,7 @@ func normalizeExternalManifest(raw map[string]json.RawMessage, request SourceReq
 			continue
 		}
 		if metadataIgnored[key] {
-			warnings = append(warnings, fmt.Sprintf("%s manifest metadata field %s is not used by AgentDock runtime", adapter, key))
+			warnings = append(warnings, fmt.Sprintf("%s manifest metadata field %s is not used by ACTOVO runtime", adapter, key))
 			continue
 		}
 		if label, ok := unsupportedLabels[key]; ok {

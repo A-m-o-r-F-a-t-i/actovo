@@ -71,7 +71,7 @@ fun CallManagementPage(state: WorkbenchUiState, model: WorkbenchViewModel, modif
                 Button(onClick = { before = 0; history = arrayListOf(); reload() }, enabled = list?.loading != true) { Text("应用筛选") }
                 TextButton(onClick = { checked = rows.getOrDefault(emptyList()).map { it.optString("call_id") }.filter { it.isNotBlank() }.toSet() }) { Text("选择本页") }
                 TextButton(onClick = { checked = emptySet() }) { Text("清除选择") }
-                TextButton(onClick = { exportFilter = filter().copy(before = 0); exportScope.launch("AgentDock-call-scope.json") }) { Text("导出完整筛选摘要") }
+                TextButton(onClick = { exportFilter = filter().copy(before = 0); exportScope.launch("ACTOVO-call-scope.json") }) { Text("导出完整筛选摘要") }
             }
             ResourceFeedback(list, ::reload)
             rows.exceptionOrNull()?.let { Text(it.message.orEmpty()) }
@@ -108,7 +108,7 @@ fun CallManagementPage(state: WorkbenchUiState, model: WorkbenchViewModel, modif
                 }
                 TextButton(onClick = {
                     exportValue = JSONObject().put("calls", JSONArray(rows.getOrDefault(emptyList()).filter { it.optString("call_id") in checked })).put("includes_output", false)
-                    exportSelection.launch("AgentDock-selected-calls.json")
+                    exportSelection.launch("ACTOVO-selected-calls.json")
                 }) { Text("导出所选摘要") }
             }
         }
@@ -124,7 +124,7 @@ fun CallManagementPage(state: WorkbenchUiState, model: WorkbenchViewModel, modif
                     ResourceActions {
                         if (parent.isNotBlank()) TextButton(onClick = { select(parent) }) { Text("打开父调用") }
                         TextButton(onClick = { prompt.ask({ WorkbenchCommands.stopCall(selected) }) { select(selected); reload() } }, enabled = !resource.actionBusy) { Text("停止所选调用") }
-                        TextButton(onClick = { exportValue = JSONObject().put("call", JSONObject(detail.toString())); exportSelection.launch("AgentDock-call-detail.json") }) { Text("导出当前详情") }
+                        TextButton(onClick = { exportValue = JSONObject().put("call", JSONObject(detail.toString())); exportSelection.launch("ACTOVO-call-detail.json") }) { Text("导出当前详情") }
                     }
                     Text("失败调用不提供原命令重放按钮。重试须重新核对原请求、部分效果与执行权限。")
                 }

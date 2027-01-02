@@ -16,7 +16,7 @@ func TestCommandEnvExplicitPathOverridesPlatformDefault(t *testing.T) {
 		t.Fatal(err)
 	}
 	svc := New(
-		func() config.Config { return config.Config{AgentDockHome: home, AgentDockDefaultDir: home} },
+		func() config.Config { return config.Config{ACTOVOHome: home, ACTOVODefaultDir: home} },
 		nil,
 		envs,
 		nil,

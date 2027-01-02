@@ -43,7 +43,7 @@ func (s *Service) RuntimeTasks(status string, limit int) (Result, error) {
 		}
 		items = append(items, item)
 	}
-	return Result{"ok": true, "source": "agentdock-api", "action": "list", "tasks": items, "count": len(items)}, nil
+	return Result{"ok": true, "source": "actovo-api", "action": "list", "tasks": items, "count": len(items)}, nil
 }
 
 func (s *Service) RuntimeTask(id string) (Result, error) {
@@ -51,7 +51,7 @@ func (s *Service) RuntimeTask(id string) (Result, error) {
 	if err != nil {
 		return nil, taskToolError(err)
 	}
-	return Result{"ok": true, "source": "agentdock-api", "action": "get", "task": task}, nil
+	return Result{"ok": true, "source": "actovo-api", "action": "get", "task": task}, nil
 }
 
 func (s *Service) RuntimeTaskDelete(id string) (Result, error) {
@@ -60,7 +60,7 @@ func (s *Service) RuntimeTaskDelete(id string) (Result, error) {
 		return nil, taskToolError(err)
 	}
 	return Result{
-		"ok": true, "source": "agentdock-api", "action": "delete",
+		"ok": true, "source": "actovo-api", "action": "delete",
 		"task_id": task.ID, "deleted_task": compactTaskSummary(task),
 	}, nil
 }

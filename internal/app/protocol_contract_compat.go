@@ -3,8 +3,8 @@ package app
 import "github.com/A-m-o-r-F-a-t-i/actovo/protocol/mcpcontract"
 
 func workbenchCanonicalOutputSchema(name string) (map[string]any, bool) {
-	if name == mcpcontract.ToolAgentDockContext {
-		return workbenchAgentDockContextOutputSchema(), true
+	if name == mcpcontract.ToolACTOVOContext {
+		return workbenchACTOVOContextOutputSchema(), true
 	}
 	return mcpcontract.OutputSchema(name)
 }
@@ -33,9 +33,9 @@ func workbenchStrictObject(properties map[string]any, required ...string) map[st
 	return schema
 }
 
-func workbenchAgentDockContextOutputSchema() map[string]any {
+func workbenchACTOVOContextOutputSchema() map[string]any {
 	props := workbenchLocalContextProperties(true)
-	props["runtime"] = workbenchAgentDockRuntimeSchema()
+	props["runtime"] = workbenchACTOVORuntimeSchema()
 	return workbenchStrictObject(props, "runtime", "skills", "dynamic_mcp", "rules")
 }
 
@@ -94,16 +94,16 @@ func workbenchLocalContextProperties(includeShared bool) map[string]any {
 	return props
 }
 
-func workbenchAgentDockRuntimeSchema() map[string]any {
+func workbenchACTOVORuntimeSchema() map[string]any {
 	return workbenchStrictObject(map[string]any{
 		"version":               workbenchStringProperty("ACTOVO runtime version."),
 		"os":                    workbenchStringProperty("Host operating system."),
 		"arch":                  workbenchStringProperty("Host architecture."),
-		"agentdock_home":        workbenchStringProperty("ACTOVO state and configuration directory."),
-		"agentdock_default_dir": workbenchStringProperty("ACTOVO default working directory."),
+		"actovo_home":        workbenchStringProperty("ACTOVO state and configuration directory."),
+		"actovo_default_dir": workbenchStringProperty("ACTOVO default working directory."),
 		"default_cwd":           workbenchStringProperty("Default cwd relative to the ACTOVO working directory when applicable."),
 		"path_model":            workbenchStringProperty("Path resolution model used by host tools."),
-	}, "version", "os", "arch", "agentdock_home", "agentdock_default_dir", "default_cwd", "path_model")
+	}, "version", "os", "arch", "actovo_home", "actovo_default_dir", "default_cwd", "path_model")
 }
 
 func workbenchContextItemSchema(requireDescription bool) map[string]any {

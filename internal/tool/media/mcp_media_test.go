@@ -15,14 +15,14 @@ func TestPublishMCPMediaRetainsReadableArtifact(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg := config.Config{AgentDockHome: t.TempDir()}
+	cfg := config.Config{ACTOVOHome: t.TempDir()}
 	service := New(cfg, nil, nil)
 	artifact, err := service.PublishMCPMedia(context.Background(), data, "image/png")
 	if err != nil {
 		t.Fatal(err)
 	}
 	id, _ := artifact["artifact_id"].(string)
-	store := publicartifacts.New(cfg.AgentDockHome, "", 0)
+	store := publicartifacts.New(cfg.ACTOVOHome, "", 0)
 	meta, stored, err := store.Read(id, 1024)
 	if err != nil || !bytes.Equal(stored, data) || meta.MimeType != "image/png" || meta.Width != 1 || meta.Height != 1 {
 		t.Fatalf("published media is not readable by artifact id: metadata=%#v err=%v", meta, err)

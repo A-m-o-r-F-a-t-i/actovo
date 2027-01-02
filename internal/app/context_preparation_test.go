@@ -14,7 +14,7 @@ func TestContextMetadataDoesNotPrepareUnselectedPluginData(t *testing.T) {
 	root := t.TempDir()
 	home := filepath.Join(root, "home")
 	seedContextPerfPlugins(t, home, []contextPerfPlugin{{Skills: 2, Servers: 1, Heavy: true}}, "http://127.0.0.1:9/mcp")
-	cfg := config.Config{AgentDockHome: home, AgentDockDefaultDir: root}
+	cfg := config.Config{ACTOVOHome: home, ACTOVODefaultDir: root}
 	if err := cfg.Normalize(); err != nil {
 		t.Fatal(err)
 	}
@@ -24,7 +24,7 @@ func TestContextMetadataDoesNotPrepareUnselectedPluginData(t *testing.T) {
 	}
 	defer rt.Close()
 	for i := 0; i < 3; i++ {
-		if _, err := rt.Call(t.Context(), "agentdock_context", map[string]any{}); err != nil {
+		if _, err := rt.Call(t.Context(), "actovo_context", map[string]any{}); err != nil {
 			t.Fatal(err)
 		}
 	}

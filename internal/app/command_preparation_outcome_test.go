@@ -23,7 +23,7 @@ func TestCommandSkillPreparationFailureReportsNoExecution(t *testing.T) {
 	for _, runtimeName := range runtimes {
 		t.Run(runtimeName, func(t *testing.T) {
 			r := completionRuntime(t)
-			envs, err := envstore.New(r.cfg.AgentDockHome)
+			envs, err := envstore.New(r.cfg.ACTOVOHome)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -75,7 +75,7 @@ func TestCommandSkillPreparationFailureReportsNoExecution(t *testing.T) {
 					t.Errorf("failed Skill preparation dispatched a command: %+v", event)
 				}
 			}
-			if _, err := os.Stat(filepath.Join(r.cfg.AgentDockDefaultDir, "preparation-marker")); !errors.Is(err, os.ErrNotExist) {
+			if _, err := os.Stat(filepath.Join(r.cfg.ACTOVODefaultDir, "preparation-marker")); !errors.Is(err, os.ErrNotExist) {
 				t.Errorf("failed preparation executed its command: %v", err)
 			}
 		})
@@ -97,7 +97,7 @@ func TestCommandFailureAfterStartRetainsExecutedOutcome(t *testing.T) {
 	if result["execution_performed"] == false || result["effect_state"] == "none" || result["retry_safe"] == true {
 		t.Fatalf("started command was classified as safe non-execution: %+v", result)
 	}
-	if _, err := os.Stat(filepath.Join(r.cfg.AgentDockDefaultDir, "started-marker")); err != nil {
+	if _, err := os.Stat(filepath.Join(r.cfg.ACTOVODefaultDir, "started-marker")); err != nil {
 		t.Fatalf("command did not reach its actual side effect: %v", err)
 	}
 	r.commandSettlementWG.Wait()

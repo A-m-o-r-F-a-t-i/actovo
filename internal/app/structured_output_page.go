@@ -36,7 +36,7 @@ func structuredOutputPaths(name string) []structuredOutputPath {
 		return []structuredOutputPath{{"tools"}, {"errors"}, {"catalogs"}, {"builtin_tools"}}
 	case "workspace_context":
 		return []structuredOutputPath{{"warnings"}, {"instructions"}, {"workspace_skills"}}
-	case "agentdock_context":
+	case "actovo_context":
 		return []structuredOutputPath{
 			{"rules"}, {"warnings"}, {"instruction_files", "files"},
 			{"skills"}, {"common_skills", "items"},
@@ -64,7 +64,7 @@ func structuredOutputBudget(name string, args map[string]any) int {
 }
 
 func structuredExecutionEnvelopeReserve(name string) int {
-	if name == "agentdock_context" {
+	if name == "actovo_context" {
 		return 4 << 10
 	}
 	return 1 << 10

@@ -70,7 +70,7 @@ func (r *Runtime) executionFacts(name string, args map[string]any, state executi
 	case "insertion_ack":
 		// A receipt cannot change tasks, commands, permissions or user text.
 		f.ReadOnly = true
-	case "agentdock_context", "workspace_context", "read_file", "list_dir", "search_text", "view_image", "mcp_tool_search", "mcp_tool_list", "mcp_tool_inspect", "mcp_result_continue", "mcp_result_raw", "plugin_load", "session_observe", "android_device_read", runCompoundTool:
+	case "actovo_context", "workspace_context", "read_file", "list_dir", "search_text", "view_image", "mcp_tool_search", "mcp_tool_list", "mcp_tool_inspect", "mcp_result_continue", "mcp_result_raw", "plugin_load", "session_observe", "android_device_read", runCompoundTool:
 		f.ReadOnly = true
 	case "task_manage":
 		switch f.Action {
@@ -134,7 +134,7 @@ func (r *Runtime) executionAdmissionLocked(ctx context.Context, binding activity
 	closing := r.closing
 	r.lifecycleMu.RUnlock()
 	if closing {
-		return toolError("RUNTIME_CLOSING", "AgentDock runtime is shutting down", "runtime")
+		return toolError("RUNTIME_CLOSING", "ACTOVO runtime is shutting down", "runtime")
 	}
 	if binding.TaskID != "" {
 		task, err := r.tasks.Get(binding.TaskID)

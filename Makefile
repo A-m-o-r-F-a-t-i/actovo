@@ -1,9 +1,9 @@
 .PHONY: fmt fmt-check test test-scripts test-scripts-macos vet race build check run docker-build docker-dev-build docker-browser-build docker-up docker-browser-up docker-down smoke-docker logs clean clean-local-artifacts install install-linux install-macos uninstall-macos test-install-macos deploy-macos-source restart-macos
 
-APP := agentdock
-IMAGE := agentdock:local
-DEV_IMAGE := agentdock:dev
-BROWSER_IMAGE := agentdock:browser
+APP := actovo
+IMAGE := actovo:local
+DEV_IMAGE := actovo:dev
+BROWSER_IMAGE := actovo:browser
 HOST ?= 127.0.0.1
 PORT ?= 8765
 LOG_LEVEL ?= info
@@ -89,6 +89,6 @@ clean:
 	rm -rf ./bin
 
 clean-local-artifacts:
-	@printf 'cleaning ignored local AgentDock artifacts\n'
-	@rm -f ./agentdock.new ./agentdock.new.* ./agentdock.prev ./agentdock.prev.* ./agentdock.bak* ./agentdock.killed*
+	@printf 'cleaning ignored local ACTOVO artifacts\n'
+	@rm -f ./actovo.new ./actovo.new.* ./actovo.prev ./actovo.prev.* ./actovo.bak* ./actovo.killed*
 	@rm -rf ./bin ./coverage.out

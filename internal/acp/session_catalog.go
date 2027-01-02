@@ -9,7 +9,7 @@ import (
 const maxRemoteSessionLookupPages = 128
 
 // RemoteSession 描述 Adapter 通过标准 session/list 暴露的原生会话。
-// SessionID 只有在该 remote session 已经被 AgentDock 管理时才会出现。
+// SessionID 只有在该 remote session 已经被 ACTOVO 管理时才会出现。
 type RemoteSession struct {
 	RemoteSessionID       string         `json:"remote_session_id"`
 	CWD                   string         `json:"cwd"`

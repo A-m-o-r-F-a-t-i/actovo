@@ -9,7 +9,7 @@ import (
 )
 
 func TestDisplayToggleKeepsSameConnectionAndBusinessTools(t *testing.T) {
-	h := newMCPAppTestHarness(t, config.Config{AgentDockHome: t.TempDir(), AgentDockDefaultDir: t.TempDir()})
+	h := newMCPAppTestHarness(t, config.Config{ACTOVOHome: t.TempDir(), ACTOVODefaultDir: t.TempDir()})
 	before, err := h.session.ListTools(t.Context(), nil)
 	if err != nil {
 		t.Fatal(err)
@@ -47,7 +47,7 @@ func TestDisplayToggleKeepsSameConnectionAndBusinessTools(t *testing.T) {
 	if err != nil || len(resources.Resources) != 0 {
 		t.Fatalf("disabled UI resource directory still exposed: %#v %v", resources, err)
 	}
-	result, err := h.session.CallTool(t.Context(), &mcpsdk.CallToolParams{Name: "list_dir", Arguments: map[string]any{"path": h.runtime.Config().AgentDockDefaultDir}})
+	result, err := h.session.CallTool(t.Context(), &mcpsdk.CallToolParams{Name: "list_dir", Arguments: map[string]any{"path": h.runtime.Config().ACTOVODefaultDir}})
 	if err != nil || result.IsError || len(result.Content) == 0 || result.StructuredContent == nil {
 		t.Fatalf("ordinary data tool stopped working: %#v %v", result, err)
 	}
@@ -73,7 +73,7 @@ func TestDisplayToggleKeepsSameConnectionAndBusinessTools(t *testing.T) {
 func TestDisplayPolicyPreservesAuthenticationAndUIVisibility(t *testing.T) {
 	original := mcpsdk.Meta{
 		"openai/outputTemplate": "ui://owned/template.html",
-		"mcp/www_authenticate":  []string{"Bearer realm=agentdock"},
+		"mcp/www_authenticate":  []string{"Bearer realm=actovo"},
 		"openai/fileParams":     map[string]any{"path": true},
 		"ui":                    map[string]any{"resourceUri": "ui://owned/template.html", "visibility": []string{"app"}},
 	}

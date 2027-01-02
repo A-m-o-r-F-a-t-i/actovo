@@ -43,7 +43,7 @@ func TestSetupPortPreflightRejectsOccupiedPort(t *testing.T) {
 	program := fmt.Sprintf(`$ErrorActionPreference = 'Stop'
 . %s -LibraryOnly
 try {
-    Assert-AgentDockPortAvailable -Port %d -TimeoutMilliseconds 200
+    Assert-ACTOVOPortAvailable -Port %d -TimeoutMilliseconds 200
     throw 'occupied port was accepted'
 } catch {
     if ($_.Exception.Message -eq 'occupied port was accepted') { throw }
@@ -67,7 +67,7 @@ try {
 	}
 	program = fmt.Sprintf(`$ErrorActionPreference = 'Stop'
 . %s -LibraryOnly
-Assert-AgentDockPortAvailable -Port %d -TimeoutMilliseconds 200
+Assert-ACTOVOPortAvailable -Port %d -TimeoutMilliseconds 200
 `, quote(script), port)
 	command = exec.Command(powershell, "-NoLogo", "-NoProfile", "-NonInteractive", "-Command", program)
 	process.Configure(command)
@@ -210,7 +210,7 @@ if ($parseErrors.Count -ne 0) { throw 'Installer script has parse errors.' }
 $stopBlocks = @($ast.FindAll({ param($node)
     $node -is [System.Management.Automation.Language.TryStatementAst] -and
     $node.Body.Statements.Count -gt 0 -and
-    $node.Body.Statements[0].Extent.Text -eq '$agentDockStopAttempted = $true'
+    $node.Body.Statements[0].Extent.Text -eq '$actovoStopAttempted = $true'
 }, $true))
 if ($stopBlocks.Count -ne 1) { throw 'Missing unique installer service-stop body.' }
 $script:originalLookup = (Get-Command Get-ProcessesByPath).ScriptBlock
@@ -265,7 +265,7 @@ try {
         }
     }
     # Rollback reuses this owner without replacing the original running snapshot.
-    Stop-AgentDockRuntimeForUpgrade -StableCorePath $destinationBinary -StableTrayPath $destinationTrayBinary -GenerationDirectories @($existingGenerationDirectory)
+    Stop-ACTOVORuntimeForUpgrade -StableCorePath $destinationBinary -StableTrayPath $destinationTrayBinary -GenerationDirectories @($existingGenerationDirectory)
     @{core=$processWasRunning; tray=$trayProcessWasRunning; child_launched=$script:childLaunched} | ConvertTo-Json -Compress
 } finally {
     $launch.Dispose()

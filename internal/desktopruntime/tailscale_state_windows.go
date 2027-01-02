@@ -29,24 +29,24 @@ func loadTailscaleState(root string) (*tailscaleFunnelState, error) {
 		return nil, err
 	}
 	if !info.Mode().IsRegular() || info.Size() > 16*1024 {
-		return nil, tailscaleProblem("invalid_ownership", "AgentDock Funnel 所有权文件无效或过大")
+		return nil, tailscaleProblem("invalid_ownership", "ACTOVO Funnel 所有权文件无效或过大")
 	}
 	data, err := io.ReadAll(io.LimitReader(file, 16*1024+1))
 	if err != nil {
 		return nil, err
 	}
 	if len(data) > 16*1024 {
-		return nil, tailscaleProblem("invalid_ownership", "AgentDock Funnel 所有权文件超过上限")
+		return nil, tailscaleProblem("invalid_ownership", "ACTOVO Funnel 所有权文件超过上限")
 	}
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	decoder.DisallowUnknownFields()
 	var state tailscaleFunnelState
 	if err := decoder.Decode(&state); err != nil {
-		return nil, tailscaleProblem("invalid_ownership", "无法解析 AgentDock Funnel 所有权记录，未修改映射")
+		return nil, tailscaleProblem("invalid_ownership", "无法解析 ACTOVO Funnel 所有权记录，未修改映射")
 	}
 	var trailing any
 	if err := decoder.Decode(&trailing); err != io.EOF {
-		return nil, tailscaleProblem("invalid_ownership", "AgentDock Funnel 所有权记录包含多余数据")
+		return nil, tailscaleProblem("invalid_ownership", "ACTOVO Funnel 所有权记录包含多余数据")
 	}
 	if err := state.validate(); err != nil {
 		return nil, err
@@ -131,7 +131,7 @@ func inspectTailscaleRuntime(ctx context.Context, runtime tunnelRuntime, binary 
 		return tailscaleStatusError(status, err)
 	}
 	if state == nil {
-		code, message := "not_configured", "客户端已就绪，应用 Tailscale 模式后由 AgentDock 管理根路径映射"
+		code, message := "not_configured", "客户端已就绪，应用 Tailscale 模式后由 ACTOVO 管理根路径映射"
 		if config.handler(hostPort, "/mcp").isProxy(runtime.localOrigin() + "/mcp") {
 			code, message = "migration_required", "检测到临时 /mcp 映射，应用后将迁移为完整 Origin 转发"
 		}
@@ -139,10 +139,10 @@ func inspectTailscaleRuntime(ctx context.Context, runtime tunnelRuntime, binary 
 	}
 	status.StartupEnabled = state.Enabled && status.Running
 	if !state.Enabled {
-		return tailscaleStatusError(status, tailscaleProblem("disabled", "AgentDock Funnel 已停用"))
+		return tailscaleStatusError(status, tailscaleProblem("disabled", "ACTOVO Funnel 已停用"))
 	}
 	if !status.Running {
-		return tailscaleStatusError(status, tailscaleProblem("mapping_missing", "AgentDock Funnel 根映射未运行或本机目标已变化"))
+		return tailscaleStatusError(status, tailscaleProblem("mapping_missing", "ACTOVO Funnel 根映射未运行或本机目标已变化"))
 	}
 	origin, err := readTrimmedText(runtime.files.serverURL)
 	if err != nil {
@@ -150,10 +150,10 @@ func inspectTailscaleRuntime(ctx context.Context, runtime tunnelRuntime, binary 
 	}
 	access := runtime.manifest.EffectivePublicAccess()
 	if access.Provider != PublicAccessProviderTailscale || access.URL != status.PublicURL || origin != status.PublicURL || state.LocalOrigin != runtime.localOrigin() {
-		return tailscaleStatusError(status, tailscaleProblem("origin_mismatch", "Funnel 映射与 AgentDock Origin 配置不一致，请重新应用访问模式"))
+		return tailscaleStatusError(status, tailscaleProblem("origin_mismatch", "Funnel 映射与 ACTOVO Origin 配置不一致，请重新应用访问模式"))
 	}
 	if !testHealth(ctx, runtime.localOrigin()+"/healthz") {
-		return tailscaleStatusError(status, tailscaleProblem("core_unhealthy", "Funnel 已配置，但 AgentDock 本机健康检查未通过"))
+		return tailscaleStatusError(status, tailscaleProblem("core_unhealthy", "Funnel 已配置，但 ACTOVO 本机健康检查未通过"))
 	}
 	status.LocalReady = true
 	status.VerifiedAt = state.VerifiedAt

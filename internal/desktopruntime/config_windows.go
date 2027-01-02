@@ -130,8 +130,8 @@ func platformUpdateConfig(ctx context.Context, request ConfigUpdateRequest) erro
 	var coreSettings agentconfig.FileSettings
 	var coreBefore fileSnapshot
 	var coreUpdated bool
-	if runtime.manifest.AgentDockHome != "" {
-		coreFile.Path = filepath.Join(runtime.manifest.AgentDockHome, agentconfig.ConfigFileName)
+	if runtime.manifest.ACTOVOHome != "" {
+		coreFile.Path = filepath.Join(runtime.manifest.ACTOVOHome, agentconfig.ConfigFileName)
 		coreBefore, err = snapshotFile(coreFile.Path)
 		if err != nil {
 			return err
@@ -254,7 +254,7 @@ func platformUpdateConfig(ctx context.Context, request ConfigUpdateRequest) erro
 	}
 
 	runtime.settings = settings
-	runtime.manifest.AgentDockDefaultDir = options.DefaultDir
+	runtime.manifest.ACTOVODefaultDir = options.DefaultDir
 	publicURL := ""
 	manifestMode := runtime.mode
 	switch runtime.mode {

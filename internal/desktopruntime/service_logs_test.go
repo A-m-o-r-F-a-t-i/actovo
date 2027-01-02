@@ -9,7 +9,7 @@ import (
 )
 
 func TestTailServiceLogFileReturnsRequestedLines(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "agentdock.err.log")
+	path := filepath.Join(t.TempDir(), "actovo.err.log")
 	if err := os.WriteFile(path, []byte("one\ntwo\nthree\nfour\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -29,7 +29,7 @@ func TestLastLogLinesHandlesMissingFinalNewline(t *testing.T) {
 }
 
 func TestTailServiceLogFileRejectsUnboundedRequest(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "agentdock.err.log")
+	path := filepath.Join(t.TempDir(), "actovo.err.log")
 	if err := os.WriteFile(path, nil, 0o600); err != nil {
 		t.Fatal(err)
 	}

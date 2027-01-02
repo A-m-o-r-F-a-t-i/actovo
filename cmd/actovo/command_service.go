@@ -18,7 +18,7 @@ func runServiceCommand(ctx context.Context, args []string, stdout, stderr io.Wri
 	if len(args) > 0 && args[0] == "launch-core" {
 		flags := flag.NewFlagSet("actovo service launch-core", flag.ContinueOnError)
 		flags.SetOutput(stderr)
-		runtimeRoot := flags.String("runtime-root", desktopruntime.DefaultRuntimeRoot(), "AgentDock 桌面运行目录")
+		runtimeRoot := flags.String("runtime-root", desktopruntime.DefaultRuntimeRoot(), "ACTOVO 桌面运行目录")
 		if err := flags.Parse(args[1:]); err != nil {
 			return err
 		}
@@ -30,13 +30,13 @@ func runServiceCommand(ctx context.Context, args []string, stdout, stderr io.Wri
 			return err
 		}
 		if !acquired {
-			fmt.Fprintf(stderr, "agentdock: AgentDock Core 已在此运行目录启动或运行: %s\n", *runtimeRoot)
+			fmt.Fprintf(stderr, "actovo: ACTOVO Core 已在此运行目录启动或运行: %s\n", *runtimeRoot)
 			return nil
 		}
 		if coreLock != nil {
 			defer func() {
 				if releaseErr := coreLock.Release(); releaseErr != nil {
-					runErr = errors.Join(runErr, fmt.Errorf("释放 AgentDock Core 运行锁失败: %w", releaseErr))
+					runErr = errors.Join(runErr, fmt.Errorf("释放 ACTOVO Core 运行锁失败: %w", releaseErr))
 				}
 			}()
 		}
@@ -74,7 +74,7 @@ func acquireCoreRuntimeLock(runtimeRoot string) (*processlock.Lock, bool, error)
 	}
 	lock, acquired, err := processlock.TryAcquire(filepath.Join(runtimeRoot, "locks", "core-runtime.lock"))
 	if err != nil {
-		return nil, false, fmt.Errorf("获取 AgentDock Core 运行锁失败: %w", err)
+		return nil, false, fmt.Errorf("获取 ACTOVO Core 运行锁失败: %w", err)
 	}
 	return lock, acquired, nil
 }

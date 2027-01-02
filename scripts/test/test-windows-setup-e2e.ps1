@@ -17,7 +17,7 @@ $ProgressPreference = 'SilentlyContinue'
 
 if ([string]::IsNullOrWhiteSpace($InstallRoot)) {
     $tempRoot = if ([string]::IsNullOrWhiteSpace($env:RUNNER_TEMP)) { [IO.Path]::GetTempPath() } else { $env:RUNNER_TEMP }
-    $InstallRoot = Join-Path $tempRoot 'agentdock-setup-e2e'
+    $InstallRoot = Join-Path $tempRoot 'actovo-setup-e2e'
 }
 
 if (-not $AllowLegacyTaskMutation) {
@@ -63,11 +63,11 @@ function Get-RunValue {
 
 function Get-ActiveGenerationPaths {
     if (-not (Test-Path -LiteralPath $activeVersionPath -PathType Leaf)) {
-        throw "AgentDock active-version.json is missing: $activeVersionPath"
+        throw "ACTOVO active-version.json is missing: $activeVersionPath"
     }
     $active = Get-Content -LiteralPath $activeVersionPath -Raw | ConvertFrom-Json
     if ([int] $active.schema_version -ne 1 -or [string]::IsNullOrWhiteSpace([string] $active.active_version)) {
-        throw "AgentDock active-version.json is invalid: $activeVersionPath"
+        throw "ACTOVO active-version.json is invalid: $activeVersionPath"
     }
     $version = 'v' + ([string] $active.active_version).Trim().TrimStart('v')
     $generationRoot = Join-Path $versionsDir $version
@@ -83,10 +83,10 @@ function Get-ActiveGenerationPaths {
     }
 }
 
-function Assert-ElevatedAgentDockTask {
+function Assert-ElevatedACTOVOTask {
     $task = Get-ScheduledTask -TaskName 'ACTOVO' -TaskPath '\' -ErrorAction Stop
     if ($task.Principal.RunLevel.ToString() -ne 'Highest') {
-        throw "AgentDock task does not use the highest run level: $($task.Principal.RunLevel)"
+        throw "ACTOVO task does not use the highest run level: $($task.Principal.RunLevel)"
     }
     $currentSid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
     try {
@@ -97,7 +97,7 @@ function Assert-ElevatedAgentDockTask {
         $taskSid = $task.Principal.UserId
     }
     if (-not [string]::Equals($taskSid, $currentSid, [StringComparison]::OrdinalIgnoreCase)) {
-        throw "AgentDock task belongs to another user: $($task.Principal.UserId) / $taskSid"
+        throw "ACTOVO task belongs to another user: $($task.Principal.UserId) / $taskSid"
     }
     $nativeActionMatch = @($task.Actions | Where-Object {
         $executeMatches = [string]::Equals(
@@ -113,14 +113,14 @@ function Assert-ElevatedAgentDockTask {
     }).Count -eq 1
     if (-not $nativeActionMatch) {
         $actions = ($task.Actions | ForEach-Object { "$($_.Execute) $($_.Arguments)" }) -join '; '
-        throw "AgentDock task does not launch the tray WinExe core host: $actions"
+        throw "ACTOVO task does not launch the tray WinExe core host: $actions"
     }
     if (@($task.Actions | Where-Object {
         $_.Execute.Contains('powershell.exe') -or
         [string]::Equals($_.Execute, $binaryPath, [StringComparison]::OrdinalIgnoreCase) -or
         ($_.Arguments -and ($_.Arguments.Contains('service launch-core') -or $_.Arguments.Contains('--start-core')))
     }).Count -gt 0) {
-        throw 'AgentDock elevated task must use the tray WinExe host without PowerShell or a console-subsystem launcher.'
+        throw 'ACTOVO elevated task must use the tray WinExe host without PowerShell or a console-subsystem launcher.'
     }
 }
 
@@ -196,14 +196,14 @@ function Assert-CoreRunsWithoutConsole {
     }
 }
 
-function Start-AgentDockScheduledTask {
-    $agentDockBinary = Join-Path $InstallRoot 'bin\actovo-cli.exe'
-    if (-not (Test-Path -LiteralPath $agentDockBinary -PathType Leaf)) {
-        throw "Installed AgentDock stable binary is missing: $agentDockBinary"
+function Start-ACTOVOScheduledTask {
+    $actovoBinary = Join-Path $InstallRoot 'bin\actovo-cli.exe'
+    if (-not (Test-Path -LiteralPath $actovoBinary -PathType Leaf)) {
+        throw "Installed ACTOVO stable binary is missing: $actovoBinary"
     }
-    & $agentDockBinary service task-start --task-name 'ACTOVO' | Out-Null
+    & $actovoBinary service task-start --task-name 'ACTOVO' | Out-Null
     if ($LASTEXITCODE -ne 0) {
-        throw "AgentDock native task-start failed with exit code $LASTEXITCODE."
+        throw "ACTOVO native task-start failed with exit code $LASTEXITCODE."
     }
 }
 
@@ -221,12 +221,12 @@ function Assert-TaskStopKillsCore {
             break
         }
         if ([DateTime]::UtcNow -ge $deadline) {
-            throw "Task Scheduler stopped the host but left AgentDock Core running: $($remainingCore.ProcessId -join ', ')"
+            throw "Task Scheduler stopped the host but left ACTOVO Core running: $($remainingCore.ProcessId -join ', ')"
         }
         Start-Sleep -Milliseconds 250
     } while ($true)
 
-    Start-AgentDockScheduledTask
+    Start-ACTOVOScheduledTask
     $deadline = [DateTime]::UtcNow.AddSeconds(20)
     do {
         Start-Sleep -Milliseconds 250
@@ -238,7 +238,7 @@ function Assert-TaskStopKillsCore {
         } catch {
         }
         if ([DateTime]::UtcNow -ge $deadline) {
-            throw 'AgentDock Core did not become healthy after restarting the elevated task.'
+            throw 'ACTOVO Core did not become healthy after restarting the elevated task.'
         }
     } while ($true)
     Assert-CoreRunsWithoutConsole
@@ -289,7 +289,7 @@ function Assert-ElevatedCoreLifecycle {
     if ($health.StatusCode -ne 200) {
         throw "Elevated core restart returned unexpected health status: $($health.StatusCode)"
     }
-    Assert-ElevatedAgentDockTask
+    Assert-ElevatedACTOVOTask
     Assert-CoreRunsWithoutConsole
 }
 
@@ -322,7 +322,7 @@ $trayIconPath = Join-Path $InstallRoot 'bin\actovo.ico'
 $manifestPath = Join-Path $InstallRoot 'runtime.json'
 $activeVersionPath = Join-Path $InstallRoot 'active-version.json'
 $versionsDir = Join-Path $InstallRoot 'versions'
-$launcherPath = Join-Path $InstallRoot 'start-agentdock.ps1'
+$launcherPath = Join-Path $InstallRoot 'start-actovo.ps1'
 $uninstallerPath = Join-Path $InstallRoot 'unins000.exe'
 $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
 $userHome = [Environment]::GetFolderPath('UserProfile')
@@ -334,10 +334,10 @@ $repeatProcess = $null
 $repairProcess = $null
 $uninstallProcess = $null
 $runtimeTempRoot = if ([string]::IsNullOrWhiteSpace($env:RUNNER_TEMP)) { [IO.Path]::GetTempPath() } else { $env:RUNNER_TEMP }
-$setupLogPath = Join-Path $runtimeTempRoot 'agentdock-setup-e2e-install.log'
-$repeatLogPath = Join-Path $runtimeTempRoot 'agentdock-setup-e2e-repeat.log'
-$repairLogPath = Join-Path $runtimeTempRoot 'agentdock-setup-e2e-repair.log'
-$uninstallLogPath = Join-Path $runtimeTempRoot 'agentdock-setup-e2e-uninstall.log'
+$setupLogPath = Join-Path $runtimeTempRoot 'actovo-setup-e2e-install.log'
+$repeatLogPath = Join-Path $runtimeTempRoot 'actovo-setup-e2e-repeat.log'
+$repairLogPath = Join-Path $runtimeTempRoot 'actovo-setup-e2e-repair.log'
+$uninstallLogPath = Join-Path $runtimeTempRoot 'actovo-setup-e2e-uninstall.log'
 $oldReleaseBaseUrl = $env:ACTOVO_RELEASE_BASE_URL
 $oldCloudflaredReleaseBaseUrl = $env:ACTOVO_CLOUDFLARED_RELEASE_BASE_URL
 
@@ -351,16 +351,16 @@ try {
     Copy-Item -LiteralPath $resolvedLegacyCore -Destination $binaryPath -Force
     Copy-Item -LiteralPath $resolvedLegacyTray -Destination $trayPath -Force
     [IO.File]::WriteAllText(
-        (Join-Path $InstallRoot 'start-agentdock.ps1'),
+        (Join-Path $InstallRoot 'start-actovo.ps1'),
         '# legacy PowerShell install marker',
         [Text.UTF8Encoding]::new($false)
     )
 
     # 指向必然失败的地址，确保 Setup 的核心载荷不会偷偷退回在线下载。
-    $env:ACTOVO_RELEASE_BASE_URL = 'http://127.0.0.1:1/agentdock-offline-e2e'
+    $env:ACTOVO_RELEASE_BASE_URL = 'http://127.0.0.1:1/actovo-offline-e2e'
     $env:ACTOVO_CLOUDFLARED_RELEASE_BASE_URL = 'http://127.0.0.1:1/cloudflared-offline-e2e'
     Remove-Item -LiteralPath $setupLogPath, $repeatLogPath, $repairLogPath, $uninstallLogPath -Force -ErrorAction SilentlyContinue
-    Write-Host "Starting AgentDockSetup.exe: $resolvedSetup"
+    Write-Host "Starting ACTOVOSetup.exe: $resolvedSetup"
     $setupProcess = Start-Process `
         -FilePath $resolvedSetup `
         -ArgumentList @(
@@ -379,11 +379,11 @@ try {
     Wait-ProcessOrThrow `
         -Process $setupProcess `
         -TimeoutSeconds 180 `
-        -Description 'AgentDock Setup installation' `
+        -Description 'ACTOVO Setup installation' `
         -LogPath $setupLogPath
-    Write-Host 'AgentDock Setup installation exited successfully.'
+    Write-Host 'ACTOVO Setup installation exited successfully.'
     $initialLog = Get-Content -LiteralPath $setupLogPath -Raw
-    if ($initialLog -notmatch 'AgentDock active language: chinesesimplified') {
+    if ($initialLog -notmatch 'ACTOVO active language: chinesesimplified') {
         throw 'Setup did not use the Simplified Chinese messages.'
     }
     if ($initialLog -notmatch 'existing installation detected: source=powershell') {
@@ -426,7 +426,7 @@ try {
         throw "Setup runtime manifest install_root does not match the real install root: $($manifest.install_root) / $InstallRoot"
     }
     foreach ($entry in @(
-        @{ Name = 'agentdock_binary'; Expected = $binaryPath },
+        @{ Name = 'actovo_binary'; Expected = $binaryPath },
         @{ Name = 'tray_binary'; Expected = $trayPath }
     )) {
         $recordedPath = [string] $manifest.($entry.Name)
@@ -449,8 +449,8 @@ try {
     if ($manifest.local_mcp_url -ne "http://127.0.0.1:$Port/mcp") {
         throw "Unexpected local MCP URL: $($manifest.local_mcp_url)"
     }
-    if ($manifest.privilege_mode -ne 'elevated' -or $manifest.agentdock_task_name -ne 'ACTOVO') {
-        throw "Setup did not enable the elevated core: $($manifest.privilege_mode) / $($manifest.agentdock_task_name)"
+    if ($manifest.privilege_mode -ne 'elevated' -or $manifest.actovo_task_name -ne 'ACTOVO') {
+        throw "Setup did not enable the elevated core: $($manifest.privilege_mode) / $($manifest.actovo_task_name)"
     }
 
     $health = Invoke-WebRequest -UseBasicParsing -Uri $healthUrl -TimeoutSec 5
@@ -463,7 +463,7 @@ try {
     if ([string]::IsNullOrWhiteSpace((Get-RunValue -Name 'ACTOVOTray'))) {
         throw 'Setup did not register the normal user tray in HKCU Run.'
     }
-    Assert-ElevatedAgentDockTask
+    Assert-ElevatedACTOVOTask
     Assert-CoreRunsWithoutConsole
     Assert-ElevatedCoreLifecycle
     Assert-TaskStopKillsCore
@@ -473,7 +473,7 @@ try {
     Unregister-ScheduledTask -TaskName 'ACTOVO' -TaskPath '\' -Confirm:$false -ErrorAction Stop
     $generation = Get-ActiveGenerationPaths
     Stop-ProcessByPath -ProcessName 'actovo-core' -BinaryPath $generation.Core
-    Stop-ProcessByPath -ProcessName 'agentdock' -BinaryPath $binaryPath
+    Stop-ProcessByPath -ProcessName 'actovo' -BinaryPath $binaryPath
     Start-Sleep -Milliseconds 500
     foreach ($name in @('ACTOVO', 'ACTOVOTray')) {
         Remove-ItemProperty -LiteralPath $runKey -Name $name -ErrorAction SilentlyContinue
@@ -489,7 +489,7 @@ try {
         -Trigger $legacyTaskTrigger `
         -Description 'ACTOVO launcher repair test' `
         -Force | Out-Null
-    Start-AgentDockScheduledTask
+    Start-ACTOVOScheduledTask
     $legacyDeadline = [DateTime]::UtcNow.AddSeconds(20)
     do {
         Start-Sleep -Milliseconds 500
@@ -506,7 +506,7 @@ try {
         }
     } while ($true)
 
-    Write-Host 'Starting AgentDockSetup.exe again to verify Setup-managed repair detection.'
+    Write-Host 'Starting ACTOVOSetup.exe again to verify Setup-managed repair detection.'
     $repairProcess = Start-Process `
         -FilePath $resolvedSetup `
         -ArgumentList @(
@@ -522,7 +522,7 @@ try {
     Wait-ProcessOrThrow `
         -Process $repairProcess `
         -TimeoutSeconds 180 `
-        -Description 'AgentDock Setup repair' `
+        -Description 'ACTOVO Setup repair' `
         -LogPath $repairLogPath
     $repairLog = Get-Content -LiteralPath $repairLogPath -Raw
     if ($repairLog -notmatch 'existing installation detected: source=setup') {
@@ -531,7 +531,7 @@ try {
     if ($repairLog -notmatch 'ACTOVO scheduled task detected') {
         throw 'Setup did not detect the ACTOVO scheduled task.'
     }
-    Assert-ElevatedAgentDockTask
+    Assert-ElevatedACTOVOTask
     Assert-CoreRunsWithoutConsole
     if ($null -ne (Get-RunValue -Name 'ACTOVO')) {
         throw 'Setup repair incorrectly registered the elevated core in HKCU Run.'
@@ -559,7 +559,7 @@ try {
         throw 'The repeated-install case must start with an unconfirmed adapter rollback.'
     }
 
-    Write-Host 'Starting AgentDockSetup.exe again after rollback left Core stopped.'
+    Write-Host 'Starting ACTOVOSetup.exe again after rollback left Core stopped.'
     $repeatProcess = Start-Process `
         -FilePath $resolvedSetup `
         -ArgumentList @(
@@ -576,7 +576,7 @@ try {
     Wait-ProcessOrThrow `
         -Process $repeatProcess `
         -TimeoutSeconds 180 `
-        -Description 'AgentDock Setup repeated in-place upgrade' `
+        -Description 'ACTOVO Setup repeated in-place upgrade' `
         -LogPath $repeatLogPath
     $repeatLog = Get-Content -LiteralPath $repeatLogPath -Raw
     if ($repeatLog -notmatch 'existing installation detected: source=setup') {
@@ -596,13 +596,13 @@ try {
     if (@(Get-ChildItem -LiteralPath $versionsDir -Directory -Filter '.repair-backup-*' -ErrorAction SilentlyContinue).Count -ne 0) {
         throw 'Same-version Setup repair left a .repair-backup-* directory behind.'
     }
-    Assert-ElevatedAgentDockTask
+    Assert-ElevatedACTOVOTask
     Assert-CoreRunsWithoutConsole
 
     New-Item -ItemType Directory -Path $stateRoot -Force | Out-Null
     [IO.File]::WriteAllText($stateMarker, 'preserve', [Text.UTF8Encoding]::new($false))
 
-    Write-Host "Starting AgentDock uninstaller: $uninstallerPath"
+    Write-Host "Starting ACTOVO uninstaller: $uninstallerPath"
     $uninstallProcess = Start-Process `
         -FilePath $uninstallerPath `
         -ArgumentList @(
@@ -615,11 +615,11 @@ try {
     Wait-ProcessOrThrow `
         -Process $uninstallProcess `
         -TimeoutSeconds 120 `
-        -Description 'AgentDock Setup uninstall' `
+        -Description 'ACTOVO Setup uninstall' `
         -LogPath $uninstallLogPath
-    Write-Host 'AgentDock Setup uninstall exited successfully.'
+    Write-Host 'ACTOVO Setup uninstall exited successfully.'
     if (Test-Path -LiteralPath $binaryPath -PathType Leaf) {
-        throw 'AgentDock binary remained after Setup uninstall.'
+        throw 'ACTOVO binary remained after Setup uninstall.'
     }
     foreach ($path in @($activeVersionPath, $versionsDir, (Join-Path $InstallRoot 'update'))) {
         if (Test-Path -LiteralPath $path) {
@@ -635,10 +635,10 @@ try {
         }
     }
     if ($null -ne (Get-ScheduledTask -TaskName 'ACTOVO' -TaskPath '\' -ErrorAction SilentlyContinue)) {
-        throw 'AgentDock scheduled task remained after Setup uninstall.'
+        throw 'ACTOVO scheduled task remained after Setup uninstall.'
     }
 
-    Write-Host 'AgentDock Setup install, health check, and uninstall passed.'
+    Write-Host 'ACTOVO Setup install, health check, and uninstall passed.'
 } catch {
     foreach ($log in @($setupLogPath, $repeatLogPath, $repairLogPath, $uninstallLogPath)) {
         if (Test-Path -LiteralPath $log -PathType Leaf) {
@@ -666,7 +666,7 @@ try {
         }
     }
     Stop-ProcessByPath -ProcessName 'ACTOVO' -BinaryPath $trayPath
-    Stop-ProcessByPath -ProcessName 'agentdock' -BinaryPath $binaryPath
+    Stop-ProcessByPath -ProcessName 'actovo' -BinaryPath $binaryPath
     foreach ($name in @('ACTOVO', 'ACTOVOTray', 'ACTOVOCloudflared')) {
         Remove-ItemProperty -LiteralPath $runKey -Name $name -ErrorAction SilentlyContinue
     }

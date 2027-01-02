@@ -64,14 +64,14 @@ Name: "chinesesimplified"; MessagesFile: "compiler:Default.isl, languages\Chines
 
 [Files]
 Source: "{#OfflinePayloadDir}\actovo-migrate.exe"; Flags: dontcopy
-Source: "{#OfflinePayloadDir}\agentdock-setup-launcher.exe"; Flags: dontcopy
+Source: "{#OfflinePayloadDir}\actovo-setup-launcher.exe"; Flags: dontcopy
 Source: "..\..\scripts\install\install.ps1"; Flags: dontcopy
 Source: "..\..\scripts\install\probe-protected-text.ps1"; Flags: dontcopy
 Source: "..\..\scripts\install\launch-windows-process.ps1"; Flags: dontcopy
 Source: "{#OfflinePayloadDir}\actovo_windows_{#PayloadArchitecture}.zip"; Flags: dontcopy
 Source: "{#OfflinePayloadDir}\actovo_windows_{#PayloadArchitecture}.zip.sha256"; Flags: dontcopy
 Source: "{#OfflinePayloadDir}\cloudflared.exe"; Flags: dontcopy
-Source: "{#OfflinePayloadDir}\agentdock-setup-launcher.exe"; DestDir: "{app}\installer"; Flags: ignoreversion
+Source: "{#OfflinePayloadDir}\actovo-setup-launcher.exe"; DestDir: "{app}\installer"; Flags: ignoreversion
 Source: "..\..\scripts\install\install.ps1"; DestDir: "{app}\installer"; Flags: ignoreversion
 Source: "..\..\scripts\install\uninstall-windows.ps1"; DestDir: "{app}\installer"; Flags: ignoreversion
 Source: "assets\actovo.ico"; DestDir: "{app}\installer"; Flags: ignoreversion
@@ -86,7 +86,7 @@ Type: files; Name: "{userdesktop}\{code:GetLocalizedMessage|DesktopShortcutName}
 
 [Icons]
 Name: "{group}\ACTOVO"; Filename: "{app}\bin\ACTOVO.exe"; WorkingDir: "{app}"; IconFilename: "{app}\installer\actovo.ico"; AppUserModelID: "io.github.amorfati.actovo.controlpanel"
-Name: "{group}\{code:GetLocalizedMessage|DocsShortcut}"; Filename: "https://uvwt.github.io/agentdock-docs/"
+Name: "{group}\{code:GetLocalizedMessage|DocsShortcut}"; Filename: "https://uvwt.github.io/actovo-docs/"
 Name: "{group}\{code:GetLocalizedMessage|UninstallShortcut}"; Filename: "{uninstallexe}"
 
 #include "includes\code.iss"

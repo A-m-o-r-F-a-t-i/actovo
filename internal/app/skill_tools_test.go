@@ -11,7 +11,7 @@ import (
 
 func TestRemovedSkillRuntimeToolsAreUnavailable(t *testing.T) {
 	root := t.TempDir()
-	cfg := config.Config{AgentDockDefaultDir: root, AgentDockHome: filepath.Join(root, ".actovo")}
+	cfg := config.Config{ACTOVODefaultDir: root, ACTOVOHome: filepath.Join(root, ".actovo")}
 	if err := cfg.Normalize(); err != nil {
 		t.Fatal(err)
 	}

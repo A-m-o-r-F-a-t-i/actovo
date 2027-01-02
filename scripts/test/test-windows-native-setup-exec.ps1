@@ -1,22 +1,22 @@
 #requires -Version 7.0
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory = $true)][string] $AgentDockBinary,
+    [Parameter(Mandatory = $true)][string] $ACTOVOBinary,
     [Parameter(Mandatory = $true)][string] $ReportPath,
     [string] $InnoHarnessPath = ''
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
-$core = (Resolve-Path -LiteralPath $AgentDockBinary).Path
+$core = (Resolve-Path -LiteralPath $ACTOVOBinary).Path
 $native = Join-Path (Split-Path $core) 'actovo-tray-shim.exe'
 if (-not [string]::IsNullOrWhiteSpace($InnoHarnessPath)) { $InnoHarnessPath = (Resolve-Path -LiteralPath $InnoHarnessPath).Path }
 $adapter = (Resolve-Path (Join-Path $PSScriptRoot '..\install\launch-windows-process.ps1')).Path
 $report = [IO.Path]::GetFullPath($ReportPath)
 $testRoot = Join-Path (Split-Path $report) ('native setup 测试 ' + [Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $testRoot -Force | Out-Null
-if (-not ('AgentDock.Testing.ConsoleWindowWatch' -as [type])) { Add-Type -Path (Join-Path $PSScriptRoot 'helpers\ConsoleWindowWatch.cs') }
-[AgentDock.Testing.ConsoleWindowWatch]::ValidateEventDelivery()
-$beforeTasks = @(Get-ScheduledTask | Where-Object { $_.TaskName -like 'AgentDock Setup Native *' } | ForEach-Object TaskName)
+if (-not ('ACTOVO.Testing.ConsoleWindowWatch' -as [type])) { Add-Type -Path (Join-Path $PSScriptRoot 'helpers\ConsoleWindowWatch.cs') }
+[ACTOVO.Testing.ConsoleWindowWatch]::ValidateEventDelivery()
+$beforeTasks = @(Get-ScheduledTask | Where-Object { $_.TaskName -like 'ACTOVO Setup Native *' } | ForEach-Object TaskName)
 $parentIdentity = [Security.Principal.WindowsIdentity]::GetCurrent()
 $parentElevated = [Security.Principal.WindowsPrincipal]::new($parentIdentity).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 $parentSession = [Diagnostics.Process]::GetCurrentProcess().SessionId
@@ -93,7 +93,7 @@ function Assert-NativeIdentity {
     if ($Identity.is64bit -ne $Expected64Bit -or $Identity.console -ne 0 -or $Identity.text -ne '中文 UTF8') { throw 'Native execution architecture, console or UTF-8 assertion failed.' }
 }
 
-$watch = [AgentDock.Testing.ConsoleWindowWatch]::new()
+$watch = [ACTOVO.Testing.ConsoleWindowWatch]::new()
 try {
     $ps64 = Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe'
     $ps32 = Join-Path $env:WINDIR 'SysWOW64\WindowsPowerShell\v1.0\powershell.exe'
@@ -102,7 +102,7 @@ try {
     Assert-NativeIdentity ((Invoke-NativeCase 'direct-ps32' $ps32 $arguments) | ConvertFrom-Json) $false
 
     $nestedScript = Join-Path $testRoot 'nested-broker.ps1'
-    "`$ErrorActionPreference = 'Stop'; & '$($adapter.Replace("'", "''"))' -FilePath '$($ps32.Replace("'", "''"))' -AgentDockBinary '$($core.Replace("'", "''"))' -Arguments '$($arguments.Replace("'", "''"))' -WaitForExit -PassThruOutput" |
+    "`$ErrorActionPreference = 'Stop'; & '$($adapter.Replace("'", "''"))' -FilePath '$($ps32.Replace("'", "''"))' -ACTOVOBinary '$($core.Replace("'", "''"))' -Arguments '$($arguments.Replace("'", "''"))' -WaitForExit -PassThruOutput" |
         Set-Content -LiteralPath $nestedScript -Encoding utf8BOM
     $nestedArguments = "-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$nestedScript`""
     Assert-NativeIdentity ((Invoke-NativeCase 'ps32-native-broker-ps32' $ps32 $nestedArguments 0 60) | ConvertFrom-Json) $false
@@ -113,7 +113,7 @@ try {
     if ($watch.Failure) { throw $watch.Failure }
     $windows = @($watch.Snapshot())
     if ($windows.Count -ne 0) { throw "Observed $($windows.Count) newly visible console windows during native setup execution." }
-    $newTasks = @(Get-ScheduledTask | Where-Object { $_.TaskName -like 'AgentDock Setup Native *' -and $_.TaskName -notin $beforeTasks })
+    $newTasks = @(Get-ScheduledTask | Where-Object { $_.TaskName -like 'ACTOVO Setup Native *' -and $_.TaskName -notin $beforeTasks })
     if ($newTasks.Count -ne 0) { throw 'Native execution leaked temporary scheduled tasks.' }
 } catch { $failure = $_ }
 finally {

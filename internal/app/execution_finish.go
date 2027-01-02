@@ -53,7 +53,7 @@ func (r *Runtime) executionError(err error, state executionObservation) error {
 	}
 	if copy.Details["required_action"] == nil && (toolErr.Category != "validation" || toolErr.Code == "TOOL_BUNDLE_REQUIRED" || state.binding.TaskID != "" || state.binding.WorkspaceID != "" || toolmcp.IsBuiltinDiscoveryError(err)) {
 		if guidance := r.executionErrorGuidance(state, err); len(guidance) > 0 {
-			copy.Details["agentdock_guidance"] = guidance
+			copy.Details["actovo_guidance"] = guidance
 		}
 	}
 	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {

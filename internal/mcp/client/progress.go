@@ -15,7 +15,7 @@ func (c *sdkProtocolClient) registerProgress(ctx context.Context, name string, p
 	if sink == nil {
 		return func() {}
 	}
-	token := fmt.Sprintf("agentdock-progress-%d", c.progressSequence.Add(1))
+	token := fmt.Sprintf("actovo-progress-%d", c.progressSequence.Add(1))
 	c.progressMu.Lock()
 	if c.progressSinks == nil {
 		c.progressSinks = map[string]activity.ProgressSink{}

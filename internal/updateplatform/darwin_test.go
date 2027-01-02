@@ -25,16 +25,16 @@ func TestProcessIDsFromPSOutputPreservesExecutablePathsWithSpaces(t *testing.T) 
 }
 
 func TestMacOSOpenArgumentsPreserveRuntimeHomeOverrides(t *testing.T) {
-	t.Setenv("HOME", "/tmp/agentdock-home")
-	t.Setenv("CFFIXED_USER_HOME", "/tmp/agentdock-home")
+	t.Setenv("HOME", "/tmp/actovo-home")
+	t.Setenv("CFFIXED_USER_HOME", "/tmp/actovo-home")
 	t.Setenv("ACTOVO_SKIP_LOGIN_ITEM_CONFIGURATION", "1")
 
 	args := macOSOpenArguments("/tmp/ACTOVO.app")
 	for _, want := range []string{
 		"-g",
 		"-n",
-		"HOME=/tmp/agentdock-home",
-		"CFFIXED_USER_HOME=/tmp/agentdock-home",
+		"HOME=/tmp/actovo-home",
+		"CFFIXED_USER_HOME=/tmp/actovo-home",
 		"ACTOVO_SKIP_LOGIN_ITEM_CONFIGURATION=1",
 		"/tmp/ACTOVO.app",
 		"--background",
@@ -79,7 +79,7 @@ func TestDarwinVerifyTrialTreatsRequiresApprovalAsWarning(t *testing.T) {
 	if err != nil {
 		t.Fatalf("VerifyTrial() error = %v", err)
 	}
-	want := []string{"AgentDock Core requires background-item approval in System Settings."}
+	want := []string{"ACTOVO Core requires background-item approval in System Settings."}
 	if !slices.Equal(warnings, want) {
 		t.Fatalf("VerifyTrial() warnings = %q, want only Core warning %q", warnings, want)
 	}

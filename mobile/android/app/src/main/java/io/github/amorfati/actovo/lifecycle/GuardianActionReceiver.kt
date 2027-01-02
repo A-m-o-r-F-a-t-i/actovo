@@ -26,7 +26,7 @@ class GuardianActionReceiver : BroadcastReceiver() {
                 }
             } catch (error: CancellationException) { throw error
             } catch (_: Exception) {
-                Log.w("AgentDockGuardian", "Guardian action failed; retained operation state requires review")
+                Log.w("ACTOVOGuardian", "Guardian action failed; retained operation state requires review")
             } finally {
                 result.finish()
             }

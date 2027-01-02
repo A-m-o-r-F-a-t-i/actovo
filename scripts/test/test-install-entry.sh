@@ -2,7 +2,7 @@
 set -eu
 
 ROOT_DIR="$(CDPATH='' cd -- "$(dirname -- "$0")/../.." && pwd)"
-TMP_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/agentdock-install-entry-test.XXXXXX")"
+TMP_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/actovo-install-entry-test.XXXXXX")"
 trap 'rm -rf "$TMP_ROOT"' EXIT HUP INT TERM
 
 ENTRY="$ROOT_DIR/scripts/install/install.sh"
@@ -160,11 +160,11 @@ assert_no_arg "$TMP_ROOT/host-production-home" "$LINUX_UNINSTALL/engine.log"
 # targets. Without explicit installer cleanup paths, purge-data is rejected.
 MAC_ROOT="$TMP_ROOT/macos"
 HOST_STATE="$TMP_ROOT/host-production/.actovo"
-HOST_WORK="$TMP_ROOT/host-production/AgentDock"
+HOST_WORK="$TMP_ROOT/host-production/ACTOVO"
 mkdir -p "$MAC_ROOT/bin" "$MAC_ROOT/runtime" "$HOST_STATE" "$HOST_WORK"
 printf 'keep\n' >"$HOST_STATE/must-survive"
 cp "$TMP_ROOT/payload-darwin-amd64/bin/actovo" "$MAC_ROOT/bin/actovo"
-printf 'legacy executable\n' >"$MAC_ROOT/bin/agentdock"
+printf 'legacy executable\n' >"$MAC_ROOT/bin/actovo"
 
 # Ordinary uninstall also recursively removes runtime/log/app paths. A custom
 # runtime accidentally set to the whole HOME must fail before the Engine runs.
@@ -220,7 +220,7 @@ grep -Fqx 'keep' "$HOST_STATE/must-survive" || fail "macOS whole-home guard touc
 
 # Explicit isolated cleanup targets are accepted and ambient production state survives.
 ISO_STATE="$MAC_ROOT/isolated/.actovo"
-ISO_WORK="$MAC_ROOT/isolated/AgentDock"
+ISO_WORK="$MAC_ROOT/isolated/ACTOVO"
 mkdir -p "$ISO_STATE" "$ISO_WORK"
 printf 'state\n' >"$ISO_STATE/test"
 printf 'work\n' >"$ISO_WORK/test"
@@ -235,7 +235,7 @@ PATH="$FAKE_BIN:$PATH" \
 [ ! -e "$ISO_STATE" ] || fail "explicit isolated state was not removed"
 [ ! -e "$ISO_WORK" ] || fail "explicit isolated workspace was not removed"
 [ ! -e "$MAC_ROOT/bin/actovo" ] || fail "ACTOVO binary was not removed"
-grep -Fqx 'legacy executable' "$MAC_ROOT/bin/agentdock" || fail "uninstall touched the neighboring AgentDock binary"
+grep -Fqx 'legacy executable' "$MAC_ROOT/bin/actovo" || fail "uninstall touched the neighboring ACTOVO binary"
 grep -Fqx 'keep' "$HOST_STATE/must-survive" || fail "explicit macOS purge touched ambient production state"
 assert_arg --purge-config "$MAC_ROOT/engine.log"
 assert_no_arg --purge-data "$MAC_ROOT/engine.log"

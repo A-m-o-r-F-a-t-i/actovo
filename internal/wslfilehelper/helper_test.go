@@ -132,7 +132,7 @@ func TestWSLFileHelperMovesDeletesAndBlocksProtectedPaths(t *testing.T) {
 	}
 
 	content := "blocked\n"
-	_, err = Dispatch(&Request{Action: "write_atomic", Path: "/proc/agentdock-test", Content: &content})
+	_, err = Dispatch(&Request{Action: "write_atomic", Path: "/proc/actovo-test", Content: &content})
 	requireFailureCode(t, err, "PROTECTED_WSL_PATH")
 }
 

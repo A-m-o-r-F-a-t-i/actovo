@@ -22,7 +22,7 @@ var cancelSynchronousIOProc = windows.NewLazySystemDLL("kernel32.dll").NewProc("
 
 func endpointPath(runtimeRoot string) string {
 	digest := sha256.Sum256([]byte(strings.ToLower(runtimeRoot)))
-	return fmt.Sprintf(`\\.\pipe\agentdock-control-%x`, digest[:10])
+	return fmt.Sprintf(`\\.\pipe\actovo-control-%x`, digest[:10])
 }
 
 func servePlatform(ctx context.Context, runtimeRoot string, handle func([]byte) []byte) error {

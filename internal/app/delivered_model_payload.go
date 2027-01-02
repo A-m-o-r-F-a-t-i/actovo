@@ -9,7 +9,7 @@ func deliveredModelPayload(value any) map[string]any {
 	if structured := modelObject(envelope["structuredContent"]); structured != nil {
 		return structured
 	}
-	if modelObject(envelope["_meta"])["agentdock/output_format"] == "text_only" {
+	if modelObject(envelope["_meta"])["actovo/output_format"] == "text_only" {
 		encoded, err := json.Marshal(envelope["content"])
 		var blocks []struct {
 			Type string `json:"type"`

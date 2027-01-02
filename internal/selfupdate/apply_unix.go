@@ -35,7 +35,7 @@ func applyPlatformUpdate(ctx context.Context, request applyRequest) (applyResult
 	platformCandidates := platformHealthCandidates(ctx, request.CurrentPath)
 	var candidates []string
 	if service != nil && len(platformCandidates) > 0 {
-		// 托管服务必须验证自身配置的地址，不能被同机其他 AgentDock 实例的默认端口误导。
+		// 托管服务必须验证自身配置的地址，不能被同机其他 ACTOVO 实例的默认端口误导。
 		candidates = uniqueStrings(platformCandidates)
 	} else {
 		candidates = uniqueStrings(append(platformCandidates, healthCandidates(request.CurrentPath)...))
@@ -129,7 +129,7 @@ func applyPlatformUpdate(ctx context.Context, request applyRequest) (applyResult
 			OK:             true,
 			CurrentVersion: request.CurrentVersion,
 			TargetVersion:  request.TargetVersion,
-			Message:        fmt.Sprintf("AgentDock 已从 %s 更新到 %s。", request.CurrentVersion, request.TargetVersion),
+			Message:        fmt.Sprintf("ACTOVO 已从 %s 更新到 %s。", request.CurrentVersion, request.TargetVersion),
 		}
 		if err := desktopUpdate.Finish(ctx, outcome); err != nil {
 			return applyResult{}, rollback(fmt.Errorf("重新打开新版 macOS 控制面板失败: %w", err))
@@ -203,7 +203,7 @@ func applyDesktopOnlyUpdate(ctx context.Context, request applyRequest) (applyRes
 		OK:             true,
 		CurrentVersion: request.CurrentVersion,
 		TargetVersion:  request.TargetVersion,
-		Message:        fmt.Sprintf("AgentDock 已从 %s 更新到 %s。", request.CurrentVersion, request.TargetVersion),
+		Message:        fmt.Sprintf("ACTOVO 已从 %s 更新到 %s。", request.CurrentVersion, request.TargetVersion),
 	}
 	reportUpdateStage(request.Progress, UpdateStageRestarting, request.CurrentVersion, request.TargetVersion, "")
 	if err := desktopUpdate.Finish(ctx, outcome); err != nil {
@@ -226,7 +226,7 @@ func validateDesktopUpdateCoordination() error {
 	path := filepath.Join(home, "Library", "Application Support", "ACTOVO", "update-services.json")
 	info, err := os.Lstat(path)
 	if err != nil {
-		return errors.New("macOS 桌面更新必须从 AgentDock 控制面板发起")
+		return errors.New("macOS 桌面更新必须从 ACTOVO 控制面板发起")
 	}
 	if !info.Mode().IsRegular() || info.Mode()&os.ModeSymlink != 0 || info.Mode().Perm()&0o077 != 0 {
 		return fmt.Errorf("macOS 更新服务状态文件不安全: %s", path)

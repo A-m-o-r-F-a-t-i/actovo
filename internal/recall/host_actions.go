@@ -78,11 +78,11 @@ func (r *Router) localRestore(ctx context.Context, input HostActionRequest) (Hos
 	var snapshot Snapshot
 	var err error
 	if input.Action == "restore-backup" {
-		snapshot, err = RestoreBackup(ctx, r.config.AgentDockHome, input.Path, BackupRestoreOptions{
+		snapshot, err = RestoreBackup(ctx, r.config.ACTOVOHome, input.Path, BackupRestoreOptions{
 			ImportOptions: options, IdentityFile: input.IdentityFile, Preview: input.Preview,
 		})
 	} else {
-		snapshot, err = importSnapshot(ctx, r.config.AgentDockHome, input.Path, options, false, input.Preview)
+		snapshot, err = importSnapshot(ctx, r.config.ACTOVOHome, input.Path, options, false, input.Preview)
 	}
 	return HostActionResult{Snapshot: &snapshot}, err
 }

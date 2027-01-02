@@ -18,7 +18,7 @@ func TestCommandCapacityRefusesBeforeProcessAndReturnsCredits(t *testing.T) {
 		t.Fatal(err)
 	}
 	svc.SetActivityStore(store)
-	marker := filepath.Join(cfg.AgentDockDefaultDir, "must-not-start.txt")
+	marker := filepath.Join(cfg.ACTOVODefaultDir, "must-not-start.txt")
 	cmd := "printf unexpected > '" + marker + "'"
 	if runtime.GOOS == "windows" {
 		cmd = "Set-Content -LiteralPath '" + marker + "' -Value unexpected"

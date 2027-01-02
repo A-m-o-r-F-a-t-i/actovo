@@ -15,7 +15,7 @@ func effectiveRuntimeOptions(manifest Manifest, settings controlPanelSettings) R
 		options = *settings.RuntimeOptions
 	}
 	if strings.TrimSpace(options.DefaultDir) == "" {
-		options.DefaultDir = manifest.AgentDockDefaultDir
+		options.DefaultDir = manifest.ACTOVODefaultDir
 	}
 	if strings.TrimSpace(options.DefaultDir) == "" && settings.RuntimeOptions == nil {
 		// Preserve a usable legacy workspace on upgrade. Invalid inherited paths
@@ -44,7 +44,7 @@ func platformReadRuntimeOptions(runtimeRoot string) (RuntimeOptionsView, error) 
 	if err != nil {
 		return RuntimeOptionsView{}, err
 	}
-	home := manifest.AgentDockHome
+	home := manifest.ACTOVOHome
 	if home == "" {
 		if userHome, err := os.UserHomeDir(); err == nil {
 			home = filepath.Join(userHome, ".actovo")
@@ -52,7 +52,7 @@ func platformReadRuntimeOptions(runtimeRoot string) (RuntimeOptionsView, error) 
 	}
 	// Return saved values even if an explicitly configured file was later
 	// removed. The configuration page must remain usable to repair that setting.
-	return RuntimeOptionsView{Options: effectiveRuntimeOptions(manifest, settings), AgentDockHome: home,
+	return RuntimeOptionsView{Options: effectiveRuntimeOptions(manifest, settings), ACTOVOHome: home,
 		SettingsPath: filepath.Join(root, "control-panel-settings.json"), ManifestPath: filepath.Join(root, "runtime.json")}, nil
 }
 

@@ -72,7 +72,7 @@ class AndroidReleaseSigningTest(unittest.TestCase):
         self.config = self.root / "release-signing.json"
         self.config.write_text(json.dumps({
             "schema_version": 1,
-            "key_alias": "agentdock-android-release",
+            "key_alias": "actovo-android-release",
             "certificate_sha256": CERTIFICATE,
         }))
         self.keystore = self.root / "release.p12"
@@ -215,7 +215,7 @@ class AndroidReleaseSigningTest(unittest.TestCase):
     def test_invalid_committed_identity_is_rejected(self):
         self.config.write_text(json.dumps({
             "schema_version": 1,
-            "key_alias": "agentdock-android-release",
+            "key_alias": "actovo-android-release",
             "certificate_sha256": "invalid",
         }))
         with self.assertRaisesRegex(RuntimeError, "Invalid Android release signing identity"):

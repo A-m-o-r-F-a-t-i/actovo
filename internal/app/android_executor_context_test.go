@@ -13,11 +13,11 @@ func TestAndroidExecutorContextHasClosedSchemaAndNoLease(t *testing.T) {
 	ctx := scopeHost("android-provider-context")
 	check := func(connected bool) {
 		t.Helper()
-		result, err := r.Call(ctx, "agentdock_context", nil)
+		result, err := r.Call(ctx, "actovo_context", nil)
 		if err != nil {
 			t.Fatal(err)
 		}
-		assertToolResultMatchestestOutputSchema(t, "agentdock_context", result)
+		assertToolResultMatchestestOutputSchema(t, "actovo_context", result)
 		status, ok := result["android_executor"].(map[string]any)
 		if !ok || status["connected"] != connected {
 			t.Fatalf("unexpected provider status: %v", status)

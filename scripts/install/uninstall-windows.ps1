@@ -115,8 +115,8 @@ function Remove-OwnedStartupValue {
     if ($null -eq $entry) { return }
     $command = [string]$entry.$Name
     $owned = $false
-    foreach ($target in @($agentDockBinary, $trayBinary, $cloudflaredBinary,
-        (Join-Path $runtimeDir 'start-agentdock.ps1'), (Join-Path $runtimeDir 'start-cloudflared.ps1'))) {
+    foreach ($target in @($actovoBinary, $trayBinary, $cloudflaredBinary,
+        (Join-Path $runtimeDir 'start-actovo.ps1'), (Join-Path $runtimeDir 'start-cloudflared.ps1'))) {
         $pattern = '(?i)(?:^|["''\s])' + [regex]::Escape([IO.Path]::GetFullPath($target)) + '(?=$|["''\s])'
         if ($command -match $pattern) { $owned = $true; break }
     }
@@ -127,14 +127,14 @@ function Remove-OwnedStartupValue {
     Remove-RegistryValueIfPresent -Path $runKey -Name $Name
 }
 
-function Remove-AgentDockScheduledTask {
+function Remove-ACTOVOScheduledTask {
     param(
         [string] $AdminLauncherPath,
         [string] $RuntimeRoot,
         [string] $TaskName
     )
 
-    if ([string]::IsNullOrWhiteSpace($TaskName) -or $TaskName -eq 'AgentDock') {
+    if ([string]::IsNullOrWhiteSpace($TaskName) -or $TaskName -eq 'ACTOVO') {
         return
     }
     $task = Get-ScheduledTask -TaskName $TaskName -TaskPath '\' -ErrorAction SilentlyContinue
@@ -151,7 +151,7 @@ function Remove-AgentDockScheduledTask {
 
     if ([string]::IsNullOrWhiteSpace($AdminLauncherPath) -or
         -not (Test-Path -LiteralPath $AdminLauncherPath -PathType Leaf)) {
-        throw "AgentDock scheduled task requires administrator cleanup, but the AgentDock helper is missing: $($directError.Exception.Message)"
+        throw "ACTOVO scheduled task requires administrator cleanup, but the ACTOVO helper is missing: $($directError.Exception.Message)"
     }
     try {
         $process = Start-Process `
@@ -162,16 +162,16 @@ function Remove-AgentDockScheduledTask {
             -Wait `
             -PassThru
     } catch {
-        throw "Administrator approval for AgentDock task removal was not completed: $($_.Exception.Message)"
+        throw "Administrator approval for ACTOVO task removal was not completed: $($_.Exception.Message)"
     }
     if ($process.ExitCode -ne 0) {
-        throw "Elevated AgentDock task removal failed with exit code $($process.ExitCode)."
+        throw "Elevated ACTOVO task removal failed with exit code $($process.ExitCode)."
     }
 }
 
 $runtimeDir = Split-Path -Parent $InstallDir
 $userHome = [Environment]::GetFolderPath('UserProfile')
-$agentDockBinary = Join-Path $InstallDir 'actovo-cli.exe'
+$actovoBinary = Join-Path $InstallDir 'actovo-cli.exe'
 $trayBinary = Join-Path $InstallDir 'ACTOVO.exe'
 $cloudflaredBinary = Join-Path $InstallDir 'cloudflared.exe'
 $versionsDir = Join-Path $runtimeDir 'versions'
@@ -200,8 +200,8 @@ if (Test-Path -LiteralPath $runtimeManifestPath -PathType Leaf) {
             }
         }
         if ([string]::Equals([string] $runtimeManifest.privilege_mode, 'elevated', [StringComparison]::OrdinalIgnoreCase) -and
-            -not [string]::IsNullOrWhiteSpace([string] $runtimeManifest.agentdock_task_name)) {
-            $managedTaskName = ([string] $runtimeManifest.agentdock_task_name).Trim()
+            -not [string]::IsNullOrWhiteSpace([string] $runtimeManifest.actovo_task_name)) {
+            $managedTaskName = ([string] $runtimeManifest.actovo_task_name).Trim()
         }
     } catch {
         Write-Warning "Unable to read runtime.json while resolving the managed scheduled task: $($_.Exception.Message)"
@@ -211,8 +211,8 @@ if (Test-Path -LiteralPath $runtimeManifestPath -PathType Leaf) {
 $engineUninstallPrepared = $false
 $engineUninstallTransactionId = ''
 $engineCommitBinary = ''
-if (Test-Path -LiteralPath $agentDockBinary -PathType Leaf) {
-    $engineReadyOutput = & $agentDockBinary install --engine-ready 2>$null
+if (Test-Path -LiteralPath $actovoBinary -PathType Leaf) {
+    $engineReadyOutput = & $actovoBinary install --engine-ready 2>$null
     if ($LASTEXITCODE -eq 0 -and ("$engineReadyOutput" -like '*actovo-installer-engine*')) {
         # Keep uninstall trial until every OS-adapter removal succeeds, including PurgeState.
         # The engine keeps uninstall transactions reentrant by transaction id: a pending trial
@@ -227,7 +227,7 @@ if (Test-Path -LiteralPath $agentDockBinary -PathType Leaf) {
         if (-not [string]::IsNullOrWhiteSpace($managedTaskName)) {
             $engineUninstall += @('--task-name', $managedTaskName)
         }
-        $engineUninstallJson = (& $agentDockBinary @engineUninstall | Out-String).Trim()
+        $engineUninstallJson = (& $actovoBinary @engineUninstall | Out-String).Trim()
         if ($LASTEXITCODE -ne 0) {
             throw "Installer Engine uninstall failed with exit code $LASTEXITCODE."
         }
@@ -249,8 +249,8 @@ if (Test-Path -LiteralPath $agentDockBinary -PathType Leaf) {
             throw 'Installer Engine uninstall did not return a transaction id.'
         }
         # The transaction id determines the helper path so a failed rerun can find the same Engine to continue the commit.
-        $engineCommitBinary = Join-Path ([IO.Path]::GetTempPath()) ('agentdock-uninstall-' + $engineUninstallTransactionId + '.exe')
-        & $agentDockBinary install detach-engine --output $engineCommitBinary 1>$null
+        $engineCommitBinary = Join-Path ([IO.Path]::GetTempPath()) ('actovo-uninstall-' + $engineUninstallTransactionId + '.exe')
+        & $actovoBinary install detach-engine --output $engineCommitBinary 1>$null
         if ($LASTEXITCODE -ne 0) { throw "Unable to prepare detached Installer Engine (exit $LASTEXITCODE)." }
     }
 } elseif (Test-Path -LiteralPath $installTransactionPath -PathType Leaf) {
@@ -269,7 +269,7 @@ if (Test-Path -LiteralPath $agentDockBinary -PathType Leaf) {
         $pendingState = ([string] $pendingTransaction.state).Trim().ToLowerInvariant()
         $pendingTransactionId = ([string] $pendingTransaction.transaction_id).Trim()
         if ($pendingState -eq 'committed') {
-            Write-Host 'Previous AgentDock uninstall transaction is already committed; running idempotent cleanup.'
+            Write-Host 'Previous ACTOVO uninstall transaction is already committed; running idempotent cleanup.'
         } elseif ($pendingState -ne 'trial') {
             throw "Installer Engine uninstall is $pendingState, but no stable binary exists to start a safe new uninstall."
         } else {
@@ -277,7 +277,7 @@ if (Test-Path -LiteralPath $agentDockBinary -PathType Leaf) {
                 throw 'Pending Installer Engine uninstall transaction has an invalid transaction id.'
             }
             $engineUninstallTransactionId = $pendingTransactionId
-            $engineCommitBinary = Join-Path ([IO.Path]::GetTempPath()) ('agentdock-uninstall-' + $pendingTransactionId + '.exe')
+            $engineCommitBinary = Join-Path ([IO.Path]::GetTempPath()) ('actovo-uninstall-' + $pendingTransactionId + '.exe')
             if (-not (Test-Path -LiteralPath $engineCommitBinary -PathType Leaf)) {
                 throw "Pending uninstall transaction $pendingTransactionId cannot resume because both the stable binary and detached Engine helper are missing."
             }
@@ -294,13 +294,13 @@ if (Test-Path -LiteralPath $agentDockBinary -PathType Leaf) {
 # Installer Engine. Never remove it through the legacy file-only uninstall.
 if (-not $engineUninstallPrepared -and
     (Test-Path -LiteralPath (Join-Path $runtimeDir 'tailscale-funnel-state.json') -PathType Leaf)) {
-    throw 'Native AgentDock Funnel cleanup is required before removing this installation. Repair the AgentDock installation first.'
+    throw 'Native ACTOVO Funnel cleanup is required before removing this installation. Repair the ACTOVO installation first.'
 }
 # Stop the scheduled task before touching the elevated process. New installs
 # grant the desktop user task control; older administrator-owned tasks use a
 # one-time UAC fallback through the installed helper.
 if (-not [string]::IsNullOrWhiteSpace($managedTaskName)) {
-    Remove-AgentDockScheduledTask -AdminLauncherPath $trayBinary -RuntimeRoot $runtimeDir -TaskName $managedTaskName
+    Remove-ACTOVOScheduledTask -AdminLauncherPath $trayBinary -RuntimeRoot $runtimeDir -TaskName $managedTaskName
 }
 # Stable shims are short-lived and normally have no resident process. Stop every immutable
 # generation explicitly so uninstall also works after an interrupted trial/rollback.
@@ -313,7 +313,7 @@ if (Test-Path -LiteralPath $versionsDir -PathType Container) {
 }
 Stop-ProcessByPath -ProcessName 'ACTOVO' -BinaryPath $trayBinary
 Stop-ProcessByPath -ProcessName 'cloudflared' -BinaryPath $cloudflaredBinary
-Stop-ProcessByPath -ProcessName 'agentdock' -BinaryPath $agentDockBinary
+Stop-ProcessByPath -ProcessName 'actovo' -BinaryPath $actovoBinary
 
 Remove-OwnedStartupValue -Name $StartupValueName
 Remove-OwnedStartupValue -Name $CloudflaredStartupValueName
@@ -325,7 +325,7 @@ Remove-DirectoryWithRetry -Path $versionsDir
 Remove-DirectoryWithRetry -Path $updateDir
 Remove-FileIfPresent -Path $activeVersionPath
 foreach ($name in @(
-    'start-agentdock.ps1',
+    'start-actovo.ps1',
     'start-cloudflared.ps1',
     'auth-token.dpapi',
     'oauth-password.dpapi',
@@ -384,4 +384,4 @@ if ($engineUninstallPrepared) {
     }
     Remove-Item -LiteralPath $engineCommitBinary -Force -ErrorAction SilentlyContinue
 }
-Write-Host 'AgentDock, its tray, and its managed public access were uninstalled. The Tailscale client and unrelated mappings were preserved.'
+Write-Host 'ACTOVO, its tray, and its managed public access were uninstalled. The Tailscale client and unrelated mappings were preserved.'

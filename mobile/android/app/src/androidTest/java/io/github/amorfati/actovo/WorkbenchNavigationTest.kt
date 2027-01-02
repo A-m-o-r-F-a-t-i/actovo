@@ -81,7 +81,7 @@ class WorkbenchNavigationTest {
     @Test fun captureKeyPages() {
         // Instrumentation executes with the target UID, not the test APK's UID.
         // Shell-owned CI evidence survives orchestrator app-data clearing.
-        val directory = "/sdcard/Download/agentdock-wb07-screenshots"
+        val directory = "/sdcard/Download/actovo-wb07-screenshots"
         // UiAutomation uses Runtime.exec: no shell operators or quote parsing.
         shell("mkdir -p $directory")
         assertEquals(directory, shell("ls -d $directory").trim())
@@ -178,7 +178,7 @@ class WorkbenchNavigationTest {
     }
 
     @Test fun adaptiveConfigurationsRemainNavigableAndProduceEvidence() {
-        val directory = "/sdcard/Download/agentdock-wb07-screenshots"
+        val directory = "/sdcard/Download/actovo-wb07-screenshots"
         shell("mkdir -p $directory")
 
         model.updateSettings { it.copy(theme = "dark") }

@@ -39,7 +39,7 @@ func platformServiceStatus(ctx context.Context, runtimeRoot string) (ServiceStat
 	healthy := running && testHealthVersion(ctx, manifest.HealthURL(), buildinfo.Version)
 	startupEnabled, err := coreAutostartEnabled(ctx, manifest)
 	if err != nil {
-		return ServiceStatus{}, fmt.Errorf("读取 AgentDock 开机启动状态失败: %w", err)
+		return ServiceStatus{}, fmt.Errorf("读取 ACTOVO 开机启动状态失败: %w", err)
 	}
 	return ServiceStatus{Running: running || healthy, Healthy: healthy, StartupEnabled: startupEnabled}, nil
 }
@@ -75,11 +75,11 @@ func coreServiceLockPath(runtimeRoot string) string {
 func withCoreServiceLock(ctx context.Context, runtimeRoot string, action func() error) (actionErr error) {
 	lock, err := processlock.Acquire(ctx, coreServiceLockPath(runtimeRoot))
 	if err != nil {
-		return fmt.Errorf("等待 AgentDock Core 生命周期锁失败: %w", err)
+		return fmt.Errorf("等待 ACTOVO Core 生命周期锁失败: %w", err)
 	}
 	defer func() {
 		if releaseErr := lock.Release(); releaseErr != nil {
-			actionErr = errors.Join(actionErr, fmt.Errorf("释放 AgentDock Core 生命周期锁失败: %w", releaseErr))
+			actionErr = errors.Join(actionErr, fmt.Errorf("释放 ACTOVO Core 生命周期锁失败: %w", releaseErr))
 		}
 	}()
 	return action()
@@ -107,7 +107,7 @@ func startCore(ctx context.Context, manifest Manifest, runtimeRoot string) error
 	// and the exact build version before treating the service as already ready.
 	running, err := coreProcessRunning(runtimeRoot, coreBinary)
 	if err != nil {
-		return fmt.Errorf("识别已启动的 AgentDock Core 失败: %w", err)
+		return fmt.Errorf("识别已启动的 ACTOVO Core 失败: %w", err)
 	}
 	if running {
 		if testHealthVersion(ctx, manifest.HealthURL(), buildinfo.Version) {
@@ -123,7 +123,7 @@ func startCore(ctx context.Context, manifest Manifest, runtimeRoot string) error
 		// ports so a concurrent valid launch can finish normally.
 		running, processErr := coreProcessRunning(runtimeRoot, coreBinary)
 		if processErr != nil {
-			return errors.Join(listenErr, fmt.Errorf("重新识别 AgentDock Core 监听进程失败: %w", processErr))
+			return errors.Join(listenErr, fmt.Errorf("重新识别 ACTOVO Core 监听进程失败: %w", processErr))
 		}
 		if running {
 			return waitForCoreHealth(ctx, manifest, runtimeRoot, buildinfo.Version, windowsCoreStartTimeout, true)
@@ -139,7 +139,7 @@ func startCore(ctx context.Context, manifest Manifest, runtimeRoot string) error
 	}
 	recoverAbandonedCoreLocks(manifest, runtimeRoot)
 	if manifest.UsesScheduledTask() {
-		if err := StartInteractiveScheduledTask(ctx, runtimeRoot, manifest.AgentDockTaskName); err != nil {
+		if err := StartInteractiveScheduledTask(ctx, runtimeRoot, manifest.ACTOVOTaskName); err != nil {
 			return err
 		}
 	} else if err := startDetachedCore(manifest, runtimeRoot); err != nil {
@@ -152,10 +152,10 @@ func ensureCoreListenAddressAvailable(manifest Manifest) error {
 	address := net.JoinHostPort(manifest.Host, strconv.Itoa(manifest.Port))
 	listener, err := net.Listen("tcp", address)
 	if err != nil {
-		return fmt.Errorf("AgentDock Core 无法使用监听地址 %s；该地址已被其他进程占用: %w", address, err)
+		return fmt.Errorf("ACTOVO Core 无法使用监听地址 %s；该地址已被其他进程占用: %w", address, err)
 	}
 	if err := listener.Close(); err != nil {
-		return fmt.Errorf("释放 AgentDock Core 监听地址探针 %s 失败: %w", address, err)
+		return fmt.Errorf("释放 ACTOVO Core 监听地址探针 %s 失败: %w", address, err)
 	}
 	return nil
 }
@@ -248,11 +248,11 @@ func coreProcessRunning(runtimeRoot, coreBinary string) (bool, error) {
 			continue
 		}
 		if err != nil {
-			return false, fmt.Errorf("读取 AgentDock 进程 PID %d 启动参数失败: %w", processID, err)
+			return false, fmt.Errorf("读取 ACTOVO 进程 PID %d 启动参数失败: %w", processID, err)
 		}
 		server, err := isCoreServerCommandLine(commandLine)
 		if err != nil {
-			return false, fmt.Errorf("识别 AgentDock 进程 PID %d 角色失败: %w", processID, err)
+			return false, fmt.Errorf("识别 ACTOVO 进程 PID %d 角色失败: %w", processID, err)
 		}
 		if server {
 			return true, nil
@@ -266,7 +266,7 @@ func stopCore(ctx context.Context, manifest Manifest, runtimeRoot string) error 
 	excluded := map[uint32]struct{}{}
 	ancestorPIDs, err := ancestorProcessIDsAtPath(coreBinary)
 	if err != nil {
-		return fmt.Errorf("识别 AgentDock Core 调用链失败: %w", err)
+		return fmt.Errorf("识别 ACTOVO Core 调用链失败: %w", err)
 	}
 	for processID := range ancestorPIDs {
 		excluded[processID] = struct{}{}
@@ -283,7 +283,7 @@ func stopCore(ctx context.Context, manifest Manifest, runtimeRoot string) error 
 
 	if manifest.UsesScheduledTask() {
 		// 先让任务计划程序正常结束最高权限进程，避免普通托盘立即申请 PROCESS_TERMINATE。
-		_ = runScheduledTaskCommand(ctx, "/End", "/TN", scheduledTaskPath(manifest.AgentDockTaskName))
+		_ = runScheduledTaskCommand(ctx, "/End", "/TN", scheduledTaskPath(manifest.ACTOVOTaskName))
 		stopped, waitErr := waitBinaryStoppedExcept(ctx, coreBinary, excluded, 5*time.Second)
 		if waitErr != nil {
 			return waitErr
@@ -293,7 +293,7 @@ func stopCore(ctx context.Context, manifest Manifest, runtimeRoot string) error 
 		}
 	}
 	if err := stopBinaryProcessesExcept(ctx, coreBinary, excluded, 15*time.Second); err != nil {
-		return fmt.Errorf("停止 AgentDock 核心失败: %w", err)
+		return fmt.Errorf("停止 ACTOVO 核心失败: %w", err)
 	}
 	return nil
 }
@@ -301,11 +301,11 @@ func stopCore(ctx context.Context, manifest Manifest, runtimeRoot string) error 
 func startDetachedCore(manifest Manifest, runtimeRoot string) error {
 	coreBinary := ActiveCoreBinary(runtimeRoot, manifest)
 	if info, err := os.Stat(coreBinary); err != nil || info.IsDir() {
-		return fmt.Errorf("找不到 AgentDock 核心程序: %s", coreBinary)
+		return fmt.Errorf("找不到 ACTOVO 核心程序: %s", coreBinary)
 	}
 	command := exec.Command(coreBinary, "service", "launch-core", "--runtime-root", runtimeRoot)
 	// launch-core 会自行把运行日志写入受限轮转文件；父进程不再持有同一路径的追加句柄。
-	command.Dir = manifest.AgentDockDefaultDir
+	command.Dir = manifest.ACTOVODefaultDir
 	if command.Dir == "" {
 		command.Dir = defaultWindowsWorkDir()
 	}
@@ -314,10 +314,10 @@ func startDetachedCore(manifest Manifest, runtimeRoot string) error {
 		CreationFlags: windows.CREATE_NEW_PROCESS_GROUP | windows.DETACHED_PROCESS,
 	}
 	if err := command.Start(); err != nil {
-		return fmt.Errorf("启动 AgentDock 核心失败: %w", err)
+		return fmt.Errorf("启动 ACTOVO 核心失败: %w", err)
 	}
 	if err := command.Process.Release(); err != nil {
-		return fmt.Errorf("释放 AgentDock 后台进程句柄失败: %w", err)
+		return fmt.Errorf("释放 ACTOVO 后台进程句柄失败: %w", err)
 	}
 	return nil
 }
@@ -343,10 +343,10 @@ func waitForCoreHealth(ctx context.Context, manifest Manifest, runtimeRoot, expe
 		}
 		running, err := coreProcessRunning(runtimeRoot, ActiveCoreBinary(runtimeRoot, manifest))
 		if err != nil {
-			return fmt.Errorf("检查 AgentDock Core 启动状态失败: %w", err)
+			return fmt.Errorf("检查 ACTOVO Core 启动状态失败: %w", err)
 		}
 		if observedCore && !running {
-			return coreStartFailure(runtimeRoot, fmt.Errorf("AgentDock Core 在健康检查就绪前退出: %s", url))
+			return coreStartFailure(runtimeRoot, fmt.Errorf("ACTOVO Core 在健康检查就绪前退出: %s", url))
 		}
 		observedCore = observedCore || running
 		select {
@@ -355,11 +355,11 @@ func waitForCoreHealth(ctx context.Context, manifest Manifest, runtimeRoot, expe
 		case <-time.After(500 * time.Millisecond):
 		}
 	}
-	return coreStartFailure(runtimeRoot, fmt.Errorf("AgentDock Core 在 %s 内未通过健康检查: %s", timeout, url))
+	return coreStartFailure(runtimeRoot, fmt.Errorf("ACTOVO Core 在 %s 内未通过健康检查: %s", timeout, url))
 }
 
 func coreStartFailure(runtimeRoot string, cause error) error {
-	logPath := filepath.Join(runtimeRoot, "logs", "agentdock.err.log")
+	logPath := filepath.Join(runtimeRoot, "logs", "actovo.err.log")
 	tail := strings.TrimSpace(setupLogTail(logPath, 4096))
 	if tail == "" {
 		return fmt.Errorf("%w; Core 日志: %s", cause, logPath)

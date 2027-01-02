@@ -21,7 +21,7 @@ var builtinToolAliases = map[string]string{
 }
 
 var builtinRouteModifiers = map[string]struct{}{
-	"agentdock": {},
+	"actovo": {},
 	"built":     {},
 	"built-in":  {},
 	"builtin":   {},
@@ -76,8 +76,8 @@ func (s *Service) lookupBuiltinCandidate(candidate string) (builtinRouteMatch, b
 	if !available {
 		return builtinRouteMatch{}, false
 	}
-	tool.Scope = ScopeAgentDockBuiltin
-	tool.Origin = ScopeAgentDockBuiltin
+	tool.Scope = ScopeACTOVOBuiltin
+	tool.Origin = ScopeACTOVOBuiltin
 	tool.InvokeVia = InvokeDirect
 	return builtinRouteMatch{Tool: tool, Alias: alias}, true
 }

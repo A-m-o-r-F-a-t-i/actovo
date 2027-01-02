@@ -3,8 +3,8 @@ package mcpcontract
 // OutputSchema returns the shared response schema for the protocol tool.
 func OutputSchema(name string) (map[string]any, bool) {
 	switch name {
-	case ToolAgentDockContext:
-		return LocalAgentDockContextOutputSchema(), true
+	case ToolACTOVOContext:
+		return LocalACTOVOContextOutputSchema(), true
 	case ToolWorkspaceContext:
 		return WorkspaceContextOutputSchema(), true
 	case ToolRecallSearch, ToolRecallRead, ToolRecallWrite, ToolRecallMaintain, ToolPrivateNoteManage, ToolRecallQueryTasks:
@@ -78,9 +78,9 @@ func WorkspaceContextOutputSchema() map[string]any {
 	}, "workdir", "workspace_root", "instructions", "workspace_skills", "warnings")
 }
 
-func LocalAgentDockContextOutputSchema() map[string]any {
+func LocalACTOVOContextOutputSchema() map[string]any {
 	props := localContextProperties(true, false)
-	props["runtime"] = agentDockRuntimeSchema()
+	props["runtime"] = actovoRuntimeSchema()
 	return strictObject(props, "runtime", "skills", "plugins", "dynamic_mcp", "rules")
 }
 
@@ -108,7 +108,7 @@ func localContextProperties(includeShared, allowLegacyACP bool) map[string]any {
 		"truncated": booleanProperty("Whether the common Skill index was truncated."),
 		"items":     map[string]any{"type": "array", "items": commonSkill},
 	}, "root", "total", "truncated", "items")
-	commonSkills["description"] = "Lower-priority common Agent Skill capability index; installed AgentDock Skills take precedence on conflicts."
+	commonSkills["description"] = "Lower-priority common Agent Skill capability index; installed ACTOVO Skills take precedence on conflicts."
 	pluginItem := pluginContextItemSchema()
 	dynamicItem := dynamicMCPItemSchema()
 	indexItem := contextItemSchema(false)
@@ -123,7 +123,7 @@ func localContextProperties(includeShared, allowLegacyACP bool) map[string]any {
 		"plugins":       map[string]any{"type": "array", "description": "Installed Plugin capability index.", "items": pluginItem},
 		"dynamic_mcp":   map[string]any{"type": "array", "description": "Enabled dynamic MCP server capability index.", "items": dynamicItem},
 		"acp":           acpContextSchema(allowLegacyACP),
-		"rules":         map[string]any{"type": "array", "description": "Operational rules for using this AgentDock runtime.", "items": map[string]any{"type": "string"}},
+		"rules":         map[string]any{"type": "array", "description": "Operational rules for using this ACTOVO runtime.", "items": map[string]any{"type": "string"}},
 		"warnings":      map[string]any{"type": "array", "description": "Best-effort context sections that could not be loaded.", "items": warning},
 	}
 	if includeShared {
@@ -135,16 +135,16 @@ func localContextProperties(includeShared, allowLegacyACP bool) map[string]any {
 	return props
 }
 
-func agentDockRuntimeSchema() map[string]any {
+func actovoRuntimeSchema() map[string]any {
 	return strictObject(map[string]any{
-		"version":               stringProperty("AgentDock runtime version."),
+		"version":               stringProperty("ACTOVO runtime version."),
 		"os":                    stringProperty("Host operating system."),
 		"arch":                  stringProperty("Host architecture."),
-		"agentdock_home":        stringProperty("AgentDock state and configuration directory."),
-		"agentdock_default_dir": stringProperty("AgentDock default working directory."),
-		"default_cwd":           stringProperty("Default cwd relative to the AgentDock working directory when applicable."),
+		"actovo_home":        stringProperty("ACTOVO state and configuration directory."),
+		"actovo_default_dir": stringProperty("ACTOVO default working directory."),
+		"default_cwd":           stringProperty("Default cwd relative to the ACTOVO working directory when applicable."),
 		"path_model":            stringProperty("Path resolution model used by host tools."),
-	}, "version", "os", "arch", "agentdock_home", "agentdock_default_dir", "default_cwd", "path_model")
+	}, "version", "os", "arch", "actovo_home", "actovo_default_dir", "default_cwd", "path_model")
 }
 
 func contextItemSchema(requireDescription bool) map[string]any {

@@ -128,8 +128,8 @@ func (m *Manager) Close() error {
 			}
 			// Settle the run before cancelling its request context. Otherwise the
 			// request goroutine can win the race and persist a normal cancellation,
-			// hiding the fact that AgentDock itself interrupted the turn.
-			m.finishRun(run, RunInterrupted, "agentdock_shutdown", nil)
+			// hiding the fact that ACTOVO itself interrupted the turn.
+			m.finishRun(run, RunInterrupted, "actovo_shutdown", nil)
 			if run.cancel != nil {
 				run.cancel()
 			}

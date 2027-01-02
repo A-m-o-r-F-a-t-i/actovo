@@ -13,14 +13,14 @@ import (
 	tooltask "github.com/A-m-o-r-F-a-t-i/actovo/internal/tool/task"
 )
 
-func TestAgentDockContextToolReturnsStructuredRuntimeIndex(t *testing.T) {
+func TestACTOVOContextToolReturnsStructuredRuntimeIndex(t *testing.T) {
 	home := t.TempDir()
 	setUserHomeForTest(t, home)
 	writeCommonSkillForTest(t, filepath.Join(home, ".agents", "skills"), "demo-skill", "demo-skill", "Lower-priority common Skill.")
 
 	cfg := config.Config{
-		AgentDockDefaultDir: t.TempDir(),
-		AgentDockHome:       filepath.Join(t.TempDir(), ".actovo"),
+		ACTOVODefaultDir: t.TempDir(),
+		ACTOVOHome:       filepath.Join(t.TempDir(), ".actovo"),
 	}
 	if err := cfg.Normalize(); err != nil {
 		t.Fatalf("Normalize() error = %v", err)
@@ -31,12 +31,12 @@ func TestAgentDockContextToolReturnsStructuredRuntimeIndex(t *testing.T) {
 	}
 	installDocumentSkillForTest(t, rt, "demo-skill", "1.0.0", "Use this Skill for context index tests.")
 
-	result, err := rt.Call(context.Background(), "agentdock_context", map[string]any{})
+	result, err := rt.Call(context.Background(), "actovo_context", map[string]any{})
 	if err != nil {
-		t.Fatalf("agentdock_context call failed: %v", err)
+		t.Fatalf("actovo_context call failed: %v", err)
 	}
 	if _, legacy := result["context"]; legacy {
-		t.Fatalf("agentdock_context still exposes legacy Markdown context: %#v", result)
+		t.Fatalf("actovo_context still exposes legacy Markdown context: %#v", result)
 	}
 	var got capabilityContext
 	if err := remarshal(result, &got); err != nil {
@@ -69,19 +69,19 @@ func TestAgentDockContextToolReturnsStructuredRuntimeIndex(t *testing.T) {
 	if got.Runtime == nil || got.Runtime.Version == "" || got.Runtime.BuildCommit == "" || got.Runtime.BuildDate == "" || got.Runtime.OS == "" || got.Runtime.Arch == "" || got.Runtime.PathModel != config.PathModel {
 		t.Fatalf("runtime context is incomplete: %#v", got.Runtime)
 	}
-	if got.Runtime.AgentDockHome != cfg.AgentDockHome || got.Runtime.AgentDockDefaultDir != cfg.AgentDockDefaultDir || got.Runtime.DefaultCWD != "." {
+	if got.Runtime.ACTOVOHome != cfg.ACTOVOHome || got.Runtime.ACTOVODefaultDir != cfg.ACTOVODefaultDir || got.Runtime.DefaultCWD != "." {
 		t.Fatalf("runtime paths = %#v", got.Runtime)
 	}
-	definition, ok := rt.ToolDefinition("agentdock_context")
+	definition, ok := rt.ToolDefinition("actovo_context")
 	if !ok {
-		t.Fatal("agentdock_context definition missing")
+		t.Fatal("actovo_context definition missing")
 	}
 	rootProperties, _ := definition.ValidationOutputSchema["properties"].(map[string]any)
 	runtimeSchema, _ := rootProperties["runtime"].(map[string]any)
 	runtimeProperties, _ := runtimeSchema["properties"].(map[string]any)
 	for _, field := range []string{"build_commit", "build_date"} {
 		if runtimeProperties[field] == nil {
-			t.Fatalf("agentdock_context output schema missing runtime.%s", field)
+			t.Fatalf("actovo_context output schema missing runtime.%s", field)
 		}
 	}
 	rules := strings.Join(got.Rules, "\n")
@@ -121,7 +121,7 @@ func createContextTaskForWorkspace(t *testing.T, rt *Runtime, title, workspaceID
 	return taskID
 }
 
-func TestAgentDockContextReturnsOnlySelectedWorkspaceTasks(t *testing.T) {
+func TestACTOVOContextReturnsOnlySelectedWorkspaceTasks(t *testing.T) {
 	root := t.TempDir()
 	selectedRoot := filepath.Join(root, "selected")
 	otherRoot := filepath.Join(root, "other")
@@ -130,7 +130,7 @@ func TestAgentDockContextReturnsOnlySelectedWorkspaceTasks(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	cfg := config.Config{AgentDockDefaultDir: selectedRoot, AgentDockHome: filepath.Join(root, ".actovo")}
+	cfg := config.Config{ACTOVODefaultDir: selectedRoot, ACTOVOHome: filepath.Join(root, ".actovo")}
 	if err := cfg.Normalize(); err != nil {
 		t.Fatal(err)
 	}
@@ -155,7 +155,7 @@ func TestAgentDockContextReturnsOnlySelectedWorkspaceTasks(t *testing.T) {
 		createContextTaskForWorkspace(t, rt, "unrelated task "+string(rune('A'+index)), other.ID)
 	}
 
-	result, err := rt.Call(context.Background(), "agentdock_context", map[string]any{"workdir": selectedRoot})
+	result, err := rt.Call(context.Background(), "actovo_context", map[string]any{"workdir": selectedRoot})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -180,10 +180,10 @@ func TestAgentDockContextReturnsOnlySelectedWorkspaceTasks(t *testing.T) {
 	}
 }
 
-func TestAgentDockContextExposesShortACPOrientationWhenEnabled(t *testing.T) {
+func TestACTOVOContextExposesShortACPOrientationWhenEnabled(t *testing.T) {
 	disabled := config.Config{
-		AgentDockDefaultDir: t.TempDir(),
-		AgentDockHome:       filepath.Join(t.TempDir(), ".actovo"),
+		ACTOVODefaultDir: t.TempDir(),
+		ACTOVOHome:       filepath.Join(t.TempDir(), ".actovo"),
 	}
 	if err := disabled.Normalize(); err != nil {
 		t.Fatal(err)
@@ -194,7 +194,7 @@ func TestAgentDockContextExposesShortACPOrientationWhenEnabled(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = disabledRuntime.Close() })
 
-	disabledResult, err := disabledRuntime.Call(context.Background(), "agentdock_context", map[string]any{})
+	disabledResult, err := disabledRuntime.Call(context.Background(), "actovo_context", map[string]any{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -212,8 +212,8 @@ func TestAgentDockContextExposesShortACPOrientationWhenEnabled(t *testing.T) {
 	}
 	root := t.TempDir()
 	enabled := config.Config{
-		AgentDockDefaultDir: root,
-		AgentDockHome:       filepath.Join(t.TempDir(), ".actovo"),
+		ACTOVODefaultDir: root,
+		ACTOVOHome:       filepath.Join(t.TempDir(), ".actovo"),
 		ACPEnabled:          true,
 		ACPProfiles: []config.ACPProfile{
 			{ID: "helper", Kind: "custom", Command: executable, Enabled: true},
@@ -229,7 +229,7 @@ func TestAgentDockContextExposesShortACPOrientationWhenEnabled(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = enabledRuntime.Close() })
 
-	enabledResult, err := enabledRuntime.Call(context.Background(), "agentdock_context", map[string]any{})
+	enabledResult, err := enabledRuntime.Call(context.Background(), "actovo_context", map[string]any{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -260,8 +260,8 @@ func TestWorkspaceContextReportsIndependentRecallRole(t *testing.T) {
 	for _, mode := range []string{"disabled", "host"} {
 		t.Run(mode, func(t *testing.T) {
 			cfg := config.Config{
-				AgentDockDefaultDir: t.TempDir(),
-				AgentDockHome:       filepath.Join(t.TempDir(), ".actovo"),
+				ACTOVODefaultDir: t.TempDir(),
+				ACTOVOHome:       filepath.Join(t.TempDir(), ".actovo"),
 				Recall:              config.RecallSettings{Mode: mode},
 			}
 			if err := cfg.Normalize(); err != nil {
@@ -352,8 +352,8 @@ func installDocumentSkillForTest(t *testing.T, rt *Runtime, name, version, descr
 
 func TestSkillCapabilityIndexOmitsLegacyExecutableSkills(t *testing.T) {
 	cfg := config.Config{
-		AgentDockDefaultDir: t.TempDir(),
-		AgentDockHome:       filepath.Join(t.TempDir(), ".actovo"),
+		ACTOVODefaultDir: t.TempDir(),
+		ACTOVOHome:       filepath.Join(t.TempDir(), ".actovo"),
 	}
 	if err := cfg.Normalize(); err != nil {
 		t.Fatal(err)
@@ -383,7 +383,7 @@ func TestSkillCapabilityIndexOmitsLegacyExecutableSkills(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(legacyDir, "SKILL.md"), []byte(legacyDoc), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	manifest := `apiVersion: agentdock.dev/v1
+	manifest := `apiVersion: actovo.dev/v1
 kind: Skill
 metadata:
   name: legacy-skill
@@ -401,13 +401,13 @@ spec:
   compatibility:
     platforms: [darwin]
     architectures: [arm64]
-    agentdock: ">=1.0.0"
+    actovo: ">=1.0.0"
   permissions:
     filesystem: []
     network: []
     commands: []
 `
-	if err := os.WriteFile(filepath.Join(legacyDir, "agentdock.yaml"), []byte(manifest), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(legacyDir, "actovo.yaml"), []byte(manifest), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(legacyDir, "run.sh"), []byte("#!/bin/sh\nexit 0\n"), 0o700); err != nil {
@@ -442,7 +442,7 @@ func TestWorkspaceContextSelectsAnEphemeralWorkspace(t *testing.T) {
 	if workspaceID == "" || binding["persistent"] != false || selected["binding_updated"] != true {
 		t.Fatalf("an authorized directory was not opened as an ephemeral workspace: %#v", binding)
 	}
-	if r.BuiltinToolVisible(ctx, "agentdock_context") {
+	if r.BuiltinToolVisible(ctx, "actovo_context") {
 		t.Fatal("the old Context entry point remains in the model directory")
 	}
 	files, err := r.Call(ctx, "read_file", map[string]any{"path": "AGENTS.md"})

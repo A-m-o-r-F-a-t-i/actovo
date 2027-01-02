@@ -381,7 +381,7 @@ func (m *Manager) startHostOwnedSteering(ctx context.Context, process *agentProc
 
 			// codex-acp 1.1.9 cannot reload a cancelled first turn before any
 			// rollout exists. The cancelled turn has no transcript to preserve, so
-			// recreate only the remote thread while keeping the AgentDock session.
+			// recreate only the remote thread while keeping the ACTOVO session.
 			if err := process.connection.Request(ctx, "session/new", sessionCreationParams(record.CWD, record.AdditionalDirectories), &loaded); err != nil {
 				m.markSessionInterrupted(record, "steering_recreate_failed")
 				return nil, process.wrapError("recreate ACP session after unpersisted steering cancellation", err)

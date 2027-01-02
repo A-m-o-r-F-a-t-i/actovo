@@ -148,7 +148,7 @@ func TestTailscaleInitializeSSEAndBoundedResponses(t *testing.T) {
 		if r.URL.Path == "/mcp" && r.Method == http.MethodPost && tailscaleFixtureMethod(r) == "initialize" {
 			w.Header().Set("Mcp-Session-Id", "probe-session")
 			w.Header().Set("Content-Type", "text/event-stream")
-			fmt.Fprint(w, "event: message\ndata: {\"jsonrpc\":\"2.0\",\"id\":771,\"result\":{\"protocolVersion\":\"2025-03-26\",\"serverInfo\":{\"name\":\"AgentDock\"}}}\n\n")
+			fmt.Fprint(w, "event: message\ndata: {\"jsonrpc\":\"2.0\",\"id\":771,\"result\":{\"protocolVersion\":\"2025-03-26\",\"serverInfo\":{\"name\":\"ACTOVO\"}}}\n\n")
 			return true
 		}
 		return false

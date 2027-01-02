@@ -28,7 +28,7 @@ func Serve(ctx context.Context, server *mcp.Server, runtime runtimeapi.Runtime, 
 	authRequired := cfg.AuthRequired()
 	oauthStore := auth.NewOAuthStore()
 	if cfg.OAuthEnabled {
-		persistentStore, err := auth.NewPersistentOAuthStore(filepath.Join(cfg.AgentDockHome, "oauth", "state-v1.json"), oauthSigningKey())
+		persistentStore, err := auth.NewPersistentOAuthStore(filepath.Join(cfg.ACTOVOHome, "oauth", "state-v1.json"), oauthSigningKey())
 		if err != nil {
 			return fmt.Errorf("initialize OAuth token store: %w", err)
 		}
@@ -60,7 +60,7 @@ func Serve(ctx context.Context, server *mcp.Server, runtime runtimeapi.Runtime, 
 	if cfg.SettingsFile != "" {
 		registerSettingsRoutes(managementTarget, cfg)
 	}
-	publicArtifactStore := publicartifacts.New(cfg.AgentDockHome, cfg.OAuthServerURL, cfg.Port)
+	publicArtifactStore := publicartifacts.New(cfg.ACTOVOHome, cfg.OAuthServerURL, cfg.Port)
 	if err := publicArtifactStore.EnsureSecret(); err != nil {
 		return fmt.Errorf("ensure public artifact secret: %w", err)
 	}
@@ -107,13 +107,13 @@ func Serve(ctx context.Context, server *mcp.Server, runtime runtimeapi.Runtime, 
 			}
 		}()
 	}
-	undoStore := snapshot.NewUndoStore(cfg.AgentDockHome, snapshot.DefaultUndoHistoryLimit)
+	undoStore := snapshot.NewUndoStore(cfg.ACTOVOHome, snapshot.DefaultUndoHistoryLimit)
 	if provider, ok := runtime.(interface{ UndoStore() *snapshot.UndoStore }); ok {
 		undoStore = provider.UndoStore()
 	}
 
 	baseMCP := mcpEndpointHandler(server, cfg, oauthStore)
-	publicMux.HandleFunc("/context", agentDockContextHandler(server, cfg, oauthStore))
+	publicMux.HandleFunc("/context", actovoContextHandler(server, cfg, oauthStore))
 	publicMux.HandleFunc("/mcp", mcpScopedHandler(baseMCP, false, slices, emergencyRO))
 	publicMux.HandleFunc(mcp.HubPath, mcpScopedHandler(baseMCP, false, slices, emergencyRO))
 	publicMux.HandleFunc(mcp.HubDirectPath, mcpScopedHandler(baseMCP, false, slices, emergencyRO))

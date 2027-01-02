@@ -18,7 +18,7 @@ import (
 )
 
 const (
-	runtimeAPISource                = "agentdock-api"
+	runtimeAPISource                = "actovo-api"
 	runtimeAPIName                  = "workbench/v1"
 	runtimeAPIContractRevision      = 3
 	runtimeAPIMinimumClientRevision = 3
@@ -50,8 +50,8 @@ func (r *Runtime) RuntimeStatus() Result {
 		"source":                    runtimeAPISource,
 		"service":                   config.ServerName,
 		"version":                   buildinfo.Version,
-		"agentdock_home":            r.cfg.AgentDockHome,
-		"agentdock_default_dir":     r.cfg.AgentDockDefaultDir,
+		"actovo_home":            r.cfg.ACTOVOHome,
+		"actovo_default_dir":     r.cfg.ACTOVODefaultDir,
 		"path_model":                config.PathModel,
 		"auth_enabled":              r.cfg.AuthRequired(),
 		"memory_enabled":            r.cfg.Recall.Mode == "host" || r.cfg.Recall.Mode == "client",
@@ -157,7 +157,7 @@ func (r *Runtime) RuntimeTaskDelete(id string) (Result, error) {
 }
 
 func (r *Runtime) RuntimeCapabilities(ctx context.Context, refresh bool) (Result, error) {
-	result, err := r.AgentDockContext(activity.WithDiagnostic(ctx))
+	result, err := r.ACTOVOContext(activity.WithDiagnostic(ctx))
 	if err != nil {
 		return nil, err
 	}

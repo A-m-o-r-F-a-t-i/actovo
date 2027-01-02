@@ -11,11 +11,11 @@ import (
 
 func runConversationControl(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 	if len(args) == 0 {
-		return controlErrorf(controlExitInvalid, "用法：agentdock conversation <list|show|tasks|calls|follow|attach|detach|link|stop|resume|pin|unpin|tags|archive|unarchive|trash|restore|rename|delete|export> ...")
+		return controlErrorf(controlExitInvalid, "用法：actovo conversation <list|show|tasks|calls|follow|attach|detach|link|stop|resume|pin|unpin|tags|archive|unarchive|trash|restore|rename|delete|export> ...")
 	}
 	action := strings.ToLower(args[0])
 	var raw controlOptions
-	flags := newControlFlagSet("agentdock conversation "+action, stderr, &raw)
+	flags := newControlFlagSet("actovo conversation "+action, stderr, &raw)
 	limit := flags.Int("limit", 100, "最大返回数量（1-200）")
 	offset := flags.Int("offset", 0, "分页偏移")
 	search := flags.String("search", "", "搜索文本")

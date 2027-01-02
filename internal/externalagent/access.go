@@ -105,23 +105,23 @@ func AuthModeForRuntime(oauthEnabled, authRequired bool) AuthMode {
 func NormalizeEndpoint(raw string) (string, error) {
 	trimmed := strings.TrimSpace(raw)
 	if trimmed == "" {
-		return "", errors.New("AgentDock MCP endpoint is required")
+		return "", errors.New("ACTOVO MCP endpoint is required")
 	}
 	parsed, err := url.Parse(trimmed)
 	if err != nil || parsed.Scheme == "" || parsed.Host == "" || parsed.Hostname() == "" {
-		return "", fmt.Errorf("invalid AgentDock MCP endpoint %q", raw)
+		return "", fmt.Errorf("invalid ACTOVO MCP endpoint %q", raw)
 	}
 	parsed.Scheme = strings.ToLower(parsed.Scheme)
 	if parsed.Scheme != "http" && parsed.Scheme != "https" {
-		return "", errors.New("AgentDock MCP endpoint must use http or https")
+		return "", errors.New("ACTOVO MCP endpoint must use http or https")
 	}
 	if parsed.Opaque != "" || parsed.User != nil || parsed.RawQuery != "" || parsed.Fragment != "" {
-		return "", errors.New("AgentDock MCP endpoint cannot contain user information, a query, or a fragment")
+		return "", errors.New("ACTOVO MCP endpoint cannot contain user information, a query, or a fragment")
 	}
 
 	path := strings.TrimRight(parsed.Path, "/")
 	if !strings.EqualFold(path, EndpointPath) && !strings.HasSuffix(strings.ToLower(path), EndpointPath) {
-		return "", errors.New("AgentDock MCP endpoint path must end with /mcp")
+		return "", errors.New("ACTOVO MCP endpoint path must end with /mcp")
 	}
 	parsed.Path = path
 	parsed.RawPath = ""
@@ -130,7 +130,7 @@ func NormalizeEndpoint(raw string) (string, error) {
 
 func LocalEndpoint(host string, port int) (string, error) {
 	if port < 1 || port > 65535 {
-		return "", fmt.Errorf("AgentDock port must be between 1 and 65535: %d", port)
+		return "", fmt.Errorf("ACTOVO port must be between 1 and 65535: %d", port)
 	}
 	host = strings.TrimSpace(strings.Trim(strings.TrimSpace(host), "[]"))
 	switch strings.ToLower(host) {
@@ -143,20 +143,20 @@ func LocalEndpoint(host string, port int) (string, error) {
 func PublicEndpoint(origin string) (string, error) {
 	origin = strings.TrimSpace(origin)
 	if origin == "" {
-		return "", errors.New("AgentDock public origin is not configured")
+		return "", errors.New("ACTOVO public origin is not configured")
 	}
 	if endpoint, err := NormalizeEndpoint(origin); err == nil {
 		return endpoint, nil
 	}
 	parsed, err := url.Parse(origin)
 	if err != nil || parsed.Scheme == "" || parsed.Host == "" || parsed.Hostname() == "" {
-		return "", fmt.Errorf("invalid AgentDock public origin %q", origin)
+		return "", fmt.Errorf("invalid ACTOVO public origin %q", origin)
 	}
 	if parsed.User != nil || parsed.RawQuery != "" || parsed.Fragment != "" {
-		return "", errors.New("AgentDock public origin cannot contain user information, a query, or a fragment")
+		return "", errors.New("ACTOVO public origin cannot contain user information, a query, or a fragment")
 	}
 	if parsed.Path != "" && parsed.Path != "/" {
-		return "", errors.New("AgentDock public origin must not contain a path")
+		return "", errors.New("ACTOVO public origin must not contain a path")
 	}
 	parsed.Path = EndpointPath
 	parsed.RawPath = ""
@@ -290,7 +290,7 @@ func buildAgentPrompt(endpoint string, authMode AuthMode) string {
 	case AuthOAuth:
 		authInstruction = "Use the server's OAuth discovery flow and complete interactive authorization when requested."
 	case AuthBearer:
-		authInstruction = "Read the existing AgentDock bearer credential from a secret store or environment variable; never embed it in prompts or source files."
+		authInstruction = "Read the existing ACTOVO bearer credential from a secret store or environment variable; never embed it in prompts or source files."
 	}
 	return fmt.Sprintf(
 		"Connect the MCP Streamable HTTP server named %q at %s. %s Call workspace_context once before the first device operation, then reuse the returned context until it becomes invalid.",

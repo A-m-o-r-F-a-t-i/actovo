@@ -71,7 +71,7 @@ func RunTunnelCommand(ctx context.Context, args []string, stdout, stderr io.Writ
 	case "status":
 		flags := flag.NewFlagSet("actovo tunnel status", flag.ContinueOnError)
 		flags.SetOutput(stderr)
-		root := flags.String("runtime-root", "", "AgentDock 桌面运行目录")
+		root := flags.String("runtime-root", "", "ACTOVO 桌面运行目录")
 		provider := flags.String("provider", "", "可选 tailscale：检测客户端而不改变当前访问模式")
 		binary := flags.String("tailscale-binary", "", "Tailscale 客户端绝对路径")
 		if err := flags.Parse(args[1:]); err != nil {
@@ -146,7 +146,7 @@ func RunTunnelCommand(ctx context.Context, args []string, stdout, stderr io.Writ
 	case "configure":
 		flags := flag.NewFlagSet("actovo tunnel configure", flag.ContinueOnError)
 		flags.SetOutput(stderr)
-		runtimeRoot := flags.String("runtime-root", "", "AgentDock 桌面运行目录")
+		runtimeRoot := flags.String("runtime-root", "", "ACTOVO 桌面运行目录")
 		mode := flags.String("mode", "", "访问模式：none、local、quick、named 或 funnel")
 		provider := flags.String("provider", "", "公网提供方：none、cloudflare 或 tailscale")
 		binary := flags.String("tailscale-binary", "", "Tailscale 客户端绝对路径")
@@ -184,7 +184,7 @@ func RunTunnelCommand(ctx context.Context, args []string, stdout, stderr io.Writ
 	case "autostart":
 		flags := flag.NewFlagSet("actovo tunnel autostart", flag.ContinueOnError)
 		flags.SetOutput(stderr)
-		runtimeRoot := flags.String("runtime-root", "", "AgentDock 桌面运行目录")
+		runtimeRoot := flags.String("runtime-root", "", "ACTOVO 桌面运行目录")
 		enabled := flags.String("enabled", "", "是否启用：true 或 false")
 		if err := flags.Parse(args[1:]); err != nil {
 			return err
@@ -208,7 +208,7 @@ func RunTunnelCommand(ctx context.Context, args []string, stdout, stderr io.Writ
 func parseLaunchRuntimeRoot(name string, args []string, stderr io.Writer) (string, error) {
 	flags := flag.NewFlagSet(name, flag.ContinueOnError)
 	flags.SetOutput(stderr)
-	runtimeRoot := flags.String("runtime-root", DefaultRuntimeRoot(), "AgentDock 桌面运行目录")
+	runtimeRoot := flags.String("runtime-root", DefaultRuntimeRoot(), "ACTOVO 桌面运行目录")
 	if err := flags.Parse(args); err != nil {
 		return "", err
 	}

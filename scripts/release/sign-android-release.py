@@ -314,7 +314,7 @@ def main() -> None:
         report = sign(args.keystore.resolve())
     else:
         payload = decode_keystore(os.environ.get("ANDROID_RELEASE_KEYSTORE_B64", ""))
-        with tempfile.TemporaryDirectory(prefix="agentdock-android-keystore-") as temporary:
+        with tempfile.TemporaryDirectory(prefix="actovo-android-keystore-") as temporary:
             keystore = Path(temporary) / "release.p12"
             keystore.write_bytes(payload)
             keystore.chmod(0o600)

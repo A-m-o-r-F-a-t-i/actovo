@@ -17,7 +17,7 @@ func TestHeavySnapshotDoesNotReadMemberDocumentsAndHotReadsDoNotScan(t *testing.
 	if err := os.MkdirAll(root, 0700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(root, "plugin.json"), []byte(`{"$schema":"https://agent-plugins.org/schemas/1.0.0/plugin.schema.json","name":"heavy-test","version":"1.0.0","description":"Fixture","extensions":{"io.github.uvwt.agentdock":{"heavy":true}}}`), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(root, "plugin.json"), []byte(`{"$schema":"https://agent-plugins.org/schemas/1.0.0/plugin.schema.json","name":"heavy-test","version":"1.0.0","description":"Fixture","extensions":{"io.github.uvwt.actovo":{"heavy":true}}}`), 0600); err != nil {
 		t.Fatal(err)
 	}
 	for i := range 200 {

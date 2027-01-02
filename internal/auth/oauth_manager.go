@@ -16,7 +16,7 @@ import (
 const oauthResourceExtension = "resource"
 
 // NewOAuthManager 使用 go-oauth2 自带的 Manager 承担授权码签发、PKCE 校验、
-// Access Token 签发、Refresh Token 轮换和 TokenStore 生命周期。AgentDock 只保留
+// Access Token 签发、Refresh Token 轮换和 TokenStore 生命周期。ACTOVO 只保留
 // 动态客户端注册、MCP resource 约束以及持久化安全策略。
 func NewOAuthManager(
 	store *OAuthStore,

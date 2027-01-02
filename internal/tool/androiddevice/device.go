@@ -258,7 +258,7 @@ func Build(tool string, r Request, callID string) (Plan, error) {
 			suffix = ".xml"
 			result.ArtifactType = "application/xml"
 		}
-		result.ArtifactPath = pathpkg.Join(r.CaptureDir, "agentdock-"+hex.EncodeToString(digest[:12])+suffix)
+		result.ArtifactPath = pathpkg.Join(r.CaptureDir, "actovo-"+hex.EncodeToString(digest[:12])+suffix)
 		file := quote(result.ArtifactPath)
 		prefix := "set -eu; mkdir -p " + quote(r.CaptureDir) + "; test ! -e " + file + "; test ! -L " + file + "; "
 		if r.Action == "screenshot" {

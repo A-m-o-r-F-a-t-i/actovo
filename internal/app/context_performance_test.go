@@ -106,7 +106,7 @@ func TestContextPerformanceSamples(t *testing.T) {
 	report := contextPerfReport{
 		Version: 1, RecordedAt: time.Now().UTC().Format(time.RFC3339), GoVersion: runtime.Version(), OS: runtime.GOOS, Arch: runtime.GOARCH, CPU: runtime.NumCPU(), Full: full,
 		ColdDefinition: "Each cold sample reconstructs Runtime; its constructor-warmed plugin directory is invalidated before the first call. Rule, Skill and common caches are empty. Runtime construction is recorded separately. The OS file cache is NOT flushed.",
-		Boundary:       "Runtime.Call(agentdock_context, workdir) through JSON encoding, including permissions, root observation, full rules, tasks and workspace selection. HTTP transport and ChatGPT rendering are not measured here; end-to-end MCP discovery is a separate report.",
+		Boundary:       "Runtime.Call(actovo_context, workdir) through JSON encoding, including permissions, root observation, full rules, tasks and workspace selection. HTTP transport and ChatGPT rendering are not measured here; end-to-end MCP discovery is a separate report.",
 		Percentile:     "nearest-rank: sorted[ceil(p*n)-1]; failures remain in sample count, not silently discarded",
 		Fixtures:       map[string][]contextPerfPlugin{"none": {}, "actual-shape": {{3, 2, false}, {5, 1, true}, {0, 1, false}, {35, 1, true}, {8, 0, true}}, "large-160": large},
 		Samples:        []contextPerfSample{}, Groups: []contextPerfGroup{}, StartupMS: map[string][]float64{},
@@ -183,7 +183,7 @@ func TestContextPerformanceSamples(t *testing.T) {
 			}))
 			defer server.Close()
 			seedContextPerfPlugins(t, home, report.Fixtures[fixture], server.URL)
-			cfg := config.Config{AgentDockDefaultDir: workspace, AgentDockHome: home}
+			cfg := config.Config{ACTOVODefaultDir: workspace, ACTOVOHome: home}
 			if err := cfg.Normalize(); err != nil {
 				t.Fatal(err)
 			}
@@ -201,7 +201,7 @@ func TestContextPerformanceSamples(t *testing.T) {
 				started := time.Now()
 				ctx, cancel := context.WithTimeout(activity.WithSource(t.Context(), activity.Source{Principal: "context-perf", HostConversationID: fixture}), cfg.ContextBudget())
 				defer cancel()
-				result, err := rt.Call(ctx, "agentdock_context", map[string]any{"workdir": workspace})
+				result, err := rt.Call(ctx, "actovo_context", map[string]any{"workdir": workspace})
 				sample := contextPerfSample{Fixture: fixture, Mode: mode, Round: round, Request: request}
 				if err != nil {
 					sample.Error = err.Error()
@@ -292,7 +292,7 @@ func TestContextPerformanceSamples(t *testing.T) {
 			}
 			rt := newRuntime()
 			defer rt.Close()
-			if _, err := rt.Call(activity.WithSource(t.Context(), activity.Source{Principal: "context-perf", HostConversationID: fixture}), "agentdock_context", map[string]any{"workdir": workspace}); err != nil {
+			if _, err := rt.Call(activity.WithSource(t.Context(), activity.Source{Principal: "context-perf", HostConversationID: fixture}), "actovo_context", map[string]any{"workdir": workspace}); err != nil {
 				t.Fatal(err)
 			}
 			group(rt, "hot", 0, hotN, false)

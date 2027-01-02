@@ -114,7 +114,7 @@ class GuardianService : Service() {
     }
 
     companion object {
-        const val CHANNEL_ID = "agentdock_guardian"
+        const val CHANNEL_ID = "actovo_guardian"
         const val NOTIFICATION_ID = 11707
     }
 }

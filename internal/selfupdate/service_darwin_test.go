@@ -21,8 +21,8 @@ func TestStandardMacOSPaths(t *testing.T) {
 		"launch agent": filepath.Join(home, "Library", "LaunchAgents", "io.github.amorfati.actovo.plist"),
 		"work dir":     filepath.Join(home, "ACTOVO"),
 		"backup dir":   filepath.Join(home, ".actovo", "backups", "bin"),
-		"stdout log":   filepath.Join(home, "Library", "Logs", "ACTOVO", "agentdock.out.log"),
-		"stderr log":   filepath.Join(home, "Library", "Logs", "ACTOVO", "agentdock.err.log"),
+		"stdout log":   filepath.Join(home, "Library", "Logs", "ACTOVO", "actovo.out.log"),
+		"stderr log":   filepath.Join(home, "Library", "Logs", "ACTOVO", "actovo.err.log"),
 	}
 	got := map[string]string{
 		"binary":       paths.binary,
@@ -73,7 +73,7 @@ func TestParseLaunchdPID(t *testing.T) {
 	}
 }
 
-func TestPlatformBackupPathUsesAgentDockStateDirectory(t *testing.T) {
+func TestPlatformBackupPathUsesACTOVOStateDirectory(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("USERPROFILE", home)
@@ -97,8 +97,8 @@ func TestPlatformBackupPathUsesAgentDockStateDirectory(t *testing.T) {
 }
 
 func TestContainsCodeSignIdentifierRequiresExactLine(t *testing.T) {
-	output := "Executable=/tmp/agentdock\nIdentifier=com.local.agentdock\nAuthority=AgentDock Local Code Signing\n"
-	if !containsCodeSignIdentifier(output, "com.local.agentdock") {
+	output := "Executable=/tmp/actovo\nIdentifier=com.local.actovo\nAuthority=ACTOVO Local Code Signing\n"
+	if !containsCodeSignIdentifier(output, "com.local.actovo") {
 		t.Fatal("expected identifier was not found")
 	}
 	if containsCodeSignIdentifier(output, "com.local") {
@@ -117,7 +117,7 @@ func TestEnvironmentWithOverrideRemovesExistingValue(t *testing.T) {
 
 func TestMacOSServiceAddressUsesLastExportedValues(t *testing.T) {
 	serviceEnv := filepath.Join(t.TempDir(), "actovo.env")
-	content := []byte("ACTOVO_HOST=127.0.0.1\nAGENTDOCK_PORT=8765\nexport ACTOVO_HOST=::1\nexport ACTOVO_PORT=18766\n")
+	content := []byte("ACTOVO_HOST=127.0.0.1\nACTOVO_PORT=8765\nexport ACTOVO_HOST=::1\nexport ACTOVO_PORT=18766\n")
 	if err := os.WriteFile(serviceEnv, content, 0o600); err != nil {
 		t.Fatal(err)
 	}

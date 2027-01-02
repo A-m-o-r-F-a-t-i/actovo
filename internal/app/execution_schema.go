@@ -18,7 +18,7 @@ func executionOutputSchemaForTool(name string, original map[string]any) map[stri
 		if properties == nil {
 			properties = map[string]any{}
 		}
-		properties["agentdock_guidance"] = executionGuidanceSchema(properties["agentdock_guidance"])
+		properties["actovo_guidance"] = executionGuidanceSchema(properties["actovo_guidance"])
 		result["properties"] = properties
 		result["additionalProperties"] = true
 		return result
@@ -60,7 +60,7 @@ func buildExecutionOutputSchema(original map[string]any, projectedAlternatives b
 	if len(patternFields) > 0 {
 		executionStringPattern = "^(" + strings.Join(patternFields, "|") + ")$"
 	}
-	for _, name := range []string{"agentdock_guidance", "permission", "workspace_target", "conversation_state"} {
+	for _, name := range []string{"actovo_guidance", "permission", "workspace_target", "conversation_state"} {
 		if _, exists := properties[name]; !exists {
 			properties[name] = map[string]any{"type": "object", "additionalProperties": true}
 		}
@@ -85,7 +85,7 @@ func buildExecutionOutputSchema(original map[string]any, projectedAlternatives b
 	}
 	properties["binding_updated"] = map[string]any{"type": "boolean"}
 	properties["output_policy"] = map[string]any{"type": "object", "additionalProperties": true}
-	properties["agentdock_guidance"] = executionGuidanceSchema(properties["agentdock_guidance"])
+	properties["actovo_guidance"] = executionGuidanceSchema(properties["actovo_guidance"])
 	// Reuse business fields as well as execution metadata. The visible union
 	// widens these three fields for approval responses, so success retains their
 	// original constraints instead of referencing the widened alternatives.

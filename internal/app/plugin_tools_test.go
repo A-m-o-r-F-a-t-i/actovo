@@ -68,8 +68,8 @@ func newPluginTestRuntime(t *testing.T) (*Runtime, string) {
 	t.Helper()
 	root := t.TempDir()
 	cfg := config.Config{
-		AgentDockDefaultDir: root,
-		AgentDockHome:       filepath.Join(t.TempDir(), ".actovo"),
+		ACTOVODefaultDir: root,
+		ACTOVOHome:       filepath.Join(t.TempDir(), ".actovo"),
 	}
 	if err := cfg.Normalize(); err != nil {
 		t.Fatal(err)
@@ -122,7 +122,7 @@ func TestPluginComponentsEnterExistingRuntimeAndSkillExecUsesPluginData(t *testi
 		t.Fatalf("install = %#v", installed)
 	}
 
-	contextResult, err := rt.AgentDockContext(context.Background())
+	contextResult, err := rt.ACTOVOContext(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -243,7 +243,7 @@ func TestPluginRecoverySkillRequiresOriginBeforeCommandStarts(t *testing.T) {
 	if resolved.RecoveryMCPServer != "recovery-test" || resolved.PluginGeneration == "" || resolved.PluginPackageDigest == "" {
 		t.Fatalf("Plugin lease lost its recovery declaration or generation identity: %+v", resolved)
 	}
-	runtimeRoot := filepath.Join(rt.cfg.AgentDockHome, "plugins", ".runtime", "demo.plugin")
+	runtimeRoot := filepath.Join(rt.cfg.ACTOVOHome, "plugins", ".runtime", "demo.plugin")
 	beforeEntries, err := os.ReadDir(runtimeRoot)
 	if err != nil && !os.IsNotExist(err) {
 		t.Fatal(err)
@@ -324,7 +324,7 @@ func TestPluginLifecycleKeepsStandaloneMCPAndOwnsMCPEnvironment(t *testing.T) {
 	if strings.Contains(fmt.Sprint(setResult), secret) {
 		t.Fatalf("Plugin MCP env_set returned secret: %#v", setResult)
 	}
-	envPath := filepath.Join(rt.cfg.AgentDockHome, "env", "mcp", runtimeName+".env")
+	envPath := filepath.Join(rt.cfg.ACTOVOHome, "env", "mcp", runtimeName+".env")
 	if _, err := os.Stat(envPath); err != nil {
 		t.Fatalf("Plugin MCP env file missing: %v", err)
 	}
@@ -341,7 +341,7 @@ func TestPluginLifecycleKeepsStandaloneMCPAndOwnsMCPEnvironment(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	contextResult, err := rt.AgentDockContext(context.Background())
+	contextResult, err := rt.ACTOVOContext(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -396,7 +396,7 @@ func TestPluginLifecycleKeepsStandaloneMCPAndOwnsMCPEnvironment(t *testing.T) {
 			t.Fatalf("default remove lost user data %s: %v", path, err)
 		}
 	}
-	finalContext, err := rt.AgentDockContext(context.Background())
+	finalContext, err := rt.ACTOVOContext(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -500,7 +500,7 @@ func TestPluginUpdateOwnershipPreflightPreservesPreviousPackageAndStandaloneMCP(
 	if afterDef.Version != "1.0.0" || afterPackage.PackageDigest != beforeDigest {
 		t.Fatalf("failed update did not restore v1: %#v", after)
 	}
-	v2Package := filepath.Join(rt.cfg.AgentDockHome, "plugins", "demo.plugin", "2.0.0")
+	v2Package := filepath.Join(rt.cfg.ACTOVOHome, "plugins", "demo.plugin", "2.0.0")
 	if _, statErr := os.Stat(v2Package); !os.IsNotExist(statErr) {
 		t.Fatalf("failed update left v2 package at %s: %v", v2Package, statErr)
 	}
@@ -538,7 +538,7 @@ func TestPluginRemovalPreservesHistoricalMCPEnvironmentAfterUpdate(t *testing.T)
 	}); err != nil {
 		t.Fatal(err)
 	}
-	envPath := filepath.Join(rt.cfg.AgentDockHome, "env", "mcp", runtimeName+".env")
+	envPath := filepath.Join(rt.cfg.ACTOVOHome, "env", "mcp", runtimeName+".env")
 	if _, err := os.Stat(envPath); err != nil {
 		t.Fatal(err)
 	}

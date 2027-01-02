@@ -41,7 +41,7 @@ func projectMCPModelEnvelope(name string, envelope map[string]any) map[string]an
 			}
 		}
 	}
-	for _, key := range []string{"agentdock_guidance", "required_action", "activity_warning"} {
+	for _, key := range []string{"actovo_guidance", "required_action", "activity_warning"} {
 		if value, exists := full[key]; exists {
 			payload[key] = value
 		}

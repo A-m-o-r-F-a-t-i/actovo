@@ -181,11 +181,11 @@ func TestContextRevalidationRefreshesDeliveredContext(t *testing.T) {
 					t.Fatal(err)
 				}
 				setUserHomeForTest(t, root)
-				cfg := config.Config{AgentDockHome: filepath.Join(root, "home"), AgentDockDefaultDir: filepath.Join(root, "workspace")}
+				cfg := config.Config{ACTOVOHome: filepath.Join(root, "home"), ACTOVODefaultDir: filepath.Join(root, "workspace")}
 				if err := cfg.Normalize(); err != nil {
 					t.Fatal(err)
 				}
-				path, before, after := filepath.Join(cfg.AgentDockDefaultDir, "AGENTS.md"), "rule-before", "rule-after!"
+				path, before, after := filepath.Join(cfg.ACTOVODefaultDir, "AGENTS.md"), "rule-before", "rule-after!"
 				if component == "common" {
 					commonRoot := filepath.Join(root, ".agents", "skills")
 					before, after = "common-before", "common-after!"
@@ -248,14 +248,14 @@ func TestContextRevalidationRefreshesDeliveredContext(t *testing.T) {
 						t.Fatalf("unchanged delivered Context did not become a reference: %#v %v", reference, err)
 					}
 				}
-				stable, err := rt.contextSourceStamp(ctx, cfg.AgentDockDefaultDir, activity.Binding{})
+				stable, err := rt.contextSourceStamp(ctx, cfg.ACTOVODefaultDir, activity.Binding{})
 				if err != nil {
 					t.Fatal(err)
 				}
 				builds := rt.contextSnapshots.complete.Stats().Builds
 				rewriteRevalidationFixture(t, path, before, after)
 				trackers[component].clock.Add(1)
-				nextStable, err := rt.contextSourceStamp(ctx, cfg.AgentDockDefaultDir, activity.Binding{})
+				nextStable, err := rt.contextSourceStamp(ctx, cfg.ACTOVODefaultDir, activity.Binding{})
 				if err != nil || stable != nextStable {
 					t.Fatalf("fixture must change only the revalidation epoch, not source metadata: %q => %q (%v)", stable, nextStable, err)
 				}

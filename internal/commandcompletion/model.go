@@ -114,7 +114,7 @@ func Text(events []Event) string {
 		return ""
 	}
 	var out strings.Builder
-	out.WriteString("[AgentDock command completion]")
+	out.WriteString("[ACTOVO command completion]")
 	for _, e := range events {
 		fmt.Fprintf(&out, "\n%s %s %s", e.EventID, e.SessionID, e.Status)
 		if e.ExitCode != nil {
@@ -127,7 +127,7 @@ func Text(events []Event) string {
 func batchFits(events []Event) bool {
 	// Budget both model-visible representations, including JSON escaping.
 	encoded, err := json.Marshal(map[string]any{
-		"agentdock_guidance": map[string]any{"command_completions": events},
+		"actovo_guidance": map[string]any{"command_completions": events},
 		"content":            []map[string]string{{"type": "text", "text": Text(events)}},
 	})
 	return err == nil && len(events) <= MaxBatch && len(encoded) <= MaxBatchBytes

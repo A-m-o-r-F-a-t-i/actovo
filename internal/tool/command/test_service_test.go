@@ -15,17 +15,17 @@ func newCommandTestService(t *testing.T) (*Service, *config.Config) {
 	t.Helper()
 	root := t.TempDir()
 	cfg := &config.Config{
-		AgentDockDefaultDir: root,
-		AgentDockHome:       filepath.Join(root, ".actovo"),
+		ACTOVODefaultDir: root,
+		ACTOVOHome:       filepath.Join(root, ".actovo"),
 	}
 	if err := cfg.Normalize(); err != nil {
 		t.Fatal(err)
 	}
-	ws, err := workspace.New(cfg.AgentDockDefaultDir)
+	ws, err := workspace.New(cfg.ACTOVODefaultDir)
 	if err != nil {
 		t.Fatal(err)
 	}
-	envs, err := envstore.New(cfg.AgentDockHome)
+	envs, err := envstore.New(cfg.ACTOVOHome)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -93,11 +93,11 @@ func TestNormalizeDefaultsToUserDirectories(t *testing.T) {
 	}
 	wantHome := filepath.Join(home, ".actovo")
 	wantDefault := filepath.Join(home, "ACTOVO")
-	if cfg.AgentDockHome != wantHome {
-		t.Fatalf("AgentDockHome = %q, want %q", cfg.AgentDockHome, wantHome)
+	if cfg.ACTOVOHome != wantHome {
+		t.Fatalf("ACTOVOHome = %q, want %q", cfg.ACTOVOHome, wantHome)
 	}
-	if cfg.AgentDockDefaultDir != wantDefault {
-		t.Fatalf("AgentDockDefaultDir = %q, want %q", cfg.AgentDockDefaultDir, wantDefault)
+	if cfg.ACTOVODefaultDir != wantDefault {
+		t.Fatalf("ACTOVODefaultDir = %q, want %q", cfg.ACTOVODefaultDir, wantDefault)
 	}
 }
 
@@ -171,11 +171,11 @@ func TestFromEnvIgnoresOldDirectoryConfig(t *testing.T) {
 	if err := cfg.Normalize(); err != nil {
 		t.Fatalf("Normalize() error = %v", err)
 	}
-	if cfg.AgentDockHome != filepath.Join(home, ".actovo") {
-		t.Fatalf("AgentDockHome = %q", cfg.AgentDockHome)
+	if cfg.ACTOVOHome != filepath.Join(home, ".actovo") {
+		t.Fatalf("ACTOVOHome = %q", cfg.ACTOVOHome)
 	}
-	if cfg.AgentDockDefaultDir != filepath.Join(home, "ACTOVO") {
-		t.Fatalf("AgentDockDefaultDir = %q", cfg.AgentDockDefaultDir)
+	if cfg.ACTOVODefaultDir != filepath.Join(home, "ACTOVO") {
+		t.Fatalf("ACTOVODefaultDir = %q", cfg.ACTOVODefaultDir)
 	}
 }
 
@@ -195,7 +195,7 @@ func TestFromEnvIgnoresRemovedNexusCredentials(t *testing.T) {
 	}
 }
 
-func TestFromEnvUsesExplicitAgentDockDirectories(t *testing.T) {
+func TestFromEnvUsesExplicitACTOVODirectories(t *testing.T) {
 	profile := t.TempDir()
 	setTestUserHome(t, profile)
 	home := filepath.Join(t.TempDir(), "state")
@@ -210,11 +210,11 @@ func TestFromEnvUsesExplicitAgentDockDirectories(t *testing.T) {
 	if err := cfg.Normalize(); err != nil {
 		t.Fatalf("Normalize() error = %v", err)
 	}
-	if cfg.AgentDockHome != home {
-		t.Fatalf("AgentDockHome = %q, want %q", cfg.AgentDockHome, home)
+	if cfg.ACTOVOHome != home {
+		t.Fatalf("ACTOVOHome = %q, want %q", cfg.ACTOVOHome, home)
 	}
-	if cfg.AgentDockDefaultDir != workspace {
-		t.Fatalf("AgentDockDefaultDir = %q, want %q", cfg.AgentDockDefaultDir, workspace)
+	if cfg.ACTOVODefaultDir != workspace {
+		t.Fatalf("ACTOVODefaultDir = %q, want %q", cfg.ACTOVODefaultDir, workspace)
 	}
 }
 
@@ -236,7 +236,7 @@ func TestFromEnvUsesSeparateWorkspaceStorageRoots(t *testing.T) {
 	if err := cfg.Normalize(); err != nil {
 		t.Fatal(err)
 	}
-	if cfg.AgentDockArtifactRoot != artifact || cfg.AgentDockScratchRoot != scratch || cfg.AgentDockCacheRoot != cache || cfg.AgentDockLegacyDefaultDir != legacy {
+	if cfg.ACTOVOArtifactRoot != artifact || cfg.ACTOVOScratchRoot != scratch || cfg.ACTOVOCacheRoot != cache || cfg.ACTOVOLegacyDefaultDir != legacy {
 		t.Fatalf("separate workspace roots were not retained: %#v", cfg)
 	}
 	if _, err := os.Stat(legacy); !os.IsNotExist(err) {
@@ -244,19 +244,19 @@ func TestFromEnvUsesSeparateWorkspaceStorageRoots(t *testing.T) {
 	}
 }
 
-func TestFromEnvRejectsRelativeAgentDockDirectories(t *testing.T) {
+func TestFromEnvRejectsRelativeACTOVODirectories(t *testing.T) {
 	setTestUserHome(t, t.TempDir())
 	for _, test := range []struct {
 		name string
 		key  string
 		want string
 	}{
-		{name: "home", key: "ACTOVO_HOME", want: "AgentDockHome"},
-		{name: "default directory", key: "ACTOVO_DEFAULT_DIR", want: "AgentDockDefaultDir"},
-		{name: "legacy default directory", key: "ACTOVO_LEGACY_DEFAULT_DIR", want: "AgentDockLegacyDefaultDir"},
-		{name: "artifact root", key: "ACTOVO_ARTIFACT_ROOT", want: "AgentDockArtifactRoot"},
-		{name: "scratch root", key: "ACTOVO_SCRATCH_ROOT", want: "AgentDockScratchRoot"},
-		{name: "cache root", key: "ACTOVO_CACHE_ROOT", want: "AgentDockCacheRoot"},
+		{name: "home", key: "ACTOVO_HOME", want: "ACTOVOHome"},
+		{name: "default directory", key: "ACTOVO_DEFAULT_DIR", want: "ACTOVODefaultDir"},
+		{name: "legacy default directory", key: "ACTOVO_LEGACY_DEFAULT_DIR", want: "ACTOVOLegacyDefaultDir"},
+		{name: "artifact root", key: "ACTOVO_ARTIFACT_ROOT", want: "ACTOVOArtifactRoot"},
+		{name: "scratch root", key: "ACTOVO_SCRATCH_ROOT", want: "ACTOVOScratchRoot"},
+		{name: "cache root", key: "ACTOVO_CACHE_ROOT", want: "ACTOVOCacheRoot"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Setenv("ACTOVO_HOME", "")
@@ -274,14 +274,14 @@ func TestFromEnvRejectsRelativeAgentDockDirectories(t *testing.T) {
 	}
 }
 
-func TestSkillDirUsesAgentDockHome(t *testing.T) {
+func TestSkillDirUsesACTOVOHome(t *testing.T) {
 	home := t.TempDir()
-	cfg := Config{AgentDockHome: filepath.Join(home, ".actovo")}
+	cfg := Config{ACTOVOHome: filepath.Join(home, ".actovo")}
 	got, err := SkillStateDir(cfg)
 	if err != nil {
 		t.Fatalf("SkillStateDir() error = %v", err)
 	}
-	want := filepath.Join(cfg.AgentDockHome, "skills")
+	want := filepath.Join(cfg.ACTOVOHome, "skills")
 	if got != want {
 		t.Fatalf("SkillStateDir() = %q, want %q", got, want)
 	}
@@ -289,12 +289,12 @@ func TestSkillDirUsesAgentDockHome(t *testing.T) {
 
 func TestSkillDataDirUsesManagedPrivateRoot(t *testing.T) {
 	home := t.TempDir()
-	cfg := Config{AgentDockHome: filepath.Join(home, ".actovo")}
+	cfg := Config{ACTOVOHome: filepath.Join(home, ".actovo")}
 	got, err := SkillDataDir(cfg, "demo-skill")
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := filepath.Join(cfg.AgentDockHome, "skill-data", "demo-skill")
+	want := filepath.Join(cfg.ACTOVOHome, "skill-data", "demo-skill")
 	if got != want {
 		t.Fatalf("SkillDataDir() = %q, want %q", got, want)
 	}
@@ -302,19 +302,19 @@ func TestSkillDataDirUsesManagedPrivateRoot(t *testing.T) {
 
 func TestLegacySkillDataDirUsesMigrationOnlyRoot(t *testing.T) {
 	home := t.TempDir()
-	cfg := Config{AgentDockHome: filepath.Join(home, ".actovo")}
+	cfg := Config{ACTOVOHome: filepath.Join(home, ".actovo")}
 	got, err := LegacySkillDataDir(cfg, "demo-skill")
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := filepath.Join(cfg.AgentDockHome, "data", "skills", "demo-skill")
+	want := filepath.Join(cfg.ACTOVOHome, "data", "skills", "demo-skill")
 	if got != want {
 		t.Fatalf("LegacySkillDataDir() = %q, want %q", got, want)
 	}
 }
 
 func TestSkillDataDirRejectsUnsafeIdentity(t *testing.T) {
-	cfg := Config{AgentDockHome: filepath.Join(t.TempDir(), ".actovo")}
+	cfg := Config{ACTOVOHome: filepath.Join(t.TempDir(), ".actovo")}
 	for _, skill := range []string{
 		"", "a", "../demo", "demo/child", `demo\child`, "/tmp/demo",
 		"Demo-skill", "demo_skill", " demo-skill", "demo-skill ",
@@ -325,16 +325,16 @@ func TestSkillDataDirRejectsUnsafeIdentity(t *testing.T) {
 			}
 		})
 	}
-	if _, err := SkillDataDir(Config{AgentDockHome: "relative"}, "demo-skill"); err == nil {
-		t.Fatal("SkillDataDir accepted relative AgentDockHome")
+	if _, err := SkillDataDir(Config{ACTOVOHome: "relative"}, "demo-skill"); err == nil {
+		t.Fatal("SkillDataDir accepted relative ACTOVOHome")
 	}
 }
 
 func TestValidateAuthAllowsNoOAuthOrServerURLOnly(t *testing.T) {
 	cases := []Config{
 		{Host: "127.0.0.1"},
-		{Host: "127.0.0.1", OAuthServerURL: "https://agentdock.example.com"},
-		{Host: "0.0.0.0", AuthToken: "static-token", OAuthServerURL: "https://agentdock.example.com"},
+		{Host: "127.0.0.1", OAuthServerURL: "https://actovo.example.com"},
+		{Host: "0.0.0.0", AuthToken: "static-token", OAuthServerURL: "https://actovo.example.com"},
 	}
 	for _, cfg := range cases {
 		if err := cfg.ValidateAuth(); err != nil {
@@ -347,7 +347,7 @@ func TestValidateAuthAllowsNoOAuthOrServerURLOnly(t *testing.T) {
 }
 
 func TestValidateAuthOAuthRequiresCompleteConfig(t *testing.T) {
-	base := Config{AdminPort: 8766, OAuthEnabled: true, OAuthServerURL: "https://agentdock.example.com"}
+	base := Config{AdminPort: 8766, OAuthEnabled: true, OAuthServerURL: "https://actovo.example.com"}
 	t.Setenv("ACTOVO_OAUTH_PASSWORD", "strong-password")
 	t.Setenv("ACTOVO_OAUTH_TOKEN_SECRET", "0123456789abcdef0123456789abcdef")
 	if err := base.ValidateAuth(); err != nil {
@@ -380,7 +380,7 @@ func TestValidateAuthOAuthRequiresCompleteConfig(t *testing.T) {
 }
 
 func TestValidateAuthRejectsWeakOAuthCredentials(t *testing.T) {
-	cfg := Config{OAuthEnabled: true, OAuthServerURL: "https://agentdock.example.com"}
+	cfg := Config{OAuthEnabled: true, OAuthServerURL: "https://actovo.example.com"}
 	for name, credentials := range map[string][2]string{
 		"short password": {"short", "0123456789abcdef0123456789abcdef"},
 		"short secret":   {"strong-password", "short"},
@@ -481,8 +481,8 @@ func TestNormalizeValidatesOAuthAccessTokenTTL(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			cfg := Config{
-				AgentDockHome:              filepath.Join(home, test.name, "home"),
-				AgentDockDefaultDir:        filepath.Join(home, test.name, "workspace"),
+				ACTOVOHome:              filepath.Join(home, test.name, "home"),
+				ACTOVODefaultDir:        filepath.Join(home, test.name, "workspace"),
 				OAuthAccessTokenTTLSeconds: test.ttlSeconds,
 			}
 			if err := cfg.Normalize(); err == nil || !strings.Contains(err.Error(), "ACTOVO_OAUTH_ACCESS_TOKEN_TTL") {
@@ -506,8 +506,8 @@ func TestNormalizeValidatesPortAndLogLevel(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			cfg := Config{
-				AgentDockHome:       filepath.Join(home, test.name, "home"),
-				AgentDockDefaultDir: filepath.Join(home, test.name, "workspace"),
+				ACTOVOHome:       filepath.Join(home, test.name, "home"),
+				ACTOVODefaultDir: filepath.Join(home, test.name, "workspace"),
 				Port:                test.port, LogLevel: test.logLevel,
 			}
 			if err := cfg.Normalize(); err == nil || !strings.Contains(err.Error(), test.want) {
@@ -517,17 +517,17 @@ func TestNormalizeValidatesPortAndLogLevel(t *testing.T) {
 	}
 
 	cfg := Config{
-		AgentDockHome:       filepath.Join(home, "valid", "home"),
-		AgentDockDefaultDir: filepath.Join(home, "valid", "workspace"),
+		ACTOVOHome:       filepath.Join(home, "valid", "home"),
+		ACTOVODefaultDir: filepath.Join(home, "valid", "workspace"),
 		Port:                443,
 		LogLevel:            " WARNING ",
 		Host:                " 0.0.0.0 ",
-		OAuthServerURL:      " https://agentdock.example.com ",
+		OAuthServerURL:      " https://actovo.example.com ",
 	}
 	if err := cfg.Normalize(); err != nil {
 		t.Fatalf("Normalize() error = %v", err)
 	}
-	if cfg.LogLevel != "warn" || cfg.Host != "0.0.0.0" || cfg.OAuthServerURL != "https://agentdock.example.com" {
+	if cfg.LogLevel != "warn" || cfg.Host != "0.0.0.0" || cfg.OAuthServerURL != "https://actovo.example.com" {
 		t.Fatalf("normalized config = %#v", cfg)
 	}
 }
@@ -537,12 +537,12 @@ func TestValidateAuthRejectsInvalidServerURL(t *testing.T) {
 	t.Setenv("ACTOVO_OAUTH_TOKEN_SECRET", "0123456789abcdef0123456789abcdef")
 	for _, serverURL := range []string{
 		"relative/path",
-		"ftp://agentdock.example",
-		"http://agentdock.example",
-		"https://user:pass@agentdock.example",
-		"https://agentdock.example/base",
-		"https://agentdock.example?mode=test",
-		"https://agentdock.example/#fragment",
+		"ftp://actovo.example",
+		"http://actovo.example",
+		"https://user:pass@actovo.example",
+		"https://actovo.example/base",
+		"https://actovo.example?mode=test",
+		"https://actovo.example/#fragment",
 	} {
 		cfg := Config{OAuthEnabled: true, OAuthServerURL: serverURL}
 		if err := cfg.ValidateAuth(); err == nil {
@@ -567,7 +567,7 @@ func TestValidateAuthAllowsHTTPOnlyForLoopbackHosts(t *testing.T) {
 }
 
 func TestValidateAuthRejectsUnauthenticatedNonLoopbackListener(t *testing.T) {
-	for _, host := range []string{"0.0.0.0", "::", "192.0.2.10", "agentdock.internal"} {
+	for _, host := range []string{"0.0.0.0", "::", "192.0.2.10", "actovo.internal"} {
 		cfg := Config{Host: host}
 		if err := cfg.ValidateAuth(); err == nil || !strings.Contains(err.Error(), "requires ACTOVO_AUTH_TOKEN or OAuth") {
 			t.Fatalf("ValidateAuth(%q) error = %v, want non-loopback authentication error", host, err)
@@ -592,8 +592,8 @@ func TestValidateAuthAllowsSafeListenerModes(t *testing.T) {
 func TestNormalizeValidatesAndCanonicalizesTrustedProxyCIDRs(t *testing.T) {
 	home := t.TempDir()
 	cfg := Config{
-		AgentDockHome:       filepath.Join(home, "home"),
-		AgentDockDefaultDir: filepath.Join(home, "workspace"),
+		ACTOVOHome:       filepath.Join(home, "home"),
+		ACTOVODefaultDir: filepath.Join(home, "workspace"),
 		TrustedProxyCIDRs:   []string{"127.0.0.1/8", "127.0.0.0/8", "::1/128"},
 	}
 	if err := cfg.Normalize(); err != nil {
@@ -635,7 +635,7 @@ func TestManagedConfigInitializationPreservesAnExistingDocument(t *testing.T) {
 	root := t.TempDir()
 	service := FileService{Path: filepath.Join(root, ConfigFileName)}
 	runtime := Config{
-		AgentDockHome: root, AgentDockDefaultDir: t.TempDir(), Host: "127.0.0.1",
+		ACTOVOHome: root, ACTOVODefaultDir: t.TempDir(), Host: "127.0.0.1",
 		Port: 9786, AuthToken: "fixture-managed-bearer", LogLevel: "warn", ContextTimeoutMS: 6000,
 		ACPEnabled: true, ACPDefaultProfile: "local-adapter", ACPMaxPrompts: 4, ACPInteractionMS: 2000,
 		ACPProfiles: []ACPProfile{{ID: "local-adapter", Kind: "custom", Enabled: true, Command: filepath.Join(root, "adapter"), EnvFromEnv: map[string]string{"MODEL_CONFIG": "HOST_MODEL_CONFIG"}}},

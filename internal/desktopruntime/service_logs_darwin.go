@@ -16,5 +16,5 @@ func platformServiceLogs(ctx context.Context, runtimeRoot string, lines int, fol
 	if err != nil {
 		return err
 	}
-	return tailServiceLogFile(ctx, filepath.Join(logDir, "agentdock.err.log"), lines, follow, stdout)
+	return tailServiceLogFile(ctx, filepath.Join(logDir, "actovo.err.log"), lines, follow, stdout)
 }

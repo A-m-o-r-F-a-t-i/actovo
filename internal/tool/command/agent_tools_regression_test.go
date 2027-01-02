@@ -32,7 +32,7 @@ func TestAgentToolsExecRejectsCancelledPreparation(t *testing.T) {
 					cancel()
 				}
 				// A lease can become available at the same instant as cancellation.
-				return SkillLease{Name: "audit", Root: cfg.AgentDockDefaultDir, Release: func() { released.Add(1) }}, nil
+				return SkillLease{Name: "audit", Root: cfg.ACTOVODefaultDir, Release: func() { released.Add(1) }}, nil
 			}
 			command := "printf spawned > late-start.txt"
 			if runtime.GOOS == "windows" {
@@ -56,7 +56,7 @@ func TestAgentToolsExecRejectsCancelledPreparation(t *testing.T) {
 					t.Fatal("wrongly dispatched command did not finish")
 				}
 			}
-			if _, statErr := os.Stat(filepath.Join(cfg.AgentDockDefaultDir, "late-start.txt")); !errors.Is(statErr, os.ErrNotExist) {
+			if _, statErr := os.Stat(filepath.Join(cfg.ACTOVODefaultDir, "late-start.txt")); !errors.Is(statErr, os.ErrNotExist) {
 				t.Errorf("cancelled request executed its command: marker stat=%v", statErr)
 			}
 			if len(svc.sessions.List()) != 0 || svc.sessions.ReservationCount() != 0 || svc.sessions.StartingCount() != 0 {
@@ -123,7 +123,7 @@ func TestAgentToolsMutationPreservesFinalOutput(t *testing.T) {
 					command += "; Start-Sleep -Seconds 20"
 				}
 			}
-			s, _, err := session.Start(context.Background(), command, cfg.AgentDockDefaultDir, os.Environ(), 30*time.Second, nil)
+			s, _, err := session.Start(context.Background(), command, cfg.ACTOVODefaultDir, os.Environ(), 30*time.Second, nil)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -194,7 +194,7 @@ func TestAgentToolsStartedCommandSurvivesRequestCancellation(t *testing.T) {
 			}()
 			deadline := time.Now().Add(10 * time.Second)
 			for {
-				if _, err := os.Stat(filepath.Join(cfg.AgentDockDefaultDir, "started")); err == nil {
+				if _, err := os.Stat(filepath.Join(cfg.ACTOVODefaultDir, "started")); err == nil {
 					break
 				}
 				if time.Now().After(deadline) {
@@ -217,7 +217,7 @@ func TestAgentToolsStartedCommandSurvivesRequestCancellation(t *testing.T) {
 			if !ok {
 				t.Fatalf("retained session %q is missing", id)
 			}
-			if err := os.WriteFile(filepath.Join(cfg.AgentDockDefaultDir, "continue"), []byte("continue"), 0o600); err != nil {
+			if err := os.WriteFile(filepath.Join(cfg.ACTOVODefaultDir, "continue"), []byte("continue"), 0o600); err != nil {
 				t.Fatal(err)
 			}
 			select {

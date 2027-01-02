@@ -34,7 +34,7 @@ func TestInstallWindowsUsesChecksumsDPAPIAndCurrentUserStartup(t *testing.T) {
 		"[string] $OfflineArchive = ''",
 		"[string] $OfflineChecksumFile = ''",
 		"[string] $OfflineCloudflaredBinary = ''",
-		"Using bundled AgentDock payload",
+		"Using bundled ACTOVO payload",
 		"-SourceBinary $OfflineCloudflaredBinary",
 		"ACTOVO.exe",
 		"actovo-arbiter.exe",
@@ -47,8 +47,8 @@ func TestInstallWindowsUsesChecksumsDPAPIAndCurrentUserStartup(t *testing.T) {
 		"[switch] $ConfigurePublicAccess",
 		"[string] $TunnelTokenFile = ''",
 		"[switch] $DeleteTunnelTokenFile",
-		"$runtimeAgentDockHome = [Environment]::GetEnvironmentVariable('ACTOVO_HOME', 'Process')",
-		"$runtimeAgentDockDefaultDir = [Environment]::GetEnvironmentVariable('ACTOVO_DEFAULT_DIR', 'Process')",
+		"$runtimeACTOVOHome = [Environment]::GetEnvironmentVariable('ACTOVO_HOME', 'Process')",
+		"$runtimeACTOVODefaultDir = [Environment]::GetEnvironmentVariable('ACTOVO_DEFAULT_DIR', 'Process')",
 		"Write-InstallResult",
 		"runtime.json",
 		"desktop-version.txt",
@@ -63,22 +63,22 @@ func TestInstallWindowsUsesChecksumsDPAPIAndCurrentUserStartup(t *testing.T) {
 		"-ErrorRecord $resultErrorRecord",
 		"ErrorType=$safeErrorType",
 		"ErrorStack=$safeErrorStack",
-		"Stop-AgentDockRuntimeForUpgrade -StableCorePath $destinationBinary",
+		"Stop-ACTOVORuntimeForUpgrade -StableCorePath $destinationBinary",
 		"-GenerationDirectories $stopGenerationDirectories",
 		"-CoreWasRunning ([ref] $processWasRunning) -TrayWasRunning ([ref] $trayProcessWasRunning)",
 		"$processName = [IO.Path]::GetFileNameWithoutExtension($BinaryPath)",
 		"Get-ProcessesByPath -ProcessName $processName -BinaryPath $BinaryPath",
 		"Get-CimInstance Win32_Process",
 		"ExecutablePath",
-		"Get-AgentDockTaskState",
+		"Get-ACTOVOTaskState",
 		"Conflicting = $false",
 		"$state.Conflicting = $true",
 		"-RuntimeRoot $runtimeDir",
 		"-StableCorePath $destinationBinary",
 		"-StableTrayPath $destinationTrayBinary",
-		"The AgentDock scheduled task belongs to another installation root",
+		"The ACTOVO scheduled task belongs to another installation root",
 		"Get-InteractiveDesktopUser",
-		"Start-ElevatedAgentDockTaskAction",
+		"Start-ElevatedACTOVOTaskAction",
 		"--task-admin $Action",
 		"--backup-directory",
 		"--launcher-path",
@@ -136,18 +136,18 @@ func TestInstallWindowsUsesChecksumsDPAPIAndCurrentUserStartup(t *testing.T) {
 		"Name = 'update-transaction.json'",
 		"Name = 'update-result.json'",
 		"$versionsDir = Join-Path $runtimeDir 'versions'",
-		"Resolving pending AgentDock generation transaction before Setup continues",
+		"Resolving pending ACTOVO generation transaction before Setup continues",
 		"$recoveryOutput = @(& $destinationBinary version --json 2>&1)",
 		"Setup will not modify an unresolved generation",
 		"requires_adapter_rollback_confirmation",
-		"Confirming the healthy restored AgentDock runtime before Setup retries the upgrade",
+		"Confirming the healthy restored ACTOVO runtime before Setup retries the upgrade",
 		"--transaction-id $failedTransactionId",
 		"--require-health 2>&1",
 		"stale-rollback-recovery-unsafe",
 		"stale-rollback-recovery-failed",
 		"Previous failed rollback was verified and closed; Setup can retry the upgrade",
-		"AgentDock payload preflight failed with exit code",
-		"Release archive does not contain an Installer Engine capable AgentDock binary.",
+		"ACTOVO payload preflight failed with exit code",
+		"Release archive does not contain an Installer Engine capable ACTOVO binary.",
 		"'--payload-dir', $extractDir",
 		"$stableFilesMayBeReplaced = $true",
 		"http://127.0.0.1:$HealthPort/healthz",
@@ -164,7 +164,7 @@ func TestInstallWindowsUsesChecksumsDPAPIAndCurrentUserStartup(t *testing.T) {
 		"Wait-QuickTunnelReady", "Wait-QuickTunnelUrl", "Wait-CloudflaredRunning",
 	} {
 		if strings.Contains(script, forbidden) {
-			t.Fatalf("install.ps1 must not persist the AgentDock version in runtime.json: %q", forbidden)
+			t.Fatalf("install.ps1 must not persist the ACTOVO version in runtime.json: %q", forbidden)
 		}
 	}
 	for _, forbidden := range []string{
@@ -179,11 +179,11 @@ func TestInstallWindowsUsesChecksumsDPAPIAndCurrentUserStartup(t *testing.T) {
 	if got := strings.Count(script, "Set-RunValue -RegistryPath $runKey"); got != 6 {
 		t.Fatalf("install.ps1 must use Set-RunValue for all startup writes in install and rollback paths; got %d calls", got)
 	}
-	if strings.Contains(script, "Stop-ProcessesForUpgrade -ProcessName 'agentdock' -BinaryPath $BinaryPath") {
+	if strings.Contains(script, "Stop-ProcessesForUpgrade -ProcessName 'actovo' -BinaryPath $BinaryPath") {
 		t.Fatal("generation Core stop logic must derive the process name from actovo-core.exe instead of assuming actovo.exe")
 	}
 	legacyPrepareCall := strings.Index(script, "install prepare-windows-legacy")
-	stopCall := strings.Index(script, "Stop-AgentDockRuntimeForUpgrade -StableCorePath $destinationBinary")
+	stopCall := strings.Index(script, "Stop-ACTOVORuntimeForUpgrade -StableCorePath $destinationBinary")
 	backupCall := strings.Index(script, "Copy-Item -LiteralPath $destinationBinary -Destination $binaryBackup -Force")
 	engineCall := strings.Index(script, "$engineJson = (& $sourceBinary @engineArgs")
 	if legacyPrepareCall < 0 || stopCall < 0 || backupCall < 0 || engineCall < 0 ||
@@ -209,7 +209,7 @@ func TestInstallWindowsUsesChecksumsDPAPIAndCurrentUserStartup(t *testing.T) {
 	}
 	rollbackRecoveryGate := strings.Index(script, "if ([bool] $installInspection.requires_adapter_rollback_confirmation)")
 	rollbackRecoveryAbandon := strings.Index(script, "$adapterRecoveryOutput = @(& $sourceBinary install abandon")
-	rollbackRecoveryReinspect := strings.Index(script, "AgentDock install inspect failed after confirming the previous restored runtime")
+	rollbackRecoveryReinspect := strings.Index(script, "ACTOVO install inspect failed after confirming the previous restored runtime")
 	if rollbackRecoveryGate < 0 || rollbackRecoveryAbandon < rollbackRecoveryGate || rollbackRecoveryReinspect < rollbackRecoveryAbandon {
 		t.Fatal("Setup must detect, health-confirm and re-inspect a durable external adapter rollback failure")
 	}
@@ -219,22 +219,22 @@ func TestInstallWindowsUsesChecksumsDPAPIAndCurrentUserStartup(t *testing.T) {
 	if !strings.Contains(script, "install prepare-windows-legacy") {
 		t.Fatal("pre-generation Windows installs must seed a committed legacy source before the current Engine publishes target files")
 	}
-	if !strings.Contains(script, "Get-AgentDockProcesses -BinaryPath $existingGenerationCore") ||
-		!strings.Contains(script, "Get-AgentDockProcesses -BinaryPath $destinationBinary") {
+	if !strings.Contains(script, "Get-ACTOVOProcesses -BinaryPath $existingGenerationCore") ||
+		!strings.Contains(script, "Get-ACTOVOProcesses -BinaryPath $destinationBinary") {
 		t.Fatal("generation retries must probe both source generation and legacy stable Core paths")
 	}
-	if !strings.Contains(script, "$stopGenerationDirectories = @(Get-AgentDockGenerationDirectories -VersionsDirectory $versionsDir)") ||
+	if !strings.Contains(script, "$stopGenerationDirectories = @(Get-ACTOVOGenerationDirectories -VersionsDirectory $versionsDir)") ||
 		!strings.Contains(script, "$stopGenerationDirectories += $existingGenerationDirectory") ||
-		!strings.Contains(script, "$rollbackGenerationDirectories = @(Get-AgentDockGenerationDirectories -VersionsDirectory $versionsDir)") ||
+		!strings.Contains(script, "$rollbackGenerationDirectories = @(Get-ACTOVOGenerationDirectories -VersionsDirectory $versionsDir)") ||
 		!strings.Contains(script, "$rollbackGenerationDirectories += @($generationBootstrapDirectory, $existingGenerationDirectory)") ||
-		strings.Count(script, "Stop-AgentDockRuntimeForUpgrade -StableCorePath") != 2 {
+		strings.Count(script, "Stop-ACTOVORuntimeForUpgrade -StableCorePath") != 2 {
 		t.Fatal("publication and rollback must stop stable launchers and their exact source/target generations through the same owner")
 	}
 	for _, forbidden := range []string{
 		"function Write-RuntimeManifest",
 		"generationStagingDirectory",
 		"generationRepairBackupDirectory",
-		"Install-AgentDockBinary",
+		"Install-ACTOVOBinary",
 		"$coreSkillOutput =",
 		"$engineReady =",
 	} {
@@ -245,10 +245,10 @@ func TestInstallWindowsUsesChecksumsDPAPIAndCurrentUserStartup(t *testing.T) {
 	if !strings.Contains(script, "'--payload-dir', $extractDir") {
 		t.Fatal("Installer Engine must be the sole payload publisher through --payload-dir")
 	}
-	if strings.Contains(script, "update --local-archive") || strings.Contains(script, "Delegating Setup upgrade to the AgentDock Update Engine") {
+	if strings.Contains(script, "update --local-archive") || strings.Contains(script, "Delegating Setup upgrade to the ACTOVO Update Engine") {
 		t.Fatal("Setup must not commit a target generation through Update Engine before Installer/OS adapter commit")
 	}
-	if strings.Contains(script, "Install-AgentDockBinary -SourceBinary $sourceBinary -DestinationBinary $destinationBinary") {
+	if strings.Contains(script, "Install-ACTOVOBinary -SourceBinary $sourceBinary -DestinationBinary $destinationBinary") {
 		t.Fatal("install.ps1 must not restore the legacy in-place Core replacement path")
 	}
 	if strings.Contains(script, "-not $generationUpgradeHandled -and $generationLayoutDetected") {
@@ -282,7 +282,7 @@ func TestInstallWindowsUsesChecksumsDPAPIAndCurrentUserStartup(t *testing.T) {
 		!strings.Contains(script, "Enable-ScheduledTask -TaskName $managedTaskName") {
 		t.Fatal("the Windows adapter, elevated helper, and installer engine must manage the same ACTOVO task")
 	}
-	taskRollback := strings.Index(script, "$restoreTaskActionResult = Start-ElevatedAgentDockTaskAction")
+	taskRollback := strings.Index(script, "$restoreTaskActionResult = Start-ElevatedACTOVOTaskAction")
 	if taskRollback < 0 ||
 		!strings.Contains(strings.SplitN(script[taskRollback:], "-TaskUser $taskUser", 2)[0], "-RuntimeRoot $runtimeDir") {
 		t.Fatal("task rollback must pass the installation root required by TaskAdminService")
@@ -308,7 +308,7 @@ func TestInstallWindowsUsesChecksumsDPAPIAndCurrentUserStartup(t *testing.T) {
 		t.Fatal("install abandon must run after real file/registry rollback")
 	}
 	rollbackServiceStart := strings.LastIndex(script, "& $sourceBinary service start --runtime-root $runtimeDir")
-	rollbackHealthWait := strings.LastIndex(script, "Wait-AgentDockHealth -HealthPort $rollbackHealthPort")
+	rollbackHealthWait := strings.LastIndex(script, "Wait-ACTOVOHealth -HealthPort $rollbackHealthPort")
 	rollbackTunnelProxy := strings.LastIndex(script, "$rollbackTunnelArguments = \"--start-tunnel --runtime-root")
 	if rollbackServiceStart < rollbackRestore || rollbackHealthWait < rollbackServiceStart || rollbackTunnelProxy < rollbackHealthWait {
 		t.Fatal("Engine rollback must synchronously restore source Core health before asynchronous Tunnel recovery after adapter state restoration")
@@ -333,7 +333,7 @@ func TestInstallWindowsUsesChecksumsDPAPIAndCurrentUserStartup(t *testing.T) {
 		t.Fatal("Windows installer must elevate only the scheduled-task helper")
 	}
 	if strings.Contains(script, "-FilePath $powerShellPath") {
-		t.Fatal("Windows installer UAC must elevate AgentDock instead of powershell.exe")
+		t.Fatal("Windows installer UAC must elevate ACTOVO instead of powershell.exe")
 	}
 	if !strings.Contains(script, "DataProtectionScope]::CurrentUser") {
 		t.Fatal("Windows secrets must remain bound to the interactive user")
@@ -399,12 +399,12 @@ func TestWindowsInstallerUsesNativeTaskStartBridge(t *testing.T) {
 	}
 	installScript := strings.ReplaceAll(string(installData), "\r\n", "\n")
 	bridgeStart := strings.Index(installScript, "function Invoke-SetupRuntimeProcess")
-	bridgeEnd := strings.Index(installScript, "function Get-AgentDockArchitecture")
+	bridgeEnd := strings.Index(installScript, "function Get-ACTOVOArchitecture")
 	if bridgeStart < 0 || bridgeEnd <= bridgeStart {
 		t.Fatal("Setup runtime task-start bridge function boundary is missing")
 	}
 	bridge := installScript[bridgeStart:bridgeEnd]
-	if !strings.Contains(bridge, "-AgentDockBinary $sourceBinary") || strings.Contains(bridge, "-AgentDockBinary $destinationBinary") {
+	if !strings.Contains(bridge, "-ACTOVOBinary $sourceBinary") || strings.Contains(bridge, "-ACTOVOBinary $destinationBinary") {
 		t.Fatal("Setup runtime task-start bridge must use the verified payload Core instead of the stable shim while Installer commit is deferred")
 	}
 	if strings.Contains(string(brokerData), "manage-windows.ps1") || strings.Contains(combined, "task-run-session") {
@@ -452,9 +452,9 @@ func TestWindowsUninstallerCleansManagedTunnelState(t *testing.T) {
 		"'cloudflared.err.log'",
 		"'quick-tunnel-url.txt'",
 		"$runtimeManifestPath = Join-Path $runtimeDir 'runtime.json'",
-		"$runtimeManifest.agentdock_task_name",
-		"$TaskName -eq 'AgentDock'",
-		"Remove-AgentDockScheduledTask",
+		"$runtimeManifest.actovo_task_name",
+		"$TaskName -eq 'ACTOVO'",
+		"Remove-ACTOVOScheduledTask",
 		"-AdminLauncherPath $trayBinary",
 		"--task-admin remove",
 		"--task-name",
@@ -468,7 +468,7 @@ func TestWindowsUninstallerCleansManagedTunnelState(t *testing.T) {
 		}
 	}
 	engineRunCall := strings.Index(script, "$engineUninstallJson =")
-	taskCall := strings.Index(script, "Remove-AgentDockScheduledTask -AdminLauncherPath $trayBinary")
+	taskCall := strings.Index(script, "Remove-ACTOVOScheduledTask -AdminLauncherPath $trayBinary")
 	registryCall := strings.LastIndex(script, "Remove-OwnedStartupValue -Name")
 	commitCall := strings.Index(script, "install', 'commit'")
 	fileCall := strings.Index(script, "Remove-DirectoryWithRetry -Path $InstallDir")
@@ -495,10 +495,10 @@ func TestWindowsUninstallerCleansManagedTunnelState(t *testing.T) {
 	if detachCall < engineRunCall || detachCall > taskCall || detachCall > fileCall {
 		t.Fatal("detached Engine helper must be prepared after the uninstall trial and before destructive adapter cleanup")
 	}
-	if strings.Contains(script, "Copy-Item -LiteralPath $agentDockBinary -Destination $engineCommitBinary") {
+	if strings.Contains(script, "Copy-Item -LiteralPath $actovoBinary -Destination $engineCommitBinary") {
 		t.Fatal("uninstall must not copy the stable shim as its detached Engine helper")
 	}
-	stableBinaryBranch := strings.Index(script, "if (Test-Path -LiteralPath $agentDockBinary -PathType Leaf) {")
+	stableBinaryBranch := strings.Index(script, "if (Test-Path -LiteralPath $actovoBinary -PathType Leaf) {")
 	transactionRead := strings.Index(script, "$pendingTransaction = Get-Content -LiteralPath $installTransactionPath")
 	pendingTrialGate := strings.Index(script, "$pendingState -ne 'trial'")
 	if stableBinaryBranch < 0 || transactionRead < stableBinaryBranch || pendingTrialGate < transactionRead {
@@ -511,7 +511,7 @@ func TestWindowsUninstallerCleansManagedTunnelState(t *testing.T) {
 	if strings.Contains(script, "$engineUninstallResult.task_name") {
 		t.Fatal("Windows adapter must not directly read optional task_name under Set-StrictMode")
 	}
-	if !strings.Contains(script, "'agentdock-uninstall-' + $engineUninstallTransactionId + '.exe'") {
+	if !strings.Contains(script, "'actovo-uninstall-' + $engineUninstallTransactionId + '.exe'") {
 		t.Fatal("detached uninstall Engine helper must use a deterministic transaction-id path so retries can find it")
 	}
 	if strings.Contains(script, "[Guid]::NewGuid().ToString('N')") {
@@ -581,7 +581,7 @@ func TestWindowsSetupKeepsPublicAccessExplicitAndSecretsOffCommandLine(t *testin
 		"#include \"includes\\code.iss\"",
 		"DisableDirPage=no",
 		"LanguageDetectionMethod=uilanguage",
-		"AgentDock active language: ",
+		"ACTOVO active language: ",
 		"Name: \"chinesesimplified\"",
 		"DetectExistingInstallation",
 		"ExistingInstallSource := 'setup'",
@@ -602,12 +602,12 @@ func TestWindowsSetupKeepsPublicAccessExplicitAndSecretsOffCommandLine(t *testin
 		"UpgradeChangeSettings",
 		"RuntimeUsesElevatedCore",
 		"ElevatedSetupUnsupported",
-		"GetIniString('AgentDock', 'Code'",
-		"GetIniString('AgentDock', 'ErrorType'",
-		"GetIniString('AgentDock', 'ErrorLine'",
-		"GetIniString('AgentDock', 'ErrorStack'",
-		"AgentDock installation diagnostics: type=",
-		"AgentDock installation stack: ",
+		"GetIniString('ACTOVO', 'Code'",
+		"GetIniString('ACTOVO', 'ErrorType'",
+		"GetIniString('ACTOVO', 'ErrorLine'",
+		"GetIniString('ACTOVO', 'ErrorStack'",
+		"ACTOVO installation diagnostics: type=",
+		"ACTOVO installation stack: ",
 		"PersistSetupLog",
 		"ExpandConstant('{log}')",
 		"PersistentSetupLogRoot",
@@ -655,8 +655,8 @@ func TestWindowsSetupKeepsPublicAccessExplicitAndSecretsOffCommandLine(t *testin
 	for _, forbidden := range []string{
 		"ResultMemo",
 		"CopyLocalButton",
-		"GetIniString('AgentDock', 'BearerToken'",
-		"GetIniString('AgentDock', 'OAuthPassword'",
+		"GetIniString('ACTOVO', 'BearerToken'",
+		"GetIniString('ACTOVO', 'OAuthPassword'",
 		"完成后会自动打开控制面板",
 		"ConnectionPage",
 		"FixedTunnelPage",
@@ -858,7 +858,7 @@ func TestWindowsSetupUsesNativeNoConsoleLaunchBroker(t *testing.T) {
 	for _, want := range []string{
 		"Source: \"..\\..\\scripts\\install\\launch-windows-process.ps1\"; Flags: dontcopy",
 		"ExtractTemporaryFile('launch-windows-process.ps1')",
-		"Source: \"{#OfflinePayloadDir}\\agentdock-setup-launcher.exe\"; Flags: dontcopy",
+		"Source: \"{#OfflinePayloadDir}\\actovo-setup-launcher.exe\"; Flags: dontcopy",
 		"NativeSetupCommand(",
 		"function LaunchRuntimeProcess(",
 		"LaunchRuntimeProcess(ExpandConstant('{app}\\bin\\ACTOVO.exe'), '')",
@@ -994,7 +994,7 @@ func TestWindowsSetupDirectorySelectionUsesActovoIdentity(t *testing.T) {
 			t.Errorf("%s must use the Workbench installation root", file)
 		}
 	}
-	if strings.Contains(string(data), "AgentDock-heavy-plugin") {
+	if strings.Contains(string(data), "ACTOVO-heavy-plugin") {
 		t.Fatal("development worktree name must not become product identity")
 	}
 	data, err = os.ReadFile(filepath.Join(root, "includes", "code.iss"))

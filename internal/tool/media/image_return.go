@@ -20,7 +20,7 @@ const (
 )
 
 func (s *Service) publishImageBytes(ctx context.Context, data []byte, filename string, info imageInfo, retentionSeconds int) (map[string]any, error) {
-	store := publicartifacts.New(s.cfg.AgentDockHome, s.cfg.OAuthServerURL, s.cfg.Port)
+	store := publicartifacts.New(s.cfg.ACTOVOHome, s.cfg.OAuthServerURL, s.cfg.Port)
 	published, err := store.PublishBytes(publicartifacts.PublishBytesRequest{
 		Filename:         imageFilename(filename, info.MIME),
 		Data:             data,

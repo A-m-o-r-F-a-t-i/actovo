@@ -11,7 +11,7 @@ import (
 
 // TestRealAdapterInitialize is an opt-in smoke test for a host-installed ACP
 // adapter. It is skipped in normal CI because the executable is deliberately a
-// host-level dependency rather than a Go module or bundled AgentDock asset.
+// host-level dependency rather than a Go module or bundled ACTOVO asset.
 func TestRealAdapterInitialize(t *testing.T) {
 	command := strings.TrimSpace(os.Getenv("ACTOVO_TEST_ACP_COMMAND"))
 	if command == "" {

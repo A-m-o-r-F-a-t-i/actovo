@@ -148,7 +148,7 @@ func contentDisposition(mimeType string) string {
 	case "image/png", "image/jpeg", "image/gif", "image/webp", "image/avif", "image/bmp", "text/plain":
 		return "inline"
 	default:
-		// HTML、SVG、XML 等主动内容必须下载，不能在 AgentDock 同源下解释执行。
+		// HTML、SVG、XML 等主动内容必须下载，不能在 ACTOVO 同源下解释执行。
 		return "attachment"
 	}
 }

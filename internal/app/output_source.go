@@ -121,7 +121,7 @@ func (r *Runtime) retainedWorkspaceMismatch(ctx context.Context, sourceID, curre
 	}
 	action := map[string]any{
 		"action":      "select_workspace",
-		"tool":        "agentdock_context",
+		"tool":        "actovo_context",
 		"category":    "protocol",
 		"required":    true,
 		"reason_code": "retained_output_workspace",

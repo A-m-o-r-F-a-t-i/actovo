@@ -18,7 +18,7 @@ func appendMCPCatalog(envelope map[string]any, name string) map[string]any {
 	}
 	data, err := json.Marshal(catalog)
 	if err != nil {
-		return appendResponseBlocks(envelope, []string{"[[ACTOVO_MCP_CATALOG_V1]]\n{\"complete\":false,\"error\":\"Catalog encoding failed; the preceding business result is unchanged.\"}\n[[END_AGENTDOCK_MCP_CATALOG_V1]]"})
+		return appendResponseBlocks(envelope, []string{"[[ACTOVO_MCP_CATALOG_V1]]\n{\"complete\":false,\"error\":\"Catalog encoding failed; the preceding business result is unchanged.\"}\n[[END_ACTOVO_MCP_CATALOG_V1]]"})
 	}
-	return appendResponseBlocks(envelope, []string{"[[ACTOVO_MCP_CATALOG_V1]]\n" + string(data) + "\n[[END_AGENTDOCK_MCP_CATALOG_V1]]"})
+	return appendResponseBlocks(envelope, []string{"[[ACTOVO_MCP_CATALOG_V1]]\n" + string(data) + "\n[[END_ACTOVO_MCP_CATALOG_V1]]"})
 }

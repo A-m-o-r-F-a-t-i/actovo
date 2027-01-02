@@ -76,7 +76,7 @@
 - 路径穿越、符号链接逃逸或写出包边界；
 - 修改系统权限或持久化配置而无清楚说明；
 - 会被执行但无法审查来源和行为的二进制；
-- `agentdock.yaml` 旧清单；
+- `actovo.yaml` 旧清单；
 - 试图恢复旧式统一 Skill 执行架构。
 
 ## 3. 文件清单检查
@@ -199,7 +199,7 @@
 
 搜索：
 
-- `agentdock.yaml`；
+- `actovo.yaml`；
 - `skill_run`；
 - `skill_env_manage`；
 - `ACTOVO_OPERATION`；

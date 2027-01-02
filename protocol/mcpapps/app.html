@@ -45,7 +45,7 @@ pre{margin:8px 0 0;max-height:420px;overflow:auto;border-top:1px solid var(--ad-
       items:"{count} items",
       result:"Result",content:"Content",mcpTool:"MCP tool",externalMcp:"external MCP",server:"Server",tool:"Tool",contentCount:"{count} content",externalMcpVia:"External MCP via {server}",externalMcpInvoked:"External MCP tool invoked",
       artifact:"Artifact",file:"file",temporaryLink:"temporary link",type:"Type",size:"Size",dimensions:"Dimensions",artifactId:"Artifact ID",expires:"Expires",signedUrl:"Signed URL",published:"published",updated:"Updated",state:"State",statusLabel:"Status",path:"Path",
-      agentDockSkills:"ACTOVO Skills",commonSkills:"Common Skills",recall:"Recall",capabilities:"Capabilities",on:"ON",off:"OFF",
+      actovoSkills:"ACTOVO Skills",commonSkills:"Common Skills",recall:"Recall",capabilities:"Capabilities",on:"ON",off:"OFF",
       unavailable:"Unavailable",
       tasks:"{count} tasks",noTasks:"No tasks.",steps:"{done} / {total} steps",review:"review {status}",sessions:"{count} sessions",noAcpSessions:"No ACP sessions.",session:"Session",authenticated:"authenticated",deleted:"deleted",noMessages:"No user or assistant messages in this ACTOVO process.",
       dryRun:"dry run",noChange:"no change",previewTruncated:"preview truncated",noChangeSentence:"No change.",fileChange:"File change",unableInitialize:"Unable to initialize MCP App.",
@@ -59,7 +59,7 @@ pre{margin:8px 0 0;max-height:420px;overflow:auto;border-top:1px solid var(--ad-
       items:"{count} items",
       result:"Result",content:"Content",mcpTool:"MCP tool",externalMcp:"external MCP",server:"Server",tool:"Tool",contentCount:"{count} content",externalMcpVia:"External MCP via {server}",externalMcpInvoked:"External MCP tool invoked",
       artifact:"Artifact",file:"file",temporaryLink:"temporary link",type:"Type",size:"Size",dimensions:"Dimensions",artifactId:"Artifact ID",expires:"Expires",signedUrl:"Signed URL",published:"published",updated:"Updated",state:"State",statusLabel:"Status",path:"Path",
-      agentDockSkills:"ACTOVO Skills",commonSkills:"Common Skills",recall:"Recall",capabilities:"Capabilities",on:"ON",off:"OFF",
+      actovoSkills:"ACTOVO Skills",commonSkills:"Common Skills",recall:"Recall",capabilities:"Capabilities",on:"ON",off:"OFF",
       unavailable:"不可用",
       tasks:"{count} tasks",noTasks:"No tasks.",steps:"{done} / {total} steps",review:"review {status}",sessions:"{count} sessions",noAcpSessions:"No ACP sessions.",session:"Session",authenticated:"authenticated",deleted:"deleted",noMessages:"No user or assistant messages in this ACTOVO process.",
       dryRun:"dry run",noChange:"no change",previewTruncated:"preview truncated",noChangeSentence:"No change.",fileChange:"File change",unableInitialize:"Unable to initialize MCP App.",
@@ -472,13 +472,13 @@ pre{margin:8px 0 0;max-height:420px;overflow:auto;border-top:1px solid var(--ad-
     const recall=isObject(data.recall)&&data.recall.enabled;
 
     const overview=el("div","context-overview");
-    appendContextOverview(overview,skills.length,t("agentDockSkills"));
+    appendContextOverview(overview,skills.length,t("actovoSkills"));
     appendContextOverview(overview,mcps.length,"MCP");
     appendContextOverview(overview,recall?t("on"):t("off"),t("recall"));
     parent.append(overview);
 
     const groups=el("div","context-groups");
-    appendContextSection(groups,t("agentDockSkills"),skills,10);
+    appendContextSection(groups,t("actovoSkills"),skills,10);
     appendContextSection(groups,t("commonSkills"),commonSkills,10);
     appendContextSection(groups,"MCP",mcps,8);
     appendContextSection(groups,"ACP",acp,4);
@@ -490,7 +490,7 @@ pre{margin:8px 0 0;max-height:420px;overflow:auto;border-top:1px solid var(--ad-
     const fragment=document.createDocumentFragment();
     const summary=appendNodeAgentContext(fragment,data);
     const compact=el("span","compact-context");
-    compact.append(contextPill(summary.skills.length,t("agentDockSkills")),contextPill(summary.mcps.length,"MCP"),contextPill(summary.recall?t("on"):t("off"),t("recall")));
+    compact.append(contextPill(summary.skills.length,t("actovoSkills")),contextPill(summary.mcps.length,"MCP"),contextPill(summary.recall?t("on"):t("off"),t("recall")));
     compactShell({action:"context",title:t("capabilities")},[compact],fragment);
   }
 
@@ -633,7 +633,7 @@ pre{margin:8px 0 0;max-height:420px;overflow:auto;border-top:1px solid var(--ad-
   function renderable(data){
     if(!isObject(data))return false;
     if(data.view)return data.view===expectedView;
-    if(expectedView==="agentdock_context")return Array.isArray(data.skills)||Array.isArray(data.nodes);
+    if(expectedView==="actovo_context")return Array.isArray(data.skills)||Array.isArray(data.nodes);
     if(expectedView==="file_change")return typeof data.action==="string"&&(data.path||data.workdir||data.changed!==undefined);
     if(expectedView==="task_progress")return typeof data.action==="string"&&(isObject(data.task)||isObject(data.task_summary)||Array.isArray(data.tasks)||data.task_id);
     if(expectedView==="recall")return Array.isArray(data.results)||typeof data.recall_action==="string";
@@ -647,7 +647,7 @@ pre{margin:8px 0 0;max-height:420px;overflow:auto;border-top:1px solid var(--ad-
   function render(data){
     if(!renderable(data))return;
     lastData=data;const serialized=locale+"|"+JSON.stringify(data);if(serialized===lastSerialized)return;lastSerialized=serialized;
-    if(expectedView==="agentdock_context")renderAgentContext(data);
+    if(expectedView==="actovo_context")renderAgentContext(data);
     else if(expectedView==="task_progress")renderTask(data);
     else if(expectedView==="file_change")renderFileChange(data);
     else if(expectedView==="recall")renderRecall(data);
@@ -690,7 +690,7 @@ pre{margin:8px 0 0;max-height:420px;overflow:auto;border-top:1px solid var(--ad-
   async function initializeBridge(){
     try{
       const initialized=await rpcRequest("ui/initialize",{
-        appInfo:{name:"agentdock-"+expectedView,version:"1.0.0"},
+        appInfo:{name:"actovo-"+expectedView,version:"1.0.0"},
         appCapabilities:{},
         protocolVersion:"2026-01-26"
       });

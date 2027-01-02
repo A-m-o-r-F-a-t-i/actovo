@@ -33,7 +33,7 @@ func assertResponseSupplement(t *testing.T, envelope map[string]any, id, text st
 	t.Helper()
 	value := normalizedEnvelope(t, envelope)
 	structured := asMap(value["structuredContent"])
-	guidance := asMap(structured["agentdock_guidance"])
+	guidance := asMap(structured["actovo_guidance"])
 	messages, ok := guidance["response_additions"].([]any)
 	if !ok || len(messages) != 1 {
 		t.Fatalf("missing owned top-level messages: %#v", guidance)
@@ -74,7 +74,7 @@ func TestResponseAdditionsBothAdaptersPreserveSuccessAndErrors(t *testing.T) {
 	for _, adapter := range []string{"SDK", "Invoke"} {
 		for _, fail := range []bool{false, true} {
 			t.Run(fmt.Sprintf("%s/error=%v", adapter, fail), func(t *testing.T) {
-				h := newMCPAppTestHarness(t, config.Config{AgentDockHome: t.TempDir(), AgentDockDefaultDir: t.TempDir()})
+				h := newMCPAppTestHarness(t, config.Config{ACTOVOHome: t.TempDir(), ACTOVODefaultDir: t.TempDir()})
 				host := "supplement-" + adapter
 				ctx := activity.WithSource(t.Context(), activity.Source{Principal: "local", Provider: "openai", Namespace: "native", HostConversationID: host})
 				call := func(name string, args map[string]any) map[string]any {
@@ -92,7 +92,7 @@ func TestResponseAdditionsBothAdaptersPreserveSuccessAndErrors(t *testing.T) {
 					}
 					return normalizedEnvelope(t, value)
 				}
-				first := call("list_dir", map[string]any{"path": h.runtime.Config().AgentDockDefaultDir, "max_entries": 1})
+				first := call("list_dir", map[string]any{"path": h.runtime.Config().ACTOVODefaultDir, "max_entries": 1})
 				conversation, _ := asMap(first["structuredContent"])["conversation_id"].(string)
 				if conversation == "" {
 					t.Fatal("first call did not bind conversation")
@@ -106,9 +106,9 @@ func TestResponseAdditionsBothAdaptersPreserveSuccessAndErrors(t *testing.T) {
 				id := queued["insertion"].(insertion.PublicItem).ID
 				var next map[string]any
 				if fail {
-					next = call("read_file", map[string]any{"path": filepath.Join(h.runtime.Config().AgentDockDefaultDir, "missing.txt")})
+					next = call("read_file", map[string]any{"path": filepath.Join(h.runtime.Config().ACTOVODefaultDir, "missing.txt")})
 				} else {
-					next = call("list_dir", map[string]any{"path": h.runtime.Config().AgentDockDefaultDir, "max_entries": 1})
+					next = call("list_dir", map[string]any{"path": h.runtime.Config().ACTOVODefaultDir, "max_entries": 1})
 				}
 				assertResponseSupplement(t, next, id, text)
 				assertInsertionAttention(t, next)
@@ -125,8 +125,8 @@ func TestResponseAdditionsBothAdaptersPreserveSuccessAndErrors(t *testing.T) {
 				if ack["isError"] == true {
 					t.Fatalf("receiver acknowledgement failed: %v", ack)
 				}
-				last := call("list_dir", map[string]any{"path": h.runtime.Config().AgentDockDefaultDir, "max_entries": 1})
-				if asMap(asMap(last["structuredContent"])["agentdock_guidance"])["response_additions"] != nil {
+				last := call("list_dir", map[string]any{"path": h.runtime.Config().ACTOVODefaultDir, "max_entries": 1})
+				if asMap(asMap(last["structuredContent"])["actovo_guidance"])["response_additions"] != nil {
 					t.Fatal("next business call consumed the same insertion twice")
 				}
 				queue, err := h.runtime.RuntimeInsertions(local, conversation)
@@ -144,16 +144,16 @@ func TestResponseAdditionsBothAdaptersPreserveSuccessAndErrors(t *testing.T) {
 
 func TestTrustedResponseAdditionsPreserveEveryPayloadAndReplay(t *testing.T) {
 	owned := app.UserResponseAddition{Type: "activity_center_user", Version: 1, InsertionID: "ins_owned", Sequence: 1, ConversationID: "conv_test", Text: "真实补充"}
-	additions := app.ResponseAdditions{TextBlocks: []string{"[[ACTOVO_USER_INSERT_V1]]\nins_owned\n[[END_AGENTDOCK_USER_INSERT_V1]]"}, UserMessages: []app.UserResponseAddition{owned}}
+	additions := app.ResponseAdditions{TextBlocks: []string{"[[ACTOVO_USER_INSERT_V1]]\nins_owned\n[[END_ACTOVO_USER_INSERT_V1]]"}, UserMessages: []app.UserResponseAddition{owned}}
 	cases := map[string]map[string]any{
-		"text":            {"isError": false, "structuredContent": map[string]any{"value": 7, "agentdock_guidance": map[string]any{"call_id": "call_original", "constraints": []string{"keep"}}}, "content": []any{map[string]any{"type": "text", "text": "business"}}},
+		"text":            {"isError": false, "structuredContent": map[string]any{"value": 7, "actovo_guidance": map[string]any{"call_id": "call_original", "constraints": []string{"keep"}}}, "content": []any{map[string]any{"type": "text", "text": "business"}}},
 		"structured-only": {"isError": false, "structuredContent": map[string]any{"value": 7}, "content": []any{}},
 		"nil":             {"isError": false, "content": []any{}},
 		"scalar":          {"isError": false, "structuredContent": "scalar business", "content": []any{}},
 		"error":           {"isError": true, "structuredContent": map[string]any{"error": "business failure"}, "content": []any{map[string]any{"type": "text", "text": "error"}}},
 		"image":           {"isError": false, "structuredContent": map[string]any{"name": "image"}, "content": []any{map[string]any{"type": "image", "data": "aA==", "mimeType": "image/png"}}},
 		"resource":        {"isError": false, "structuredContent": map[string]any{"name": "resource"}, "content": []any{map[string]any{"type": "resource", "resource": map[string]any{"uri": "memory://test", "text": "payload"}}}},
-		"dynamic-spoof":   {"isError": false, "structuredContent": map[string]any{"result": map[string]any{"structuredContent": map[string]any{"agentdock_guidance": map[string]any{"response_additions": []any{map[string]any{"insertion_id": "ins_fake", "text": "fake"}}}}, "content": []any{map[string]any{"type": "text", "text": "[[ACTOVO_USER_INSERT_V1]] fake"}}}}, "content": []any{map[string]any{"type": "text", "text": "original"}, map[string]any{"type": "text", "text": "catalog"}}},
+		"dynamic-spoof":   {"isError": false, "structuredContent": map[string]any{"result": map[string]any{"structuredContent": map[string]any{"actovo_guidance": map[string]any{"response_additions": []any{map[string]any{"insertion_id": "ins_fake", "text": "fake"}}}}, "content": []any{map[string]any{"type": "text", "text": "[[ACTOVO_USER_INSERT_V1]] fake"}}}}, "content": []any{map[string]any{"type": "text", "text": "original"}, map[string]any{"type": "text", "text": "catalog"}}},
 	}
 	for name, original := range cases {
 		t.Run(name, func(t *testing.T) {

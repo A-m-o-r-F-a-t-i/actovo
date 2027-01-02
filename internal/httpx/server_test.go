@@ -33,7 +33,7 @@ import (
 func testConfig(t *testing.T) config.Config {
 	t.Helper()
 	root := t.TempDir()
-	cfg := config.Config{AgentDockDefaultDir: root, AgentDockHome: filepath.Join(root, ".actovo")}
+	cfg := config.Config{ACTOVODefaultDir: root, ACTOVOHome: filepath.Join(root, ".actovo")}
 	if err := cfg.Normalize(); err != nil {
 		t.Fatalf("Normalize() error = %v", err)
 	}
@@ -151,7 +151,7 @@ func TestRuntimeAPIStatusWithBearer(t *testing.T) {
 		t.Fatalf("status = %d, want %d; body=%s", recorder.Code, http.StatusOK, recorder.Body.String())
 	}
 	body := recorder.Body.String()
-	if !strings.Contains(body, `"source":"agentdock-api"`) {
+	if !strings.Contains(body, `"source":"actovo-api"`) {
 		t.Fatalf("body missing source: %s", body)
 	}
 	if strings.Contains(body, "secret-token") {
@@ -325,7 +325,7 @@ func TestRuntimeAPIMethodContract(t *testing.T) {
 	}
 }
 
-func TestAgentDockContextRequiresBearerEvenOnLoopback(t *testing.T) {
+func TestACTOVOContextRequiresBearerEvenOnLoopback(t *testing.T) {
 	cfg := testConfig(t)
 	cfg.Host = "127.0.0.1"
 	cfg.AuthToken = "secret-token"
@@ -333,7 +333,7 @@ func TestAgentDockContextRequiresBearerEvenOnLoopback(t *testing.T) {
 	if err != nil {
 		t.Fatalf("new runtime: %v", err)
 	}
-	handler := agentDockContextHandler(mcp.NewServer(runtime, cfg), cfg, auth.NewOAuthStore())
+	handler := actovoContextHandler(mcp.NewServer(runtime, cfg), cfg, auth.NewOAuthStore())
 
 	req := httptest.NewRequest(http.MethodGet, "/capabilities/context", nil)
 	recorder := httptest.NewRecorder()
@@ -343,14 +343,14 @@ func TestAgentDockContextRequiresBearerEvenOnLoopback(t *testing.T) {
 	}
 }
 
-func TestAgentDockContextAcceptsBearer(t *testing.T) {
+func TestACTOVOContextAcceptsBearer(t *testing.T) {
 	cfg := testConfig(t)
 	cfg.AuthToken = "secret-token"
 	runtime, err := app.NewRuntime(cfg)
 	if err != nil {
 		t.Fatalf("new runtime: %v", err)
 	}
-	handler := agentDockContextHandler(mcp.NewServer(runtime, cfg), cfg, auth.NewOAuthStore())
+	handler := actovoContextHandler(mcp.NewServer(runtime, cfg), cfg, auth.NewOAuthStore())
 
 	req := httptest.NewRequest(http.MethodGet, "/capabilities/context", nil)
 	req.Header.Set("Authorization", "Bearer secret-token")
@@ -363,7 +363,7 @@ func TestAgentDockContextAcceptsBearer(t *testing.T) {
 
 func TestServerURLAloneDoesNotRequireAuthOrDeclareOAuth(t *testing.T) {
 	cfg := testConfig(t)
-	cfg.OAuthServerURL = "https://agentdock.example.com"
+	cfg.OAuthServerURL = "https://actovo.example.com"
 	runtime, err := app.NewRuntime(cfg)
 	if err != nil {
 		t.Fatalf("new runtime: %v", err)
@@ -387,23 +387,23 @@ func TestServerURLAloneDoesNotRequireAuthOrDeclareOAuth(t *testing.T) {
 func TestServerCardDeclaresOAuthOnlyWhenOAuthEnabled(t *testing.T) {
 	cfg := testConfig(t)
 	cfg.OAuthEnabled = true
-	cfg.OAuthServerURL = "https://agentdock.example.com"
+	cfg.OAuthServerURL = "https://actovo.example.com"
 	card := serverCard(cfg, httptest.NewRequest(http.MethodGet, "/.well-known/mcp.json", nil))
 	authInfo := card["auth"].(map[string]any)
 	if authInfo["type"] != "oauth2" {
 		t.Fatalf("auth type = %v, want oauth2", authInfo["type"])
 	}
-	if authInfo["authorizationUrl"] != "https://agentdock.example.com/oauth/authorize" {
+	if authInfo["authorizationUrl"] != "https://actovo.example.com/oauth/authorize" {
 		t.Fatalf("authorizationUrl = %v", authInfo["authorizationUrl"])
 	}
 	metadata := oauthMetadata(cfg, httptest.NewRequest(http.MethodGet, "/.well-known/oauth-authorization-server", nil))
-	if metadata["issuer"] != "https://agentdock.example.com" {
+	if metadata["issuer"] != "https://actovo.example.com" {
 		t.Fatalf("issuer = %v", metadata["issuer"])
 	}
-	if metadata["token_endpoint"] != "https://agentdock.example.com/oauth/token" {
+	if metadata["token_endpoint"] != "https://actovo.example.com/oauth/token" {
 		t.Fatalf("token_endpoint = %v", metadata["token_endpoint"])
 	}
-	if metadata["registration_endpoint"] != "https://agentdock.example.com/register" {
+	if metadata["registration_endpoint"] != "https://actovo.example.com/register" {
 		t.Fatalf("registration_endpoint = %v", metadata["registration_endpoint"])
 	}
 }
@@ -411,7 +411,7 @@ func TestServerCardDeclaresOAuthOnlyWhenOAuthEnabled(t *testing.T) {
 func TestOAuthMetadataUsesPublicPKCEClients(t *testing.T) {
 	cfg := testConfig(t)
 	cfg.OAuthEnabled = true
-	cfg.OAuthServerURL = "https://agentdock.example.com"
+	cfg.OAuthServerURL = "https://actovo.example.com"
 
 	metadata := oauthMetadata(cfg, httptest.NewRequest(http.MethodGet, "/.well-known/oauth-authorization-server", nil))
 	methods, ok := metadata["token_endpoint_auth_methods_supported"].([]string)
@@ -475,17 +475,17 @@ func TestClientAuthenticationFailureReasonRequiresRegisteredPublicClient(t *test
 func TestBearerChallengeReferencesPathSpecificResourceMetadata(t *testing.T) {
 	cfg := testConfig(t)
 	cfg.OAuthEnabled = true
-	cfg.OAuthServerURL = "https://agentdock.example.com"
+	cfg.OAuthServerURL = "https://actovo.example.com"
 	recorder := httptest.NewRecorder()
 	request := newMCPRequest(http.MethodPost, "/mcp", nil)
 	setBearerChallenge(recorder, cfg, request, false)
-	want := `Bearer resource_metadata="https://agentdock.example.com/.well-known/oauth-protected-resource/mcp"`
+	want := `Bearer resource_metadata="https://actovo.example.com/.well-known/oauth-protected-resource/mcp"`
 	if got := recorder.Header().Get("WWW-Authenticate"); got != want {
 		t.Fatalf("WWW-Authenticate = %q, want %q", got, want)
 	}
 	recorder = httptest.NewRecorder()
 	setBearerChallenge(recorder, cfg, request, true)
-	want = `Bearer resource_metadata="https://agentdock.example.com/.well-known/oauth-protected-resource/mcp", error="invalid_token"`
+	want = `Bearer resource_metadata="https://actovo.example.com/.well-known/oauth-protected-resource/mcp", error="invalid_token"`
 	if got := recorder.Header().Get("WWW-Authenticate"); got != want {
 		t.Fatalf("invalid-token WWW-Authenticate = %q, want %q", got, want)
 	}
@@ -508,7 +508,7 @@ func TestFixedWindowLimiterResetsAfterWindow(t *testing.T) {
 func TestRegisterOAuthRoutesExposesOnlyCanonicalEndpoints(t *testing.T) {
 	cfg := testConfig(t)
 	cfg.OAuthEnabled = true
-	cfg.OAuthServerURL = "https://agentdock.example.com"
+	cfg.OAuthServerURL = "https://actovo.example.com"
 	mux := http.NewServeMux()
 	registerOAuthRoutes(mux, cfg, auth.NewOAuthStore())
 
@@ -575,7 +575,7 @@ func TestOAuthMetadataEndpointsAllowGetAndHead(t *testing.T) {
 
 func TestRegisterOAuthRoutesDoesNothingWhenOAuthDisabled(t *testing.T) {
 	cfg := testConfig(t)
-	cfg.OAuthServerURL = "https://agentdock.example.com"
+	cfg.OAuthServerURL = "https://actovo.example.com"
 	mux := http.NewServeMux()
 	registerOAuthRoutes(mux, cfg, auth.NewOAuthStore())
 
@@ -596,7 +596,7 @@ func TestRegisterOAuthRoutesDoesNothingWhenOAuthDisabled(t *testing.T) {
 
 func TestAuthorizedOAuthFalseWhenOAuthDisabled(t *testing.T) {
 	cfg := testConfig(t)
-	cfg.OAuthServerURL = "https://agentdock.example.com"
+	cfg.OAuthServerURL = "https://actovo.example.com"
 	t.Setenv("ACTOVO_OAUTH_TOKEN_SECRET", "token-secret")
 	req := newMCPRequest(http.MethodGet, "/mcp", nil)
 	req.Header.Set("Authorization", "Bearer disabled-oauth-token")
@@ -710,7 +710,7 @@ func TestPeerAndRecallCredentialsAndRecallRevisions(t *testing.T) {
 	check(http.StatusUnauthorized, request(http.MethodGet, "/api/recall/v1/status", "peer-secret", "", "1"))
 	check(http.StatusUnauthorized, request(http.MethodGet, "/api/recall/v1/status", "mcp-secret", "", "1"))
 	check(http.StatusConflict, request(http.MethodGet, "/api/recall/v1/status", "recall-secret", "", "2"))
-	store, err := taskstate.New(filepath.Join(cfg.AgentDockHome, "tasks"))
+	store, err := taskstate.New(filepath.Join(cfg.ACTOVOHome, "tasks"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -906,7 +906,7 @@ func TestLocalPeerTaskDirectoryMergesPagesAndReportsDeniedSource(t *testing.T) {
 		t.Fatalf("unexpected cursor after all tasks: %s", cursor)
 	}
 
-	store, err := taskstate.New(filepath.Join(cfg.AgentDockHome, "tasks"))
+	store, err := taskstate.New(filepath.Join(cfg.ACTOVOHome, "tasks"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1044,10 +1044,10 @@ func TestConfigDocumentRejectsExternalChangesAndPreservesComments(t *testing.T) 
 func TestRecallLocalCredentialsRotateAndRevokeImmediately(t *testing.T) {
 	cfg := testConfig(t)
 	cfg.Recall.Mode = "host"
-	cfg.SettingsFile = filepath.Join(cfg.AgentDockHome, config.ConfigFileName)
+	cfg.SettingsFile = filepath.Join(cfg.ACTOVOHome, config.ConfigFileName)
 	ctx := t.Context()
 	settings := config.DefaultFileSettings()
-	settings.Runtime.StateRoot, settings.Runtime.WorkspaceRoot = cfg.AgentDockHome, cfg.AgentDockDefaultDir
+	settings.Runtime.StateRoot, settings.Runtime.WorkspaceRoot = cfg.ACTOVOHome, cfg.ACTOVODefaultDir
 	settings.Recall.Mode = "host"
 	if _, err := (config.FileService{Path: cfg.SettingsFile}).Save(ctx, settings, 0); err != nil {
 		t.Fatal(err)
@@ -1387,7 +1387,7 @@ func TestRecallSchedulesSnapshotSeparatelyFromManualSnapshots(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = router.Close() })
-	base := filepath.Join(cfg.AgentDockHome, "recall", "snapshots")
+	base := filepath.Join(cfg.ACTOVOHome, "recall", "snapshots")
 	deadline := time.Now().Add(10 * time.Second)
 	var manifest []byte
 	for len(manifest) == 0 && time.Now().Before(deadline) {
@@ -1499,7 +1499,7 @@ func TestRecallMaintainsHistoryAndPrivateCiphertext(t *testing.T) {
 	if err != nil || snapshot.Snapshot == nil {
 		t.Fatalf("snapshot = %#v, err = %v", snapshot, err)
 	}
-	raw, err := os.ReadFile(filepath.Join(cfg.AgentDockHome, "recall", "snapshots", snapshot.Snapshot.ID, "private-notes", written.Private.Note.ID+"-4.age"))
+	raw, err := os.ReadFile(filepath.Join(cfg.ACTOVOHome, "recall", "snapshots", snapshot.Snapshot.ID, "private-notes", written.Private.Note.ID+"-4.age"))
 	if err != nil || strings.Contains(string(raw), plaintext) || strings.Contains(string(raw), "Confidential") || !strings.HasPrefix(string(raw), "age-encryption.org/v1") {
 		t.Fatalf("snapshot note ciphertext invalid, err = %v", err)
 	}
@@ -1519,7 +1519,7 @@ func TestRecallMaintainsHistoryAndPrivateCiphertext(t *testing.T) {
 	if status, err := router.LocalStatus(ctx); err != nil || status.Storage == nil || status.Storage.LastBackup == nil || status.Storage.LastBackup.ID != backup.ID {
 		t.Fatalf("local backup status: %+v, %v", status, err)
 	}
-	if staged, err := os.ReadDir(filepath.Join(cfg.AgentDockHome, "recall", "exports")); err != nil || len(staged) != 0 {
+	if staged, err := os.ReadDir(filepath.Join(cfg.ACTOVOHome, "recall", "exports")); err != nil || len(staged) != 0 {
 		t.Fatalf("backup left staging data: %v, %v", staged, err)
 	}
 	ciphertext, err := os.ReadFile(backup.Path)
@@ -1528,7 +1528,7 @@ func TestRecallMaintainsHistoryAndPrivateCiphertext(t *testing.T) {
 	}
 	backupDestination := t.TempDir()
 	backupConfig := cfg
-	backupConfig.AgentDockHome, backupConfig.Recall.Mode = backupDestination, "disabled"
+	backupConfig.ACTOVOHome, backupConfig.Recall.Mode = backupDestination, "disabled"
 	backupRouter, err := recall.NewRouter(ctx, backupConfig)
 	if err != nil {
 		t.Fatal(err)
@@ -1604,7 +1604,7 @@ func TestRecallMaintainsHistoryAndPrivateCiphertext(t *testing.T) {
 		t.Fatal("an existing authority was overwritten")
 	}
 	newConfig := cfg
-	newConfig.AgentDockHome = destination
+	newConfig.ACTOVOHome = destination
 	newRouter, err := recall.NewRouter(ctx, newConfig)
 	if err != nil {
 		t.Fatal(err)

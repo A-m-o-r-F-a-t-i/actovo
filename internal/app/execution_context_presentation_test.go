@@ -16,10 +16,10 @@ func TestContextExecutionTitlesIdentifyRequestKind(t *testing.T) {
 		args map[string]any
 		want string
 	}{
-		{"context", "agentdock_context", map[string]any{}, "加载上下文"},
-		{"context_detail", "agentdock_context", map[string]any{"cursor": cursor}, "读取上下文详情 · scur_1234567890abc…"},
-		{"context_refresh", "agentdock_context", map[string]any{"force_refresh": true}, "刷新上下文"},
-		{"context_revision", "agentdock_context", map[string]any{"known_context_revision": revision}, "检查上下文版本 · ctxrev_1234567890a…"},
+		{"context", "actovo_context", map[string]any{}, "加载上下文"},
+		{"context_detail", "actovo_context", map[string]any{"cursor": cursor}, "读取上下文详情 · scur_1234567890abc…"},
+		{"context_refresh", "actovo_context", map[string]any{"force_refresh": true}, "刷新上下文"},
+		{"context_revision", "actovo_context", map[string]any{"known_context_revision": revision}, "检查上下文版本 · ctxrev_1234567890a…"},
 		{"workspace", "workspace_context", map[string]any{}, "读取工作区规则"},
 		{"workspace_detail", "workspace_context", map[string]any{"cursor": cursor}, "读取工作区规则详情 · scur_1234567890abc…"},
 		{"workspace_refresh", "workspace_context", map[string]any{"force_refresh": true}, "刷新工作区规则"},

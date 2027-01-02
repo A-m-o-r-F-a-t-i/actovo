@@ -100,7 +100,7 @@ func launchctlJobLoaded(ctx context.Context, spec string) (bool, error) {
 func uninstallWindows(ctx context.Context, request Request) error {
 	tailscaleHandled, warning, err := desktopruntime.CleanupTailscaleFunnel(ctx, request.RuntimeRoot)
 	if err != nil {
-		return fmt.Errorf("清理 AgentDock Funnel: %w", err)
+		return fmt.Errorf("清理 ACTOVO Funnel: %w", err)
 	}
 	if warning != "" {
 		fmt.Fprintln(os.Stderr, "Warning: "+warning)
@@ -141,7 +141,7 @@ func windowsManagedTaskName(request Request) string {
 		// 由 Windows adapter 在确认默认启动标识属于当前安装后显式传 --task-name。
 		return ""
 	}
-	return strings.TrimSpace(manifest.AgentDockTaskName)
+	return strings.TrimSpace(manifest.ACTOVOTaskName)
 }
 
 func stopManagedServices(ctx context.Context, request Request, manager string) error {
@@ -226,8 +226,8 @@ func purgeInstallData(request Request) error {
 		name string
 		path string
 	}{
-		{name: "actovo-home", path: request.AgentDockHome},
-		{name: "actovo-default-dir", path: request.AgentDockDefaultDir},
+		{name: "actovo-home", path: request.ACTOVOHome},
+		{name: "actovo-default-dir", path: request.ACTOVODefaultDir},
 	} {
 		if strings.TrimSpace(target.path) == "" {
 			continue

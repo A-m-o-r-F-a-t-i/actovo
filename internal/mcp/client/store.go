@@ -33,8 +33,8 @@ type store struct {
 	lockPath string
 }
 
-func newStore(agentDockHome string) *store {
-	root := filepath.Join(agentDockHome, "mcp")
+func newStore(actovoHome string) *store {
+	root := filepath.Join(actovoHome, "mcp")
 	return &store{path: filepath.Join(root, "servers.json"), lockPath: filepath.Join(root, ".store.lock")}
 }
 

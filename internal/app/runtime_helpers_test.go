@@ -13,8 +13,8 @@ func newCodeToolsRuntime(t *testing.T) (*Runtime, string) {
 	t.Helper()
 	root := t.TempDir()
 	cfg := config.Config{
-		AgentDockDefaultDir: root,
-		AgentDockHome:       filepath.Join(root, ".actovo"),
+		ACTOVODefaultDir: root,
+		ACTOVOHome:       filepath.Join(root, ".actovo"),
 	}
 	if err := cfg.Normalize(); err != nil {
 		t.Fatalf("Normalize() error = %v", err)

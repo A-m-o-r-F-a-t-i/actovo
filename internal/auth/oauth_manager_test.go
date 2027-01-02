@@ -17,7 +17,7 @@ import (
 )
 
 const (
-	frameworkTestIssuer    = "https://agentdock.example"
+	frameworkTestIssuer    = "https://actovo.example"
 	frameworkTestResource  = frameworkTestIssuer + "/mcp"
 	frameworkTestRedirect  = "https://client.example/callback"
 	frameworkTestVerifier  = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"

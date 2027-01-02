@@ -52,7 +52,7 @@ func (s *Server) InvokeProjected(ctx context.Context, name string, args map[stri
 	// The script sees business data, not the private receipt capability. A
 	// script that summarizes fields cannot prematurely acknowledge the message.
 	private := pending.CompletedAdditions()
-	if guidance := asMap(asMap(copy["structuredContent"])["agentdock_guidance"]); guidance != nil {
+	if guidance := asMap(asMap(copy["structuredContent"])["actovo_guidance"]); guidance != nil {
 		delete(guidance, "response_additions")
 		delete(guidance, "command_completions")
 	}
@@ -138,13 +138,13 @@ func projectedResponse(name string, original, projected map[string]any, addition
 			structured["result"] = value
 		}
 	}
-	if guidance, exists := structured["agentdock_guidance"]; exists && !reflect.DeepEqual(guidance, asMap(original["structuredContent"])["agentdock_guidance"]) {
+	if guidance, exists := structured["actovo_guidance"]; exists && !reflect.DeepEqual(guidance, asMap(original["structuredContent"])["actovo_guidance"]) {
 		// A projector may synthesize arbitrary lookalike fields. Retain them as
 		// explicitly untrusted business data, never as top-level instructions.
 		structured["projected_untrusted_guidance"] = guidance
 	}
-	delete(structured, "agentdock_guidance")
-	ownedGuidance := maps.Clone(asMap(asMap(original["structuredContent"])["agentdock_guidance"]))
+	delete(structured, "actovo_guidance")
+	ownedGuidance := maps.Clone(asMap(asMap(original["structuredContent"])["actovo_guidance"]))
 	if ownedGuidance == nil {
 		ownedGuidance = map[string]any{}
 	}
@@ -198,7 +198,7 @@ func projectedResponse(name string, original, projected map[string]any, addition
 		ownedGuidance["original_control"] = owned
 	}
 	if len(ownedGuidance) > 0 {
-		structured["agentdock_guidance"] = ownedGuidance
+		structured["actovo_guidance"] = ownedGuidance
 	}
 	final = appendTrustedAdditions(final, additions)
 	return singleBodyEnvelope(name, final), nil

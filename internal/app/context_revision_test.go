@@ -76,9 +76,9 @@ func TestContextRevisionRequiresCompleteContext(t *testing.T) {
 }
 
 func TestContextPublicOutputAcceptsCompactReference(t *testing.T) {
-	contract, ok := contextToolContract("agentdock_context", config.Config{})
+	contract, ok := contextToolContract("actovo_context", config.Config{})
 	if !ok {
-		t.Fatal("agentdock_context contract missing")
+		t.Fatal("actovo_context contract missing")
 	}
 	validator, err := toolcontract.CompileInputSchema(contract.PublicOutputSchema)
 	if err != nil {

@@ -15,17 +15,17 @@ if (-not $InstallerPath) {
 $resolvedInstaller = Resolve-Path -LiteralPath $InstallerPath
 
 $userName = 'adocke2e' + [Guid]::NewGuid().ToString('N').Substring(0, 8)
-$passwordText = 'AgentDock-E2E-' + [Guid]::NewGuid().ToString('N') + 'Aa1!'
+$passwordText = 'ACTOVO-E2E-' + [Guid]::NewGuid().ToString('N') + 'Aa1!'
 $password = ConvertTo-SecureString $passwordText -AsPlainText -Force
 $credential = [PSCredential]::new(".\$userName", $password)
-$testScriptDir = Join-Path $env:PUBLIC ('agentdock-installer-e2e-' + [Guid]::NewGuid().ToString('N'))
-$stdoutPath = Join-Path $env:RUNNER_TEMP 'agentdock-installer-e2e.stdout.log'
-$stderrPath = Join-Path $env:RUNNER_TEMP 'agentdock-installer-e2e.stderr.log'
+$testScriptDir = Join-Path $env:PUBLIC ('actovo-installer-e2e-' + [Guid]::NewGuid().ToString('N'))
+$stdoutPath = Join-Path $env:RUNNER_TEMP 'actovo-installer-e2e.stdout.log'
+$stderrPath = Join-Path $env:RUNNER_TEMP 'actovo-installer-e2e.stderr.log'
 $completionPath = Join-Path $testScriptDir 'completed.ok'
-$contextResultPath = Join-Path $env:PUBLIC ('agentdock-setup-context-' + [Guid]::NewGuid().ToString('N') + '.ini')
-$contextInstallDir = Join-Path $env:PUBLIC ('agentdock-setup-context-' + [Guid]::NewGuid().ToString('N') + '\bin')
-$contextStdoutPath = Join-Path $env:RUNNER_TEMP 'agentdock-setup-context.stdout.log'
-$contextStderrPath = Join-Path $env:RUNNER_TEMP 'agentdock-setup-context.stderr.log'
+$contextResultPath = Join-Path $env:PUBLIC ('actovo-setup-context-' + [Guid]::NewGuid().ToString('N') + '.ini')
+$contextInstallDir = Join-Path $env:PUBLIC ('actovo-setup-context-' + [Guid]::NewGuid().ToString('N') + '\bin')
+$contextStdoutPath = Join-Path $env:RUNNER_TEMP 'actovo-setup-context.stdout.log'
+$contextStderrPath = Join-Path $env:RUNNER_TEMP 'actovo-setup-context.stderr.log'
 $childProcessTimeoutSeconds = 600
 
 function Wait-TestProcess {
@@ -42,7 +42,7 @@ function Wait-TestProcess {
         [int] $TimeoutSeconds
     )
 
-    # Start-Process -Wait 会等待整个进程树；安装器会启动长期运行的 AgentDock，
+    # Start-Process -Wait 会等待整个进程树；安装器会启动长期运行的 ACTOVO，
     # 因而即使测试 PowerShell 已退出，CI 也可能一直等到 GitHub 的 6 小时上限。
     # Process.WaitForExit(timeout) 只等待这个直接子进程，并给异常路径一个明确上限。
     if (-not $Process.WaitForExit($TimeoutSeconds * 1000)) {
@@ -147,7 +147,7 @@ try {
     if (Test-Path -LiteralPath $contextInstallDir) {
         throw 'Setup user-context guard wrote installation files before rejecting the wrong account.'
     }
-    Write-Host 'AgentDock Setup user-context guard passed.'
+    Write-Host 'ACTOVO Setup user-context guard passed.'
 }
 finally {
     Remove-LocalUser -Name $userName -ErrorAction SilentlyContinue
@@ -156,4 +156,4 @@ finally {
     Remove-Item -LiteralPath (Split-Path -Parent $contextInstallDir) -Recurse -Force -ErrorAction SilentlyContinue
 }
 
-Write-Host 'AgentDock Windows standard-user E2E passed.'
+Write-Host 'ACTOVO Windows standard-user E2E passed.'

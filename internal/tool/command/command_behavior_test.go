@@ -99,12 +99,12 @@ func TestExecCommandForwardsExplicitEnv(t *testing.T) {
 
 func TestCommandEnvReportsTempDirectoryFailure(t *testing.T) {
 	rt, cfg := newCommandTestService(t)
-	root := cfg.AgentDockDefaultDir
+	root := cfg.ACTOVODefaultDir
 	blocked := filepath.Join(root, "blocked-home")
 	if err := os.WriteFile(blocked, []byte("not a directory"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	cfg.AgentDockHome = blocked
+	cfg.ACTOVOHome = blocked
 	if _, err := rt.CommandEnv("", nil); err == nil || !strings.Contains(err.Error(), "create command temp directory") {
 		t.Fatalf("commandEnv() error = %v, want temp-directory error", err)
 	}

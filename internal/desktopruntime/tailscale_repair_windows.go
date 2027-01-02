@@ -46,7 +46,7 @@ func platformRepairTailscale(ctx context.Context, root string) error {
 }
 
 // repairConfiguredTailscale never restarts Core or the Tailscale service. It
-// rewrites only the exact root mapping recorded in AgentDock's ownership file.
+// rewrites only the exact root mapping recorded in ACTOVO's ownership file.
 func repairConfiguredTailscale(ctx context.Context, runtime tunnelRuntime, binary string, hooks publicAccessHooks) error {
 	if runtime.mode != "funnel" {
 		return tailscaleProblem("mode_changed", "当前不是 Funnel 模式，未执行公网映射恢复")
@@ -65,10 +65,10 @@ func repairConfiguredTailscale(ctx context.Context, runtime tunnelRuntime, binar
 	access := runtime.manifest.EffectivePublicAccess()
 	if access.Provider != PublicAccessProviderTailscale || access.URL != state.PublicOrigin ||
 		origin != state.PublicOrigin || runtime.localOrigin() != state.LocalOrigin {
-		return tailscaleProblem("origin_mismatch", "Funnel 所有权与当前 AgentDock Origin 不一致，拒绝自动恢复")
+		return tailscaleProblem("origin_mismatch", "Funnel 所有权与当前 ACTOVO Origin 不一致，拒绝自动恢复")
 	}
 	if !hooks.localHealthy(ctx, runtime.localOrigin()+"/healthz") {
-		return tailscaleProblem("core_unhealthy", "AgentDock 本机健康检查失败，未刷新公网映射")
+		return tailscaleProblem("core_unhealthy", "ACTOVO 本机健康检查失败，未刷新公网映射")
 	}
 	client := hooks.client(binary)
 	node, config, err := client.observe(ctx)

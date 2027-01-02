@@ -30,16 +30,16 @@ function NativeSetupLauncher(): String;
 var
   Source: String;
 begin
-  Result := ExpandConstant('{tmp}\agentdock-setup-launcher.exe');
+  Result := ExpandConstant('{tmp}\actovo-setup-launcher.exe');
   if FileExists(Result) then Exit;
   if IsUninstaller then
   begin
-    Source := ExpandConstant('{app}\installer\agentdock-setup-launcher.exe');
+    Source := ExpandConstant('{app}\installer\actovo-setup-launcher.exe');
     if not CopyFile(Source, Result, True) then
-      RaiseException('AgentDock native uninstall launcher could not be copied.');
+      RaiseException('ACTOVO native uninstall launcher could not be copied.');
   end
   else
-    ExtractTemporaryFile('agentdock-setup-launcher.exe');
+    ExtractTemporaryFile('actovo-setup-launcher.exe');
 end;
 
 function NativePowerShellPath(): String;
@@ -58,7 +58,7 @@ begin
   ExitCode := 1;
   Launcher := NativeSetupLauncher();
   NativeRequestSequence := NativeRequestSequence + 1;
-  NativeLastRequestDirectory := ExpandConstant('{tmp}\agentdock-native-') + IntToStr(NativeRequestSequence);
+  NativeLastRequestDirectory := ExpandConstant('{tmp}\actovo-native-') + IntToStr(NativeRequestSequence);
   if not ForceDirectories(NativeLastRequestDirectory) then
   begin
     Result := False;
@@ -77,11 +77,11 @@ begin
     Exit;
   end;
   Result := Exec(Launcher, Mode + ' "' + RequestFile + '"', '', SW_HIDE, ewWaitUntilTerminated, ExitCode);
-  Log('AgentDock native command: mode=' + Mode + '; exit=' + IntToStr(ExitCode) +
+  Log('ACTOVO native command: mode=' + Mode + '; exit=' + IntToStr(ExitCode) +
     '; diagnostics=' + NativeLastRequestDirectory);
   if (not Result) or (ExitCode <> 0) then
   begin
     if LoadStringFromFile(AddBackslash(NativeLastRequestDirectory) + 'stderr.log', Diagnostic) then
-      Log('AgentDock native stderr: ' + Copy(Utf8Decode(Diagnostic), 1, 16000));
+      Log('ACTOVO native stderr: ' + Copy(Utf8Decode(Diagnostic), 1, 16000));
   end;
 end;

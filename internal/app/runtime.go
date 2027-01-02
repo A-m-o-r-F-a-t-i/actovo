@@ -109,20 +109,20 @@ func NewRuntime(cfg config.Config) (*Runtime, error) {
 	if err != nil {
 		return nil, fmt.Errorf("initialize tool contracts: %w", err)
 	}
-	ws, err := workspace.New(cfg.AgentDockDefaultDir)
+	ws, err := workspace.New(cfg.ACTOVODefaultDir)
 	if err != nil {
 		return nil, err
 	}
-	workspaceRegistry, err := workspace.NewRegistryWithRoots(cfg.AgentDockHome, ws.Root(), workspace.DefaultRoots{
-		ArtifactRoot: cfg.AgentDockArtifactRoot,
-		ScratchRoot:  cfg.AgentDockScratchRoot,
-		CacheRoot:    cfg.AgentDockCacheRoot,
-		LegacyRoot:   cfg.AgentDockLegacyDefaultDir,
+	workspaceRegistry, err := workspace.NewRegistryWithRoots(cfg.ACTOVOHome, ws.Root(), workspace.DefaultRoots{
+		ArtifactRoot: cfg.ACTOVOArtifactRoot,
+		ScratchRoot:  cfg.ACTOVOScratchRoot,
+		CacheRoot:    cfg.ACTOVOCacheRoot,
+		LegacyRoot:   cfg.ACTOVOLegacyDefaultDir,
 	})
 	if err != nil {
 		return nil, err
 	}
-	envs, err := envstore.New(cfg.AgentDockHome)
+	envs, err := envstore.New(cfg.ACTOVOHome)
 	if err != nil {
 		return nil, err
 	}
@@ -130,7 +130,7 @@ func NewRuntime(cfg config.Config) (*Runtime, error) {
 	if err != nil {
 		return nil, err
 	}
-	pluginStore, err := pluginregistry.New(cfg.AgentDockHome, cfg.ContextBudget())
+	pluginStore, err := pluginregistry.New(cfg.ACTOVOHome, cfg.ContextBudget())
 	if err != nil {
 		return nil, err
 	}
@@ -140,7 +140,7 @@ func NewRuntime(cfg config.Config) (*Runtime, error) {
 			pluginStore.Close()
 		}
 	}()
-	mcpClients, err := mcpclient.NewManager(cfg.AgentDockHome, envs)
+	mcpClients, err := mcpclient.NewManager(cfg.ACTOVOHome, envs)
 	if err != nil {
 		return nil, err
 	}
@@ -150,22 +150,22 @@ func NewRuntime(cfg config.Config) (*Runtime, error) {
 		}
 	}()
 	mcpClients.SetExternalServerPreparation(pluginStore.PrepareMCPData)
-	tasks, err := taskstate.New(filepath.Join(cfg.AgentDockHome, "tasks"))
+	tasks, err := taskstate.New(filepath.Join(cfg.ACTOVOHome, "tasks"))
 	if err != nil {
 		_ = mcpClients.Close()
 		return nil, err
 	}
-	activityStore, err := activity.New(filepath.Join(cfg.AgentDockHome, "tasks", "activity"), activity.Options{}, cfg.AuthToken)
+	activityStore, err := activity.New(filepath.Join(cfg.ACTOVOHome, "tasks", "activity"), activity.Options{}, cfg.AuthToken)
 	if err != nil {
 		_ = mcpClients.Close()
 		return nil, fmt.Errorf("initialize activity journal: %w", err)
 	}
-	conversations, err := activity.NewConversationRegistry(filepath.Join(cfg.AgentDockHome, "execution"))
+	conversations, err := activity.NewConversationRegistry(filepath.Join(cfg.ACTOVOHome, "execution"))
 	if err != nil {
 		_ = mcpClients.Close()
 		return nil, fmt.Errorf("initialize conversations: %w", err)
 	}
-	permissions, err := permission.New(filepath.Join(cfg.AgentDockHome, "execution", "permissions"))
+	permissions, err := permission.New(filepath.Join(cfg.ACTOVOHome, "execution", "permissions"))
 	if err != nil {
 		_ = mcpClients.Close()
 		return nil, fmt.Errorf("initialize permissions: %w", err)
@@ -174,12 +174,12 @@ func NewRuntime(cfg config.Config) (*Runtime, error) {
 	if err != nil {
 		return nil, err
 	}
-	insertions, err := insertion.New(filepath.Join(cfg.AgentDockHome, "execution", "insertions"), instance, nil)
+	insertions, err := insertion.New(filepath.Join(cfg.ACTOVOHome, "execution", "insertions"), instance, nil)
 	if err != nil {
 		_ = mcpClients.Close()
 		return nil, fmt.Errorf("initialize insertion queue: %w", err)
 	}
-	commandCompletions, err := commandcompletion.New(filepath.Join(cfg.AgentDockHome, "execution", "command-completions"), nil)
+	commandCompletions, err := commandcompletion.New(filepath.Join(cfg.ACTOVOHome, "execution", "command-completions"), nil)
 	if err != nil {
 		return nil, fmt.Errorf("initialize command completions: %w", err)
 	}
@@ -193,7 +193,7 @@ func NewRuntime(cfg config.Config) (*Runtime, error) {
 	}()
 	runtime := &Runtime{
 		pluginStore: pluginStore, contextSnapshots: newContextSnapshots(cfg),
-		display:           config.NewDisplayPreferences(cfg.AgentDockHome, cfg.MCPAppsEnabled),
+		display:           config.NewDisplayPreferences(cfg.ACTOVOHome, cfg.MCPAppsEnabled),
 		executionInstance: instance, insertions: insertions, commandCompletions: commandCompletions, capabilityManager: mcpClients,
 		conversations: conversations, permissions: permissions, tasks: tasks,
 		activeCalls: map[string]*liveExecution{}, pendingCalls: map[string]*preparedExecution{},
@@ -277,7 +277,7 @@ func NewRuntime(cfg config.Config) (*Runtime, error) {
 	runtime.command.SetAndroidBroker(runtime.androidExecutor)
 	runtime.command.SetActivityStore(activityStore)
 	runtime.files = toolfile.New(ws, skills.ResolveResource, runtime.command.CommandEnv)
-	runtime.undo = snapshot.NewUndoStore(cfg.AgentDockHome, snapshot.DefaultUndoHistoryLimit)
+	runtime.undo = snapshot.NewUndoStore(cfg.ACTOVOHome, snapshot.DefaultUndoHistoryLimit)
 	runtime.files.SetUndoStore(runtime.undo)
 	mcpClients.SetCallObserver(runtime.observeRemoteTool)
 	runtime.dynamicMCP = toolmcp.New(mcpClients, envs)
@@ -289,7 +289,7 @@ func NewRuntime(cfg config.Config) (*Runtime, error) {
 		return toolmcp.BuiltinToolSummary{
 			Name: definition.Name, Title: definition.Title,
 			Description: truncateString(definition.Description, 240), InvokeVia: toolmcp.InvokeDirect,
-			Scope: toolmcp.ScopeAgentDockBuiltin, Origin: toolmcp.ScopeAgentDockBuiltin,
+			Scope: toolmcp.ScopeACTOVOBuiltin, Origin: toolmcp.ScopeACTOVOBuiltin,
 		}, true
 	})
 	runtime.plugins = toolplugin.New(
@@ -361,8 +361,8 @@ func NewRuntime(cfg config.Config) (*Runtime, error) {
 				acpEnvironment[childName] = value
 			}
 			manager, err := acpruntime.NewManager(acpruntime.Options{
-				Home:       cfg.AgentDockHome,
-				DefaultCWD: cfg.AgentDockDefaultDir,
+				Home:       cfg.ACTOVOHome,
+				DefaultCWD: cfg.ACTOVODefaultDir,
 				Agent: acpruntime.AgentSpec{
 					Name: profile.ID, Command: profile.Command, Args: append([]string(nil), profile.Args...), Environment: acpEnvironment,
 				},
@@ -406,7 +406,7 @@ func (r *Runtime) Workspace() *workspace.Workspace { return r.ws }
 
 // EnableManagedMCPToolReview 在 Core 开始接收请求之前启用工具审核。
 func (r *Runtime) EnableManagedMCPToolReview() error {
-	store, err := r.dynamicMCP.EnableToolReview(r.cfg.AgentDockHome)
+	store, err := r.dynamicMCP.EnableToolReview(r.cfg.ACTOVOHome)
 	if err != nil {
 		return err
 	}
@@ -491,7 +491,7 @@ func (r *Runtime) commandExecutionContext() (context.Context, error) {
 	r.lifecycleMu.RLock()
 	defer r.lifecycleMu.RUnlock()
 	if r.closing || r.commandCtx == nil {
-		return nil, toolError("RUNTIME_CLOSING", "AgentDock runtime is shutting down", "runtime")
+		return nil, toolError("RUNTIME_CLOSING", "ACTOVO runtime is shutting down", "runtime")
 	}
 	return r.commandCtx, nil
 }
@@ -523,7 +523,7 @@ func (r *Runtime) ToolDefinition(name string) (ToolDefinition, bool) {
 }
 
 func (r *Runtime) Call(ctx context.Context, name string, args map[string]any) (Result, error) {
-	if name == "agentdock_context" || name == "workspace_context" {
+	if name == "actovo_context" || name == "workspace_context" {
 		var cancel context.CancelFunc
 		ctx, cancel = context.WithTimeout(ctx, r.cfg.ContextBudget())
 		defer cancel()

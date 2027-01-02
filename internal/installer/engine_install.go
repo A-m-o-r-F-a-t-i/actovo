@@ -310,7 +310,7 @@ func bootstrapSkills(ctx context.Context, request Request, executable, bundleDir
 }
 
 func skillStorageHome(request Request) string {
-	home := strings.TrimSpace(request.AgentDockHome)
+	home := strings.TrimSpace(request.ACTOVOHome)
 	if home == "" && strings.TrimSpace(request.DataDir) != "" {
 		home = filepath.Join(request.DataDir, ".actovo")
 	}

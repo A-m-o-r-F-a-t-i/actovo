@@ -5,7 +5,7 @@ import "maps"
 // ProjectReference requires an explicit caller-held revision. An ordinary repeat
 // still returns full context, including after host-side context compaction.
 func ProjectReference(name, known string, payload map[string]any) map[string]any {
-	if name != "agentdock_context" && name != "workspace_context" {
+	if name != "actovo_context" && name != "workspace_context" {
 		return payload
 	}
 	revision, _ := payload["context_revision"].(string)
@@ -38,7 +38,7 @@ func ProjectReference(name, known string, payload map[string]any) map[string]any
 			reference[key] = value
 		}
 	}
-	if guidance, ok := payload["agentdock_guidance"].(map[string]any); ok {
+	if guidance, ok := payload["actovo_guidance"].(map[string]any); ok {
 		guidance = maps.Clone(guidance)
 		for _, key := range []string{
 			"conversation_id", "call_id", "parent_call_id", "retry_of_call_id",
@@ -48,7 +48,7 @@ func ProjectReference(name, known string, payload map[string]any) map[string]any
 			delete(guidance, key)
 		}
 		if len(guidance) > 0 {
-			reference["agentdock_guidance"] = guidance
+			reference["actovo_guidance"] = guidance
 		}
 	}
 	return reference

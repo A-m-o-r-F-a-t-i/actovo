@@ -315,7 +315,7 @@ func TestWSLFileHelperMovesDeletesAndBlocksProtectedPaths(t *testing.T) {
 	}
 
 	protected := runWSLFileHelperForTest(t, map[string]any{
-		"action": "write_atomic", "path": "/proc/agentdock-test", "content": "blocked\n", "overwrite": true,
+		"action": "write_atomic", "path": "/proc/actovo-test", "content": "blocked\n", "overwrite": true,
 	})
 	if protected["ok"] != false || protected["code"] != "PROTECTED_WSL_PATH" {
 		t.Fatalf("protected path result = %#v", protected)

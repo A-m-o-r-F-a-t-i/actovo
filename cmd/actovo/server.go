@@ -105,7 +105,7 @@ func serveConfigured(ctx context.Context, cfg config.Config, stderr io.Writer) e
 		// 失败不应阻断 MCP 服务启动；保留明确日志并在下次启动继续重试。
 		slog.Warn("desktop runtime repair skipped", "error", err)
 	}
-	slog.Info("server starting", "state_root", cfg.AgentDockHome, "workspace_root", cfg.AgentDockDefaultDir, "path_model", config.PathModel, "host", cfg.Host, "port", cfg.Port, "stdio", cfg.Stdio, "log_level", cfg.LogLevel, "mcp_apps_enabled", cfg.MCPAppsEnabled)
+	slog.Info("server starting", "state_root", cfg.ACTOVOHome, "workspace_root", cfg.ACTOVODefaultDir, "path_model", config.PathModel, "host", cfg.Host, "port", cfg.Port, "stdio", cfg.Stdio, "log_level", cfg.LogLevel, "mcp_apps_enabled", cfg.MCPAppsEnabled)
 	completeRuntime := traceStartupPhase(stderr, "runtime")
 	runtime, err := app.NewRuntime(cfg)
 	completeRuntime(err)

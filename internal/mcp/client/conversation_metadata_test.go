@@ -40,7 +40,7 @@ func TestConversationMetadataTrustedScopeOnly(t *testing.T) {
 				}
 				return
 			}
-			if meta["agentdock/conversation-id"] != tc.expected {
+			if meta["actovo/conversation-id"] != tc.expected {
 				t.Fatalf("metadata: %#v", meta)
 			}
 		})
@@ -126,10 +126,10 @@ func TestConversationMetadataWireAndArgumentSpoofing(t *testing.T) {
 	server := metadataEchoServer(t)
 	client := metadataClient(t, server.URL)
 	id := "conv_" + strings.Repeat("a", 32)
-	args := map[string]any{"document": "A", "_meta": map[string]any{"agentdock/conversation-id": "forged"}, "conversation_id": "forged"}
+	args := map[string]any{"document": "A", "_meta": map[string]any{"actovo/conversation-id": "forged"}, "conversation_id": "forged"}
 	payload := metadataWireCall(t, client, conversationContext(id), args)
 	meta := payload["meta"].(map[string]any)
-	if meta["agentdock/conversation-id"] != id {
+	if meta["actovo/conversation-id"] != id {
 		t.Fatalf("spoofed or absent header: %#v", meta)
 	}
 	noIdentity := metadataWireCall(t, client, context.Background(), args)
@@ -149,7 +149,7 @@ func TestConversationMetadataParallelAndReconnect(t *testing.T) {
 			id := ids[i%2]
 			payload := metadataWireCall(t, client, conversationContext(id), map[string]any{"index": float64(i)})
 			meta := payload["meta"].(map[string]any)
-			if meta["agentdock/conversation-id"] != id {
+			if meta["actovo/conversation-id"] != id {
 				t.Errorf("cross-conversation metadata: %#v", meta)
 			}
 		}(i)
@@ -160,7 +160,7 @@ func TestConversationMetadataParallelAndReconnect(t *testing.T) {
 	}
 	rebuilt := metadataClient(t, server.URL)
 	payload := metadataWireCall(t, rebuilt, conversationContext(ids[0]), map[string]any{"resumed": true})
-	if payload["meta"].(map[string]any)["agentdock/conversation-id"] != ids[0] {
+	if payload["meta"].(map[string]any)["actovo/conversation-id"] != ids[0] {
 		t.Fatal("identity changed across reconnection")
 	}
 }
@@ -171,7 +171,7 @@ func TestConversationMetadataPreservesProgress(t *testing.T) {
 	ctx := activity.WithProgressSink(conversationContext(id), func(activity.Progress) {})
 	payload := metadataWireCall(t, client, ctx, map[string]any{})
 	meta := payload["meta"].(map[string]any)
-	if meta["agentdock/conversation-id"] != id || meta["progressToken"] == nil {
+	if meta["actovo/conversation-id"] != id || meta["progressToken"] == nil {
 		t.Fatalf("progress or conversation lost: %#v", meta)
 	}
 }

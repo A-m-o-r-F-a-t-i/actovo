@@ -73,7 +73,7 @@ version: 1.0.0
 func TestParseSkillMetadataAcceptsCommonSkillWithoutVersion(t *testing.T) {
 	metadata, err := ParseSkillMetadata([]byte(`---
 name: common-skill
-description: Common Agent Skill without AgentDock package version.
+description: Common Agent Skill without ACTOVO package version.
 ---
 
 # Common Skill
@@ -83,7 +83,7 @@ Follow the documented workflow.
 	if err != nil {
 		t.Fatal(err)
 	}
-	if metadata.Name != "common-skill" || metadata.Description != "Common Agent Skill without AgentDock package version." {
+	if metadata.Name != "common-skill" || metadata.Description != "Common Agent Skill without ACTOVO package version." {
 		t.Fatalf("unexpected metadata: %#v", metadata)
 	}
 }

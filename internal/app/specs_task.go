@@ -23,7 +23,7 @@ import (
 const worktreeTaskTool = "worktree_task"
 
 func taskManageToolSpecs() []ToolSpec {
-	return []ToolSpec{{Name: "task_manage", Contract: taskToolContract, Title: "Manage recoverable tasks", Description: "Persist substantial AgentDock tasks and update live step progress with checkpoint.", Annotations: mutatingToolAnnotations(false, false), Handler: typedToolHandler("task_manage", func(ctx context.Context, r *Runtime, request tooltask.ManageRequest) (Result, error) {
+	return []ToolSpec{{Name: "task_manage", Contract: taskToolContract, Title: "Manage recoverable tasks", Description: "Persist substantial ACTOVO tasks and update live step progress with checkpoint.", Annotations: mutatingToolAnnotations(false, false), Handler: typedToolHandler("task_manage", func(ctx context.Context, r *Runtime, request tooltask.ManageRequest) (Result, error) {
 		return r.taskTools.Manage(ctx, request)
 	})}, {Name: worktreeTaskTool, Contract: worktreeTaskContract, Title: "Manage a task worktree",
 		Description: "Create an isolated Git worktree for a task, launch an ACP background run, inspect its diff, fast-forward committed changes, or remove a clean merged worktree.",

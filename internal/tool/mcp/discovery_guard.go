@@ -15,7 +15,7 @@ const (
 	builtinDiscoveryWindow   = 5 * time.Minute
 )
 
-var errBuiltinDiscovery = errors.New("AgentDock built-in used in dynamic discovery")
+var errBuiltinDiscovery = errors.New("ACTOVO built-in used in dynamic discovery")
 
 // IsBuiltinDiscoveryError accepts only errors created locally by this service.
 // An upstream code or result field cannot forge a caller-host handoff.
@@ -120,8 +120,8 @@ func (s *Service) rejectBuiltinDiscovery(ctx context.Context, builtins []Builtin
 		"next_action": "call_host_tool", "required_action": action, "repeated": repeated,
 		"route_code": code, "route_status": status,
 		"resolution_status": "resolved", "wrong_scope": true,
-		"scope": ScopeAgentDockBuiltin, "origin": ScopeAgentDockBuiltin,
-		"requested_scope": ScopeAgentDockMCP, "invoke_via": InvokeDirect,
+		"scope": ScopeACTOVOBuiltin, "origin": ScopeACTOVOBuiltin,
+		"requested_scope": ScopeACTOVOMCP, "invoke_via": InvokeDirect,
 		"direct_tools":           names,
 		"route_summary":          "宿主工具交接 · " + label,
 		"wrong_namespace_search": true, "wrong_namespace_repeat_count": repeatCount,
@@ -145,6 +145,6 @@ func (s *Service) rejectBuiltinDiscovery(ctx context.Context, builtins []Builtin
 	}
 
 	return toolErrorCause(code,
-		"Resolved AgentDock direct device built-in "+label+". Stop dynamic MCP discovery and invoke it through the caller tools/list namespace. No business action ran.",
+		"Resolved ACTOVO direct device built-in "+label+". Stop dynamic MCP discovery and invoke it through the caller tools/list namespace. No business action ran.",
 		"validation", details, errBuiltinDiscovery)
 }

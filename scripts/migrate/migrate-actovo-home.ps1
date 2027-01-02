@@ -11,7 +11,7 @@ param(
 
     [string] $PluginPlanPath = "",
 
-    [string] $AgentDockBinary = "",
+    [string] $ACTOVOBinary = "",
 
     [switch] $Force
 )
@@ -168,10 +168,10 @@ $source = Resolve-FullPath $SourceHome
 $destination = Resolve-FullPath $DestinationHome
 $repository = Resolve-FullPath $RepositoryRoot
 if (-not (Test-Path -LiteralPath $source -PathType Container)) {
-    throw "AgentDock source home does not exist: $source"
+    throw "ACTOVO source home does not exist: $source"
 }
 if (-not (Test-Path -LiteralPath (Join-Path $repository 'core-skills') -PathType Container)) {
-    throw "AgentDock repository core-skills directory does not exist: $repository"
+    throw "ACTOVO repository core-skills directory does not exist: $repository"
 }
 if ([string]::Equals($source.TrimEnd('\'), $destination.TrimEnd('\'), [StringComparison]::OrdinalIgnoreCase)) {
     throw 'SourceHome and DestinationHome must be different directories.'
@@ -182,9 +182,9 @@ if ($destination.StartsWith($source.TrimEnd('\') + '\', [StringComparison]::Ordi
 if ($source.StartsWith($destination.TrimEnd('\') + '\', [StringComparison]::OrdinalIgnoreCase)) {
     throw 'DestinationHome may not contain SourceHome.'
 }
-if ([string]::IsNullOrWhiteSpace($AgentDockBinary)) { $AgentDockBinary = Join-Path $repository 'bin\actovo.exe' }
-$AgentDockBinary = Resolve-FullPath $AgentDockBinary
-if (-not (Test-Path -LiteralPath $AgentDockBinary -PathType Leaf)) { throw 'Build this source tree and pass -AgentDockBinary with its executable path.' }
+if ([string]::IsNullOrWhiteSpace($ACTOVOBinary)) { $ACTOVOBinary = Join-Path $repository 'bin\actovo.exe' }
+$ACTOVOBinary = Resolve-FullPath $ACTOVOBinary
+if (-not (Test-Path -LiteralPath $ACTOVOBinary -PathType Leaf)) { throw 'Build this source tree and pass -ACTOVOBinary with its executable path.' }
 if (Test-Path -LiteralPath $destination) {
     if (-not $Force) {
         throw "Destination already exists: $destination"
@@ -278,7 +278,7 @@ if (Test-Path -LiteralPath $legacyStateRoot -PathType Container) {
 
 [IO.File]::WriteAllText(
     (Join-Path (Join-Path $newSkillRoot '.system') '.actovo-system-skills.marker'),
-    "agentdock-system-skills-v1`n",
+    "actovo-system-skills-v1`n",
     [Text.UTF8Encoding]::new($false))
 
 # Overlay the exact core Skills shipped by the source tree used to build the
@@ -481,7 +481,7 @@ if ($null -ne $pluginPlan) {
 
 # Old plan descriptors are consumed only by the explicit migration boundary.
 # The delivered tree contains standard plugin.json/mcp.json and host-only state.
-$conversion = & $AgentDockBinary plugin migrate --home $destination
+$conversion = & $ACTOVOBinary plugin migrate --home $destination
 if ($LASTEXITCODE -ne 0) { throw "Standard plugin migration failed with exit $LASTEXITCODE." }
 $conversionResult = $conversion | ConvertFrom-Json
 $migratedPlugins += @($conversionResult.migrated)
@@ -500,7 +500,7 @@ if (Test-Path -LiteralPath (Join-Path $destination 'skill-store')) {
 
 $sourceFingerprintAfter = Get-StableFingerprint $source
 if ($sourceFingerprintBefore -ne $sourceFingerprintAfter) {
-    throw 'Source AgentDock home changed during migration; discard the destination and retry after stopping writers.'
+    throw 'Source ACTOVO home changed during migration; discard the destination and retry after stopping writers.'
 }
 
 $currentSid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value

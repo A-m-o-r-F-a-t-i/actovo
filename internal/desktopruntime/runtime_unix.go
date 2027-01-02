@@ -27,7 +27,7 @@ type unixRuntimeManifest struct {
 	ServiceManager    string `json:"service_manager"`
 	ServiceName       string `json:"service_name"`
 	TunnelServiceName string `json:"tunnel_service_name"`
-	AgentDockBinary   string `json:"agentdock_binary"`
+	ACTOVOBinary   string `json:"actovo_binary"`
 	CloudflaredBinary string `json:"cloudflared_binary"`
 	EnvironmentFile   string `json:"environment_file"`
 	TunnelEnvironment string `json:"tunnel_environment"`
@@ -43,7 +43,7 @@ func loadUnixRuntime(runtimeRoot string) (unixRuntimeManifest, string, error) {
 		return unixRuntimeManifest{}, "", errors.New("runtime-root 无效")
 	}
 	home, _ := os.UserHomeDir()
-	agentDockBinary := filepath.Join(home, ".local", "bin", "actovo")
+	actovoBinary := filepath.Join(home, ".local", "bin", "actovo")
 	cloudflaredBinary := filepath.Join(home, ".local", "bin", "cloudflared")
 	serviceName := "actovo"
 	tunnelServiceName := "actovo-cloudflared"
@@ -60,7 +60,7 @@ func loadUnixRuntime(runtimeRoot string) (unixRuntimeManifest, string, error) {
 		if fromApp {
 			// App Bundle 的 Core/cloudflared 由 SMAppService 注册，路径必须跟随 Helper。
 			if executable != "" {
-				agentDockBinary = executable
+				actovoBinary = executable
 				cloudflaredBinary = filepath.Join(filepath.Dir(executable), "cloudflared")
 			}
 			serviceManager = "smappservice"
@@ -69,7 +69,7 @@ func loadUnixRuntime(runtimeRoot string) (unixRuntimeManifest, string, error) {
 		} else {
 			// CLI 安装把 LaunchAgent 写在用户目录，标签是 io.github.amorfati.actovo / .cloudflared。
 			if executable != "" {
-				agentDockBinary = executable
+				actovoBinary = executable
 				cloudflaredBinary = filepath.Join(filepath.Dir(executable), "cloudflared")
 			}
 			serviceManager = "launchd"
@@ -82,7 +82,7 @@ func loadUnixRuntime(runtimeRoot string) (unixRuntimeManifest, string, error) {
 		ServiceManager:    serviceManager,
 		ServiceName:       serviceName,
 		TunnelServiceName: tunnelServiceName,
-		AgentDockBinary:   agentDockBinary,
+		ACTOVOBinary:   actovoBinary,
 		CloudflaredBinary: cloudflaredBinary,
 		EnvironmentFile:   filepath.Join(root, "actovo.env"),
 		TunnelEnvironment: filepath.Join(root, "cloudflared.env"),
@@ -98,7 +98,7 @@ func loadUnixRuntime(runtimeRoot string) (unixRuntimeManifest, string, error) {
 			return unixRuntimeManifest{}, "", fmt.Errorf("读取桌面运行清单失败: %w", readErr)
 		}
 	}
-	if manifest.AgentDockBinary == "" || manifest.EnvironmentFile == "" {
+	if manifest.ACTOVOBinary == "" || manifest.EnvironmentFile == "" {
 		return unixRuntimeManifest{}, "", errors.New("桌面运行清单缺少核心路径")
 	}
 	return manifest, root, nil
@@ -222,9 +222,9 @@ func waitHealthyVersion(ctx context.Context, values map[string]string, expectedV
 		}
 	}
 	if strings.TrimSpace(expectedVersion) != "" {
-		return fmt.Errorf("AgentDock 健康检查超时：目标 Core 版本 %s 未就绪", expectedVersion)
+		return fmt.Errorf("ACTOVO 健康检查超时：目标 Core 版本 %s 未就绪", expectedVersion)
 	}
-	return errors.New("AgentDock 健康检查超时")
+	return errors.New("ACTOVO 健康检查超时")
 }
 
 func waitHealthy(ctx context.Context, values map[string]string, timeout time.Duration) error {

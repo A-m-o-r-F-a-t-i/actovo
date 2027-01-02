@@ -23,7 +23,7 @@ func InputSchema(name string) (map[string]any, bool) {
 	case ToolManage:
 		props["action"] = map[string]any{"type": "string", "description": "Dynamic MCP server or isolated environment action.", "enum": []string{"list", "inspect", "add", "remove", "enable", "disable", "env_set", "env_unset", "env_list", "refresh", "update", "reset_override", "recover"}}
 		props["name"] = stringProp("Dynamic MCP server name. Use a stable short identifier such as figma or github.")
-		props["description"] = stringProp("Short capability description shown in agentdock_context.")
+		props["description"] = stringProp("Short capability description shown in actovo_context.")
 		props["origin_call_id"] = map[string]any{"type": "string", "maxLength": 37, "pattern": "^call_[a-f0-9]{32}$", "description": "Required for recover: original connection-failed business call in this conversation and workspace."}
 		props["lazy"] = boolProp("Resolve from a retained catalog until the first selected business call starts this server.")
 		props["recovery_skill"] = map[string]any{"type": "string", "maxLength": 512, "description": "Optional exact registered recovery Skill reference. That Skill must declare its matching MCP server."}
@@ -47,23 +47,23 @@ func InputSchema(name string) (map[string]any, bool) {
 		props["expected_revision"] = stringProp("Current server.revision from inspect; required for compare-and-swap update/reset_override.")
 		required = []string{"action"}
 	case ToolSearch:
-		props["query"] = stringProp("Nested dynamic MCP capability query. A bare AgentDock direct device built-in is a wrong-scope request and returns a non-retryable routing error without its schema.")
-		props["server"] = stringProp("Optional dynamic MCP server name from agentdock_context.")
+		props["query"] = stringProp("Nested dynamic MCP capability query. A bare ACTOVO direct device built-in is a wrong-scope request and returns a non-retryable routing error without its schema.")
+		props["server"] = stringProp("Optional dynamic MCP server name from actovo_context.")
 		props["limit"] = boundedIntProp("Maximum ranked candidates. Defaults to 5 and is capped at 100. Exact matches are retained before applying this limit.", 1, 100)
 		props["refresh"] = boolProp("Refresh only the explicitly selected server catalog. Does not call a business tool.")
 		required = []string{"query"}
 	case ToolList:
-		props["server"] = stringProp("Known enabled dynamic MCP server from agentdock_context. This never lists AgentDock direct device built-ins or ChatGPT host tools.")
+		props["server"] = stringProp("Known enabled dynamic MCP server from actovo_context. This never lists ACTOVO direct device built-ins or ChatGPT host tools.")
 		props["refresh"] = boolProp("Refresh this server's tools/list before returning its catalog. Does not call a business tool.")
 		props["force_full"] = boolProp("Return the complete catalog even when this conversation already received the same revision.")
 		required = []string{"server"}
 	case ToolInspect:
-		props["name"] = stringProp("Qualified nested dynamic MCP tool name in <server>:<tool> form. Bare AgentDock direct device built-ins are rejected as wrong-scope requests.")
+		props["name"] = stringProp("Qualified nested dynamic MCP tool name in <server>:<tool> form. Bare ACTOVO direct device built-ins are rejected as wrong-scope requests.")
 		props["names"] = map[string]any{"type": "array", "minItems": 1, "items": map[string]any{"type": "string", "minLength": 3}, "description": "Selected server:tool names and server:* selectors, including mixed services."}
 		props["include_schema"] = boolProp("Include the complete schema for one explicit tool (default true). Batches and server:* selectors return summaries and digests only.")
 		props["force_full"] = boolProp("Resend the complete schema for one explicit tool even if already delivered. Batches and server:* selectors remain summaries.")
 	case ToolCall:
-		props["name"] = stringProp("Exact qualified nested dynamic MCP tool name in <server>:<tool> form. Direct AgentDock built-ins are not accepted here.")
+		props["name"] = stringProp("Exact qualified nested dynamic MCP tool name in <server>:<tool> form. Direct ACTOVO built-ins are not accepted here.")
 		toolcontract.ActivityProperties(props)
 		props["interaction_intent"] = map[string]any{"type": "string", "enum": []string{"desktop_gui"}, "description": "Required as desktop_gui for Computer Use tools. Omit for unrelated MCP tools."}
 		props["effect"] = map[string]any{"type": "string", "enum": []string{"read", "write", "destructive"}, "description": "Expected effect of the external tool call."}
@@ -73,7 +73,7 @@ func InputSchema(name string) (map[string]any, bool) {
 		required = []string{"name", "arguments"}
 	case ToolResultContinue:
 		props["call_id"] = stringProp("Original mcp_tool_call activity call ID.")
-		props["cursor"] = stringProp("Opaque AgentDock host result cursor returned by the original call or previous continuation.")
+		props["cursor"] = stringProp("Opaque ACTOVO host result cursor returned by the original call or previous continuation.")
 		required = []string{"call_id", "cursor"}
 	case ToolResultRaw:
 		props["call_id"] = stringProp("Original mcp_tool_call activity call ID.")
@@ -149,22 +149,22 @@ func OutputSchema(name string) (map[string]any, bool) {
 		props["route_kind"] = stringProp("Resolved namespace: host_builtin or dynamic_mcp.")
 		props["resolved"] = boolProp("Whether the request has a deterministic route.")
 		props["terminal"] = boolProp("Whether discovery must stop and the returned host route must be used.")
-		props["builtin_match_count"] = intProp("Matching AgentDock host built-ins.")
+		props["builtin_match_count"] = intProp("Matching ACTOVO host built-ins.")
 		props["dynamic_match_count"] = intProp("Matching dynamic MCP tools.")
-		props["matched_tool"] = stringProp("Canonical matched AgentDock built-in name.")
+		props["matched_tool"] = stringProp("Canonical matched ACTOVO built-in name.")
 		props["matched_alias"] = stringProp("Recognized compatibility alias when one was used.")
 		props["route_summary"] = stringProp("Compact activity title for the resolved route.")
-		props["builtin_tools"] = arrayProp("Compact AgentDock host built-in route summaries without input or output schemas.")
+		props["builtin_tools"] = arrayProp("Compact ACTOVO host built-in route summaries without input or output schemas.")
 		props["execution_performed"] = boolProp("False for a host handoff: discovery did not execute the tool.")
 		props["next_action"] = stringProp("Next discovery action; never authorizes or automatically executes a business operation.")
 		props["route_code"] = stringProp("Diagnostic classification for a resolved host route, including repeated wrong-namespace attempts.")
 		props["route_status"] = stringProp("Terminal host-route error status.")
 		props["message"] = stringProp("Caller action and prohibited fallback searches for a resolved host route.")
-		props["filesystem_lookup_required"] = boolProp("Always false for a resolved AgentDock host tool.")
-		props["dynamic_discovery_required"] = boolProp("Always false for a resolved AgentDock host tool.")
+		props["filesystem_lookup_required"] = boolProp("Always false for a resolved ACTOVO host tool.")
+		props["dynamic_discovery_required"] = boolProp("Always false for a resolved ACTOVO host tool.")
 		props["recovery_source"] = stringProp("Trusted source of the host schema, normally caller_tools_list.")
-		props["wrong_scope"] = boolProp("True when a direct AgentDock built-in was sent to nested MCP discovery.")
-		props["requested_scope"] = stringProp("Requested nested scope, normally agentdock_mcp.")
+		props["wrong_scope"] = boolProp("True when a direct ACTOVO built-in was sent to nested MCP discovery.")
+		props["requested_scope"] = stringProp("Requested nested scope, normally actovo_mcp.")
 		props["direct_tools"] = map[string]any{"type": "array", "items": map[string]any{"type": "string"}}
 	case ToolList:
 		props = catalogSchemaProperties()
@@ -185,21 +185,21 @@ func OutputSchema(name string) (map[string]any, bool) {
 		props["route_kind"] = stringProp("Resolved namespace: host_builtin, dynamic_mcp, or mixed.")
 		props["resolved"] = boolProp("Whether the selector batch has a deterministic terminal route.")
 		props["terminal"] = boolProp("Whether dynamic inspection must stop and host tools must be used.")
-		props["builtin_match_count"] = intProp("Selectors resolved as AgentDock host built-ins.")
+		props["builtin_match_count"] = intProp("Selectors resolved as ACTOVO host built-ins.")
 		props["dynamic_match_count"] = intProp("Successfully returned dynamic MCP schemas.")
 		props["route_summary"] = stringProp("Compact activity title for a terminal host route.")
-		props["builtin_tools"] = arrayProp("Compact AgentDock host built-in route summaries without schemas.")
+		props["builtin_tools"] = arrayProp("Compact ACTOVO host built-in route summaries without schemas.")
 		props["execution_performed"] = boolProp("False for a host handoff: no business action ran.")
 		props["next_action"] = stringProp("Caller-side host handoff after completed inspection.")
 		props["route_code"] = stringProp("Diagnostic classification for a resolved pure host route.")
 		props["route_status"] = stringProp("Terminal host-route error status.")
 		props["message"] = stringProp("Caller action and prohibited fallback searches for a resolved host route.")
-		props["filesystem_lookup_required"] = boolProp("Always false for a resolved AgentDock host tool.")
-		props["dynamic_discovery_required"] = boolProp("Always false for a resolved AgentDock host tool.")
+		props["filesystem_lookup_required"] = boolProp("Always false for a resolved ACTOVO host tool.")
+		props["dynamic_discovery_required"] = boolProp("Always false for a resolved ACTOVO host tool.")
 		props["recovery_source"] = stringProp("Trusted source of the host schema, normally caller_tools_list.")
-		props["resolution_status"] = stringProp("wrong_scope for a direct AgentDock built-in selector.")
-		props["wrong_scope"] = boolProp("True when a direct AgentDock built-in was sent to nested MCP inspection.")
-		props["requested_scope"] = stringProp("Requested nested scope, normally agentdock_mcp.")
+		props["resolution_status"] = stringProp("wrong_scope for a direct ACTOVO built-in selector.")
+		props["wrong_scope"] = boolProp("True when a direct ACTOVO built-in was sent to nested MCP inspection.")
+		props["requested_scope"] = stringProp("Requested nested scope, normally actovo_mcp.")
 		props["metadata"] = objectProp("Decision-relevant upstream metadata after removing icons, UI resources and embedded image data.")
 		props["name"] = stringProp("Qualified MCP tool name.")
 		props["qualified_name"] = stringProp("Exact qualified nested MCP tool name that was inspected.")
@@ -223,7 +223,7 @@ func OutputSchema(name string) (map[string]any, bool) {
 		props["result"] = objectProp("Normalized upstream result page. structuredContent is preferred and equivalent JSON text is removed.")
 		props["executed"] = boolProp("Whether the upstream tools/call request was dispatched.")
 		props["content_kinds"] = map[string]any{"type": "array", "items": map[string]any{"type": "string"}}
-		props["host_cursor"] = stringProp("Opaque AgentDock host cursor for mcp_result_continue. This is separate from any domain cursor inside result.")
+		props["host_cursor"] = stringProp("Opaque ACTOVO host cursor for mcp_result_continue. This is separate from any domain cursor inside result.")
 		props["host_page"] = objectProp("Host projection page metadata and high-water-safe continuation state.")
 		props["continuation_available"] = boolProp("Whether another host projection page is available.")
 		props["continuation_required"] = boolProp("Always false; continue only when more of this result is needed.")
@@ -252,8 +252,8 @@ func OutputSchema(name string) (map[string]any, bool) {
 		return nil, false
 	}
 	if name == ToolSearch || name == ToolList || name == ToolInspect || name == ToolCall {
-		props["scope"] = stringProp("Canonical tool domain, agentdock_mcp for dynamic MCP results.")
-		props["origin"] = stringProp("Canonical source, agentdock_mcp or agentdock_mcp:<server>.")
+		props["scope"] = stringProp("Canonical tool domain, actovo_mcp for dynamic MCP results.")
+		props["origin"] = stringProp("Canonical source, actovo_mcp or actovo_mcp:<server>.")
 		props["discover_via"] = stringProp("Dynamic MCP catalog discovery entrypoint.")
 		props["inspect_via"] = stringProp("Dynamic MCP schema inspection entrypoint.")
 		props["invoke_via"] = stringProp("Invocation entrypoint, mcp_tool_call for nested MCP tools.")
@@ -280,8 +280,8 @@ func OutputSchema(name string) (map[string]any, bool) {
 func catalogSchemaProperties() map[string]any {
 	return map[string]any{
 		"server": toolcontract.String("MCP server."), "catalog_revision": toolcontract.String("Catalog revision."),
-		"scope":              toolcontract.String("Canonical dynamic MCP scope, agentdock_mcp."),
-		"origin":             toolcontract.String("Canonical dynamic MCP source, agentdock_mcp:<server>."),
+		"scope":              toolcontract.String("Canonical dynamic MCP scope, actovo_mcp."),
+		"origin":             toolcontract.String("Canonical dynamic MCP source, actovo_mcp:<server>."),
 		"discover_via":       toolcontract.String("Catalog discovery entrypoint, mcp_tool_list."),
 		"inspect_via":        toolcontract.String("Schema inspection entrypoint, mcp_tool_inspect."),
 		"invoke_via":         toolcontract.String("Nested invocation entrypoint, mcp_tool_call."),

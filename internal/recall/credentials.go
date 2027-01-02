@@ -151,7 +151,7 @@ func (r *Router) ChangeLocalCredential(ctx context.Context, input CredentialRequ
 		}
 		credential = items[index]
 	}
-	dir := filepath.Join(r.config.AgentDockHome, "recall-credentials")
+	dir := filepath.Join(r.config.ACTOVOHome, "recall-credentials")
 	previous := credential.TokenFile
 	var token string
 	if input.Action == "revoke" {

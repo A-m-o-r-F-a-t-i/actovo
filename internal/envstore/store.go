@@ -39,11 +39,11 @@ type Store struct {
 	mu   sync.Mutex
 }
 
-func New(agentDockHome string) (*Store, error) {
-	if agentDockHome == "" {
-		return nil, errors.New("agentdock home is required")
+func New(actovoHome string) (*Store, error) {
+	if actovoHome == "" {
+		return nil, errors.New("actovo home is required")
 	}
-	store := &Store{root: filepath.Join(agentDockHome, "env")}
+	store := &Store{root: filepath.Join(actovoHome, "env")}
 	if err := store.ensureDirectories(); err != nil {
 		return nil, err
 	}

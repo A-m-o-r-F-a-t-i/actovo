@@ -35,7 +35,7 @@ func (svc *Service) ensurePluginDataDir(name string) error {
 	if _, err := config.PluginDataDir(cfg, name); err != nil {
 		return err
 	}
-	root, err := os.OpenRoot(cfg.AgentDockHome)
+	root, err := os.OpenRoot(cfg.ACTOVOHome)
 	if err != nil {
 		return err
 	}
@@ -54,7 +54,7 @@ func (svc *Service) ensurePluginDataDir(name string) error {
 		if info.Mode()&os.ModeSymlink != 0 || !info.IsDir() {
 			return fmt.Errorf("Plugin data directory contains an unsafe component: %s", relative)
 		}
-		if err := securepath.EnsurePrivate(filepath.Join(cfg.AgentDockHome, relative)); err != nil {
+		if err := securepath.EnsurePrivate(filepath.Join(cfg.ACTOVOHome, relative)); err != nil {
 			return err
 		}
 	}

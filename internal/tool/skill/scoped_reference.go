@@ -130,7 +130,7 @@ func parseSkillRef(raw string) (parsedSkillRef, error) {
 	}
 	parsed, err := url.Parse(raw)
 	if err != nil || parsed.Scheme != "skill" {
-		return parsedSkillRef{}, toolErrorDetails("INVALID_SKILL_REF", "skill_ref must be a skill:// reference returned by AgentDock", "validation", map[string]any{"skill_ref": raw})
+		return parsedSkillRef{}, toolErrorDetails("INVALID_SKILL_REF", "skill_ref must be a skill:// reference returned by ACTOVO", "validation", map[string]any{"skill_ref": raw})
 	}
 	if parsed.User != nil || parsed.RawQuery != "" || parsed.Fragment != "" || parsed.Port() != "" {
 		return parsedSkillRef{}, toolErrorDetails("INVALID_SKILL_REF", "skill_ref cannot contain credentials, query, fragment, or port", "validation", map[string]any{"skill_ref": raw})
@@ -256,7 +256,7 @@ func (s *Service) acquireWorkspace(ctx context.Context, ref parsedSkillRef) (Res
 	_, nameIssued := s.workspaceIssued[ref.SourceID][ref.Name]
 	s.workspaceMu.RUnlock()
 	if !issued || !nameIssued {
-		return ResolvedSkill{}, nil, toolErrorDetails("INVALID_SKILL_REF", "workspace skill_ref was not issued by this AgentDock runtime", "validation", map[string]any{"source_id": ref.SourceID})
+		return ResolvedSkill{}, nil, toolErrorDetails("INVALID_SKILL_REF", "workspace skill_ref was not issued by this ACTOVO runtime", "validation", map[string]any{"source_id": ref.SourceID})
 	}
 	realWorkspaceRoot, err := filepath.EvalSymlinks(workspaceRoot)
 	if err != nil {

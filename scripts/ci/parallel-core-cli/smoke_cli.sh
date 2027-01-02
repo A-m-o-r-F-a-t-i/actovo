@@ -2,7 +2,7 @@
 set -euo pipefail
 
 if [[ $# -ne 3 ]]; then
-  echo "usage: smoke_cli.sh <agentdock-binary> <endpoint> <token-file>" >&2
+  echo "usage: smoke_cli.sh <actovo-binary> <endpoint> <token-file>" >&2
   exit 2
 fi
 
@@ -11,7 +11,7 @@ endpoint=$2
 token_file=$3
 
 if [[ ! -x "$binary" ]]; then
-  echo "agentdock binary is not executable: $binary" >&2
+  echo "actovo binary is not executable: $binary" >&2
   exit 1
 fi
 if [[ ! -s "$token_file" ]]; then
@@ -76,7 +76,7 @@ assert_json "$workdir/version.json"
 grep -Fq "ACTOVO CLI" "$workdir/help.txt"
 for shell in bash zsh fish; do
   "$binary" completion "$shell" >"$workdir/completion-$shell.txt"
-  grep -Fq agentdock "$workdir/completion-$shell.txt"
+  grep -Fq actovo "$workdir/completion-$shell.txt"
 done
 
 # Authenticated read path.

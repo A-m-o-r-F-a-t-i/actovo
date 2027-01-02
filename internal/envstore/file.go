@@ -19,7 +19,7 @@ func ParseFile(path string) (map[string]string, error) {
 	return values, nil
 }
 
-// Marshal 将环境变量写成可被 AgentDock 安装脚本和原生运行时共同读取的格式。
+// Marshal 将环境变量写成可被 ACTOVO 安装脚本和原生运行时共同读取的格式。
 func Marshal(values map[string]string) []byte {
 	return marshal(values)
 }

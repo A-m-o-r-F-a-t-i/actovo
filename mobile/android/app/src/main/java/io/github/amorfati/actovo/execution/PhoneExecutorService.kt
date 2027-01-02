@@ -36,5 +36,5 @@ class PhoneExecutorService : Service() {
         return START_STICKY
     }
     override fun onDestroy() { scope.cancel(); super.onDestroy() }
-    companion object { const val CHANNEL = "agentdock_phone_executor"; const val ID = 11732 }
+    companion object { const val CHANNEL = "actovo_phone_executor"; const val ID = 11732 }
 }

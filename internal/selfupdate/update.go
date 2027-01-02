@@ -35,7 +35,7 @@ const (
 	maxDesktopArchiveBytes        = 512 << 20
 	maxExtractedPayloadBytes      = 64 << 20
 	macOSDesktopArchiveName       = "ACTOVO-macos-universal.zip"
-	legacyMacOSDesktopArchiveName = "AgentDock-macos-universal.zip"
+	legacyMacOSDesktopArchiveName = "ACTOVO-macos-universal.zip"
 	coreSkillBundlePrefix         = "share/actovo/core-skills/"
 )
 
@@ -152,7 +152,7 @@ func Check(ctx context.Context) (CheckResult, error) {
 func runtimeOptions(output io.Writer) (options, error) {
 	executable, err := os.Executable()
 	if err != nil {
-		return options{}, fmt.Errorf("定位当前 AgentDock 二进制失败: %w", err)
+		return options{}, fmt.Errorf("定位当前 ACTOVO 二进制失败: %w", err)
 	}
 	if resolved, resolveErr := filepath.EvalSymlinks(executable); resolveErr == nil {
 		executable = resolved
@@ -182,8 +182,8 @@ func onlineOptions(output io.Writer) (options, error) {
 	}
 	explicit := strings.TrimSpace(os.Getenv("ACTOVO_CONFIG"))
 	if explicit == "" && runtime.GOOS == "windows" && strings.TrimSpace(os.Getenv("ACTOVO_HOME")) == "" {
-		if manifest, err := desktopruntime.LoadForBinary(opts.ExecutablePath); err == nil && manifest.AgentDockHome != "" {
-			explicit = filepath.Join(manifest.AgentDockHome, config.ConfigFileName)
+		if manifest, err := desktopruntime.LoadForBinary(opts.ExecutablePath); err == nil && manifest.ACTOVOHome != "" {
+			explicit = filepath.Join(manifest.ACTOVOHome, config.ConfigFileName)
 		}
 	}
 	path, err := config.ResolveSettingsFile(explicit)
@@ -266,7 +266,7 @@ func run(ctx context.Context, opts options) error {
 	}
 	fmt.Fprintln(opts.Output, "文件校验通过")
 
-	tempDir, err := os.MkdirTemp("", "agentdock-update-*")
+	tempDir, err := os.MkdirTemp("", "actovo-update-*")
 	if err != nil {
 		return fmt.Errorf("创建更新临时目录失败: %w", err)
 	}
@@ -355,7 +355,7 @@ func run(ctx context.Context, opts options) error {
 	if result.Restarted {
 		fmt.Fprintf(opts.Output, "更新完成并已重启：%s → %s\n", currentVersion, targetVersion)
 	} else {
-		fmt.Fprintf(opts.Output, "更新完成：%s → %s。当前未检测到托管服务，请重新启动正在运行的 AgentDock。\n", currentVersion, targetVersion)
+		fmt.Fprintf(opts.Output, "更新完成：%s → %s。当前未检测到托管服务，请重新启动正在运行的 ACTOVO。\n", currentVersion, targetVersion)
 	}
 	if opts.Progress != nil {
 		opts.Progress(UpdateProgressEvent{
@@ -393,7 +393,7 @@ func runDesktopOnlyUpdate(ctx context.Context, opts options, inspection updateIn
 		return fmt.Errorf("桌面组件更新文件校验失败，当前版本未被修改: %w", err)
 	}
 
-	tempDir, err := os.MkdirTemp("", "agentdock-desktop-update-*")
+	tempDir, err := os.MkdirTemp("", "actovo-desktop-update-*")
 	if err != nil {
 		return fmt.Errorf("创建桌面组件更新临时目录失败: %w", err)
 	}
@@ -483,7 +483,7 @@ func inspectUpdate(ctx context.Context, opts options) (updateInspection, error) 
 		}
 		result.UpdateAvailable = true
 		result.DesktopUpdateAvailable = true
-		result.Message = fmt.Sprintf("发现 AgentDock App 更新：%s → %s", currentVersion, targetVersion)
+		result.Message = fmt.Sprintf("发现 ACTOVO App 更新：%s → %s", currentVersion, targetVersion)
 		return updateInspection{
 			Result:               result,
 			DesktopArchiveAsset:  desktopArchiveAsset,
@@ -771,7 +771,7 @@ func verifyBinaryVersion(ctx context.Context, binaryPath, targetVersion string) 
 func parseVersionOutput(output []byte) (string, error) {
 	firstLine := strings.TrimSpace(strings.SplitN(string(output), "\n", 2)[0])
 	prefix := ""
-	for _, candidate := range []string{"ACTOVO v", "ACTOVO Workbench v", "AgentDock v"} {
+	for _, candidate := range []string{"ACTOVO v", "ACTOVO Workbench v", "ACTOVO v"} {
 		if strings.HasPrefix(firstLine, candidate) {
 			prefix = candidate
 			break

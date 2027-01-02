@@ -24,12 +24,12 @@ const (
 type Manifest struct {
 	SchemaVersion               int    `json:"schema_version"`
 	InstallRoot                 string `json:"install_root,omitempty"`
-	AgentDockHome               string `json:"agentdock_home,omitempty"`
-	AgentDockDefaultDir         string `json:"agentdock_default_dir,omitempty"`
-	AgentDockBinary             string `json:"agentdock_binary"`
+	ACTOVOHome               string `json:"actovo_home,omitempty"`
+	ACTOVODefaultDir         string `json:"actovo_default_dir,omitempty"`
+	ACTOVOBinary             string `json:"actovo_binary"`
 	TrayBinary                  string `json:"tray_binary,omitempty"`
-	AgentDockLauncher           string `json:"agentdock_launcher,omitempty"`
-	AgentDockTaskName           string `json:"agentdock_task_name,omitempty"`
+	ACTOVOLauncher           string `json:"actovo_launcher,omitempty"`
+	ACTOVOTaskName           string `json:"actovo_task_name,omitempty"`
 	PrivilegeMode               string `json:"privilege_mode,omitempty"`
 	CloudflaredBinary           string `json:"cloudflared_binary,omitempty"`
 	CloudflaredLauncher         string `json:"cloudflared_launcher,omitempty"`
@@ -113,10 +113,10 @@ func LoadForBinary(binaryPath string) (Manifest, error) {
 	if err != nil {
 		return Manifest{}, err
 	}
-	if samePath(manifest.AgentDockBinary, binaryPath) {
+	if samePath(manifest.ACTOVOBinary, binaryPath) {
 		return manifest, nil
 	}
-	// generation core 通过 stable shim 进入运行时，因此 manifest.agentdock_binary
+	// generation core 通过 stable shim 进入运行时，因此 manifest.actovo_binary
 	// 应该始终指向稳定入口。这里只接受 active-version.json 明确选中的 core，
 	// 避免任意旧 generation 伪装成当前运行时。
 	if strings.EqualFold(filepath.Base(binaryPath), updateengine.GenerationCoreName) {
@@ -130,42 +130,42 @@ func LoadForBinary(binaryPath string) (Manifest, error) {
 			}
 		}
 	}
-	return Manifest{}, errors.New("Windows runtime manifest belongs to another AgentDock binary")
+	return Manifest{}, errors.New("Windows runtime manifest belongs to another ACTOVO binary")
 }
 
 // ActiveCoreBinary 返回当前真正承载 Core 的 generation 二进制。
-// 旧布局没有 active-version.json 时回退 manifest.agentdock_binary，保持迁移兼容。
+// 旧布局没有 active-version.json 时回退 manifest.actovo_binary，保持迁移兼容。
 func ActiveCoreBinary(runtimeRoot string, manifest Manifest) string {
 	store, err := updateengine.NewStore(runtimeRoot)
 	if err != nil {
-		return manifest.AgentDockBinary
+		return manifest.ACTOVOBinary
 	}
 	active, err := store.ReadActive()
 	if err != nil {
-		return manifest.AgentDockBinary
+		return manifest.ACTOVOBinary
 	}
 	layout, err := updateengine.NewWindowsLayout(runtimeRoot)
 	if err != nil {
-		return manifest.AgentDockBinary
+		return manifest.ACTOVOBinary
 	}
 	path := layout.GenerationCore(active.ActiveVersion)
 	if regularFileExists(path) {
 		return path
 	}
-	return manifest.AgentDockBinary
+	return manifest.ACTOVOBinary
 }
 
 // resolveRuntimePaths 以 runtime.json 的实际目录作为当前安装根。
 // Windows 打包应用可能重定向文件写入，却保留安装时记录的旧绝对路径；
-// 因此所有由 AgentDock 管理的安装路径都必须先按真实根目录收敛。
+// 因此所有由 ACTOVO 管理的安装路径都必须先按真实根目录收敛。
 func (manifest *Manifest) resolveRuntimePaths(runtimeRoot string) {
 	runtimeRoot = filepath.Clean(runtimeRoot)
 	recordedRoot := strings.TrimSpace(manifest.InstallRoot)
 	manifest.InstallRoot = runtimeRoot
-	manifest.AgentDockBinary = resolveRuntimeManagedFile(
+	manifest.ACTOVOBinary = resolveRuntimeManagedFile(
 		recordedRoot,
 		runtimeRoot,
-		manifest.AgentDockBinary,
+		manifest.ACTOVOBinary,
 		filepath.Join(runtimeRoot, "bin", "actovo.exe"),
 		true,
 	)
@@ -176,11 +176,11 @@ func (manifest *Manifest) resolveRuntimePaths(runtimeRoot string) {
 		filepath.Join(runtimeRoot, "bin", "ACTOVO.exe"),
 		false,
 	)
-	manifest.AgentDockLauncher = resolveRuntimeManagedFile(
+	manifest.ACTOVOLauncher = resolveRuntimeManagedFile(
 		recordedRoot,
 		runtimeRoot,
-		manifest.AgentDockLauncher,
-		filepath.Join(runtimeRoot, "start-agentdock.ps1"),
+		manifest.ACTOVOLauncher,
+		filepath.Join(runtimeRoot, "start-actovo.ps1"),
 		false,
 	)
 	manifest.CloudflaredBinary = resolveRuntimeManagedFile(
@@ -249,12 +249,12 @@ func (manifest Manifest) Validate() error {
 	if manifest.SchemaVersion != SchemaVersion {
 		return fmt.Errorf("unsupported Windows runtime manifest schema: %d", manifest.SchemaVersion)
 	}
-	if strings.TrimSpace(manifest.AgentDockBinary) == "" || !filepath.IsAbs(manifest.AgentDockBinary) {
-		return errors.New("Windows runtime manifest requires an absolute agentdock_binary")
+	if strings.TrimSpace(manifest.ACTOVOBinary) == "" || !filepath.IsAbs(manifest.ACTOVOBinary) {
+		return errors.New("Windows runtime manifest requires an absolute actovo_binary")
 	}
 	for name, path := range map[string]string{
-		"agentdock_home":        manifest.AgentDockHome,
-		"agentdock_default_dir": manifest.AgentDockDefaultDir,
+		"actovo_home":        manifest.ACTOVOHome,
+		"actovo_default_dir": manifest.ACTOVODefaultDir,
 	} {
 		path = strings.TrimSpace(path)
 		if path != "" && !filepath.IsAbs(path) {
@@ -264,8 +264,8 @@ func (manifest Manifest) Validate() error {
 	if manifest.PrivilegeMode != "" && manifest.PrivilegeMode != "standard" && manifest.PrivilegeMode != "elevated" {
 		return fmt.Errorf("unsupported Windows privilege mode: %s", manifest.PrivilegeMode)
 	}
-	if manifest.PrivilegeMode == "elevated" && strings.TrimSpace(manifest.AgentDockTaskName) == "" {
-		return errors.New("elevated Windows runtime requires agentdock_task_name")
+	if manifest.PrivilegeMode == "elevated" && strings.TrimSpace(manifest.ACTOVOTaskName) == "" {
+		return errors.New("elevated Windows runtime requires actovo_task_name")
 	}
 	if manifest.Port < 1 || manifest.Port > 65535 {
 		return errors.New("Windows runtime manifest port must be between 1 and 65535")
@@ -298,7 +298,7 @@ func (manifest Manifest) Validate() error {
 }
 
 func (manifest Manifest) UsesScheduledTask() bool {
-	return manifest.PrivilegeMode == "elevated" && strings.TrimSpace(manifest.AgentDockTaskName) != ""
+	return manifest.PrivilegeMode == "elevated" && strings.TrimSpace(manifest.ACTOVOTaskName) != ""
 }
 
 func (manifest Manifest) HealthURL() string {

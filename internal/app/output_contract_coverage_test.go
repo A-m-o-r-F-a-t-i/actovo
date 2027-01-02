@@ -16,7 +16,7 @@ type outputContractCoverageEntry struct {
 // ToolDefinitions 是公开工具定义的单一事实源；即使 tools/list 省略
 // outputSchema，新增工具但忘记补真实结果契约测试时，门禁仍会直接失败。
 var outputContractCoverageInventory = map[string]outputContractCoverageEntry{
-	"agentdock_context":         {Variants: []string{"success"}},
+	"actovo_context":         {Variants: []string{"success"}},
 	"capability_load":           {Variants: []string{"list", "load"}},
 	"insertion_ack":             {Variants: []string{"success"}},
 	"workspace_context":         {Variants: []string{"success"}},

@@ -40,7 +40,7 @@ func cleanupTailscaleFunnel(ctx context.Context, root string, hooks publicAccess
 		return false, "", nil
 	}
 	if state == nil {
-		return true, "缺少 AgentDock Funnel 所有权记录，未修改任何 Tailscale 配置", nil
+		return true, "缺少 ACTOVO Funnel 所有权记录，未修改任何 Tailscale 配置", nil
 	}
 	if manifestErr != nil {
 		return true, "", manifestErr
@@ -75,7 +75,7 @@ func cleanupTailscaleFunnel(ctx context.Context, root string, hooks publicAccess
 			}
 			warning = "当前 Tailscale 映射已由其他配置接管，卸载时保留这些映射：" + err.Error()
 		} else if state.LocalOrigin != runtime.localOrigin() {
-			warning = "Funnel 所有权记录与当前 AgentDock 端口不同，卸载时保留映射"
+			warning = "Funnel 所有权记录与当前 ACTOVO 端口不同，卸载时保留映射"
 		} else if err := stopTailscaleAccess(ctx, runtime, binary, hooks); err != nil {
 			// A conflict after a write may mean rollback is incomplete. Keep the
 			// recovery record; only pre-write conflicts can become a warning.

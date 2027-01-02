@@ -12,6 +12,7 @@ import (
 
 type workspaceContextRequest struct {
 	WorkspaceID             string  `json:"workspace_id,omitempty"`
+	ConversationTitle       string  `json:"conversation_title,omitempty"`
 	Path                    string  `json:"path,omitempty"`
 	Workdir                 string  `json:"workdir,omitempty"`
 	TargetKind              string  `json:"target_kind,omitempty"`
@@ -132,7 +133,7 @@ func (r *Runtime) workspaceContextTool(ctx context.Context, args map[string]any)
 		return nil, toolError("INVALID_ARGUMENTS", "The selected workdir is not a directory.", "validation")
 	}
 	selected := selectedContextWorkspace{record: record, workdir: actual}
-	result, err := r.agentDockContext(context.WithValue(ctx, selectedContextWorkspaceKey{}, selected), actual)
+	result, err := r.actovoContext(context.WithValue(ctx, selectedContextWorkspaceKey{}, selected), actual)
 	if err != nil {
 		return nil, err
 	}

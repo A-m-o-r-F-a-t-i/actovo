@@ -19,7 +19,7 @@ func conversationMetadata(ctx context.Context) mcpsdk.Meta {
 	case "host_metadata", "connection_fallback":
 		// connection_fallback exists only for adapters guaranteeing one conversation
 		// per connection; generic transport sessions remain unattributed upstream.
-		return mcpsdk.Meta{"agentdock/conversation-id": scope.ConversationID}
+		return mcpsdk.Meta{"actovo/conversation-id": scope.ConversationID}
 	default:
 		return nil
 	}

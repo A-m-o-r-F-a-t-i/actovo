@@ -11,7 +11,7 @@ func TestNormalizeEndpoint(t *testing.T) {
 
 	valid := map[string]string{
 		"  http://127.0.0.1:8765/mcp/  ":            "http://127.0.0.1:8765/mcp",
-		"HTTPS://agentdock.example.com/gateway/mcp": "https://agentdock.example.com/gateway/mcp",
+		"HTTPS://actovo.example.com/gateway/mcp": "https://actovo.example.com/gateway/mcp",
 		"http://[::1]:8765/mcp":                     "http://[::1]:8765/mcp",
 	}
 	for input, expected := range valid {
@@ -26,11 +26,11 @@ func TestNormalizeEndpoint(t *testing.T) {
 
 	for _, input := range []string{
 		"",
-		"ftp://agentdock.example.com/mcp",
-		"https://user:password@agentdock.example.com/mcp",
-		"https://agentdock.example.com/mcp?token=secret",
-		"https://agentdock.example.com/mcp#fragment",
-		"https://agentdock.example.com/healthz",
+		"ftp://actovo.example.com/mcp",
+		"https://user:password@actovo.example.com/mcp",
+		"https://actovo.example.com/mcp?token=secret",
+		"https://actovo.example.com/mcp#fragment",
+		"https://actovo.example.com/healthz",
 	} {
 		if _, err := NormalizeEndpoint(input); err == nil {
 			t.Fatalf("NormalizeEndpoint(%q) unexpectedly succeeded", input)
@@ -55,11 +55,11 @@ func TestEndpointDerivation(t *testing.T) {
 	if ipv6 != "http://[::1]:8765/mcp" {
 		t.Fatalf("unexpected IPv6 endpoint: %s", ipv6)
 	}
-	public, err := PublicEndpoint("https://agentdock.example.com/")
+	public, err := PublicEndpoint("https://actovo.example.com/")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if public != "https://agentdock.example.com/mcp" {
+	if public != "https://actovo.example.com/mcp" {
 		t.Fatalf("unexpected public endpoint: %s", public)
 	}
 }
@@ -67,15 +67,15 @@ func TestEndpointDerivation(t *testing.T) {
 func TestBuildCodexOAuthConfigurationUsesCurrentContract(t *testing.T) {
 	t.Parallel()
 
-	access, err := Build(ClientCodex, "https://agentdock.example.com/mcp", AuthOAuth)
+	access, err := Build(ClientCodex, "https://actovo.example.com/mcp", AuthOAuth)
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, expected := range []string{
-		"codex mcp add actovo --url \"https://agentdock.example.com/mcp\"",
+		"codex mcp add actovo --url \"https://actovo.example.com/mcp\"",
 		"codex mcp login actovo",
 		"[mcp_servers.actovo]",
-		"url = \"https://agentdock.example.com/mcp\"",
+		"url = \"https://actovo.example.com/mcp\"",
 	} {
 		if !strings.Contains(access.Configuration, expected) {
 			t.Fatalf("Codex configuration missing %q:\n%s", expected, access.Configuration)
@@ -126,7 +126,7 @@ func TestBuildBearerConfigurationsUseEnvironmentReference(t *testing.T) {
 func TestBuildGenericMCPConfigurationIsValidJSON(t *testing.T) {
 	t.Parallel()
 
-	access, err := Build(ClientGenericMCP, "https://agentdock.example.com/mcp", AuthOAuth)
+	access, err := Build(ClientGenericMCP, "https://actovo.example.com/mcp", AuthOAuth)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -150,7 +150,7 @@ func TestDescribeDoesNotExposeCredentials(t *testing.T) {
 
 	status := Describe(
 		"http://127.0.0.1:8765/mcp",
-		"https://agentdock.example.com/mcp",
+		"https://actovo.example.com/mcp",
 		AuthOAuth,
 	)
 	if status.SchemaVersion != SchemaVersion || status.Protocol != Protocol || status.ConfigurationCommand != "actovo external-agent" {

@@ -174,7 +174,7 @@ func TestVerifyPKCEUsesS256(t *testing.T) {
 }
 
 func TestValidateLegacyAccessTokenRejectsInvalidClaims(t *testing.T) {
-	const issuer = "https://agentdock.example"
+	const issuer = "https://actovo.example"
 	const audience = issuer + "/mcp"
 	const key = "test-signing-key"
 	now := time.Now()
@@ -252,7 +252,7 @@ func TestAppendQueryPreservesExistingValues(t *testing.T) {
 }
 
 func TestBearerAuthorization(t *testing.T) {
-	request, err := http.NewRequest(http.MethodGet, "https://agentdock.example", nil)
+	request, err := http.NewRequest(http.MethodGet, "https://actovo.example", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -324,7 +324,7 @@ func TestOAuthClientCleanupRemovesAssociatedStateAndFreesCapacity(t *testing.T) 
 			LastUsedAt:   expiredAt,
 		}
 	}
-	store.grants[oauthTestGrantID] = OAuthGrant{ClientID: "expired-client-0000", Resource: "https://agentdock.example/mcp", ExpiresAt: now.Add(time.Hour).Unix()}
+	store.grants[oauthTestGrantID] = OAuthGrant{ClientID: "expired-client-0000", Resource: "https://actovo.example/mcp", ExpiresAt: now.Add(time.Hour).Unix()}
 	store.codes["expired-code"] = OAuthCode{ClientID: "expired-client-0000", ExpiresAt: now.Add(time.Hour)}
 
 	clientID, err := store.RegisterClient("new", []string{"https://new.example/callback"}, []string{"authorization_code"})

@@ -47,7 +47,7 @@ func TestNormalizePreservesExistingWindowsWorkspacePermissions(t *testing.T) {
 		t.Fatal(err)
 	}
 	beforeRoot, beforeChild := directoryDACL(t, workspace).String(), directoryDACL(t, child).String()
-	cfg := Config{AgentDockHome: filepath.Join(root, "state"), AgentDockDefaultDir: workspace}
+	cfg := Config{ACTOVOHome: filepath.Join(root, "state"), ACTOVODefaultDir: workspace}
 	for i := 0; i < 2; i++ {
 		if err := cfg.Normalize(); err != nil {
 			t.Fatal(err)
@@ -59,7 +59,7 @@ func TestNormalizePreservesExistingWindowsWorkspacePermissions(t *testing.T) {
 	if got := directoryDACL(t, child).String(); got != beforeChild {
 		t.Fatalf("existing workspace child DACL changed: before=%s after=%s", beforeChild, got)
 	}
-	control, _, err := directoryDACL(t, cfg.AgentDockHome).Control()
+	control, _, err := directoryDACL(t, cfg.ACTOVOHome).Control()
 	if err != nil || control&windows.SE_DACL_PROTECTED == 0 {
 		t.Fatalf("private state boundary not protected: control=%#x err=%v", control, err)
 	}
@@ -67,11 +67,11 @@ func TestNormalizePreservesExistingWindowsWorkspacePermissions(t *testing.T) {
 
 func TestNormalizeCreatesPrivateWindowsDirectories(t *testing.T) {
 	root := t.TempDir()
-	cfg := Config{AgentDockHome: filepath.Join(root, "state"), AgentDockDefaultDir: filepath.Join(root, "new", "workspace")}
+	cfg := Config{ACTOVOHome: filepath.Join(root, "state"), ACTOVODefaultDir: filepath.Join(root, "new", "workspace")}
 	if err := cfg.Normalize(); err != nil {
 		t.Fatal(err)
 	}
-	for _, path := range []string{cfg.AgentDockHome, cfg.AgentDockDefaultDir} {
+	for _, path := range []string{cfg.ACTOVOHome, cfg.ACTOVODefaultDir} {
 		control, _, err := directoryDACL(t, path).Control()
 		if err != nil || control&windows.SE_DACL_PROTECTED == 0 {
 			t.Fatalf("new directory %s not protected: control=%#x err=%v", path, control, err)

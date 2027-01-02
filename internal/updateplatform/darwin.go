@@ -83,7 +83,7 @@ func (driver *DarwinDriver) PrepareTrial(ctx context.Context, transaction update
 		OK:             true,
 		CurrentVersion: transaction.SourceVersion,
 		TargetVersion:  transaction.TargetVersion,
-		Message:        fmt.Sprintf("AgentDock is updating from %s to %s.", transaction.SourceVersion, transaction.TargetVersion),
+		Message:        fmt.Sprintf("ACTOVO is updating from %s to %s.", transaction.SourceVersion, transaction.TargetVersion),
 	}); err != nil {
 		return fmt.Errorf("write macOS trial result: %w", err)
 	}
@@ -112,7 +112,7 @@ func (driver *DarwinDriver) VerifyTrial(ctx context.Context, transaction updatee
 	if plan.CoreWasEnabled {
 		switch handoff.CoreRegistration {
 		case "requires_approval":
-			warnings = append(warnings, "AgentDock Core requires background-item approval in System Settings.")
+			warnings = append(warnings, "ACTOVO Core requires background-item approval in System Settings.")
 		case "enabled":
 			if strings.TrimSpace(plan.HealthURL) == "" {
 				return nil, errors.New("macOS trial requires a Core health URL when Core is enabled")
@@ -175,7 +175,7 @@ func (driver *DarwinDriver) Rollback(ctx context.Context, transaction updateengi
 		OK:             false,
 		CurrentVersion: transaction.SourceVersion,
 		TargetVersion:  transaction.TargetVersion,
-		Message:        "AgentDock update failed and the previous App was restored.",
+		Message:        "ACTOVO update failed and the previous App was restored.",
 	}); err != nil {
 		rollbackErrors = append(rollbackErrors, fmt.Errorf("write rollback result: %w", err))
 	}

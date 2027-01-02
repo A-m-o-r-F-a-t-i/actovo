@@ -17,16 +17,16 @@ func (c *Config) Normalize() error {
 func (c *Config) normalize(prepare bool) error {
 	home, err := os.UserHomeDir()
 	if err != nil {
-		return fmt.Errorf("resolve user home for AgentDock directories: %w", err)
+		return fmt.Errorf("resolve user home for ACTOVO directories: %w", err)
 	}
 	if strings.TrimSpace(home) == "" {
-		return errors.New("resolve user home for AgentDock directories: home directory is empty")
+		return errors.New("resolve user home for ACTOVO directories: home directory is empty")
 	}
-	if c.AgentDockHome == "" {
-		c.AgentDockHome = filepath.Join(home, ".actovo")
+	if c.ACTOVOHome == "" {
+		c.ACTOVOHome = filepath.Join(home, ".actovo")
 	}
-	if c.AgentDockDefaultDir == "" {
-		c.AgentDockDefaultDir = filepath.Join(home, "ACTOVO")
+	if c.ACTOVODefaultDir == "" {
+		c.ACTOVODefaultDir = filepath.Join(home, "ACTOVO")
 	}
 	paths := []struct {
 		label    string
@@ -35,12 +35,12 @@ func (c *Config) normalize(prepare bool) error {
 		optional bool
 		prepare  bool
 	}{
-		{label: "AgentDockHome", value: &c.AgentDockHome, private: true, prepare: true},
-		{label: "AgentDockDefaultDir", value: &c.AgentDockDefaultDir, prepare: true},
-		{label: "AgentDockLegacyDefaultDir", value: &c.AgentDockLegacyDefaultDir, optional: true},
-		{label: "AgentDockArtifactRoot", value: &c.AgentDockArtifactRoot, optional: true, prepare: true},
-		{label: "AgentDockScratchRoot", value: &c.AgentDockScratchRoot, private: true, optional: true, prepare: true},
-		{label: "AgentDockCacheRoot", value: &c.AgentDockCacheRoot, private: true, optional: true, prepare: true},
+		{label: "ACTOVOHome", value: &c.ACTOVOHome, private: true, prepare: true},
+		{label: "ACTOVODefaultDir", value: &c.ACTOVODefaultDir, prepare: true},
+		{label: "ACTOVOLegacyDefaultDir", value: &c.ACTOVOLegacyDefaultDir, optional: true},
+		{label: "ACTOVOArtifactRoot", value: &c.ACTOVOArtifactRoot, optional: true, prepare: true},
+		{label: "ACTOVOScratchRoot", value: &c.ACTOVOScratchRoot, private: true, optional: true, prepare: true},
+		{label: "ACTOVOCacheRoot", value: &c.ACTOVOCacheRoot, private: true, optional: true, prepare: true},
 	}
 	for _, path := range paths {
 		raw := strings.TrimSpace(*path.value)

@@ -108,7 +108,7 @@ func (p *agentProcess) Close() error {
 	}
 	p.closeOnce.Do(func() {
 		if p.connection != nil {
-			// EOF/closed-pipe is the normal terminal state when AgentDock closes the
+			// EOF/closed-pipe is the normal terminal state when ACTOVO closes the
 			// adapter's stdio. Request paths already preserve unexpected connection
 			// failures with stderr diagnostics; shutdown must remain idempotent.
 			_ = p.connection.Close()

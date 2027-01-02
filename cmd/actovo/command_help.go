@@ -114,7 +114,7 @@ func runLogsCommand(ctx context.Context, args []string, stdout, stderr io.Writer
 	case "export":
 		flags := flag.NewFlagSet("actovo logs export", flag.ContinueOnError)
 		flags.SetOutput(stderr)
-		runtimeRoot := flags.String("runtime-root", "", "AgentDock 桌面运行目录")
+		runtimeRoot := flags.String("runtime-root", "", "ACTOVO 桌面运行目录")
 		lines := flags.Int("lines", 1000, "导出最近日志行数（1-10000）")
 		outputPath := flags.String("output", "", "导出文件")
 		if err := flags.Parse(args[1:]); err != nil {

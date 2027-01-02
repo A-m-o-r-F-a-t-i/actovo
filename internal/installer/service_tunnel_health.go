@@ -93,7 +93,7 @@ func namedTunnelRunning(ctx context.Context, request Request) error {
 func windowsNamedTunnelRunning(ctx context.Context, request Request) error {
 	binary := windowsServiceBinary(request)
 	if binary == "" {
-		return fmt.Errorf("Windows Named Tunnel 找不到 agentdock 二进制")
+		return fmt.Errorf("Windows Named Tunnel 找不到 actovo 二进制")
 	}
 	cmd := installerCommand(ctx, binary, "tunnel", "status", "--runtime-root", request.RuntimeRoot)
 	out, err := cmd.CombinedOutput()

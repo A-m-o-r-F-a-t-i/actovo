@@ -17,7 +17,7 @@ import (
 func TestContextRevisionDeliveryReusesCompletedRevision(t *testing.T) {
 	workspace := t.TempDir()
 	home := filepath.Join(t.TempDir(), ".actovo")
-	h := newMCPAppTestHarnessWithApps(t, config.Config{AgentDockHome: home, AgentDockDefaultDir: workspace}, false)
+	h := newMCPAppTestHarnessWithApps(t, config.Config{ACTOVOHome: home, ACTOVODefaultDir: workspace}, false)
 	meta := sdk.Meta{
 		"openai/session":          "context-revision-delivery",
 		ContextResponseCapability: map[string]any{"structured": true, "text": "summary"},
@@ -86,7 +86,7 @@ func TestContextRevisionDeliveryReusesCompletedRevision(t *testing.T) {
 
 func TestProjectedContextRevisionDeliveryKeepsAdapterReference(t *testing.T) {
 	workspace := t.TempDir()
-	h := newMCPAppTestHarness(t, config.Config{AgentDockHome: t.TempDir(), AgentDockDefaultDir: workspace})
+	h := newMCPAppTestHarness(t, config.Config{ACTOVOHome: t.TempDir(), ACTOVODefaultDir: workspace})
 	ctx := WithStructuredContext(activity.WithSource(t.Context(), activity.Source{
 		Principal: "adapter-test", Namespace: "native", HostConversationID: "adapter-context-reference",
 	}))

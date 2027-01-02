@@ -16,7 +16,7 @@ import (
 
 func assertContextScope(t *testing.T, result Result, root, body string) workspace.Record {
 	t.Helper()
-	assertToolResultMatchestestOutputSchema(t, "agentdock_context", result)
+	assertToolResultMatchestestOutputSchema(t, "actovo_context", result)
 	var selected workspace.Record
 	var instructions agentinstructions.Snapshot
 	if err := remarshal(result["workspace"], &selected); err != nil {
@@ -26,7 +26,7 @@ func assertContextScope(t *testing.T, result Result, root, body string) workspac
 		t.Fatal(err)
 	}
 	diagnostics, _ := result["context_diagnostics"].(map[string]any)
-	guidance, _ := result["agentdock_guidance"].(map[string]any)
+	guidance, _ := result["actovo_guidance"].(map[string]any)
 	guidanceWorkspace := any(nil)
 	guidanceConsistent := true
 	if guidance != nil {
@@ -48,7 +48,7 @@ func TestContextBindingSingleCallAndImplicitReuse(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(root, "marker.txt"), []byte("selected output"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	result, err := r.Call(ctx, "agentdock_context", map[string]any{"workdir": root})
+	result, err := r.Call(ctx, "actovo_context", map[string]any{"workdir": root})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -67,7 +67,7 @@ func TestContextBindingSingleCallAndImplicitReuse(t *testing.T) {
 	if err != nil || read["content"] != "selected output" {
 		t.Fatalf("next call did not inherit target: %v %v", read, err)
 	}
-	repeated, err := r.Call(ctx, "agentdock_context", nil)
+	repeated, err := r.Call(ctx, "actovo_context", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -79,7 +79,7 @@ func TestContextBindingSingleCallAndImplicitReuse(t *testing.T) {
 	if repeated["binding_updated"] != false || reused.BindingRevision != committed.BindingRevision {
 		t.Fatal("warm context rewrote an unchanged continuation")
 	}
-	if !sameExistingTestPath(r.ws.DefaultCWD(), r.cfg.AgentDockDefaultDir) {
+	if !sameExistingTestPath(r.ws.DefaultCWD(), r.cfg.ACTOVODefaultDir) {
 		t.Fatal("context changed the device default")
 	}
 	call, err := r.activity.Call(ctx, stringArg(result, "call_id"))
@@ -94,12 +94,12 @@ func TestContextBindingSwitchKeepsHistoricalRoot(t *testing.T) {
 	a, b := t.TempDir(), t.TempDir()
 	writeInstructionFixture(t, a, "rules-a")
 	writeInstructionFixture(t, b, "rules-b")
-	first, err := r.Call(ctx, "agentdock_context", map[string]any{"workdir": a})
+	first, err := r.Call(ctx, "actovo_context", map[string]any{"workdir": a})
 	if err != nil {
 		t.Fatal(err)
 	}
 	old := assertContextScope(t, first, a, "rules-a")
-	second, err := r.Call(ctx, "agentdock_context", map[string]any{"workdir": b})
+	second, err := r.Call(ctx, "actovo_context", map[string]any{"workdir": b})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -122,7 +122,7 @@ func pendingContext(t *testing.T, r *Runtime, ctx context.Context, root string) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	result, err := r.agentDockContext(activity.WithBinding(ctx, scope), root)
+	result, err := r.actovoContext(activity.WithBinding(ctx, scope), root)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -130,7 +130,7 @@ func pendingContext(t *testing.T, r *Runtime, ctx context.Context, root string) 
 	if diagnostics["complete"] != false || diagnostics["binding_status"] != "pending" {
 		t.Fatal("builder published complete before coordination")
 	}
-	return &preparedExecution{spec: ToolSpec{Name: "agentdock_context"}, state: executionObservation{entryBinding: scope, binding: scope}}, result
+	return &preparedExecution{spec: ToolSpec{Name: "actovo_context"}, state: executionObservation{entryBinding: scope, binding: scope}}, result
 }
 
 func TestContextBindingSameTargetConvergesDifferentTargetConflicts(t *testing.T) {
@@ -231,7 +231,7 @@ func TestContextBindingConcurrentConversationsAndUnattributed(t *testing.T) {
 		go func(index int, root string) {
 			defer wg.Done()
 			ctx := scopeHost([]string{"context-a", "context-b"}[index])
-			result, err := r.Call(ctx, "agentdock_context", map[string]any{"workdir": root})
+			result, err := r.Call(ctx, "actovo_context", map[string]any{"workdir": root})
 			if err != nil {
 				t.Error(err)
 				return
@@ -240,14 +240,14 @@ func TestContextBindingConcurrentConversationsAndUnattributed(t *testing.T) {
 			if err := remarshal(result["workspace"], &selected); err != nil || !sameExistingTestPath(selected.Root, root) {
 				t.Errorf("crossed workspaces: %+v %v", selected, err)
 			}
-			again, err := r.Call(ctx, "agentdock_context", nil)
+			again, err := r.Call(ctx, "actovo_context", nil)
 			if err != nil || again["workspace_id"] != selected.ID {
 				t.Errorf("implicit context changed: %v", err)
 			}
 		}(index, root)
 	}
 	wg.Wait()
-	result, err := r.Call(context.Background(), "agentdock_context", map[string]any{"workdir": a})
+	result, err := r.Call(context.Background(), "actovo_context", map[string]any{"workdir": a})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -276,7 +276,7 @@ func TestContextInvalidWorkdirRepeatIsBlockedUntilPathBecomesValid(t *testing.T)
 	ctx := scopeHost("invalid-context-workdir")
 	root := filepath.Join(t.TempDir(), "missing")
 
-	_, err := r.Call(ctx, "agentdock_context", map[string]any{"workdir": root})
+	_, err := r.Call(ctx, "actovo_context", map[string]any{"workdir": root})
 	var first *ToolError
 	if !errors.As(err, &first) || first.Code != "INVALID_ARGUMENT" || first.Retryable {
 		t.Fatalf("first invalid workdir error = %#v, err=%v", first, err)
@@ -286,7 +286,7 @@ func TestContextInvalidWorkdirRepeatIsBlockedUntilPathBecomesValid(t *testing.T)
 		t.Fatalf("first invalid workdir lacked recovery facts: %#v", first.Details)
 	}
 
-	_, err = r.Call(ctx, "agentdock_context", map[string]any{"workdir": root})
+	_, err = r.Call(ctx, "actovo_context", map[string]any{"workdir": root})
 	var repeated *ToolError
 	if !errors.As(err, &repeated) || repeated.Code != "REPEATED_CALL_BLOCKED" || repeated.Retryable {
 		t.Fatalf("repeated invalid workdir error = %#v, err=%v", repeated, err)
@@ -298,13 +298,13 @@ func TestContextInvalidWorkdirRepeatIsBlockedUntilPathBecomesValid(t *testing.T)
 	if err := os.MkdirAll(root, 0700); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = r.Call(ctx, "agentdock_context", map[string]any{"workdir": root}); err != nil {
+	if _, err = r.Call(ctx, "actovo_context", map[string]any{"workdir": root}); err != nil {
 		t.Fatalf("valid workdir did not clear the repeat guard: %v", err)
 	}
 	if err := os.RemoveAll(root); err != nil {
 		t.Fatal(err)
 	}
-	_, err = r.Call(ctx, "agentdock_context", map[string]any{"workdir": root})
+	_, err = r.Call(ctx, "actovo_context", map[string]any{"workdir": root})
 	var afterClear *ToolError
 	if !errors.As(err, &afterClear) || afterClear.Code != "INVALID_ARGUMENT" {
 		t.Fatalf("cleared workdir guard did not start a new failure sequence: %#v, err=%v", afterClear, err)

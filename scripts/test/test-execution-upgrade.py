@@ -92,7 +92,7 @@ class Fixture:
 
     def start(self, binary: Path, expected: str) -> None:
         require(self.process is None, "Previous fixture process is still running")
-        env = {k: v for k, v in os.environ.items() if not k.upper().startswith("AGENTDOCK_")}
+        env = {k: v for k, v in os.environ.items() if not k.upper().startswith("ACTOVO_")}
         env.update(ACTOVO_HOME=str(self.home), ACTOVO_DEFAULT_DIR=str(self.workspace),
                    ACTOVO_AUTH_TOKEN=self.credential, ACTOVO_AGENTS_AUTO_LOAD="false")
         self.generation += 1

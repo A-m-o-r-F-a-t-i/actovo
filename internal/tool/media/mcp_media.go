@@ -19,7 +19,7 @@ func (s *Service) PublishMCPMedia(ctx context.Context, data []byte, mimeType str
 	if extensions, err := mime.ExtensionsByType(mimeType); err == nil && len(extensions) > 0 {
 		filename += extensions[0]
 	}
-	store := publicartifacts.New(s.cfg.AgentDockHome, s.cfg.OAuthServerURL, s.cfg.Port)
+	store := publicartifacts.New(s.cfg.ACTOVOHome, s.cfg.OAuthServerURL, s.cfg.Port)
 	published, err := store.PublishBytes(publicartifacts.PublishBytesRequest{
 		Filename: filename, Data: data, MimeType: strings.TrimSpace(mimeType),
 		BaseURL: requestmeta.BaseURL(ctx),

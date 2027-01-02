@@ -43,8 +43,8 @@ func standardMacOSPaths(home string) macOSPaths {
 		launchAgent: filepath.Join(home, "Library", "LaunchAgents", macOSLaunchAgentLabel+".plist"),
 		workDir:     filepath.Join(home, "ACTOVO"),
 		backupDir:   filepath.Join(home, ".actovo", "backups", "bin"),
-		stdoutLog:   filepath.Join(logDir, "agentdock.out.log"),
-		stderrLog:   filepath.Join(logDir, "agentdock.err.log"),
+		stdoutLog:   filepath.Join(logDir, "actovo.out.log"),
+		stderrLog:   filepath.Join(logDir, "actovo.err.log"),
 	}
 }
 
@@ -279,7 +279,7 @@ func platformBackupPath(targetPath string) (string, error) {
 	if err := os.Chmod(paths.backupDir, 0o700); err != nil {
 		return "", fmt.Errorf("设置 macOS 更新备份目录权限失败: %w", err)
 	}
-	name := "agentdock." + time.Now().UTC().Format("20060102150405.000000000")
+	name := "actovo." + time.Now().UTC().Format("20060102150405.000000000")
 	return filepath.Join(paths.backupDir, name), nil
 }
 
@@ -298,7 +298,7 @@ func signLocalReplacement(ctx context.Context, targetPath string) error {
 	keychainPassword := os.Getenv("ACTOVO_CODESIGN_KEYCHAIN_PASSWORD")
 	identifier := strings.TrimSpace(os.Getenv("ACTOVO_CODESIGN_IDENTIFIER"))
 	if identifier == "" {
-		identifier = "com.local.agentdock"
+		identifier = "com.local.actovo"
 	}
 	signHome := strings.TrimSpace(os.Getenv("ACTOVO_CODESIGN_HOME"))
 	if signHome == "" {

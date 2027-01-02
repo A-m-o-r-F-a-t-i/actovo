@@ -40,7 +40,7 @@ func TestCanonicalToolDefinitionsMatchSharedContract(t *testing.T) {
 			t.Fatalf("%s complete validation output extension drifted", name)
 		}
 		switch name {
-		case mcpcontract.ToolAgentDockContext:
+		case mcpcontract.ToolACTOVOContext:
 			for _, field := range []string{"workdir", "cursor", "known_context_revision", "force_refresh"} {
 				actualInput = withoutLocalContextProperty(t, actualInput, field)
 			}

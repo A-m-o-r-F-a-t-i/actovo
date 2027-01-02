@@ -5,9 +5,9 @@ param(
     [Parameter(Mandatory = $true)]
     [string] $UninstallerPath,
     [Parameter(Mandatory = $true)]
-    [string] $AgentDockArchive,
+    [string] $ACTOVOArchive,
     [Parameter(Mandatory = $true)]
-    [string] $AgentDockChecksumFile,
+    [string] $ACTOVOChecksumFile,
     [Parameter(Mandatory = $true)]
     [string] $FakeCloudflaredBinary
 )
@@ -133,14 +133,14 @@ function Wait-Healthy {
         } catch {
         }
     } while ([DateTime]::UtcNow -lt $deadline)
-    throw "AgentDock did not become healthy: $Url"
+    throw "ACTOVO did not become healthy: $Url"
 }
 
 $testId = [Guid]::NewGuid().ToString('N')
-$root = Join-Path $env:RUNNER_TEMP "agentdock-quick-lifecycle-$testId"
-$installDir = Join-Path $root 'AgentDock\bin'
+$root = Join-Path $env:RUNNER_TEMP "actovo-quick-lifecycle-$testId"
+$installDir = Join-Path $root 'ACTOVO\bin'
 $runtimeDir = Split-Path -Parent $installDir
-$agentDockBinary = Join-Path $installDir 'actovo.exe'
+$actovoBinary = Join-Path $installDir 'actovo.exe'
 $trayBinary = Join-Path $installDir 'ACTOVO.exe'
 $cloudflaredBinary = Join-Path $installDir 'cloudflared.exe'
 $cloudflaredLauncher = Join-Path $runtimeDir 'start-cloudflared.ps1'
@@ -155,15 +155,15 @@ $authPath = Join-Path $runtimeDir 'auth-token.dpapi'
 $oauthPasswordPath = Join-Path $runtimeDir 'oauth-password.dpapi'
 $oauthSecretPath = Join-Path $runtimeDir 'oauth-token-secret.dpapi'
 $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
-$startupName = "AgentDockQuickLifecycle-$testId"
-$cloudflaredStartupName = "AgentDockCloudflaredQuickLifecycle-$testId"
-$trayStartupName = "AgentDockTrayQuickLifecycle-$testId"
+$startupName = "ACTOVOQuickLifecycle-$testId"
+$cloudflaredStartupName = "ACTOVOCloudflaredQuickLifecycle-$testId"
+$trayStartupName = "ACTOVOTrayQuickLifecycle-$testId"
 $port = Get-FreeTcpPort
 $healthUrl = "http://127.0.0.1:$port/healthz"
-$firstUrl = 'https://first-agentdock-test.trycloudflare.com'
-$recoveredUrl = 'https://recovered-agentdock-test.trycloudflare.com'
-$secondUrl = 'https://second-agentdock-test.trycloudflare.com'
-$thirdUrl = 'https://third-agentdock-test.trycloudflare.com'
+$firstUrl = 'https://first-actovo-test.trycloudflare.com'
+$recoveredUrl = 'https://recovered-actovo-test.trycloudflare.com'
+$secondUrl = 'https://second-actovo-test.trycloudflare.com'
+$thirdUrl = 'https://third-actovo-test.trycloudflare.com'
 $oldUserPath = [Environment]::GetEnvironmentVariable('Path', 'User')
 $oldHome = $env:ACTOVO_HOME
 $oldDefaultDir = $env:ACTOVO_DEFAULT_DIR
@@ -177,8 +177,8 @@ try {
 
     & $InstallerPath `
         -Version 'v0.0.0-test' `
-        -OfflineArchive $AgentDockArchive `
-        -OfflineChecksumFile $AgentDockChecksumFile `
+        -OfflineArchive $ACTOVOArchive `
+        -OfflineChecksumFile $ACTOVOChecksumFile `
         -OfflineCloudflaredBinary $FakeCloudflaredBinary `
         -InstallDir $installDir `
         -RegisterStartup `
@@ -195,7 +195,7 @@ try {
     # Provision 文件是同步完成的；Tunnel readiness 文件故意不在这里做即时断言：
     # Installer 先提交 Core，再由 detached tray proxy 异步发布公网 ready 状态。
     foreach ($path in @(
-        $agentDockBinary,
+        $actovoBinary,
         $trayBinary,
         $cloudflaredBinary,
         $cloudflaredLauncher,
@@ -233,15 +233,15 @@ try {
         throw "Initial runtime manifest did not contain the Quick Tunnel URL: $($firstManifest | ConvertTo-Json -Compress)"
     }
     $activeCoreBinary = Get-ActiveCoreBinary -RuntimeDir $runtimeDir
-    $firstAgentDockIds = @(Get-ProcessIdsByPath -ProcessName 'actovo-core' -BinaryPath $activeCoreBinary)
-    if ($firstAgentDockIds.Count -ne 2) {
-        throw "Expected Core + Tunnel supervisor after Quick Tunnel install; got $($firstAgentDockIds.Count) AgentDock processes."
+    $firstACTOVOIds = @(Get-ProcessIdsByPath -ProcessName 'actovo-core' -BinaryPath $activeCoreBinary)
+    if ($firstACTOVOIds.Count -ne 2) {
+        throw "Expected Core + Tunnel supervisor after Quick Tunnel install; got $($firstACTOVOIds.Count) ACTOVO processes."
     }
     $firstSupervisorId = [int] ([IO.File]::ReadAllText($supervisorPidPath).Trim())
-    if ($firstAgentDockIds -notcontains $firstSupervisorId) {
-        throw "Tunnel supervisor PID file points outside AgentDock processes: $firstSupervisorId"
+    if ($firstACTOVOIds -notcontains $firstSupervisorId) {
+        throw "Tunnel supervisor PID file points outside ACTOVO processes: $firstSupervisorId"
     }
-    $firstCoreIds = @($firstAgentDockIds | Where-Object { [int] $_ -ne $firstSupervisorId })
+    $firstCoreIds = @($firstACTOVOIds | Where-Object { [int] $_ -ne $firstSupervisorId })
     if ($firstCoreIds.Count -ne 1) {
         throw "Expected exactly one Core process; got $($firstCoreIds.Count)."
     }
@@ -275,11 +275,11 @@ try {
     if ($recoveredSupervisorId -ne $firstSupervisorId) {
         throw "Tunnel supervisor restarted instead of supervising cloudflared: $firstSupervisorId -> $recoveredSupervisorId"
     }
-    $recoveredAgentDockIds = @(Get-ProcessIdsByPath -ProcessName 'actovo-core' -BinaryPath $activeCoreBinary)
-    if ($recoveredAgentDockIds.Count -ne 2) {
-        throw "Expected Core + Tunnel supervisor after automatic recovery; got $($recoveredAgentDockIds.Count)."
+    $recoveredACTOVOIds = @(Get-ProcessIdsByPath -ProcessName 'actovo-core' -BinaryPath $activeCoreBinary)
+    if ($recoveredACTOVOIds.Count -ne 2) {
+        throw "Expected Core + Tunnel supervisor after automatic recovery; got $($recoveredACTOVOIds.Count)."
     }
-    $recoveredCoreIds = @($recoveredAgentDockIds | Where-Object { [int] $_ -ne $recoveredSupervisorId })
+    $recoveredCoreIds = @($recoveredACTOVOIds | Where-Object { [int] $_ -ne $recoveredSupervisorId })
     if ($recoveredCoreIds.Count -ne 1 -or [int] $recoveredCoreIds[0] -eq $firstCoreId) {
         throw 'Core was not restarted when the recovered Quick Tunnel URL changed.'
     }
@@ -295,7 +295,7 @@ try {
     }
 
     [IO.File]::WriteAllText($urlSourcePath, $secondUrl, [Text.UTF8Encoding]::new($false))
-    & $agentDockBinary tunnel regenerate --runtime-root $runtimeDir
+    & $actovoBinary tunnel regenerate --runtime-root $runtimeDir
     if ($LASTEXITCODE -ne 0) {
         throw "Native Quick Tunnel regeneration failed with exit code $LASTEXITCODE."
     }
@@ -308,12 +308,12 @@ try {
     if ($secondManifest.public_url -ne $secondUrl) {
         throw "Runtime manifest was not refreshed: $($secondManifest | ConvertTo-Json -Compress)"
     }
-    $secondAgentDockIds = @(Get-ProcessIdsByPath -ProcessName 'actovo-core' -BinaryPath $activeCoreBinary)
-    if ($secondAgentDockIds.Count -ne 2) {
-        throw "Expected Core + Tunnel supervisor after Quick Tunnel refresh; got $($secondAgentDockIds.Count)."
+    $secondACTOVOIds = @(Get-ProcessIdsByPath -ProcessName 'actovo-core' -BinaryPath $activeCoreBinary)
+    if ($secondACTOVOIds.Count -ne 2) {
+        throw "Expected Core + Tunnel supervisor after Quick Tunnel refresh; got $($secondACTOVOIds.Count)."
     }
     $secondSupervisorId = [int] ([IO.File]::ReadAllText($supervisorPidPath).Trim())
-    $secondCoreIds = @($secondAgentDockIds | Where-Object { [int] $_ -ne $secondSupervisorId })
+    $secondCoreIds = @($secondACTOVOIds | Where-Object { [int] $_ -ne $secondSupervisorId })
     if ($secondCoreIds.Count -ne 1 -or [int] $secondCoreIds[0] -eq $recoveredCoreId) {
         throw 'Core was not restarted after the Quick Tunnel URL changed.'
     }
@@ -323,7 +323,7 @@ try {
         throw 'Quick Tunnel refresh unexpectedly rotated existing credentials.'
     }
 
-    & $agentDockBinary tunnel configure --runtime-root $runtimeDir --mode none
+    & $actovoBinary tunnel configure --runtime-root $runtimeDir --mode none
     if ($LASTEXITCODE -ne 0) {
         throw "Native local-only transition failed with exit code $LASTEXITCODE."
     }
@@ -347,7 +347,7 @@ try {
         throw 'Switching to local-only mode left the Tunnel supervisor running.'
     }
     if (@(Get-ProcessIdsByPath -ProcessName 'actovo-core' -BinaryPath $activeCoreBinary).Count -ne 1) {
-        throw 'Switching to local-only mode should leave only the Core AgentDock process.'
+        throw 'Switching to local-only mode should leave only the Core ACTOVO process.'
     }
     if ((Get-FileHash -LiteralPath $authPath -Algorithm SHA256).Hash -ne $authHash -or
         (Get-FileHash -LiteralPath $oauthPasswordPath -Algorithm SHA256).Hash -ne $oauthPasswordHash -or
@@ -356,7 +356,7 @@ try {
     }
 
     [IO.File]::WriteAllText($urlSourcePath, $thirdUrl, [Text.UTF8Encoding]::new($false))
-    & $agentDockBinary tunnel configure --runtime-root $runtimeDir --mode quick
+    & $actovoBinary tunnel configure --runtime-root $runtimeDir --mode quick
     if ($LASTEXITCODE -ne 0) {
         throw "Native Quick Tunnel transition failed with exit code $LASTEXITCODE."
     }
@@ -411,7 +411,7 @@ try {
     if (-not [string]::IsNullOrWhiteSpace($activeCoreBinary)) {
         Stop-ProcessByPath -ProcessName 'actovo-core' -BinaryPath $activeCoreBinary
     }
-    Stop-ProcessByPath -ProcessName 'agentdock' -BinaryPath $agentDockBinary
+    Stop-ProcessByPath -ProcessName 'actovo' -BinaryPath $actovoBinary
     foreach ($name in @($startupName, $cloudflaredStartupName, $trayStartupName)) {
         Remove-ItemProperty -LiteralPath $runKey -Name $name -ErrorAction SilentlyContinue
     }

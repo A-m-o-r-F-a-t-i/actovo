@@ -12,11 +12,11 @@ import (
 
 func runApprovalControl(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 	if len(args) == 0 {
-		return controlErrorf(controlExitInvalid, "用法：agentdock approval <list|history|show|wait|approve|reject> ...")
+		return controlErrorf(controlExitInvalid, "用法：actovo approval <list|history|show|wait|approve|reject> ...")
 	}
 	action := strings.ToLower(args[0])
 	var raw controlOptions
-	flags := newControlFlagSet("agentdock approval "+action, stderr, &raw)
+	flags := newControlFlagSet("actovo approval "+action, stderr, &raw)
 	status := flags.String("status", "", "审批状态筛选")
 	limit := flags.Int("limit", 100, "最大返回数量（1-200）")
 	offset := flags.Int("offset", 0, "分页偏移")

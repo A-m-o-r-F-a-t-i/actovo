@@ -43,7 +43,7 @@ func Test113ConversationTerminationBlocksAllNewExecutionAndKeepsHistory(t *testi
 	for _, test := range []struct {
 		name string
 		args map[string]any
-	}{{"agentdock_context", nil}, {"read_file", map[string]any{"path": "nonexistent"}}, {"apply_patch", patchAddRequest("denied.txt", "no")}, {"task_manage", map[string]any{"action": "list"}}, {"unregistered-tool", nil}} {
+	}{{"actovo_context", nil}, {"read_file", map[string]any{"path": "nonexistent"}}, {"apply_patch", patchAddRequest("denied.txt", "no")}, {"task_manage", map[string]any{"action": "list"}}, {"unregistered-tool", nil}} {
 		_, err := r.Call(ctx, test.name, test.args)
 		assert113Terminated(t, err)
 	}
@@ -51,7 +51,7 @@ func Test113ConversationTerminationBlocksAllNewExecutionAndKeepsHistory(t *testi
 	if err == nil && decision["dispatched"] == true {
 		t.Fatal("terminated approval was dispatched")
 	}
-	if _, err := os.Stat(filepath.Join(r.cfg.AgentDockDefaultDir, "never-written.txt")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(r.cfg.ACTOVODefaultDir, "never-written.txt")); !os.IsNotExist(err) {
 		t.Fatalf("terminated pending write happened: %v", err)
 	}
 	if _, err := r.RuntimeConversation(local, id); err != nil {
@@ -68,7 +68,7 @@ func Test113ConversationTerminationBlocksAllNewExecutionAndKeepsHistory(t *testi
 		t.Fatal(err)
 	}
 	scopeRead(t, r, ctx)
-	if _, err := os.Stat(filepath.Join(r.cfg.AgentDockDefaultDir, "never-written.txt")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(r.cfg.ACTOVODefaultDir, "never-written.txt")); !os.IsNotExist(err) {
 		t.Fatal("resume replayed a pending write")
 	}
 }
@@ -164,7 +164,7 @@ func Test113TerminationApprovalRaceClosesAdmissionBeforeReturning(t *testing.T) 
 		assert113Terminated(t, err)
 		time.Sleep(time.Millisecond)
 	}
-	if _, err := os.Stat(filepath.Join(r.cfg.AgentDockDefaultDir, "after-gate.txt")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(r.cfg.ACTOVODefaultDir, "after-gate.txt")); !os.IsNotExist(err) {
 		t.Fatal("post-gate write reached disk")
 	}
 }

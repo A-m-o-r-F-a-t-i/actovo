@@ -88,7 +88,7 @@ func New(ctx context.Context, cfg config.Config, provider Provider) (*Service, e
 	if !s.settings.Enabled && s.settingsFile == "" {
 		return s, nil
 	}
-	keyFile := filepath.Join(cfg.AgentDockHome, "peer", "identity.key")
+	keyFile := filepath.Join(cfg.ACTOVOHome, "peer", "identity.key")
 	release, err := filelock.Acquire(ctx, keyFile+".lock")
 	if err != nil {
 		return nil, err

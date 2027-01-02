@@ -21,11 +21,11 @@ import (
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/workspace"
 )
 
-func (r *Runtime) AgentDockContext(ctx context.Context) (Result, error) {
-	return r.Call(ctx, "agentdock_context", map[string]any{})
+func (r *Runtime) ACTOVOContext(ctx context.Context) (Result, error) {
+	return r.Call(ctx, "actovo_context", map[string]any{})
 }
 
-func (r *Runtime) agentDockContext(ctx context.Context, workdir string) (Result, error) {
+func (r *Runtime) actovoContext(ctx context.Context, workdir string) (Result, error) {
 	ctx, cancel := context.WithTimeout(ctx, r.cfg.ContextBudget())
 	defer cancel()
 	started := time.Now()
@@ -167,7 +167,7 @@ func (r *Runtime) agentDockContext(ctx context.Context, workdir string) (Result,
 	contextResult.Runtime = &capabilityRuntimeContext{
 		Version: build.Version, BuildCommit: buildinfo.FullCommit(), BuildDate: build.BuildDate,
 		OS: runtime.GOOS, Arch: runtime.GOARCH,
-		AgentDockHome: r.cfg.AgentDockHome, AgentDockDefaultDir: r.cfg.AgentDockDefaultDir,
+		ACTOVOHome: r.cfg.ACTOVOHome, ACTOVODefaultDir: r.cfg.ACTOVODefaultDir,
 		DefaultCWD: r.ws.DefaultDisplay(), PathModel: config.PathModel,
 	}
 	contextResult.Tasks = &index
@@ -242,12 +242,12 @@ func (r *Runtime) agentDockContext(ctx context.Context, workdir string) (Result,
 	return result, nil
 }
 
-func (r *Runtime) agentDockContextTool(ctx context.Context, args map[string]any) (Result, error) {
+func (r *Runtime) actovoContextTool(ctx context.Context, args map[string]any) (Result, error) {
 	var request contextRequest
-	if err := decodeToolInput("agentdock_context", args, &request); err != nil {
+	if err := decodeToolInput("actovo_context", args, &request); err != nil {
 		return nil, err
 	}
-	return r.agentDockContext(ctx, request.Workdir)
+	return r.actovoContext(ctx, request.Workdir)
 }
 
 type capabilityContext struct {
@@ -272,8 +272,8 @@ type capabilityRuntimeContext struct {
 	BuildDate           string `json:"build_date"`
 	OS                  string `json:"os"`
 	Arch                string `json:"arch"`
-	AgentDockHome       string `json:"agentdock_home"`
-	AgentDockDefaultDir string `json:"agentdock_default_dir"`
+	ACTOVOHome       string `json:"actovo_home"`
+	ACTOVODefaultDir string `json:"actovo_default_dir"`
 	DefaultCWD          string `json:"default_cwd"`
 	PathModel           string `json:"path_model"`
 }
@@ -392,8 +392,8 @@ func (r *Runtime) dynamicMCPCapabilityIndexContext(ctx context.Context, includeP
 			known = &value
 			revision = server.Revision
 			version = server.ServerVersion
-			scope = toolmcp.ScopeAgentDockMCP
-			origin = toolmcp.ScopeAgentDockMCP + ":" + server.Name
+			scope = toolmcp.ScopeACTOVOMCP
+			origin = toolmcp.ScopeACTOVOMCP + ":" + server.Name
 			discoverVia, inspectVia, invokeVia = toolmcp.ToolList, toolmcp.ToolInspect, toolmcp.ToolCall
 		}
 		var catalogState *mcpclient.CatalogState

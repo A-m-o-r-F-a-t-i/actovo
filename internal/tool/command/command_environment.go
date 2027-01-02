@@ -51,8 +51,8 @@ func (svc *Service) baseCommandEnv() (map[string]string, error) {
 		}
 	}
 	repairPlatformCommandEnv(env)
-	env["ACTOVO_HOME"] = svc.config().AgentDockHome
-	env["ACTOVO_DEFAULT_DIR"] = svc.config().AgentDockDefaultDir
+	env["ACTOVO_HOME"] = svc.config().ACTOVOHome
+	env["ACTOVO_DEFAULT_DIR"] = svc.config().ACTOVODefaultDir
 	hostHome := ""
 	if resolvedHome, err := os.UserHomeDir(); err == nil && resolvedHome != "" {
 		hostHome = resolvedHome
@@ -63,7 +63,7 @@ func (svc *Service) baseCommandEnv() (map[string]string, error) {
 	if commandPath := platformCommandPath(env["PATH"], hostHome); commandPath != "" {
 		env["PATH"] = commandPath
 	}
-	commandTempDir := filepath.Join(svc.config().AgentDockHome, "tmp")
+	commandTempDir := filepath.Join(svc.config().ACTOVOHome, "tmp")
 	env["TMPDIR"] = commandTempDir
 	configurePlatformCommandTempEnv(env, commandTempDir)
 	if err := os.MkdirAll(commandTempDir, 0o755); err != nil {

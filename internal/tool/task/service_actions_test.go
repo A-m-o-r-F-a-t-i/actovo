@@ -13,8 +13,8 @@ func TestTaskManageLifecycleAndRestartRecovery(t *testing.T) {
 	rt, root := newTaskTestService(t)
 	created, err := rt.manageTest(context.Background(), map[string]any{
 		"action":                "create",
-		"title":                 "Deploy AgentDock",
-		"goal":                  "deploy and verify AgentDock",
+		"title":                 "Deploy ACTOVO",
+		"goal":                  "deploy and verify ACTOVO",
 		"completion_conditions": []string{"health endpoint returns 200"},
 		"steps": []map[string]any{
 			{"id": "deploy", "title": "Deploy"},

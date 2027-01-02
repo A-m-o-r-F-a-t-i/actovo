@@ -9,10 +9,10 @@ version_code=$((101090000 + GITHUB_RUN_NUMBER))
 
 set +e
 timeout --signal=TERM --kill-after=20s 15m gradle -p "$repo_root/mobile/android" --offline --no-daemon --stacktrace connectedDebugAndroidTest \
-  -PagentdockAndroidVersionCode="$version_code" \
-  -PagentdockCandidateSha="$SOURCE_SHA" \
-  -PagentdockCandidateRunId="$GITHUB_RUN_ID" \
-  -PagentdockCandidateRunAttempt="$GITHUB_RUN_ATTEMPT" 2>&1 | tee "$evidence/connected-test.log"
+  -PactovoAndroidVersionCode="$version_code" \
+  -PactovoCandidateSha="$SOURCE_SHA" \
+  -PactovoCandidateRunId="$GITHUB_RUN_ID" \
+  -PactovoCandidateRunAttempt="$GITHUB_RUN_ATTEMPT" 2>&1 | tee "$evidence/connected-test.log"
 test_rc=${PIPESTATUS[0]}
 set -e
 # One deterministic run: never replay assertions or UI writes to turn a failure green.
@@ -20,7 +20,7 @@ timeout 20s adb logcat -d -v threadtime >"$evidence/logcat.txt" 2>&1 || true
 timeout 15s adb shell getprop >"$evidence/device-properties.txt" 2>&1 || true
 timeout 15s adb shell getprop ro.build.version.sdk >"$evidence/actual-api.txt" 2>&1 || true
 timeout 15s adb shell pm list packages >"$evidence/packages.txt" 2>&1 || true
-timeout 60s adb pull "/sdcard/Download/agentdock-wb07-screenshots/." \
+timeout 60s adb pull "/sdcard/Download/actovo-wb07-screenshots/." \
   "$evidence/screenshots/" >"$evidence/adb-pull.txt" 2>&1 || true
 for relative in reports/androidTests/connected outputs/androidTest-results/connected; do
   source="$repo_root/mobile/android/app/build/$relative"
@@ -96,17 +96,17 @@ release_evidence="$evidence/release-startup"
 mkdir -p "$release_evidence"
 set +e
 timeout --signal=TERM --kill-after=20s 10m gradle -p "$repo_root/mobile/android" --no-daemon --stacktrace :release-check:connectedReleaseAndroidTest \
-  -PagentdockAndroidVersionCode="$version_code" \
-  -PagentdockCandidateSha="$SOURCE_SHA" \
-  -PagentdockCandidateRunId="$GITHUB_RUN_ID" \
-  -PagentdockCandidateRunAttempt="$GITHUB_RUN_ATTEMPT" 2>&1 | tee "$release_evidence/connected-release.log"
+  -PactovoAndroidVersionCode="$version_code" \
+  -PactovoCandidateSha="$SOURCE_SHA" \
+  -PactovoCandidateRunId="$GITHUB_RUN_ID" \
+  -PactovoCandidateRunAttempt="$GITHUB_RUN_ATTEMPT" 2>&1 | tee "$release_evidence/connected-release.log"
 release_rc=${PIPESTATUS[0]}
 set -e
 timeout 20s adb logcat -d -v threadtime >"$release_evidence/logcat.txt" 2>&1 || true
 # Failure images are collected after the independent test APK exits, before the
 # disposable emulator is removed. Their absence cannot satisfy the test gate.
 mkdir -p "$release_evidence/screenshots"
-timeout 30s adb pull "/sdcard/Download/agentdock-release-startup/." \
+timeout 30s adb pull "/sdcard/Download/actovo-release-startup/." \
   "$release_evidence/screenshots/" >"$release_evidence/screenshot-pull.txt" 2>&1 || true
 python3 - "$repo_root" "$evidence" "$release_rc" <<'PY_RELEASE'
 import json, pathlib, shutil, sys, xml.etree.ElementTree as ET

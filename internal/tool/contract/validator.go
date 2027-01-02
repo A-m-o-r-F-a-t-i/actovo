@@ -14,7 +14,7 @@ import (
 	"github.com/santhosh-tekuri/jsonschema/v6/kind"
 )
 
-const inputSchemaResource = "urn:agentdock:tool-input-schema"
+const inputSchemaResource = "urn:actovo:tool-input-schema"
 
 type InputValidator struct {
 	schema *jsonschema.Schema

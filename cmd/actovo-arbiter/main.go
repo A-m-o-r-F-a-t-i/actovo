@@ -26,7 +26,7 @@ func main() {
 func run(ctx context.Context, args []string) error {
 	flags := flag.NewFlagSet("actovo-arbiter", flag.ContinueOnError)
 	flags.SetOutput(os.Stderr)
-	root := flags.String("root", "", "AgentDock install root")
+	root := flags.String("root", "", "ACTOVO install root")
 	transactionID := flags.String("transaction-id", "", "update transaction id")
 	recoverIfUnlocked := flags.Bool("recover-if-unlocked", false, "recover only when no live arbiter owns the transaction lock")
 	if err := flags.Parse(args); err != nil {

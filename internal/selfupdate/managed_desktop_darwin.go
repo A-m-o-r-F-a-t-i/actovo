@@ -58,7 +58,7 @@ func applyManagedDesktopOnlyUpdate(ctx context.Context, request applyRequest) (a
 		return applyResult{}, true, err
 	}
 	if !acquired {
-		return applyResult{}, true, errors.New("another AgentDock update transaction is already active")
+		return applyResult{}, true, errors.New("another ACTOVO update transaction is already active")
 	}
 	if err := transactionLock.Release(); err != nil {
 		return applyResult{}, true, err

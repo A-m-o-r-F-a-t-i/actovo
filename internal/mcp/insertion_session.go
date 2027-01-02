@@ -10,8 +10,8 @@ import (
 	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-const insertionCapability = "agentdock/response-additions-v1"
-const insertionHostReceipts = "agentdock/response-additions-receipts-v1"
+const insertionCapability = "actovo/response-additions-v1"
+const insertionHostReceipts = "actovo/response-additions-receipts-v1"
 
 // Initialize advertises capability. Per-request metadata supplies correlation
 // and receipts. Tool arguments and third-party output never enter this parser.

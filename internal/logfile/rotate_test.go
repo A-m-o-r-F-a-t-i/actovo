@@ -19,7 +19,7 @@ func TestDefaultRotationPolicy(t *testing.T) {
 
 func TestWriterRotatesAndBoundsFiles(t *testing.T) {
 	dir := t.TempDir()
-	path := filepath.Join(dir, "agentdock.err.log")
+	path := filepath.Join(dir, "actovo.err.log")
 	writer, err := Open(path, 10, 3)
 	if err != nil {
 		t.Fatal(err)
@@ -31,7 +31,7 @@ func TestWriterRotatesAndBoundsFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	for _, name := range []string{"agentdock.err.log", "agentdock.err.log.1", "agentdock.err.log.2"} {
+	for _, name := range []string{"actovo.err.log", "actovo.err.log.1", "actovo.err.log.2"} {
 		info, err := os.Stat(filepath.Join(dir, name))
 		if err != nil {
 			t.Fatalf("missing %s: %v", name, err)
@@ -40,7 +40,7 @@ func TestWriterRotatesAndBoundsFiles(t *testing.T) {
 			t.Fatalf("%s size=%d, want <= 10", name, info.Size())
 		}
 	}
-	if _, err := os.Stat(filepath.Join(dir, "agentdock.err.log.3")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(dir, "actovo.err.log.3")); !os.IsNotExist(err) {
 		t.Fatalf("unexpected fourth retained file: %v", err)
 	}
 
@@ -55,7 +55,7 @@ func TestWriterRotatesAndBoundsFiles(t *testing.T) {
 
 func TestWriterRotatesExistingFullFileOnOpen(t *testing.T) {
 	dir := t.TempDir()
-	path := filepath.Join(dir, "agentdock.err.log")
+	path := filepath.Join(dir, "actovo.err.log")
 	if err := os.WriteFile(path, []byte(strings.Repeat("x", 10)), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -97,7 +97,7 @@ func TestWriterRotatesExistingFullFileOnOpen(t *testing.T) {
 
 func TestWriterCapsOversizedLegacyFileBeforeRotation(t *testing.T) {
 	dir := t.TempDir()
-	path := filepath.Join(dir, "agentdock.err.log")
+	path := filepath.Join(dir, "actovo.err.log")
 	legacy := "0123456789ABCDEFGHIJ"
 	if err := os.WriteFile(path, []byte(legacy), 0o600); err != nil {
 		t.Fatal(err)

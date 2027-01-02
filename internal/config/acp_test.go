@@ -50,7 +50,7 @@ func TestNormalizeACPProfileDoesNotRequireAllowedRoots(t *testing.T) {
 		t.Fatal(err)
 	}
 	cfg := Config{
-		AgentDockHome: t.TempDir(), AgentDockDefaultDir: t.TempDir(), ACPEnabled: true,
+		ACTOVOHome: t.TempDir(), ACTOVODefaultDir: t.TempDir(), ACPEnabled: true,
 		ACPProfiles:       []ACPProfile{{ID: "helper", Kind: "custom", Command: executable, Enabled: true}},
 		ACPDefaultProfile: "helper",
 	}
@@ -65,7 +65,7 @@ func TestNormalizeACPProfileDoesNotRequireAllowedRoots(t *testing.T) {
 func TestNormalizeACPAllowsMissingOptionalExecutable(t *testing.T) {
 	command := filepath.Join(t.TempDir(), "removed-agent.exe")
 	cfg := Config{
-		AgentDockHome: t.TempDir(), AgentDockDefaultDir: t.TempDir(), ACPEnabled: true,
+		ACTOVOHome: t.TempDir(), ACTOVODefaultDir: t.TempDir(), ACPEnabled: true,
 		ACPProfiles:       []ACPProfile{{ID: "helper", Kind: "custom", Command: command, Enabled: true}},
 		ACPDefaultProfile: "helper",
 	}
@@ -86,7 +86,7 @@ func TestNormalizeACPRejectsUnsafeConfiguration(t *testing.T) {
 		t.Fatal(err)
 	}
 	base := Config{
-		AgentDockHome: t.TempDir(), AgentDockDefaultDir: t.TempDir(), ACPEnabled: true,
+		ACTOVOHome: t.TempDir(), ACTOVODefaultDir: t.TempDir(), ACPEnabled: true,
 		ACPProfiles:       []ACPProfile{{ID: "helper", Kind: "custom", Command: executable, Enabled: true}},
 		ACPDefaultProfile: "helper",
 	}
@@ -166,8 +166,8 @@ func TestFromEnvParsesMultipleACPProfiles(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg.AgentDockHome = t.TempDir()
-	cfg.AgentDockDefaultDir = t.TempDir()
+	cfg.ACTOVOHome = t.TempDir()
+	cfg.ACTOVODefaultDir = t.TempDir()
 	if err := cfg.Normalize(); err != nil {
 		t.Fatal(err)
 	}
@@ -189,7 +189,7 @@ func TestNormalizeACPProfilesAllowsMultipleCustomButBuiltinUsesFixedID(t *testin
 		t.Fatal(err)
 	}
 	cfg := Config{
-		AgentDockHome: t.TempDir(), AgentDockDefaultDir: t.TempDir(), ACPEnabled: true,
+		ACTOVOHome: t.TempDir(), ACTOVODefaultDir: t.TempDir(), ACPEnabled: true,
 		ACPProfiles: []ACPProfile{
 			{ID: "codex", Kind: "codex", Command: executable, Enabled: true},
 			{ID: "zcode", Kind: "custom", Command: executable, Enabled: true},

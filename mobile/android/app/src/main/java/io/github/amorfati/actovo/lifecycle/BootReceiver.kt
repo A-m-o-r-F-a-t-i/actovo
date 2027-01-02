@@ -20,7 +20,7 @@ class BootReceiver : BroadcastReceiver() {
                 GuardianScheduler.configure(context, settings)
                 GuardianScheduler.enqueueBootCheck(context, settings)
             } catch (_: Exception) {
-                Log.w("AgentDockGuardian", "Boot check scheduling failed; no node command was dispatched")
+                Log.w("ACTOVOGuardian", "Boot check scheduling failed; no node command was dispatched")
             } finally {
                 result.finish()
             }

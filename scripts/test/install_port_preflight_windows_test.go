@@ -13,23 +13,23 @@ func TestWindowsInstallerStopsAllGenerationsBeforePortPreflightAndEngine(t *test
 	}
 	script := string(data)
 	for _, required := range []string{
-		"function Get-AgentDockGenerationDirectories",
-		"function Stop-AgentDockManagedPortOwners",
-		"function Assert-AgentDockPortAvailable",
+		"function Get-ACTOVOGenerationDirectories",
+		"function Stop-ACTOVOManagedPortOwners",
+		"function Assert-ACTOVOPortAvailable",
 		"Get-NetTCPConnection -State Listen -LocalPort $Port",
 		"Get-CimInstance Win32_Process -Filter \"ProcessId=$ownerID\"",
-		"$stopGenerationDirectories = @(Get-AgentDockGenerationDirectories -VersionsDirectory $versionsDir)",
-		"$rollbackGenerationDirectories = @(Get-AgentDockGenerationDirectories -VersionsDirectory $versionsDir)",
-		"Stop-AgentDockManagedPortOwners -Port $Port -StableCorePath $destinationBinary",
+		"$stopGenerationDirectories = @(Get-ACTOVOGenerationDirectories -VersionsDirectory $versionsDir)",
+		"$rollbackGenerationDirectories = @(Get-ACTOVOGenerationDirectories -VersionsDirectory $versionsDir)",
+		"Stop-ACTOVOManagedPortOwners -Port $Port -StableCorePath $destinationBinary",
 	} {
 		if !strings.Contains(script, required) {
 			t.Fatalf("install.ps1 is missing %q", required)
 		}
 	}
-	stop := strings.Index(script, "Stop-AgentDockRuntimeForUpgrade -StableCorePath $destinationBinary")
+	stop := strings.Index(script, "Stop-ACTOVORuntimeForUpgrade -StableCorePath $destinationBinary")
 	preflight := -1
 	if stop >= 0 {
-		if relative := strings.Index(script[stop:], "Assert-AgentDockPortAvailable -Port $Port"); relative >= 0 {
+		if relative := strings.Index(script[stop:], "Assert-ACTOVOPortAvailable -Port $Port"); relative >= 0 {
 			preflight = stop + relative
 		}
 	}

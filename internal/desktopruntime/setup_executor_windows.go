@@ -38,7 +38,7 @@ func RunSetupExecutor(requestPath string) (int, error) {
 	if _, err := rand.Read(nonce[:]); err != nil {
 		return 1, err
 	}
-	request.TaskName = "AgentDock Setup Direct " + hex.EncodeToString(nonce[:])
+	request.TaskName = "ACTOVO Setup Direct " + hex.EncodeToString(nonce[:])
 	result, runErr := runSetupProcess(path, request)
 	// Inno normally supplies no console/stdout handles. The durable files are
 	// authoritative there; callers that redirect pipes still receive the output.

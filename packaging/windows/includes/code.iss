@@ -84,7 +84,7 @@ begin
   BinaryPath := AddBackslash(ExistingInstallRoot()) + 'bin\actovo-cli.exe';
   if not FileExists(BinaryPath) and
     not FileExists(AddBackslash(ExistingInstallRoot()) + 'runtime.json') and
-    not FileExists(AddBackslash(ExistingInstallRoot()) + 'start-agentdock.ps1') then
+    not FileExists(AddBackslash(ExistingInstallRoot()) + 'start-actovo.ps1') then
   begin
     Result := False;
     Exit;
@@ -104,7 +104,7 @@ begin
   BinaryPath := AddBackslash(ExistingInstallRoot()) + 'bin\actovo-cli.exe';
   if FileExists(BinaryPath) or
     FileExists(AddBackslash(ExistingInstallRoot()) + 'runtime.json') or
-    FileExists(AddBackslash(ExistingInstallRoot()) + 'start-agentdock.ps1') then
+    FileExists(AddBackslash(ExistingInstallRoot()) + 'start-actovo.ps1') then
   begin
     if GetVersionNumbersString(BinaryPath, VersionValue) then
       ExistingInstallVersion := Trim(VersionValue);
@@ -227,7 +227,7 @@ begin
   else
     Details := Details + GetLocalizedMessage('UpgradeLegacyManaged');
   WizardForm.WelcomeLabel2.Caption := Details;
-  Log('AgentDock existing installation detected: source=' + ExistingInstallSource +
+  Log('ACTOVO existing installation detected: source=' + ExistingInstallSource +
     ', version=' + ExistingInstallVersion + ', root=' + ExistingInstallRoot());
 end;
 
@@ -250,7 +250,7 @@ begin
     ExitCode);
   if Result and (ExitCode <> 0) then
   begin
-    Log('AgentDock runtime launch broker exited with code ' + IntToStr(ExitCode) + '.');
+    Log('ACTOVO runtime launch broker exited with code ' + IntToStr(ExitCode) + '.');
     Result := False;
   end;
 end;
@@ -271,7 +271,7 @@ procedure InitializeWizard();
 var
   AutoStartParam: String;
 begin
-  Log('AgentDock active language: ' + ActiveLanguage());
+  Log('ACTOVO active language: ' + ActiveLanguage());
   ResolvedInstallRoot := ResolveInstallRoot();
   ExistingInstallDetected := DetectExistingInstallation();
   RequestedTunnelMode := Lowercase(Trim(ExpandConstant('{param:MODE|}')));
@@ -383,14 +383,14 @@ begin
   if CurPageID = wpFinished then
   begin
     if not ApplyDesktopControlPanelShortcut(DesktopShortcutCheckBox.Checked) then
-      Log('AgentDock desktop shortcut state could not be applied.');
+      Log('ACTOVO desktop shortcut state could not be applied.');
     if Pos('runtime-launch-deferred', InstallWarningCode) = 0 then
     begin
       if not LaunchRuntimeProcess(ExpandConstant('{app}\bin\ACTOVO.exe'), '') then
-        Log('AgentDock control panel could not be opened from the Finish button.');
+        Log('ACTOVO control panel could not be opened from the Finish button.');
     end
     else
-      Log('AgentDock runtime activation was deferred; skipping Finish-page control panel launch.');
+      Log('ACTOVO runtime activation was deferred; skipping Finish-page control panel launch.');
     Exit;
   end;
   if CurPageID = wpSelectDir then
@@ -470,7 +470,7 @@ begin
     OfflineArchivePath := ExpandConstant('{tmp}\actovo_windows_{#PayloadArchitecture}.zip');
     OfflineChecksumPath := ExpandConstant('{tmp}\actovo_windows_{#PayloadArchitecture}.zip.sha256');
     OfflineCloudflaredPath := ExpandConstant('{tmp}\cloudflared.exe');
-    ResultFilePath := ExpandConstant('{tmp}\agentdock-install-result.ini');
+    ResultFilePath := ExpandConstant('{tmp}\actovo-install-result.ini');
     DeleteFile(ResultFilePath);
     if StartupPage.Values[1] then
       PrivilegeMode := 'elevated'
@@ -491,7 +491,7 @@ begin
       ' -ResultFile ' + QuoteArgument(ResultFilePath);
 
     { PORT is intentionally a silent-setup override. The interactive installer keeps the product
-      default, while isolated E2E environments can avoid colliding with an already running AgentDock. }
+      default, while isolated E2E environments can avoid colliding with an already running ACTOVO. }
     if Trim(ExpandConstant('{param:PORT|}')) <> '' then
       Parameters := Parameters + ' -Port ' + QuoteArgument(Trim(ExpandConstant('{param:PORT|}')));
 
@@ -516,23 +516,23 @@ begin
     end;
     if ExitCode <> 0 then
     begin
-      ErrorCode := GetIniString('AgentDock', 'Code', '', ResultFilePath);
-      ErrorMessage := GetIniString('AgentDock', 'Message', '', ResultFilePath);
-      ErrorType := GetIniString('AgentDock', 'ErrorType', '', ResultFilePath);
-      ErrorId := GetIniString('AgentDock', 'ErrorId', '', ResultFilePath);
-      ErrorCategory := GetIniString('AgentDock', 'ErrorCategory', '', ResultFilePath);
-      ErrorScript := GetIniString('AgentDock', 'ErrorScript', '', ResultFilePath);
-      ErrorLine := GetIniString('AgentDock', 'ErrorLine', '', ResultFilePath);
-      ErrorColumn := GetIniString('AgentDock', 'ErrorColumn', '', ResultFilePath);
-      ErrorStack := GetIniString('AgentDock', 'ErrorStack', '', ResultFilePath);
+      ErrorCode := GetIniString('ACTOVO', 'Code', '', ResultFilePath);
+      ErrorMessage := GetIniString('ACTOVO', 'Message', '', ResultFilePath);
+      ErrorType := GetIniString('ACTOVO', 'ErrorType', '', ResultFilePath);
+      ErrorId := GetIniString('ACTOVO', 'ErrorId', '', ResultFilePath);
+      ErrorCategory := GetIniString('ACTOVO', 'ErrorCategory', '', ResultFilePath);
+      ErrorScript := GetIniString('ACTOVO', 'ErrorScript', '', ResultFilePath);
+      ErrorLine := GetIniString('ACTOVO', 'ErrorLine', '', ResultFilePath);
+      ErrorColumn := GetIniString('ACTOVO', 'ErrorColumn', '', ResultFilePath);
+      ErrorStack := GetIniString('ACTOVO', 'ErrorStack', '', ResultFilePath);
       if (ErrorType <> '') or (ErrorId <> '') or (ErrorCategory <> '') then
-        Log('AgentDock installation diagnostics: type=' + ErrorType +
+        Log('ACTOVO installation diagnostics: type=' + ErrorType +
           '; id=' + ErrorId + '; category=' + ErrorCategory);
       if (ErrorScript <> '') or (ErrorLine <> '') or (ErrorColumn <> '') then
-        Log('AgentDock installation location: script=' + ErrorScript +
+        Log('ACTOVO installation location: script=' + ErrorScript +
           '; line=' + ErrorLine + '; column=' + ErrorColumn);
       if ErrorStack <> '' then
-        Log('AgentDock installation stack: ' + ErrorStack);
+        Log('ACTOVO installation stack: ' + ErrorStack);
       if ErrorCode = 'setup-elevated-context' then
         ErrorMessage := GetLocalizedMessage('ElevatedSetupUnsupported');
       if ErrorCode = 'tunnel-token-required' then
@@ -544,12 +544,12 @@ begin
       Result := GetLocalizedMessage('InstallFailed') + ' ' + ErrorMessage;
       Exit;
     end;
-    InstallWarningCode := GetIniString('AgentDock', 'WarningCode', '', ResultFilePath);
-    InstallWarningMessage := GetIniString('AgentDock', 'WarningMessage', '', ResultFilePath);
+    InstallWarningCode := GetIniString('ACTOVO', 'WarningCode', '', ResultFilePath);
+    InstallWarningMessage := GetIniString('ACTOVO', 'WarningMessage', '', ResultFilePath);
     if InstallWarningCode <> '' then
-      Log('AgentDock installation warning: ' + InstallWarningCode);
+      Log('ACTOVO installation warning: ' + InstallWarningCode);
     if InstallWarningMessage <> '' then
-      Log('AgentDock installation warning detail: ' + InstallWarningMessage);
+      Log('ACTOVO installation warning detail: ' + InstallWarningMessage);
     InstallProgressPage.SetText(GetLocalizedMessage('OfflineProgressFinishing'), '');
     InstallProgressPage.SetProgress(4, 4);
   finally
@@ -609,7 +609,7 @@ begin
     Exit;
 
   UninstallCleanupExecuted := True;
-  Log('AgentDock: running managed cleanup before uninstall file removal.');
+  Log('ACTOVO: running managed cleanup before uninstall file removal.');
   ScriptPath := ExpandConstant('{app}\installer\uninstall-windows.ps1');
   if not FileExists(ScriptPath) then
     RaiseException(GetLocalizedMessage('UninstallScriptMissing'));
@@ -627,7 +627,7 @@ begin
     RaiseException(
       GetLocalizedMessage('UninstallScriptFailed') + ' ' + IntToStr(ExitCode)
     );
-  Log('AgentDock: managed cleanup completed successfully.');
+  Log('ACTOVO: managed cleanup completed successfully.');
 end;
 
 function PersistentSetupLogRoot(): String;
@@ -651,15 +651,15 @@ begin
   LogDirectory := AddBackslash(PersistentSetupLogRoot()) + 'logs\installer';
   if not ForceDirectories(LogDirectory) then
   begin
-    Log('AgentDock: could not create persistent installer log directory: ' + LogDirectory);
+    Log('ACTOVO: could not create persistent installer log directory: ' + LogDirectory);
     Exit;
   end;
 
   PersistentLog := AddBackslash(LogDirectory) + 'setup-' +
     GetDateTimeString('yyyymmdd-hhnnss-zzz', '-', ':') + '.log';
-  Log('AgentDock installer log target: ' + PersistentLog);
+  Log('ACTOVO installer log target: ' + PersistentLog);
   if not CopyFile(SourceLog, PersistentLog, True) then
-    Log('AgentDock: could not persist installer log; original log remains at: ' + SourceLog);
+    Log('ACTOVO: could not persist installer log; original log remains at: ' + SourceLog);
 end;
 
 procedure DeinitializeSetup();

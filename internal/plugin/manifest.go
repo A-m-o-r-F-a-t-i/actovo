@@ -81,13 +81,13 @@ func readManifest(root string) (Manifest, []string, error) {
 		} else if own, exists := extensions[ExtensionNamespace]; exists {
 			settings, ok := own.(map[string]any)
 			if !ok {
-				diagnostics = append(diagnostics, "plugin.json: ignored invalid AgentDock extension")
+				diagnostics = append(diagnostics, "plugin.json: ignored invalid ACTOVO extension")
 				delete(extensions, ExtensionNamespace)
 			} else {
 				for _, key := range sortedKeys(settings) {
 					value := settings[key]
 					if key != "heavy" {
-						diagnostics = append(diagnostics, "plugin.json: ignored unknown AgentDock extension field "+key)
+						diagnostics = append(diagnostics, "plugin.json: ignored unknown ACTOVO extension field "+key)
 						delete(settings, key)
 						continue
 					}

@@ -21,7 +21,7 @@ func TestRuntimeInventorySummaryAndSkillToggleHTTPBody(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = runtime.Close() })
-	source := filepath.Join(cfg.AgentDockDefaultDir, "inventory-skill")
+	source := filepath.Join(cfg.ACTOVODefaultDir, "inventory-skill")
 	if err := os.MkdirAll(filepath.Join(source, "references"), 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -75,7 +75,7 @@ func TestRuntimePluginToggleHTTPBody(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = runtime.Close() })
-	source := filepath.Join(cfg.AgentDockDefaultDir, "inventory-plugin")
+	source := filepath.Join(cfg.ACTOVODefaultDir, "inventory-plugin")
 	if err := os.MkdirAll(filepath.Join(source, "skills", "inventory-member"), 0o700); err != nil {
 		t.Fatal(err)
 	}

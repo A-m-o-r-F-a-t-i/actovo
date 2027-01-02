@@ -12,7 +12,7 @@ import (
 func assertInsertionAttention(t *testing.T, envelope map[string]any) {
 	t.Helper()
 	value := normalizedEnvelope(t, envelope)
-	messages, ok := asMap(asMap(value["structuredContent"])["agentdock_guidance"])["response_additions"].([]any)
+	messages, ok := asMap(asMap(value["structuredContent"])["actovo_guidance"])["response_additions"].([]any)
 	if !ok || len(messages) == 0 {
 		t.Fatal("missing authenticated insertion attention")
 	}

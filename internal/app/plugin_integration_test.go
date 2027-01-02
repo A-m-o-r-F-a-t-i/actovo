@@ -17,8 +17,8 @@ import (
 func TestHeavyPluginProgressiveDisclosureAndAvailabilityOverlay(t *testing.T) {
 	root := t.TempDir()
 	cfg := config.Config{
-		AgentDockDefaultDir: root,
-		AgentDockHome:       filepath.Join(root, ".actovo"),
+		ACTOVODefaultDir: root,
+		ACTOVOHome:       filepath.Join(root, ".actovo"),
 	}
 	if err := cfg.Normalize(); err != nil {
 		t.Fatal(err)
@@ -37,7 +37,7 @@ func TestHeavyPluginProgressiveDisclosureAndAvailabilityOverlay(t *testing.T) {
 		t.Fatalf("install plugin: %v", err)
 	}
 
-	contextResult, err := rt.Call(context.Background(), "agentdock_context", map[string]any{})
+	contextResult, err := rt.Call(context.Background(), "actovo_context", map[string]any{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -102,7 +102,7 @@ func TestHeavyPluginProgressiveDisclosureAndAvailabilityOverlay(t *testing.T) {
 	if _, err := rt.Call(context.Background(), "plugin_manage", map[string]any{"action": "disable", "name": "pcb"}); err != nil {
 		t.Fatal(err)
 	}
-	contextResult, err = rt.Call(context.Background(), "agentdock_context", map[string]any{})
+	contextResult, err = rt.Call(context.Background(), "actovo_context", map[string]any{})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -30,7 +30,7 @@ func TestContextTransportHTTPResponseAndActivityShareRequestID(t *testing.T) {
 	id := "req_" + strings.Repeat("d", 32)
 	var previousCall, previousConversation string
 	for _, host := range []string{"context-A", "context-B"} {
-		body := `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"workspace_context","arguments":{},"_meta":{"openai/session":"` + host + `","agentdock/context-response-v1":{"structured":true,"text":"summary"}}}}`
+		body := `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"workspace_context","arguments":{},"_meta":{"openai/session":"` + host + `","actovo/context-response-v1":{"structured":true,"text":"summary"}}}}`
 		req := newMCPRequest("POST", "/mcp", strings.NewReader(body))
 		req.Header.Set("Accept", "application/json")
 		req.Header.Set("Authorization", "Bearer "+cfg.AuthToken)
@@ -52,7 +52,7 @@ func TestContextTransportHTTPResponseAndActivityShareRequestID(t *testing.T) {
 			t.Fatalf("bad response: %s %v", rec.Body.String(), err)
 		}
 		binding := response.Result.Structured
-		transport := response.Result.Meta["agentdock/transport"].(map[string]any)
+		transport := response.Result.Meta["actovo/transport"].(map[string]any)
 		call, _ := binding["call_id"].(string)
 		if call == "" || transport["request_id"] != id || transport["call_id"] != call || transport["handler_dispatched"] != true || call == previousCall {
 			t.Fatal("correlation lost or used for execution identity")
@@ -63,7 +63,7 @@ func TestContextTransportHTTPResponseAndActivityShareRequestID(t *testing.T) {
 			t.Fatal("request ID was used as conversation identity")
 		}
 		previousConversation = conversation
-		store, err := activity.New(filepath.Join(cfg.AgentDockHome, "tasks", "activity"), activity.Options{})
+		store, err := activity.New(filepath.Join(cfg.ACTOVOHome, "tasks", "activity"), activity.Options{})
 		if err != nil {
 			t.Fatal(err)
 		}

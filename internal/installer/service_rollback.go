@@ -30,9 +30,9 @@ func stopJournalService(ctx context.Context, request Request, service journalSer
 		}
 		binary := windowsServiceBinary(request)
 		if binary == "" {
-			return fmt.Errorf("Windows 停止找不到 agentdock 二进制")
+			return fmt.Errorf("Windows 停止找不到 actovo 二进制")
 		}
-		if service.Name == "agentdock-tunnel" {
+		if service.Name == "actovo-tunnel" {
 			return runCmd(ctx, binary, "tunnel", "stop", "--runtime-root", request.RuntimeRoot)
 		}
 		return runCmd(ctx, binary, "service", "stop", "--runtime-root", request.RuntimeRoot)
@@ -88,7 +88,7 @@ func restoreJournalService(ctx context.Context, request Request, service journal
 	case "windows":
 		if service.WasActive {
 			if binary := windowsServiceBinary(request); binary != "" {
-				if service.Name == "agentdock-tunnel" {
+				if service.Name == "actovo-tunnel" {
 					return runCmd(ctx, binary, "tunnel", "start", "--runtime-root", request.RuntimeRoot)
 				}
 				return runCmd(ctx, binary, "service", "start", "--runtime-root", request.RuntimeRoot)

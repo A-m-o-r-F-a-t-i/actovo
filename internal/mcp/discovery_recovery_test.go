@@ -20,7 +20,7 @@ func TestDefaultToolsKeepBuiltinAndDeviceDiscoverySeparate(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(root, "recovery.txt"), []byte("unchanged fixture"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	harness := newMCPAppTestHarnessWithApps(t, config.Config{AgentDockDefaultDir: root, AgentDockHome: filepath.Join(root, ".actovo")}, false)
+	harness := newMCPAppTestHarnessWithApps(t, config.Config{ACTOVODefaultDir: root, ACTOVOHome: filepath.Join(root, ".actovo")}, false)
 	const host = "fixed-device-discovery"
 	tools := listToolsForHost(t, harness, host)
 	for _, name := range []string{"device_mcp_call", "device_mcp_search_tools", "device_mcp_describe_tools", "exec_command", "read_file"} {

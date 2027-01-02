@@ -22,7 +22,7 @@ func (r *Runtime) InstructionFiles(ctx context.Context, workdir string) (agentin
 		return agentinstructions.Snapshot{}, toolErrorDetails("INVALID_ARGUMENT", "instruction workdir must be a directory", "validation", map[string]any{"workdir": workdir})
 	}
 	return r.cachedInstructions(ctx, agentinstructions.Options{
-		Home:            r.cfg.AgentDockHome,
+		Home:            r.cfg.ACTOVOHome,
 		DefaultDir:      r.ws.Root(),
 		Workdir:         resolved.Abs,
 		GlobalFile:      r.cfg.InstructionsFile,

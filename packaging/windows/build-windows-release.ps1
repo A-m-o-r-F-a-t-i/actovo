@@ -116,8 +116,8 @@ try {
         Compress-Archive -LiteralPath $coreFiles -DestinationPath $coreArchive -Force
         Write-Checksum $coreArchive
         $parameters = @{
-            Version=$version; Architecture=$architecture; AgentDockArchive=$archive
-            AgentDockChecksumFile="$archive.sha256"; CloudflaredBinary=$CloudflaredBinary; OutputDirectory=$releaseRoot
+            Version=$version; Architecture=$architecture; ACTOVOArchive=$archive
+            ACTOVOChecksumFile="$archive.sha256"; CloudflaredBinary=$CloudflaredBinary; OutputDirectory=$releaseRoot
             CorePayloadDirectory=$corePayload; CoreOutputDirectory=$headlessRoot
         }
         & (Join-Path $PSScriptRoot 'build-windows-offline-setup.ps1') @parameters
@@ -135,7 +135,7 @@ try {
     Write-Checksum (Join-Path $releaseRoot 'install.ps1')
     [ordered]@{
         version=$version; channel=$(if($Candidate){'candidate-not-released'}else{'release'}); source_dirty=($sourceChanges.Count -gt 0); changed_paths=$sourceChanges; commit=$commit; build_date=$buildDate; platforms=@($Architectures | ForEach-Object {"windows/$_"})
-        agentdock_authenticode='unsigned'; cloudflared_authenticode='valid'
+        actovo_authenticode='unsigned'; cloudflared_authenticode='valid'
         wsl_helpers='Windows feature payload only; no separate Linux release'
         headless_assets=$headlessAssets
     } | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $outputRoot 'build-report.json') -Encoding utf8NoBOM

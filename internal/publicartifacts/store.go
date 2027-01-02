@@ -60,8 +60,8 @@ type PublishResult struct {
 	URL string `json:"url"`
 }
 
-func New(agentDockHome, serverURL string, port int) Store {
-	return Store{Root: filepath.Join(agentDockHome, "public-artifacts"), SecretPath: filepath.Join(agentDockHome, "secrets", "public-url-secret"), ServerURL: serverURL, Port: port}
+func New(actovoHome, serverURL string, port int) Store {
+	return Store{Root: filepath.Join(actovoHome, "public-artifacts"), SecretPath: filepath.Join(actovoHome, "secrets", "public-url-secret"), ServerURL: serverURL, Port: port}
 }
 
 func (s Store) Publish(req PublishRequest) (PublishResult, error) {

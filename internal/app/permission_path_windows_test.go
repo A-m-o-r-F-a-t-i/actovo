@@ -11,7 +11,7 @@ import (
 
 func TestProfileProtectedHomeRecognizesWindowsShortPathAlias(t *testing.T) {
 	root := t.TempDir()
-	home := filepath.Join(root, "Protected AgentDock home with a long name")
+	home := filepath.Join(root, "Protected ACTOVO home with a long name")
 	if err := os.Mkdir(home, 0700); err != nil {
 		t.Fatal(err)
 	}

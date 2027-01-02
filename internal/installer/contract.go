@@ -154,8 +154,8 @@ type Request struct {
 	PurgeData   bool
 
 	PrivilegeMode               string
-	AgentDockHome               string
-	AgentDockDefaultDir         string
+	ACTOVOHome               string
+	ACTOVODefaultDir         string
 	TaskName                    string
 	StartupValueName            string
 	TrayStartupValueName        string
@@ -224,8 +224,8 @@ type Transaction struct {
 	PurgeConfig         bool                  `json:"purge_config,omitempty"`
 	PurgeData           bool                  `json:"purge_data,omitempty"`
 	ServiceUser         string                `json:"service_user,omitempty"`
-	AgentDockHome       string                `json:"agentdock_home,omitempty"`
-	AgentDockDefaultDir string                `json:"agentdock_default_dir,omitempty"`
+	ACTOVOHome       string                `json:"actovo_home,omitempty"`
+	ACTOVODefaultDir string                `json:"actovo_default_dir,omitempty"`
 	StartedAt           time.Time             `json:"started_at"`
 	UpdatedAt           time.Time             `json:"updated_at"`
 	CompletedAt         *time.Time            `json:"completed_at,omitempty"`
@@ -256,15 +256,15 @@ func ensureUninstallIntentMatches(transaction Transaction, request Request) erro
 			request.PurgeConfig, request.PurgeData)
 	}
 	if transaction.PurgeData {
-		if !sameInstallPath(transaction.AgentDockHome, request.AgentDockHome) {
+		if !sameInstallPath(transaction.ACTOVOHome, request.ACTOVOHome) {
 			return fmt.Errorf(
 				"uninstall 事务 %s 的 actovo-home 清理目标不匹配：事务=%s，本次=%s；请用原始清理路径恢复该 trial",
-				transaction.TransactionID, transaction.AgentDockHome, request.AgentDockHome)
+				transaction.TransactionID, transaction.ACTOVOHome, request.ACTOVOHome)
 		}
-		if !sameInstallPath(transaction.AgentDockDefaultDir, request.AgentDockDefaultDir) {
+		if !sameInstallPath(transaction.ACTOVODefaultDir, request.ACTOVODefaultDir) {
 			return fmt.Errorf(
 				"uninstall 事务 %s 的 actovo-default-dir 清理目标不匹配：事务=%s，本次=%s；请用原始清理路径恢复该 trial",
-				transaction.TransactionID, transaction.AgentDockDefaultDir, request.AgentDockDefaultDir)
+				transaction.TransactionID, transaction.ACTOVODefaultDir, request.ACTOVODefaultDir)
 		}
 	}
 	return nil
@@ -298,8 +298,8 @@ func normalizeRequest(request Request) (Request, error) {
 	}
 	request.InstallRoot = strings.TrimSpace(request.InstallRoot)
 	request.RuntimeRoot = strings.TrimSpace(request.RuntimeRoot)
-	request.AgentDockHome = strings.TrimSpace(request.AgentDockHome)
-	request.AgentDockDefaultDir = strings.TrimSpace(request.AgentDockDefaultDir)
+	request.ACTOVOHome = strings.TrimSpace(request.ACTOVOHome)
+	request.ACTOVODefaultDir = strings.TrimSpace(request.ACTOVODefaultDir)
 	if request.InstallRoot == "" {
 		return Request{}, errors.New("install-root 不能为空")
 	}
@@ -369,8 +369,8 @@ func validatePurgeDataTargets(request Request) error {
 		name string
 		path string
 	}{
-		{name: "actovo-home", path: request.AgentDockHome},
-		{name: "actovo-default-dir", path: request.AgentDockDefaultDir},
+		{name: "actovo-home", path: request.ACTOVOHome},
+		{name: "actovo-default-dir", path: request.ACTOVODefaultDir},
 	} {
 		if err := validatePurgeDataTarget(target.name, target.path, request.InstallRoot, request.RuntimeRoot); err != nil {
 			return err
@@ -409,8 +409,8 @@ func validatePurgeDataTarget(name, target string, protected ...string) error {
 }
 
 // isDangerousPurgeDataRoot 拒绝把系统顶层目录或整个用户主目录当成
-// AgentDock 的 user-data 清理目标。允许的目标应当至少是主目录下的具体
-// AgentDock 子目录（例如 ~/.actovo），而不是 /Users/alice 本身。
+// ACTOVO 的 user-data 清理目标。允许的目标应当至少是主目录下的具体
+// ACTOVO 子目录（例如 ~/.actovo），而不是 /Users/alice 本身。
 func isDangerousPurgeDataRoot(path string) bool {
 	root := filepath.VolumeName(path) + string(filepath.Separator)
 	rel, err := filepath.Rel(root, path)
@@ -464,8 +464,8 @@ func newTransaction(request Request, platform, sourceVersion string) (Transactio
 		PurgeConfig:         request.PurgeConfig,
 		PurgeData:           request.PurgeData,
 		ServiceUser:         request.ServiceUser,
-		AgentDockHome:       request.AgentDockHome,
-		AgentDockDefaultDir: request.AgentDockDefaultDir,
+		ACTOVOHome:       request.ACTOVOHome,
+		ACTOVODefaultDir: request.ACTOVODefaultDir,
 		StartedAt:           now,
 		UpdatedAt:           now,
 	}, nil

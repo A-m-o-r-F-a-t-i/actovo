@@ -266,7 +266,7 @@ func (config *tailscaleServeConfig) checkHTTPSPort(hostPort string) error {
 	return nil
 }
 
-func reservedAgentDockPath(path string) bool {
+func reservedACTOVOPath(path string) bool {
 	path = strings.TrimSuffix(path, "/")
 	for _, reserved := range []string{"/mcp", "/context", "/.well-known", "/register", "/oauth", "/artifacts", "/internal", "/healthz"} {
 		if path == reserved || strings.HasPrefix(path, reserved+"/") || strings.HasPrefix(reserved, path+"/") {

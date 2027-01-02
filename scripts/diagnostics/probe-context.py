@@ -15,7 +15,7 @@ import urllib.request
 import uuid
 
 MAX_RESPONSE_BYTES = 2 << 20
-CAPABILITY = "agentdock/context-response-v1"
+CAPABILITY = "actovo/context-response-v1"
 HEADER = "X-Actovo-Request-Id"
 
 
@@ -194,7 +194,7 @@ class Probe:
 
     def run(self, workdir: str = "", summary: bool = False) -> dict:
         initialized = self.request("initialize", {"protocolVersion": "2025-11-25", "capabilities": {},
-                                   "clientInfo": {"name": "agentdock-context-probe", "version": "1"}}, "initialize")
+                                   "clientInfo": {"name": "actovo-context-probe", "version": "1"}}, "initialize")
         protocol = initialized.get("protocolVersion", "")
         if not isinstance(protocol, str) or len(protocol) > 40 or not all(c in "0123456789-" for c in protocol) or not protocol:
             raise ProbeError("initialize", "invalid_protocol_version")
@@ -229,7 +229,7 @@ class Probe:
             page = result.get("structuredContent")
             if not isinstance(page, dict):
                 raise ProbeError("context", "structured_context_missing")
-            transport = result.get("_meta", {}).get("agentdock/transport", {})
+            transport = result.get("_meta", {}).get("actovo/transport", {})
             if not isinstance(transport, dict):
                 transport = {}
             current_call = page.get("call_id") or transport.get("call_id")

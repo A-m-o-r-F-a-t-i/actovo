@@ -52,8 +52,8 @@ func TestAppendBatchPersistsOrderedLifecycleGroup(t *testing.T) {
 	}
 	binding := Binding{CallID: callID}
 	appended, err := s.AppendBatch(t.Context(), []Event{
-		{Binding: binding, Kind: "call.created", Status: "created", ToolName: "agentdock_context"},
-		{Binding: binding, Kind: "call.payload", ToolName: "agentdock_context", Request: &Payload{State: "complete", Ref: strings.Repeat("a", 64)}},
+		{Binding: binding, Kind: "call.created", Status: "created", ToolName: "actovo_context"},
+		{Binding: binding, Kind: "call.payload", ToolName: "actovo_context", Request: &Payload{State: "complete", Ref: strings.Repeat("a", 64)}},
 	})
 	if err != nil {
 		t.Fatal(err)

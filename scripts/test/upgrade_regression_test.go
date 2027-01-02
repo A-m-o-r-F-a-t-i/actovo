@@ -18,7 +18,7 @@ func TestWindowsUpgradeUsesValidatedPayloadAndLaunchReceipt(t *testing.T) {
 	}
 	installer, broker := read("install.ps1"), read("launch-windows-process.ps1")
 	for _, required := range []string{
-		"-AgentDockBinary $sourceBinary", "-WaitForExit -PassThruOutput -TimeoutSeconds 300",
+		"-ACTOVOBinary $sourceBinary", "-WaitForExit -PassThruOutput -TimeoutSeconds 300",
 		"ConvertTo-NativeArguments -Values $engineArgs",
 		"$activationTrayBinary = Join-Path $generationBootstrapDirectory 'ACTOVO.exe'",
 	} {
@@ -26,7 +26,7 @@ func TestWindowsUpgradeUsesValidatedPayloadAndLaunchReceipt(t *testing.T) {
 			t.Fatalf("installer missing %q", required)
 		}
 	}
-	if strings.Contains(installer[:strings.Index(installer, "function Get-AgentDockArchitecture")], "-AgentDockBinary $destinationBinary") {
+	if strings.Contains(installer[:strings.Index(installer, "function Get-ACTOVOArchitecture")], "-ACTOVOBinary $destinationBinary") {
 		t.Fatal("trial and rollback must not invoke the stable/old core as the task broker")
 	}
 	for _, required := range []string{

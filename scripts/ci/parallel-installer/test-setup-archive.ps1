@@ -88,7 +88,7 @@ function Assert-ArchiveRejected {
         New-TestArchive -Path $archivePath -Mutate $Mutate
         $caught = $null
         try {
-            Expand-AgentDockReleaseArchive -ArchivePath $archivePath -DestinationPath $destination | Out-Null
+            Expand-ACTOVOReleaseArchive -ArchivePath $archivePath -DestinationPath $destination | Out-Null
         } catch {
             $caught = $_
         }
@@ -106,7 +106,7 @@ try {
     $normalArchive = Join-Path $normalRoot 'payload.zip'
     $normalDestination = Join-Path $normalRoot 'extract'
     New-TestArchive -Path $normalArchive
-    $summary = Expand-AgentDockReleaseArchive -ArchivePath $normalArchive -DestinationPath $normalDestination
+    $summary = Expand-ACTOVOReleaseArchive -ArchivePath $normalArchive -DestinationPath $normalDestination
     Assert-True ((Get-Content -LiteralPath (Join-Path $normalDestination 'actovo-core.exe') -Raw) -eq 'core') 'core payload was not extracted'
     Assert-True (Test-Path -LiteralPath (Join-Path $normalDestination 'share\actovo\core-skills\manifest.json')) 'Skill manifest was not extracted'
     Assert-True (-not (Test-Path -LiteralPath (Join-Path $normalDestination 'docs\not-installed.txt'))) 'irrelevant payload was written'
@@ -120,7 +120,7 @@ try {
         param($archive)
         Add-TestEntry -Archive $archive -Name 'share\actovo\'
     }
-    $legacy = Expand-AgentDockReleaseArchive -ArchivePath $legacyArchive -DestinationPath $legacyDestination
+    $legacy = Expand-ACTOVOReleaseArchive -ArchivePath $legacyArchive -DestinationPath $legacyDestination
     Assert-True ($legacy.selected_entry_count -eq 11) 'legacy backslash ZIP did not preserve selected payload'
     Assert-True ((Get-Content -LiteralPath (Join-Path $legacyDestination 'share\actovo\core-skills\manifest.json') -Raw) -eq '{}') 'legacy nested payload was not extracted'
     Assert-True (-not (Test-Path -LiteralPath (Join-Path $legacyDestination 'docs\not-installed.txt'))) 'legacy normalization bypassed selection'

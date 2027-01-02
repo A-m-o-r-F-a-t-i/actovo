@@ -24,7 +24,7 @@ func TestDarwinExecutableFromAppBundle(t *testing.T) {
 	if !darwinExecutableFromAppBundle(`/Applications/ACTOVO.app/Contents/MacOS/ACTOVO`) {
 		t.Fatal("App executable must be treated as App Bundle")
 	}
-	if darwinExecutableFromAppBundle(filepath.Join("/Users/me", ".local", "bin", "agentdock")) {
+	if darwinExecutableFromAppBundle(filepath.Join("/Users/me", ".local", "bin", "actovo")) {
 		t.Fatal("CLI binary must not be treated as App Bundle")
 	}
 }

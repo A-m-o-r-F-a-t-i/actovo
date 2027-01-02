@@ -19,7 +19,7 @@ type contextRequest struct {
 }
 
 func isContextTool(name string) bool {
-	return name == "agentdock_context" || name == "workspace_context"
+	return name == "actovo_context" || name == "workspace_context"
 }
 
 func contextCursorInput(properties map[string]any) {
@@ -28,12 +28,12 @@ func contextCursorInput(properties map[string]any) {
 
 func contextToolSpecs() []ToolSpec {
 	return []ToolSpec{{
-		Name: "agentdock_context", Contract: contextToolContract, Title: "Device context", InternalOnly: true,
+		Name: "actovo_context", Contract: contextToolContract, Title: "Device context", InternalOnly: true,
 		Description: contextguide.Description,
-		Handler:     ctxToolHandler((*Runtime).agentDockContextTool),
+		Handler:     ctxToolHandler((*Runtime).actovoContextTool),
 	}, {
 		Name: "workspace_context", DefaultVisible: true, Contract: workspaceContextToolContract, Title: "Workspace context",
-		Description: "Read device state, workspace AGENTS.md and Skills, or select an authorized workspace by workspace_id or path. Use continue_tool_result for retained details and reuse the delivered context_revision.",
+		Description: "Read device state, workspace AGENTS.md and Skills, or select an authorized workspace by workspace_id or path. On the first call in a conversation, supply conversation_title. Use continue_tool_result for retained details and reuse the delivered context_revision.",
 		Handler:     ctxToolHandler((*Runtime).workspaceContextTool),
 	}}
 }
@@ -102,8 +102,8 @@ func contextToolContract(name string, cfg config.Config) (ToolContract, bool) {
 			item := maps.Clone(originalItem)
 			if originalProperties, ok := item["properties"].(map[string]any); ok {
 				properties := maps.Clone(originalProperties)
-				properties["scope"] = map[string]any{"type": "string", "const": "agentdock_mcp"}
-				properties["origin"] = map[string]any{"type": "string", "pattern": "^agentdock_mcp:[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"}
+				properties["scope"] = map[string]any{"type": "string", "const": "actovo_mcp"}
+				properties["origin"] = map[string]any{"type": "string", "pattern": "^actovo_mcp:[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"}
 				properties["discover_via"] = map[string]any{"type": "string", "const": "mcp_tool_list"}
 				properties["inspect_via"] = map[string]any{"type": "string", "const": "mcp_tool_inspect"}
 				properties["invoke_via"] = map[string]any{"type": "string", "const": "mcp_tool_call"}
@@ -130,7 +130,7 @@ func contextToolContract(name string, cfg config.Config) (ToolContract, bool) {
 }
 
 func workspaceContextToolContract(name string, cfg config.Config) (ToolContract, bool) {
-	contract, ok := contextToolContract("agentdock_context", cfg)
+	contract, ok := contextToolContract("actovo_context", cfg)
 	if !ok {
 		return ToolContract{}, false
 	}

@@ -24,14 +24,14 @@ func newTailscaleHTTPClient() *http.Client {
 }
 
 // This verifier only receives an origin obtained from the authenticated local
-// Tailscale client. It never sends the AgentDock credential through redirects.
+// Tailscale client. It never sends the ACTOVO credential through redirects.
 func waitTailscalePublicOrigin(ctx context.Context, origin, token string, client *http.Client) error {
 	canonical, err := normalizeTailscaleOrigin(origin)
 	if err != nil || canonical != origin {
 		return errors.New("public verification requires the canonical Tailscale device origin")
 	}
 	if strings.TrimSpace(token) == "" {
-		return errors.New("AgentDock Bearer Token is missing; public access was not verified")
+		return errors.New("ACTOVO Bearer Token is missing; public access was not verified")
 	}
 	verification, cancel := context.WithTimeout(ctx, 60*time.Second)
 	defer cancel()
@@ -143,7 +143,7 @@ func tailscaleGet(ctx context.Context, client *http.Client, origin, path string,
 }
 
 func verifyTailscaleInitialize(ctx context.Context, client *http.Client, origin, token string) error {
-	response, err := tailscaleMCPPost(ctx, client, origin, token, "", "", `{"jsonrpc":"2.0","id":771,"method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"agentdock-funnel-check","version":"1"}}}`)
+	response, err := tailscaleMCPPost(ctx, client, origin, token, "", "", `{"jsonrpc":"2.0","id":771,"method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"actovo-funnel-check","version":"1"}}}`)
 	if err != nil {
 		return err
 	}

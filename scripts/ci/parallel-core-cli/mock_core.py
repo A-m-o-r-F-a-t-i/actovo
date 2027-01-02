@@ -92,7 +92,7 @@ class Handler(BaseHTTPRequestHandler):
                 200,
                 {
                     "ok": True,
-                    "source": "agentdock-api",
+                    "source": "actovo-api",
                     "service": "ACTOVO",
                     "version": "candidate",
                     "auth_enabled": True,

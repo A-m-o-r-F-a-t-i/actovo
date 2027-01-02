@@ -24,7 +24,7 @@ func TestServeStdioUsesOfficialSDKTransport(t *testing.T) {
 	}()
 
 	client := mcpsdk.NewClient(
-		&mcpsdk.Implementation{Name: "agentdock-test", Version: "1.0.0"},
+		&mcpsdk.Implementation{Name: "actovo-test", Version: "1.0.0"},
 		&mcpsdk.ClientOptions{Capabilities: &mcpsdk.ClientCapabilities{}},
 	)
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
@@ -82,7 +82,7 @@ func TestServeStdioAdvertisesStableContextInstructions(t *testing.T) {
 			}()
 
 			client := mcpsdk.NewClient(
-				&mcpsdk.Implementation{Name: "agentdock-test", Version: "1.0.0"},
+				&mcpsdk.Implementation{Name: "actovo-test", Version: "1.0.0"},
 				&mcpsdk.ClientOptions{Capabilities: &mcpsdk.ClientCapabilities{}},
 			)
 			ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
@@ -118,15 +118,15 @@ func TestServeStdioAdvertisesStableContextInstructions(t *testing.T) {
 func TestServeStdioPreservesScopedAGENTSContentThroughContext(t *testing.T) {
 	root := t.TempDir()
 	cfg := config.Config{
-		AgentDockHome:       filepath.Join(root, "state"),
-		AgentDockDefaultDir: filepath.Join(root, "workspace"),
+		ACTOVOHome:       filepath.Join(root, "state"),
+		ACTOVODefaultDir: filepath.Join(root, "workspace"),
 	}
 	if err := cfg.Normalize(); err != nil {
 		t.Fatal(err)
 	}
 	for path, marker := range map[string]string{
-		filepath.Join(cfg.AgentDockHome, "AGENTS.md"):       "GLOBAL-AGENTS-MARKER",
-		filepath.Join(cfg.AgentDockDefaultDir, "AGENTS.md"): "WORKSPACE-AGENTS-MARKER",
+		filepath.Join(cfg.ACTOVOHome, "AGENTS.md"):       "GLOBAL-AGENTS-MARKER",
+		filepath.Join(cfg.ACTOVODefaultDir, "AGENTS.md"): "WORKSPACE-AGENTS-MARKER",
 	} {
 		if err := os.WriteFile(path, []byte(marker), 0o600); err != nil {
 			t.Fatal(err)
@@ -145,7 +145,7 @@ func TestServeStdioPreservesScopedAGENTSContentThroughContext(t *testing.T) {
 	go func() { serverDone <- server.ServeStdio(serverInput, serverOutput) }()
 
 	client := mcpsdk.NewClient(
-		&mcpsdk.Implementation{Name: "agentdock-instructions-test", Version: "1.0.0"},
+		&mcpsdk.Implementation{Name: "actovo-instructions-test", Version: "1.0.0"},
 		&mcpsdk.ClientOptions{Capabilities: &mcpsdk.ClientCapabilities{}},
 	)
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
@@ -163,7 +163,7 @@ func TestServeStdioPreservesScopedAGENTSContentThroughContext(t *testing.T) {
 			t.Fatalf("MCP initialize duplicated scoped AGENTS.md content %q", marker)
 		}
 	}
-	instructions := readMCPInstructionSnapshot(t, session, cfg.AgentDockDefaultDir)
+	instructions := readMCPInstructionSnapshot(t, session, cfg.ACTOVODefaultDir)
 	if len(instructions.Files) != 2 || instructions.Files[0].Content != "GLOBAL-AGENTS-MARKER" || instructions.Files[1].Content != "WORKSPACE-AGENTS-MARKER" {
 		t.Fatalf("MCP context lost scoped AGENTS.md content or rule order: %#v", instructions.Files)
 	}
@@ -182,8 +182,8 @@ func TestServeStdioPreservesScopedAGENTSContentThroughContext(t *testing.T) {
 
 func TestServeStdioKeepsPrivateAndDeferredToolsOutsideDefaultDirectory(t *testing.T) {
 	cfg := config.Config{
-		AgentDockDefaultDir: t.TempDir(),
-		AgentDockHome:       filepath.Join(t.TempDir(), ".actovo"),
+		ACTOVODefaultDir: t.TempDir(),
+		ACTOVOHome:       filepath.Join(t.TempDir(), ".actovo"),
 	}
 	if err := cfg.Normalize(); err != nil {
 		t.Fatal(err)
@@ -201,7 +201,7 @@ func TestServeStdioKeepsPrivateAndDeferredToolsOutsideDefaultDirectory(t *testin
 	go func() { serverDone <- server.ServeStdio(serverInput, serverOutput) }()
 
 	client := mcpsdk.NewClient(
-		&mcpsdk.Implementation{Name: "agentdock-schema-test", Version: "1.0.0"},
+		&mcpsdk.Implementation{Name: "actovo-schema-test", Version: "1.0.0"},
 		&mcpsdk.ClientOptions{Capabilities: &mcpsdk.ClientCapabilities{}},
 	)
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)

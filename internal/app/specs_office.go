@@ -125,7 +125,7 @@ func editOfficeDocument(ctx context.Context, r *Runtime, request office.EditDocu
 	if revision != request.ExpectedRevision {
 		return nil, toolError("DOCUMENT_REVISION_CONFLICT", "The document changed after inspection. Read it again before editing.", "validation")
 	}
-	if pathOverlaps(filepath.Join(root, relative), r.cfg.AgentDockHome) {
+	if pathOverlaps(filepath.Join(root, relative), r.cfg.ACTOVOHome) {
 		return nil, toolError("DOCUMENT_PATH_FORBIDDEN", "Office edits cannot target ACTOVO's internal files.", "validation")
 	}
 	for _, part := range strings.Split(relative, "/") {

@@ -15,7 +15,7 @@ func profileRuntime(t *testing.T, settings permission.Settings, mode string) (*R
 	t.Helper()
 	r := executionTestRuntime(t)
 	ctx := scopeHost("profile-fixture")
-	if _, err := r.Call(ctx, "agentdock_context", nil); err != nil {
+	if _, err := r.Call(ctx, "actovo_context", nil); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := r.permissions.Update(ctx, permission.Change{Scope: "global", Mode: mode, ConfirmFull: mode == permission.Full, ExpectedRevision: 1, Settings: &settings}); err != nil {
@@ -50,13 +50,13 @@ func TestExecutionProfileFilesystemBoundaryAndOpaqueCommands(t *testing.T) {
 	}{
 		{"exec_command", map[string]any{"cmd": "echo harmless-looking"}},
 		{"mcp_tool_call", map[string]any{"name": "remote:read", "arguments": map[string]any{}}},
-		{"apply_patch", patchAddRequest(filepath.Join(r.cfg.AgentDockHome, "owned.txt"), "must not write control state")},
+		{"apply_patch", patchAddRequest(filepath.Join(r.cfg.ACTOVOHome, "owned.txt"), "must not write control state")},
 	} {
 		if _, err = r.Call(WithLocalUserAction(ctx), call.name, call.args); err == nil {
 			t.Fatalf("local action bypassed profile: %s", call.name)
 		}
 	}
-	if _, err = os.Stat(filepath.Join(r.cfg.AgentDockHome, "owned.txt")); !os.IsNotExist(err) {
+	if _, err = os.Stat(filepath.Join(r.cfg.ACTOVOHome, "owned.txt")); !os.IsNotExist(err) {
 		t.Fatal("control state write happened")
 	}
 }
@@ -67,7 +67,7 @@ func TestExecutionProfileReadAndDenyModes(t *testing.T) {
 			settings := permission.DefaultSettings()
 			settings.Profile.Filesystem = fs
 			r, ctx := profileRuntime(t, settings, permission.Full)
-			if err := os.WriteFile(filepath.Join(r.cfg.AgentDockDefaultDir, "read.txt"), []byte("read"), 0600); err != nil {
+			if err := os.WriteFile(filepath.Join(r.cfg.ACTOVODefaultDir, "read.txt"), []byte("read"), 0600); err != nil {
 				t.Fatal(err)
 			}
 			_, err := r.Call(ctx, "read_file", map[string]any{"path": "read.txt"})
@@ -77,7 +77,7 @@ func TestExecutionProfileReadAndDenyModes(t *testing.T) {
 			if _, err = r.Call(ctx, "apply_patch", patchAddRequest("denied.txt", "no")); err == nil {
 				t.Fatal("write admitted")
 			}
-			if _, err = os.Stat(filepath.Join(r.cfg.AgentDockDefaultDir, "denied.txt")); !os.IsNotExist(err) {
+			if _, err = os.Stat(filepath.Join(r.cfg.ACTOVODefaultDir, "denied.txt")); !os.IsNotExist(err) {
 				t.Fatal("denied file exists")
 			}
 		})
@@ -92,7 +92,7 @@ func TestExecutionProfileSymlinkEscape(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(outside, "secret.txt"), []byte("outside"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	link := filepath.Join(r.cfg.AgentDockDefaultDir, "link")
+	link := filepath.Join(r.cfg.ACTOVODefaultDir, "link")
 	if err := os.Symlink(outside, link); err != nil {
 		t.Skipf("symlink fixture unavailable: %v", err)
 	}
@@ -112,7 +112,7 @@ func TestExecutionProfileNeverDoesNotQueueOrWrite(t *testing.T) {
 	if err != nil || len(approvals) != 0 {
 		t.Fatalf("never queued approval %+v %v", approvals, err)
 	}
-	if _, err = os.Stat(filepath.Join(r.cfg.AgentDockDefaultDir, "never.txt")); !os.IsNotExist(err) {
+	if _, err = os.Stat(filepath.Join(r.cfg.ACTOVODefaultDir, "never.txt")); !os.IsNotExist(err) {
 		t.Fatal("never wrote file")
 	}
 }
@@ -145,7 +145,7 @@ func TestExecutionAutoReviewReturnsActualResultAndKeepsCall(t *testing.T) {
 					t.Fatal(err)
 				}
 				raw, _ := json.Marshal(permission.ReviewerConfig{Command: exe, Args: []string{"-test.run=^TestPermissionAutoReviewerProcess$", "--", mode}, TimeoutMS: 5000})
-				if err = os.WriteFile(filepath.Join(r.cfg.AgentDockHome, "execution", "permissions", "auto-review.json"), raw, 0600); err != nil {
+				if err = os.WriteFile(filepath.Join(r.cfg.ACTOVOHome, "execution", "permissions", "auto-review.json"), raw, 0600); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -161,7 +161,7 @@ func TestExecutionAutoReviewReturnsActualResultAndKeepsCall(t *testing.T) {
 			if err != nil || approval.CallID != stringArg(result, "call_id") || approval.DecidedBy != permission.ReviewerAuto {
 				t.Fatalf("wrong root/reviewer %+v %v", approval, err)
 			}
-			content, readErr := os.ReadFile(filepath.Join(r.cfg.AgentDockDefaultDir, "auto.txt"))
+			content, readErr := os.ReadFile(filepath.Join(r.cfg.ACTOVODefaultDir, "auto.txt"))
 			if mode == "approve" {
 				if readErr != nil || normalizePatchText(content) != "immutable\n" || approval.DispatchCount != 1 || approval.Status != "succeeded" {
 					t.Fatalf("approved request did not run once: %+v %v", approval, readErr)
@@ -204,7 +204,7 @@ func TestExecutionProfileSearchNeverInvokesExternalHelperOrGitConfig(t *testing.
 	settings.Profile.Network = permission.Deny
 	settings.Profile.SandboxBoundary = permission.BoundaryWorkspace
 	r, ctx := profileRuntime(t, settings, permission.Full)
-	root := r.cfg.AgentDockDefaultDir
+	root := r.cfg.ACTOVODefaultDir
 	if err := os.WriteFile(filepath.Join(root, "sample.txt"), []byte("needle"), 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -240,7 +240,7 @@ func TestExecutionProfileSearchNeverInvokesExternalHelperOrGitConfig(t *testing.
 func TestExecutionCustomPermissionsDisabledUsesModeAndRetainsHistory(t *testing.T) {
 	r := executionTestRuntime(t)
 	ctx := scopeHost("custom-permission-disabled")
-	if _, err := r.Call(ctx, "agentdock_context", nil); err != nil {
+	if _, err := r.Call(ctx, "actovo_context", nil); err != nil {
 		t.Fatal(err)
 	}
 	settings := permission.DefaultSettings()
@@ -272,7 +272,7 @@ func TestExecutionCustomPermissionsDisabledUsesModeAndRetainsHistory(t *testing.
 	if err == nil && !resultReportsFailure(denied) {
 		t.Fatalf("enabled custom profile did not block a write: %+v", denied)
 	}
-	if _, err = os.Stat(filepath.Join(r.cfg.AgentDockDefaultDir, "profile-denied.txt")); !os.IsNotExist(err) {
+	if _, err = os.Stat(filepath.Join(r.cfg.ACTOVODefaultDir, "profile-denied.txt")); !os.IsNotExist(err) {
 		t.Fatal("profile-denied file exists")
 	}
 }

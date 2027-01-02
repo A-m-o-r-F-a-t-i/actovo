@@ -130,7 +130,7 @@ func TestSkillPackageRejectsPurgeForVersionOnlyUninstall(t *testing.T) {
 
 func TestSkillServiceMigratesLegacyRuntimeDataRoot(t *testing.T) {
 	root := t.TempDir()
-	cfg := config.Config{AgentDockHome: filepath.Join(root, ".actovo")}
+	cfg := config.Config{ACTOVOHome: filepath.Join(root, ".actovo")}
 	legacyDir, err := config.LegacySkillDataDir(cfg, "demo-skill")
 	if err != nil {
 		t.Fatal(err)

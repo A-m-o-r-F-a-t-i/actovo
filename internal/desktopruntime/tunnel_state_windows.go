@@ -25,7 +25,7 @@ import (
 )
 
 const (
-	tunnelTokenEntropy             = "agentdock.cloudflare.tunnel.v1"
+	tunnelTokenEntropy             = "actovo.cloudflare.tunnel.v1"
 	generatedCredentialLockTimeout = 30 * time.Second
 	generatedCredentialRetryDelay  = 50 * time.Millisecond
 	generatedCredentialRetryCount  = 3
@@ -370,9 +370,9 @@ func ensureDesktopCredentials(runtimeRoot string) error {
 		entropy string
 		bytes   int
 	}{
-		{name: "Bearer Token", path: filepath.Join(runtimeRoot, "auth-token.dpapi"), entropy: "agentdock.startup.v1", bytes: 32},
-		{name: "OAuth 密码", path: filepath.Join(runtimeRoot, "oauth-password.dpapi"), entropy: "agentdock.oauth.password.v1", bytes: 12},
-		{name: "OAuth 签名密钥", path: filepath.Join(runtimeRoot, "oauth-token-secret.dpapi"), entropy: "agentdock.oauth.secret.v1", bytes: 32},
+		{name: "Bearer Token", path: filepath.Join(runtimeRoot, "auth-token.dpapi"), entropy: "actovo.startup.v1", bytes: 32},
+		{name: "OAuth 密码", path: filepath.Join(runtimeRoot, "oauth-password.dpapi"), entropy: "actovo.oauth.password.v1", bytes: 12},
+		{name: "OAuth 签名密钥", path: filepath.Join(runtimeRoot, "oauth-token-secret.dpapi"), entropy: "actovo.oauth.secret.v1", bytes: 32},
 	}
 	for _, credential := range credentials {
 		if _, err := readOrCreateProtectedText(credential.path, credential.entropy, credential.bytes, credential.name); err != nil {

@@ -11,7 +11,7 @@ import (
 
 func TestStructuredCursorRestoresOmittedSelectorsAndCompactsReplay(t *testing.T) {
 	r := executionTestRuntime(t)
-	path := filepath.Join(r.cfg.AgentDockDefaultDir, "structured-cursor-search.txt")
+	path := filepath.Join(r.cfg.ACTOVODefaultDir, "structured-cursor-search.txt")
 	var content strings.Builder
 	for index := 0; index < 1000; index++ {
 		fmt.Fprintf(&content, "needle-%04d %s\n", index, strings.Repeat("payload ", 8))
@@ -77,7 +77,7 @@ func TestStructuredCursorRestoresOmittedSelectorsAndCompactsReplay(t *testing.T)
 
 func TestStructuredCursorRejectsExplicitSelectorChangesWithExactRetry(t *testing.T) {
 	r := executionTestRuntime(t)
-	path := filepath.Join(r.cfg.AgentDockDefaultDir, "structured-cursor-mismatch.txt")
+	path := filepath.Join(r.cfg.ACTOVODefaultDir, "structured-cursor-mismatch.txt")
 	if err := os.WriteFile(path, []byte(strings.Repeat("needle selector payload\n", 1000)), 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -114,7 +114,7 @@ func TestStructuredCursorRejectsExplicitSelectorChangesWithExactRetry(t *testing
 
 func TestFileRangeCursorKeepsStableLinePages(t *testing.T) {
 	r := executionTestRuntime(t)
-	path := filepath.Join(r.cfg.AgentDockDefaultDir, "line-range.txt")
+	path := filepath.Join(r.cfg.ACTOVODefaultDir, "line-range.txt")
 	var source strings.Builder
 	for line := 1; line <= 730; line++ {
 		fmt.Fprintf(&source, "%04d %s\n", line, strings.Repeat("测试", 28))

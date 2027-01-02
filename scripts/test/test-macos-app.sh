@@ -2,7 +2,7 @@
 set -euo pipefail
 
 ROOT_DIR="${0:A:h:h:h}"
-TMP_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/agentdock-macos-app-test.XXXXXX")"
+TMP_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/actovo-macos-app-test.XXXXXX")"
 MOUNT_POINT="$TMP_ROOT/mount"
 MOUNTED=false
 
@@ -17,7 +17,7 @@ trap cleanup EXIT
 python3 "$ROOT_DIR/scripts/test/check-macos-i18n.py"
 
 APP_DELEGATE="$ROOT_DIR/desktop/macos/ActovoApp/Sources/AppDelegate.swift"
-grep -Fq 'item.autosaveName = "AgentDockMenuBarItem"' "$APP_DELEGATE"
+grep -Fq 'item.autosaveName = "ACTOVOMenuBarItem"' "$APP_DELEGATE"
 grep -Fq 'item.isVisible = true' "$APP_DELEGATE"
 grep -Fq 'NSStatusBar.system.removeStatusItem(item)' "$APP_DELEGATE"
 if grep -Fq 'isVisible = false' "$APP_DELEGATE"; then
@@ -105,12 +105,12 @@ mkdir -p "$payload_dir" "$payload_build/bin" "$payload_build/share/actovo"
 )
 python3 "$ROOT_DIR/packaging/build-core-skill-bundle.py" \
   --output "$payload_build/share/actovo/core-skills"
-agentdock_archive="actovo_darwin_${release_arch}.tar.gz"
-tar -C "$payload_build" -czf "$payload_dir/$agentdock_archive" \
+actovo_archive="actovo_darwin_${release_arch}.tar.gz"
+tar -C "$payload_build" -czf "$payload_dir/$actovo_archive" \
   bin/actovo share/actovo/core-skills
 (
   cd "$payload_dir"
-  shasum -a 256 "$agentdock_archive" > "$agentdock_archive.sha256"
+  shasum -a 256 "$actovo_archive" > "$actovo_archive.sha256"
 )
 
 cat > "$TMP_ROOT/cloudflared.go" <<'GO'

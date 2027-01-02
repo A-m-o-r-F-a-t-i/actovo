@@ -38,7 +38,7 @@ $probe.Start();$port=$probe.LocalEndpoint.Port;$probe.Stop()
 $origin="http://127.0.0.1:$port"
 $credential=[Guid]::NewGuid().ToString('N')
 $headers=@{Authorization='Bearer '+$credential;Accept='application/json, text/event-stream'}
-@{schema_version=1;install_root=$root;agentdock_home=$dataHome;agentdock_default_dir=$workspace;agentdock_binary=$entry;tray_binary=$trayEntry;host='127.0.0.1';port=$port;local_mcp_url=$origin+'/mcp';tunnel_mode='none';privilege_mode='standard';install_channel='script'} | ConvertTo-Json | Set-Content (Join-Path $root 'runtime.json') -Encoding utf8NoBOM
+@{schema_version=1;install_root=$root;actovo_home=$dataHome;actovo_default_dir=$workspace;actovo_binary=$entry;tray_binary=$trayEntry;host='127.0.0.1';port=$port;local_mcp_url=$origin+'/mcp';tunnel_mode='none';privilege_mode='standard';install_channel='script'} | ConvertTo-Json | Set-Content (Join-Path $root 'runtime.json') -Encoding utf8NoBOM
 $project=Join-Path $workspace 'project-sentinel.txt'
 [IO.File]::WriteAllText($project,'preserve-project')
 $cases=[Collections.Generic.List[string]]::new()
@@ -53,7 +53,7 @@ function Start-Owned([string]$binary,[string[]]$arguments){
     $info=[Diagnostics.ProcessStartInfo]::new($binary)
     $info.UseShellExecute=$false;$info.CreateNoWindow=$true;$info.WorkingDirectory=$workspace
     $info.RedirectStandardOutput=$true;$info.RedirectStandardError=$true
-    foreach($key in @($info.Environment.Keys)){if($key.StartsWith('AGENTDOCK_',[StringComparison]::OrdinalIgnoreCase)){[void]$info.Environment.Remove($key)}}
+    foreach($key in @($info.Environment.Keys)){if($key.StartsWith('ACTOVO_',[StringComparison]::OrdinalIgnoreCase)){[void]$info.Environment.Remove($key)}}
     $info.Environment['ACTOVO_HOME']=$dataHome
     $info.Environment['ACTOVO_DEFAULT_DIR']=$workspace
     $info.Environment['ACTOVO_AUTH_TOKEN']=$credential

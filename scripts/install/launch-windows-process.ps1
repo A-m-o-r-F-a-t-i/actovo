@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)][string] $FilePath,
-    [Parameter(Mandatory = $true)][string] $AgentDockBinary,
+    [Parameter(Mandatory = $true)][string] $ACTOVOBinary,
     [string] $Arguments = '',
     [switch] $WaitForExit,
     [switch] $PassThruOutput,
@@ -14,13 +14,13 @@ $ErrorActionPreference = 'Stop'
 
 # The payload's GUI-subsystem shim owns native user-session launch, receipts,
 # deadlines and task cleanup. No scheduled action runs powershell.exe.
-$resolvedBinary = (Resolve-Path -LiteralPath $AgentDockBinary).Path
+$resolvedBinary = (Resolve-Path -LiteralPath $ACTOVOBinary).Path
 $launcher = Join-Path (Split-Path -Parent $resolvedBinary) 'actovo-tray-shim.exe'
 if (-not (Test-Path -LiteralPath $launcher -PathType Leaf)) {
     throw "Native Setup launcher was not found in the payload: $launcher"
 }
 $resolvedTarget = (Resolve-Path -LiteralPath $FilePath).Path
-$requestRoot = Join-Path ([IO.Path]::GetTempPath()) ('agentdock-setup-runtime-' + [Guid]::NewGuid().ToString('N'))
+$requestRoot = Join-Path ([IO.Path]::GetTempPath()) ('actovo-setup-runtime-' + [Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $requestRoot -Force | Out-Null
 $requestPath = Join-Path $requestRoot 'request.json'
 $environment = @{}

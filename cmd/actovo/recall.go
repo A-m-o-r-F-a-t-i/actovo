@@ -78,21 +78,21 @@ func runRecallCommand(ctx context.Context, args []string, stdout, stderr io.Writ
 		}
 		var result recall.Snapshot
 		if args[0] == "restore" {
-			result, err = recall.RestoreBackup(ctx, runtime.AgentDockHome, archive, recall.BackupRestoreOptions{
+			result, err = recall.RestoreBackup(ctx, runtime.ACTOVOHome, archive, recall.BackupRestoreOptions{
 				ImportOptions: options, IdentityFile: identity, Preview: preview,
 			})
 		} else {
-			result, err = recall.ImportSnapshot(ctx, runtime.AgentDockHome, snapshot, options)
+			result, err = recall.ImportSnapshot(ctx, runtime.ACTOVOHome, snapshot, options)
 		}
 		if err != nil {
 			return err
 		}
 		return json.NewEncoder(stdout).Encode(result)
 	}
-	if _, err := os.Stat(filepath.Join(runtime.AgentDockHome, "recall", "authority.json")); err != nil {
+	if _, err := os.Stat(filepath.Join(runtime.ACTOVOHome, "recall", "authority.json")); err != nil {
 		return err
 	}
-	store, err := recall.Open(ctx, runtime.AgentDockHome)
+	store, err := recall.Open(ctx, runtime.ACTOVOHome)
 	if err != nil {
 		return err
 	}
@@ -111,5 +111,5 @@ func runRecallCommand(ctx context.Context, args []string, stdout, stderr io.Writ
 	return json.NewEncoder(stdout).Encode(struct {
 		*recall.Transfer
 		Path string `json:"snapshot_path"`
-	}{result, filepath.Join(runtime.AgentDockHome, "recall", "snapshots", result.ID)})
+	}{result, filepath.Join(runtime.ACTOVOHome, "recall", "snapshots", result.ID)})
 }

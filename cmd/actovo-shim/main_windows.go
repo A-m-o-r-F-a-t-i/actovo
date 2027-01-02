@@ -69,11 +69,11 @@ func run() error {
 	}
 	executable, err := os.Executable()
 	if err != nil {
-		return fmt.Errorf("resolve AgentDock stable entry: %w", err)
+		return fmt.Errorf("resolve ACTOVO stable entry: %w", err)
 	}
 	executable, err = filepath.Abs(executable)
 	if err != nil {
-		return fmt.Errorf("resolve AgentDock stable entry path: %w", err)
+		return fmt.Errorf("resolve ACTOVO stable entry path: %w", err)
 	}
 	root := filepath.Dir(filepath.Dir(executable))
 	if len(os.Args) == 2 && os.Args[1] == "--notification-tray" && strings.EqualFold(filepath.Base(executable), updateengine.StableTrayShimName) {
@@ -98,7 +98,7 @@ func run() error {
 		target = layout.GenerationTray(active.ActiveVersion)
 	}
 	if info, err := os.Stat(target); err != nil || info.IsDir() {
-		return fmt.Errorf("AgentDock active generation is incomplete: %s", target)
+		return fmt.Errorf("ACTOVO active generation is incomplete: %s", target)
 	}
 	if tray || !policyRecoveryCommand(os.Args[1:]) {
 		ctx, cancel := context.WithTimeout(context.Background(), 6*time.Second)
@@ -120,18 +120,18 @@ func run() error {
 			// the long-lived child tree in a kill-on-close Job owned by this shim so ending
 			// the task cannot orphan either the generation tray host or the generation Core.
 			if err := command.Start(); err != nil {
-				return fmt.Errorf("start AgentDock active generation: %w", err)
+				return fmt.Errorf("start ACTOVO active generation: %w", err)
 			}
 			controller, err := processctl.Attach(command)
 			if err != nil {
 				_ = command.Process.Kill()
 				_ = command.Wait()
-				return fmt.Errorf("supervise AgentDock active generation: %w", err)
+				return fmt.Errorf("supervise ACTOVO active generation: %w", err)
 			}
 			runErr = command.Wait()
 			closeErr := controller.Close()
 			if runErr == nil && closeErr != nil {
-				return fmt.Errorf("release AgentDock active generation supervisor: %w", closeErr)
+				return fmt.Errorf("release ACTOVO active generation supervisor: %w", closeErr)
 			}
 		} else {
 			runErr = command.Run()
@@ -141,13 +141,13 @@ func run() error {
 			if errors.As(runErr, &exitErr) {
 				os.Exit(exitErr.ExitCode())
 			}
-			return fmt.Errorf("run AgentDock active generation: %w", runErr)
+			return fmt.Errorf("run ACTOVO active generation: %w", runErr)
 		}
 		return nil
 	}
 
 	if err := command.Start(); err != nil {
-		return fmt.Errorf("start AgentDock tray generation: %w", err)
+		return fmt.Errorf("start ACTOVO tray generation: %w", err)
 	}
 	return command.Process.Release()
 }
@@ -213,7 +213,7 @@ func shimChildRequiresParentLifetime(tray bool, args []string) bool {
 func resolveActiveWithRecovery(root string, store *updateengine.Store, layout updateengine.WindowsLayout, allowInstallerHost ...bool) (updateengine.ActiveVersion, error) {
 	active, err := store.ReadActive()
 	if err != nil {
-		return updateengine.ActiveVersion{}, fmt.Errorf("read AgentDock active version: %w", err)
+		return updateengine.ActiveVersion{}, fmt.Errorf("read ACTOVO active version: %w", err)
 	}
 
 	// An elevated Core task must enter through the stable, job-owning shim while
@@ -286,15 +286,15 @@ func resolveActiveWithRecovery(root string, store *updateengine.Store, layout up
 				details = strings.TrimSpace(recoveryStdout.String())
 			}
 			if details != "" {
-				return updateengine.ActiveVersion{}, fmt.Errorf("recover interrupted AgentDock update: %w: %s", runErr, details)
+				return updateengine.ActiveVersion{}, fmt.Errorf("recover interrupted ACTOVO update: %w: %s", runErr, details)
 			}
-			return updateengine.ActiveVersion{}, fmt.Errorf("recover interrupted AgentDock update: %w", runErr)
+			return updateengine.ActiveVersion{}, fmt.Errorf("recover interrupted ACTOVO update: %w", runErr)
 		}
-		return updateengine.ActiveVersion{}, fmt.Errorf("recover interrupted AgentDock update did not reach a safe terminal result: %v", resultErr)
+		return updateengine.ActiveVersion{}, fmt.Errorf("recover interrupted ACTOVO update did not reach a safe terminal result: %v", resultErr)
 	}
 	recovered, err := store.ReadActive()
 	if err != nil {
-		return updateengine.ActiveVersion{}, fmt.Errorf("read recovered AgentDock active version: %w", err)
+		return updateengine.ActiveVersion{}, fmt.Errorf("read recovered ACTOVO active version: %w", err)
 	}
 	return recovered, nil
 }

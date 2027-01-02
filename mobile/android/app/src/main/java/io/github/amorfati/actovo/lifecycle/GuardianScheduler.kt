@@ -13,8 +13,8 @@ import io.github.amorfati.actovo.model.WorkbenchSettings
 import java.util.concurrent.TimeUnit
 
 object GuardianScheduler {
-    private const val UNIQUE_PERIODIC = "agentdock-guardian-periodic"
-    private const val UNIQUE_BOOT = "agentdock-guardian-boot-check"
+    private const val UNIQUE_PERIODIC = "actovo-guardian-periodic"
+    private const val UNIQUE_BOOT = "actovo-guardian-boot-check"
 
     fun configure(context: Context, settings: WorkbenchSettings) {
         val manager = WorkManager.getInstance(context)

@@ -104,7 +104,7 @@ func TestToolOutputSharedUnicodeBudgetAndDurableRead(t *testing.T) {
 	if err == nil {
 		t.Fatal("mixed offset units accepted")
 	}
-	if err = os.Remove(filepath.Join(r.cfg.AgentDockHome, "tasks", "activity", "payloads", call.OutputSource.Ref+".json")); err != nil {
+	if err = os.Remove(filepath.Join(r.cfg.ACTOVOHome, "tasks", "activity", "payloads", call.OutputSource.Ref+".json")); err != nil {
 		t.Fatal(err)
 	}
 	if _, err = r.Call(ctx, "read_file", map[string]any{"path": uri}); err == nil {
@@ -137,7 +137,7 @@ func TestToolOutputFixedBudgetAndRequiredFilePaging(t *testing.T) {
 	}
 	setOutputBudget(t, r, true, 1000)
 	text := strings.Repeat("规则💡", 2000)
-	path := filepath.Join(r.cfg.AgentDockDefaultDir, "AGENTS.md")
+	path := filepath.Join(r.cfg.ACTOVODefaultDir, "AGENTS.md")
 	if err := os.WriteFile(path, []byte(text), 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -237,7 +237,7 @@ func TestToolOutputRedactionAndOriginalTruncationRemainExplicit(t *testing.T) {
 	t.Run("MCP source storage failure", func(t *testing.T) {
 		fixture := newCatalogFixture(t, 1)
 		fixture.largeResult.Store(true)
-		cfg := config.Config{AgentDockHome: t.TempDir(), AgentDockDefaultDir: t.TempDir()}
+		cfg := config.Config{ACTOVOHome: t.TempDir(), ACTOVODefaultDir: t.TempDir()}
 		if err := cfg.Normalize(); err != nil {
 			t.Fatal(err)
 		}
@@ -250,7 +250,7 @@ func TestToolOutputRedactionAndOriginalTruncationRemainExplicit(t *testing.T) {
 		if _, err := runtime.RuntimeMCPManage(ctx, map[string]any{"action": "add", "name": "pages", "description": "source retention fixture", "transport": "streamable_http", "url": fixture.server.URL, "enabled": true}); err != nil {
 			t.Fatal(err)
 		}
-		payloadDir := filepath.Join(cfg.AgentDockHome, "tasks", "activity", "payloads")
+		payloadDir := filepath.Join(cfg.ACTOVOHome, "tasks", "activity", "payloads")
 		preserved := payloadDir + "-preserved"
 		if err := os.Rename(payloadDir, preserved); err != nil {
 			t.Fatal(err)

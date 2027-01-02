@@ -44,9 +44,9 @@ func (r *Runtime) rememberCapabilityAccess(binding activity.Binding, tool string
 		if server := stringArg(args, "server"); server != "" {
 			names = append(names, server)
 		}
-	case "plugin_load", "agentdock_context":
+	case "plugin_load", "actovo_context":
 		field := "mcp_servers"
-		if tool == "agentdock_context" {
+		if tool == "actovo_context" {
 			field = "dynamic_mcp"
 		}
 		var entries []struct {
@@ -146,5 +146,5 @@ func (r *Runtime) capabilityNoticeBlocks(binding activity.Binding) []string {
 		payload = append(payload, item)
 	}
 	raw, _ := json.Marshal(payload)
-	return []string{fmt.Sprintf("[[ACTOVO_CAPABILITY_UPDATE_V1]]\n%s\nThe listed MCP capabilities changed. Inspect the relevant tool before the next use; do not load unrelated Heavy plugins.\n[[END_AGENTDOCK_CAPABILITY_UPDATE_V1]]", raw)}
+	return []string{fmt.Sprintf("[[ACTOVO_CAPABILITY_UPDATE_V1]]\n%s\nThe listed MCP capabilities changed. Inspect the relevant tool before the next use; do not load unrelated Heavy plugins.\n[[END_ACTOVO_CAPABILITY_UPDATE_V1]]", raw)}
 }

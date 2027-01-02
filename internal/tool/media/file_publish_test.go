@@ -246,7 +246,7 @@ func newFilePublishTestService(t *testing.T) (*Service, string, string) {
 		t.Fatal(err)
 	}
 	home := filepath.Join(t.TempDir(), "home")
-	return New(config.Config{AgentDockHome: home}, ws, nil), root, home
+	return New(config.Config{ACTOVOHome: home}, ws, nil), root, home
 }
 
 func resultSize(result Result) int64 {

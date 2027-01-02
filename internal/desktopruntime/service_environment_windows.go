@@ -96,7 +96,7 @@ func platformPrepareCoreEnvironment(runtimeRoot string) error {
 	if err := os.Remove(legacyNexusTokenPath); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return fmt.Errorf("删除已废弃的 Nexus Token 失败: %w", err)
 	}
-	authToken, err := readOrCreateProtectedText(filepath.Join(root, "auth-token.dpapi"), "agentdock.startup.v1", 32, "Bearer Token")
+	authToken, err := readOrCreateProtectedText(filepath.Join(root, "auth-token.dpapi"), "actovo.startup.v1", 32, "Bearer Token")
 	if err != nil {
 		return err
 	}
@@ -115,7 +115,7 @@ func platformPrepareCoreEnvironment(runtimeRoot string) error {
 		// 仅显式启用提权模式的桌面计划任务允许 Core 使用管理员令牌。
 		managed["ACTOVO_ALLOW_ELEVATED"] = "true"
 	}
-	if path := strings.TrimSpace(manifest.AgentDockHome); path != "" {
+	if path := strings.TrimSpace(manifest.ACTOVOHome); path != "" {
 		managed["ACTOVO_HOME"] = filepath.Clean(path)
 	}
 	for name, value := range optionEnvironment {
@@ -152,11 +152,11 @@ func platformPrepareCoreEnvironment(runtimeRoot string) error {
 			return err
 		}
 	}
-	oauthPassword, err := readOrCreateProtectedText(filepath.Join(root, "oauth-password.dpapi"), "agentdock.oauth.password.v1", 12, "OAuth 密码")
+	oauthPassword, err := readOrCreateProtectedText(filepath.Join(root, "oauth-password.dpapi"), "actovo.oauth.password.v1", 12, "OAuth 密码")
 	if err != nil {
 		return err
 	}
-	oauthSecret, err := readOrCreateProtectedText(filepath.Join(root, "oauth-token-secret.dpapi"), "agentdock.oauth.secret.v1", 32, "OAuth 签名密钥")
+	oauthSecret, err := readOrCreateProtectedText(filepath.Join(root, "oauth-token-secret.dpapi"), "actovo.oauth.secret.v1", 32, "OAuth 签名密钥")
 	if err != nil {
 		return err
 	}

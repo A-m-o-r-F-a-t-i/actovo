@@ -17,7 +17,7 @@ import (
 func TestOutputBudgetBothAdaptersPreserveCopiesAndInsertion(t *testing.T) {
 	for _, adapter := range []string{"SDK", "Invoke"} {
 		t.Run(adapter, func(t *testing.T) {
-			h := newMCPAppTestHarness(t, config.Config{AgentDockHome: t.TempDir(), AgentDockDefaultDir: t.TempDir()})
+			h := newMCPAppTestHarness(t, config.Config{ACTOVOHome: t.TempDir(), ACTOVODefaultDir: t.TempDir()})
 			_, err := h.runtime.RuntimeUpdateDisplaySettings(t.Context(), config.DisplayChange{ExpectedRevision: h.runtime.MCPPresentationSettings().Revision, ToolOutput: &config.ToolOutputSettings{Enabled: true, MaxChars: 1000}})
 			if err != nil {
 				t.Fatal(err)
@@ -42,7 +42,7 @@ func TestOutputBudgetBothAdaptersPreserveCopiesAndInsertion(t *testing.T) {
 				}
 				return normalizedEnvelope(t, result)
 			}
-			root := h.runtime.Config().AgentDockDefaultDir
+			root := h.runtime.Config().ACTOVODefaultDir
 			body := strings.Repeat("中😀e\u0301\r\n", 500)
 			path := filepath.Join(root, "large-output.txt")
 			if err = os.WriteFile(path, []byte(body), 0600); err != nil {
@@ -91,10 +91,10 @@ func TestOutputBudgetBothAdaptersPreserveCopiesAndInsertion(t *testing.T) {
 			if page["isError"] == true || pageBody == "" || utf8.RuneCountInString(pageBody) > 1000 || !strings.HasPrefix(body, visible+pageBody) {
 				t.Fatalf("adapter could not resume at the retained source position: %#v", pageData)
 			}
-			if asMap(pageData["agentdock_guidance"])["response_additions"] != nil {
+			if asMap(pageData["actovo_guidance"])["response_additions"] != nil {
 				t.Fatal("source read claimed insertion twice")
 			}
-			replayed, err := activity.New(filepath.Join(h.runtime.Config().AgentDockHome, "tasks", "activity"), activity.Options{})
+			replayed, err := activity.New(filepath.Join(h.runtime.Config().ACTOVOHome, "tasks", "activity"), activity.Options{})
 			if err != nil {
 				t.Fatal(err)
 			}

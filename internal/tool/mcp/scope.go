@@ -7,29 +7,29 @@ import (
 )
 
 const (
-	// ScopeAgentDockBuiltin identifies tools exposed directly by the AgentDock
+	// ScopeACTOVOBuiltin identifies tools exposed directly by the ACTOVO
 	// gateway. They are never members of a nested dynamic MCP catalog.
-	ScopeAgentDockBuiltin = "agentdock_builtin"
-	// ScopeAgentDockMCP identifies tools provided by dynamic MCP servers that are
-	// registered inside AgentDock.
-	ScopeAgentDockMCP = "agentdock_mcp"
-	// InvokeDirect means the caller invokes the already exposed AgentDock tool.
+	ScopeACTOVOBuiltin = "actovo_builtin"
+	// ScopeACTOVOMCP identifies tools provided by dynamic MCP servers that are
+	// registered inside ACTOVO.
+	ScopeACTOVOMCP = "actovo_mcp"
+	// InvokeDirect means the caller invokes the already exposed ACTOVO tool.
 	InvokeDirect = "direct"
 )
 
 func dynamicMCPOrigin(server string) string {
 	server = strings.TrimSpace(server)
 	if server == "" {
-		return ScopeAgentDockMCP
+		return ScopeACTOVOMCP
 	}
-	return ScopeAgentDockMCP + ":" + server
+	return ScopeACTOVOMCP + ":" + server
 }
 
 func annotateDynamicMCPRoute(result map[string]any, server string) {
 	if result == nil {
 		return
 	}
-	result["scope"] = ScopeAgentDockMCP
+	result["scope"] = ScopeACTOVOMCP
 	result["origin"] = dynamicMCPOrigin(server)
 	result["discover_via"] = ToolList
 	result["inspect_via"] = ToolInspect
@@ -45,7 +45,7 @@ func annotateDynamicMCPToolSummary(item *mcpclient.ToolSummary) {
 	if item == nil {
 		return
 	}
-	item.Scope = ScopeAgentDockMCP
+	item.Scope = ScopeACTOVOMCP
 	item.Origin = dynamicMCPOrigin(item.Server)
 	item.InvokeVia = ToolCall
 }

@@ -32,7 +32,7 @@ func TestQuickTunnelParsingStaysInRuntime(t *testing.T) {
 	}
 }
 
-func TestWindowsTunnelLifecycleTestsIsolateAgentDockHome(t *testing.T) {
+func TestWindowsTunnelLifecycleTestsIsolateACTOVOHome(t *testing.T) {
 	for _, name := range []string{
 		"test-windows-quick-tunnel-lifecycle.ps1",
 		"test-windows-named-tunnel-lifecycle.ps1",
@@ -52,7 +52,7 @@ func TestWindowsTunnelLifecycleTestsIsolateAgentDockHome(t *testing.T) {
 				"$env:ACTOVO_DEFAULT_DIR = $oldDefaultDir",
 			} {
 				if !strings.Contains(content, want) {
-					t.Fatalf("%s must isolate the lifecycle fixture from the developer's AgentDock state; missing %q", name, want)
+					t.Fatalf("%s must isolate the lifecycle fixture from the developer's ACTOVO state; missing %q", name, want)
 				}
 			}
 		})

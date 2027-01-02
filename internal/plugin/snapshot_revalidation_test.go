@@ -42,7 +42,7 @@ func newRevalidationPluginStore(t *testing.T) (*Store, *revalidationDirectoryFil
 		}
 	}
 	for path, data := range map[string]string{
-		filepath.Join(root, "plugin.json"): `{"$schema":"https://agent-plugins.org/schemas/1.0.0/plugin.schema.json","name":"clock-plugin","version":"1.0.0","description":"Clock fixture","extensions":{"io.github.uvwt.agentdock":{"heavy":true}}}`,
+		filepath.Join(root, "plugin.json"): `{"$schema":"https://agent-plugins.org/schemas/1.0.0/plugin.schema.json","name":"clock-plugin","version":"1.0.0","description":"Clock fixture","extensions":{"io.github.uvwt.actovo":{"heavy":true}}}`,
 		filepath.Join(skill, "SKILL.md"):   "---\nname: clock-skill\ndescription: Clock fixture\n---\nfixture\n",
 		state:                              `{"enabled":true }`,
 	} {

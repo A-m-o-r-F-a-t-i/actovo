@@ -105,7 +105,7 @@ func (svc *Service) ensureWSLFileHelper(ctx context.Context, selection fileRunti
 	if manifest.ProtocolVersion != wslHelperProtocolVersion {
 		return wslHelperResolved{}, toolErrorDetails(
 			"WSL_HELPER_PROTOCOL_MISMATCH",
-			"bundled WSL file helper protocol does not match this AgentDock build",
+			"bundled WSL file helper protocol does not match this ACTOVO build",
 			"runtime",
 			map[string]any{"expected": wslHelperProtocolVersion, "actual": manifest.ProtocolVersion},
 		)
@@ -139,7 +139,7 @@ func (svc *Service) ensureWSLFileHelper(ctx context.Context, selection fileRunti
 	if err := svc.deployWSLHelper(ctx, wslPath, selection, targetPath, expectedHash, payload); err != nil {
 		return wslHelperResolved{}, toolErrorDetails(
 			"WSL_HELPER_INSTALL_FAILED",
-			"could not install the bundled AgentDock WSL file helper",
+			"could not install the bundled ACTOVO WSL file helper",
 			"runtime",
 			map[string]any{
 				"wsl_distribution": selection.Distribution,
@@ -172,7 +172,7 @@ func validateWSLHelperLinuxPath(raw string) (string, error) {
 func loadWSLHelperManifest() (wslHelperManifest, string, error) {
 	executable, err := os.Executable()
 	if err != nil {
-		return wslHelperManifest{}, "", fmt.Errorf("resolve AgentDock executable: %w", err)
+		return wslHelperManifest{}, "", fmt.Errorf("resolve ACTOVO executable: %w", err)
 	}
 	helperDir := filepath.Join(filepath.Dir(executable), "wsl-helper")
 	manifestPath := filepath.Join(helperDir, wslHelperManifestName)
@@ -180,7 +180,7 @@ func loadWSLHelperManifest() (wslHelperManifest, string, error) {
 	if err != nil {
 		return wslHelperManifest{}, "", toolErrorDetails(
 			"WSL_HELPER_PAYLOAD_NOT_FOUND",
-			"this AgentDock installation does not contain the WSL file helper payload",
+			"this ACTOVO installation does not contain the WSL file helper payload",
 			"runtime",
 			map[string]any{"manifest": manifestPath, "reason": err.Error()},
 		)
@@ -268,7 +268,7 @@ func (svc *Service) detectWSLHelperArchitecture(ctx context.Context, wslPath str
 	default:
 		return "", toolErrorDetails(
 			"WSL_HELPER_ARCH_UNSUPPORTED",
-			"the selected WSL distribution architecture is not supported by AgentDock",
+			"the selected WSL distribution architecture is not supported by ACTOVO",
 			"runtime",
 			map[string]any{"architecture": arch, "wsl_distribution": selection.Distribution},
 		)
@@ -278,12 +278,12 @@ func (svc *Service) detectWSLHelperArchitecture(ctx context.Context, wslPath str
 func (svc *Service) resolveWSLHelperTargetPath(ctx context.Context, wslPath string, selection fileRuntimeSelection) (string, error) {
 	probeCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
-	const script = `state=${XDG_STATE_HOME:-}; case "$state" in /*) ;; *) state="$HOME/.local/state" ;; esac; printf '%s' "$state/agentdock/bin/actovo-wsl-helper"`
+	const script = `state=${XDG_STATE_HOME:-}; case "$state" in /*) ;; *) state="$HOME/.local/state" ;; esac; printf '%s' "$state/actovo/bin/actovo-wsl-helper"`
 	result, err := svc.runWSLCommand(probeCtx, wslPath, selection, nil, "/bin/sh", "-c", script)
 	if err != nil {
 		return "", toolErrorDetails(
 			"WSL_HELPER_STATE_PATH_FAILED",
-			"could not resolve the AgentDock state directory in the selected WSL distribution",
+			"could not resolve the ACTOVO state directory in the selected WSL distribution",
 			"runtime",
 			map[string]any{"wsl_distribution": selection.Distribution, "reason": err.Error(), "stderr": truncateString(strings.TrimSpace(string(result.Stderr)), 2000)},
 		)
@@ -313,7 +313,7 @@ func (svc *Service) verifyWSLHelperProtocol(ctx context.Context, wslPath string,
 	if err != nil {
 		return toolErrorDetails(
 			"WSL_HELPER_START_FAILED",
-			"the AgentDock WSL file helper could not be started",
+			"the ACTOVO WSL file helper could not be started",
 			"runtime",
 			map[string]any{"wsl_distribution": selection.Distribution, "helper": helperPath, "reason": err.Error(), "stderr": truncateString(strings.TrimSpace(string(result.Stderr)), 2000)},
 		)
@@ -322,7 +322,7 @@ func (svc *Service) verifyWSLHelperProtocol(ctx context.Context, wslPath string,
 	if actual != wslHelperProtocolVersion {
 		return toolErrorDetails(
 			"WSL_HELPER_PROTOCOL_MISMATCH",
-			"the AgentDock WSL file helper protocol is incompatible with this AgentDock build",
+			"the ACTOVO WSL file helper protocol is incompatible with this ACTOVO build",
 			"runtime",
 			map[string]any{"expected": wslHelperProtocolVersion, "actual": actual, "helper": helperPath},
 		)

@@ -17,21 +17,21 @@ func TestNormalizePreservesExistingUnixWorkspacePermissions(t *testing.T) {
 	if err := os.Chmod(workspace, 0770); err != nil {
 		t.Fatal(err)
 	}
-	cfg := Config{AgentDockHome: filepath.Join(root, "state"), AgentDockDefaultDir: workspace}
+	cfg := Config{ACTOVOHome: filepath.Join(root, "state"), ACTOVODefaultDir: workspace}
 	if err := cfg.Normalize(); err != nil {
 		t.Fatal(err)
 	}
-	for path, mode := range map[string]os.FileMode{workspace: 0770, cfg.AgentDockHome: 0700} {
+	for path, mode := range map[string]os.FileMode{workspace: 0770, cfg.ACTOVOHome: 0700} {
 		info, err := os.Stat(path)
 		if err != nil || info.Mode().Perm() != mode {
 			t.Fatalf("directory permissions changed or unsecured: %s mode=%v err=%v", path, mode, err)
 		}
 	}
-	cfg.AgentDockDefaultDir = filepath.Join(root, "new-workspace")
+	cfg.ACTOVODefaultDir = filepath.Join(root, "new-workspace")
 	if err := cfg.Normalize(); err != nil {
 		t.Fatal(err)
 	}
-	info, err := os.Stat(cfg.AgentDockDefaultDir)
+	info, err := os.Stat(cfg.ACTOVODefaultDir)
 	if err != nil || info.Mode().Perm() != 0700 {
 		t.Fatalf("new workspace is not private: %v", err)
 	}

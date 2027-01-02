@@ -12,10 +12,10 @@ import (
 
 // The new launcher also recovers verified abandoned locks before starting an
 // older rollback generation. Package contents and live/unknown owners remain
-// untouched; only AgentDock's known lock paths are considered.
+// untouched; only ACTOVO's known lock paths are considered.
 func recoverAbandonedCoreLocks(manifest Manifest, root string) {
 	paths := []string{}
-	if home := strings.TrimSpace(manifest.AgentDockHome); filepath.IsAbs(home) {
+	if home := strings.TrimSpace(manifest.ACTOVOHome); filepath.IsAbs(home) {
 		paths = append(paths, filepath.Join(home, "plugins", ".locks", "store.lock"))
 		for _, directory := range []string{"mcp", "env", "tasks"} {
 			paths = append(paths, filepath.Join(home, directory, ".store.lock"))

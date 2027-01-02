@@ -9,11 +9,11 @@ import (
 	"github.com/A-m-o-r-F-a-t-i/actovo/internal/fs/securepath"
 )
 
-// SkillStateDir returns AgentDock's Codex-style document Skill root.
-// Active user Skills live directly under skills/<name>; AgentDock-only state
+// SkillStateDir returns ACTOVO's Codex-style document Skill root.
+// Active user Skills live directly under skills/<name>; ACTOVO-only state
 // and version archives use hidden children of this directory.
 func SkillStateDir(cfg Config) (string, error) {
-	return filepath.Join(cfg.AgentDockHome, "skills"), nil
+	return filepath.Join(cfg.ACTOVOHome, "skills"), nil
 }
 
 // StorageConfig resolves only the storage root. Install/bootstrap commands do
@@ -24,7 +24,7 @@ func StorageConfig(home string) (Config, error) {
 	if home == "" {
 		userHome, err := os.UserHomeDir()
 		if err != nil {
-			return Config{}, fmt.Errorf("resolve AgentDock home: %w", err)
+			return Config{}, fmt.Errorf("resolve ACTOVO home: %w", err)
 		}
 		if userHome == "" {
 			return Config{}, fmt.Errorf("user home is empty")
@@ -33,15 +33,15 @@ func StorageConfig(home string) (Config, error) {
 	}
 	home = filepath.Clean(home)
 	if !filepath.IsAbs(home) {
-		return Config{}, fmt.Errorf("AgentDockHome must be absolute: %s", home)
+		return Config{}, fmt.Errorf("ACTOVOHome must be absolute: %s", home)
 	}
 	if err := os.MkdirAll(home, 0o700); err != nil {
-		return Config{}, fmt.Errorf("create AgentDockHome: %w", err)
+		return Config{}, fmt.Errorf("create ACTOVOHome: %w", err)
 	}
 	if err := securepath.EnsurePrivate(home); err != nil {
-		return Config{}, fmt.Errorf("secure AgentDockHome: %w", err)
+		return Config{}, fmt.Errorf("secure ACTOVOHome: %w", err)
 	}
-	return Config{AgentDockHome: home}, nil
+	return Config{ACTOVOHome: home}, nil
 }
 
 const (
@@ -52,9 +52,9 @@ const (
 // SkillDataRoot returns the documented private runtime-data root for managed
 // Skills. It deliberately stays outside the installed Skill registry.
 func SkillDataRoot(cfg Config) (string, error) {
-	home := filepath.Clean(strings.TrimSpace(cfg.AgentDockHome))
+	home := filepath.Clean(strings.TrimSpace(cfg.ACTOVOHome))
 	if home == "." || !filepath.IsAbs(home) {
-		return "", fmt.Errorf("AgentDockHome must be an absolute path")
+		return "", fmt.Errorf("ACTOVOHome must be an absolute path")
 	}
 	return filepath.Join(home, "skill-data"), nil
 }
@@ -62,9 +62,9 @@ func SkillDataRoot(cfg Config) (string, error) {
 // LegacySkillDataRoot returns the pre-migration private data root. It is only
 // used at the storage migration boundary and must never receive new writes.
 func LegacySkillDataRoot(cfg Config) (string, error) {
-	home := filepath.Clean(strings.TrimSpace(cfg.AgentDockHome))
+	home := filepath.Clean(strings.TrimSpace(cfg.ACTOVOHome))
 	if home == "." || !filepath.IsAbs(home) {
-		return "", fmt.Errorf("AgentDockHome must be an absolute path")
+		return "", fmt.Errorf("ACTOVOHome must be an absolute path")
 	}
 	return filepath.Join(home, "data", "skills"), nil
 }
@@ -106,9 +106,9 @@ func skillDataPath(root, skill string) (string, error) {
 // PluginDataDir returns the private persistent-data directory assigned to one
 // installed Plugin. The path is version-independent so updates preserve data.
 func PluginDataDir(cfg Config, pluginName string) (string, error) {
-	home := filepath.Clean(strings.TrimSpace(cfg.AgentDockHome))
+	home := filepath.Clean(strings.TrimSpace(cfg.ACTOVOHome))
 	if home == "." || !filepath.IsAbs(home) {
-		return "", fmt.Errorf("AgentDockHome must be an absolute path")
+		return "", fmt.Errorf("ACTOVOHome must be an absolute path")
 	}
 	if !validPluginDataName(pluginName) {
 		return "", fmt.Errorf("invalid Plugin name %q", pluginName)
@@ -123,7 +123,7 @@ func PluginDataDir(cfg Config, pluginName string) (string, error) {
 }
 
 // IsReservedSkillEnvironmentKey reports whether a variable is owned by the
-// AgentDock Skill runtime and cannot be supplied through user environment config.
+// ACTOVO Skill runtime and cannot be supplied through user environment config.
 func IsReservedSkillEnvironmentKey(key string) bool {
 	return strings.EqualFold(strings.TrimSpace(key), SkillDataDirEnvKey)
 }

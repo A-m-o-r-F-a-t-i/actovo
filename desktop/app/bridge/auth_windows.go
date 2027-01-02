@@ -11,7 +11,7 @@ import (
 	"unsafe"
 )
 
-const authTokenEntropy = "agentdock.startup.v1"
+const authTokenEntropy = "actovo.startup.v1"
 
 var (
 	modCrypt32             = syscall.NewLazyDLL("crypt32.dll")

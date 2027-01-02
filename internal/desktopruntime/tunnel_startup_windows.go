@@ -18,7 +18,7 @@ func platformSetTunnelAutostart(_ context.Context, runtimeRoot string, enabled b
 		return removeRunValue(name)
 	}
 	if runtime.mode == "funnel" {
-		return errors.New("Tailscale Funnel 使用官方 Windows 服务和后台配置恢复，不创建 AgentDock Cloudflared 自启动项")
+		return errors.New("Tailscale Funnel 使用官方 Windows 服务和后台配置恢复，不创建 ACTOVO Cloudflared 自启动项")
 	}
 	command, err := tunnelStartupCommand(runtime.manifest, runtime.root)
 	if err != nil {
@@ -35,8 +35,8 @@ func tunnelStartupCommand(manifest Manifest, runtimeRoot string) (string, error)
 	if strings.TrimSpace(manifest.TrayBinary) != "" {
 		return quoteWindowsArgument(manifest.TrayBinary) + " --start-tunnel --runtime-root " + quoteWindowsArgument(runtimeRoot), nil
 	}
-	if strings.TrimSpace(manifest.AgentDockBinary) == "" {
-		return "", errors.New("Windows runtime manifest 缺少 agentdock_binary")
+	if strings.TrimSpace(manifest.ACTOVOBinary) == "" {
+		return "", errors.New("Windows runtime manifest 缺少 actovo_binary")
 	}
-	return quoteWindowsArgument(manifest.AgentDockBinary) + " tunnel start --runtime-root " + quoteWindowsArgument(runtimeRoot), nil
+	return quoteWindowsArgument(manifest.ACTOVOBinary) + " tunnel start --runtime-root " + quoteWindowsArgument(runtimeRoot), nil
 }

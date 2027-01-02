@@ -5,7 +5,7 @@ package file
 import "context"
 
 func unsupportedWSLFileRuntime() (Result, error) {
-	return nil, toolError("INVALID_ARGUMENT", "runtime=wsl file tools are only supported by AgentDock on Windows", "validation")
+	return nil, toolError("INVALID_ARGUMENT", "runtime=wsl file tools are only supported by ACTOVO on Windows", "validation")
 }
 
 func (svc *Service) readFileWSL(context.Context, ReadRequest, fileRuntimeSelection) (Result, error) {

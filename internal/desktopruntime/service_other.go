@@ -7,7 +7,7 @@ import (
 	"errors"
 )
 
-var errServiceControlUnsupported = errors.New("当前平台不支持 AgentDock 桌面服务管理")
+var errServiceControlUnsupported = errors.New("当前平台不支持 ACTOVO 桌面服务管理")
 
 func platformServiceStatus(context.Context, string) (ServiceStatus, error) {
 	return ServiceStatus{}, errServiceControlUnsupported

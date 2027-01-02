@@ -26,7 +26,7 @@ type publicAccessTestSystem struct {
 func newPublicAccessTestSystem(t *testing.T, mode string) (tunnelRuntime, *publicAccessTestSystem) {
 	t.Helper()
 	root := t.TempDir()
-	manifest := Manifest{SchemaVersion: 1, AgentDockBinary: filepath.Join(root, "actovo.exe"), CloudflaredBinary: filepath.Join(root, "cloudflared.exe"), Host: "127.0.0.1", Port: 8765, LocalMCPURL: "http://127.0.0.1:8765/mcp", TunnelMode: mode}
+	manifest := Manifest{SchemaVersion: 1, ACTOVOBinary: filepath.Join(root, "actovo.exe"), CloudflaredBinary: filepath.Join(root, "cloudflared.exe"), Host: "127.0.0.1", Port: 8765, LocalMCPURL: "http://127.0.0.1:8765/mcp", TunnelMode: mode}
 	if mode == "quick" || mode == "named" {
 		manifest.PublicURL = "https://old.example.test"
 	}

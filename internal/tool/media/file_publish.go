@@ -53,7 +53,7 @@ func (s *Service) FilePublish(ctx context.Context, request FilePublishRequest) (
 		return nil, err
 	}
 	defer cleanup()
-	store := publicartifacts.New(s.cfg.AgentDockHome, s.cfg.OAuthServerURL, s.cfg.Port)
+	store := publicartifacts.New(s.cfg.ACTOVOHome, s.cfg.OAuthServerURL, s.cfg.Port)
 	published, err := store.Publish(publicartifacts.PublishRequest{Path: pathValue, RetentionSeconds: intValue(request.RetentionSeconds, 0), BaseURL: requestmeta.BaseURL(ctx)})
 	if err != nil {
 		return nil, fmt.Errorf("publish file: %w", err)
@@ -174,7 +174,7 @@ func (s *Service) downloadConnectorFileWithLimit(ctx context.Context, input conn
 	if err != nil {
 		return "", func() {}, err
 	}
-	tmpRoot := filepath.Join(s.cfg.AgentDockHome, "tmp")
+	tmpRoot := filepath.Join(s.cfg.ACTOVOHome, "tmp")
 	if err := os.MkdirAll(tmpRoot, 0o700); err != nil {
 		return "", func() {}, fmt.Errorf("create file publish temp root: %w", err)
 	}

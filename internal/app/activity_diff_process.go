@@ -51,7 +51,7 @@ func (r *Runtime) runActivityGit(ctx context.Context, record workspace.Record, o
 		// Some native Windows ARM64 Git builds reject NUL as a configuration
 		// file. Use an owned empty regular file and an empty hook directory;
 		// never fall back to the user's unrelated global configuration.
-		directory, err := os.MkdirTemp("", "agentdock-git-read-")
+		directory, err := os.MkdirTemp("", "actovo-git-read-")
 		if err != nil {
 			return "", -1, false, err
 		}

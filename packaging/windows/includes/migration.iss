@@ -32,7 +32,7 @@ begin
     FmtMessage(GetLocalizedMessage('MigrationDestination'), [MigrationDestination]),
     False, '');
   MigrationSourcePage.Add('');
-  MigrationSourcePage.Values[0] := AddBackslash(UserHome) + '.agentdock';
+  MigrationSourcePage.Values[0] := AddBackslash(UserHome) + '.actovo';
 
   MigrationCategoriesPage := CreateInputOptionPage(MigrationSourcePage.ID,
     GetLocalizedMessage('MigrationCaption'), GetLocalizedMessage('MigrationSelectCategories'),
@@ -126,7 +126,7 @@ begin
   Summary := AddBackslash(NativeLastRequestDirectory) + 'stdout.log';
   if Failure = '' then
   begin
-    if GetIniString('source', 'product', '', Summary) <> 'AgentDock Workbench' then
+    if GetIniString('source', 'product', '', Summary) <> 'ACTOVO Workbench' then
       Failure := GetLocalizedMessage('MigrationMissingSummary')
     else if GetIniString('source', 'active', '', Summary) <> 'false' then
       Failure := GetLocalizedMessage('MigrationStopOld');

@@ -125,14 +125,14 @@ $platforms = @($report.platforms)
 if (@(Compare-Object @($Architectures | ForEach-Object {"windows/$_"}) $platforms).Count -ne 0) {
     throw "Unexpected build platforms: $($platforms -join ', ')"
 }
-if ([string]$report.agentdock_authenticode -ne 'unsigned') {
-    throw "AgentDock Authenticode state mismatch: $($report.agentdock_authenticode)"
+if ([string]$report.actovo_authenticode -ne 'unsigned') {
+    throw "ACTOVO Authenticode state mismatch: $($report.actovo_authenticode)"
 }
 if ([string]$report.cloudflared_authenticode -ne 'valid') {
     throw 'cloudflared Authenticode verification was not recorded as valid.'
 }
 
-$temporaryRoot = Join-Path ([IO.Path]::GetTempPath()) ('agentdock-release-verify-' + [Guid]::NewGuid().ToString('N'))
+$temporaryRoot = Join-Path ([IO.Path]::GetTempPath()) ('actovo-release-verify-' + [Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $temporaryRoot | Out-Null
 try {
     Expand-Archive `
@@ -140,7 +140,7 @@ try {
         -DestinationPath $temporaryRoot
     $corePath = Resolve-RequiredFile `
         -Path (Join-Path $temporaryRoot 'actovo-core.exe') `
-        -Description 'Packaged AgentDock Core'
+        -Description 'Packaged ACTOVO Core'
     $nativeArchitecture = [Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString()
     $native = ($Architecture -eq 'amd64' -and $nativeArchitecture -eq 'X64') -or ($Architecture -eq 'arm64' -and $nativeArchitecture -eq 'Arm64')
     $expectedMachine = if ($Architecture -eq 'arm64') { 0xaa64 } else { 0x8664 }
@@ -165,7 +165,7 @@ try {
     if ($native) {
     $core = (& $corePath version --json | Out-String).Trim() | ConvertFrom-Json
     if ($LASTEXITCODE -ne 0) {
-        throw 'Packaged AgentDock Core version query failed.'
+        throw 'Packaged ACTOVO Core version query failed.'
     }
     if ([string]$core.product_name -ne 'ACTOVO') { throw 'Packaged Core product name mismatch.' }
     if ([string]$core.version -ne $ExpectedVersion) {
@@ -222,7 +222,7 @@ if ($setupVersion -ne $ExpectedVersion) {
     platform = "windows/$Architecture"
     product_name = 'ACTOVO'
     native_execution = $native
-    agentdock_authenticode = 'unsigned'
+    actovo_authenticode = 'unsigned'
     cloudflared_authenticode = 'valid'
     core_skill_bootstrap = @{ fresh = $bootstrapState; repeat = $bootstrapState; count = $expectedSkills.Count }
     assets = $digests

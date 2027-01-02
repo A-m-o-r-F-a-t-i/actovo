@@ -24,7 +24,7 @@ func TestNativeCommandRecordsItsResolvedExecutionContext(t *testing.T) {
 	}
 	actualDir, _ := result["workdir"].(string)
 	actual, actualErr := os.Stat(actualDir)
-	expected, expectedErr := os.Stat(cfg.AgentDockDefaultDir)
+	expected, expectedErr := os.Stat(cfg.ACTOVODefaultDir)
 	if result["runtime"] != runtime.GOOS || actualErr != nil || expectedErr != nil || !os.SameFile(actual, expected) {
 		t.Fatalf("native execution metadata lost: %+v", result)
 	}

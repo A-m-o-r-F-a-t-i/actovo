@@ -28,7 +28,7 @@ type CleanupResult struct {
 
 // MigrateLegacyRoot moves private runtime data out of the old data/skills tree.
 // Invalid legacy entries are left untouched; valid Skill directories are moved
-// atomically within AgentDockHome. Conflicting non-empty directories are
+// atomically within ACTOVOHome. Conflicting non-empty directories are
 // rejected instead of silently merging unrelated state.
 func MigrateLegacyRoot(cfg config.Config) error {
 	legacyRoot, err := config.LegacySkillDataRoot(cfg)
@@ -51,21 +51,21 @@ func MigrateLegacyRoot(cfg config.Config) error {
 	}
 	defer root.Close()
 
-	legacyRelative, err := relativeToHome(cfg.AgentDockHome, legacyRoot)
+	legacyRelative, err := relativeToHome(cfg.ACTOVOHome, legacyRoot)
 	if err != nil {
 		return err
 	}
-	canonicalRelative, err := relativeToHome(cfg.AgentDockHome, canonicalRoot)
+	canonicalRelative, err := relativeToHome(cfg.ACTOVOHome, canonicalRoot)
 	if err != nil {
 		return err
 	}
-	if err := requireDirectory(root, cfg.AgentDockHome, "data"); err != nil {
+	if err := requireDirectory(root, cfg.ACTOVOHome, "data"); err != nil {
 		return err
 	}
-	if err := requireDirectory(root, cfg.AgentDockHome, legacyRelative); err != nil {
+	if err := requireDirectory(root, cfg.ACTOVOHome, legacyRelative); err != nil {
 		return err
 	}
-	if err := ensureDirectory(root, cfg.AgentDockHome, canonicalRelative); err != nil {
+	if err := ensureDirectory(root, cfg.ACTOVOHome, canonicalRelative); err != nil {
 		return err
 	}
 
@@ -97,7 +97,7 @@ func MigrateLegacyRoot(cfg config.Config) error {
 
 // Ensure returns the canonical private runtime-data path, migrating an existing
 // legacy directory before creating the canonical leaf. Every traversed
-// component is kept beneath AgentDockHome and rejected if it is a symlink or a
+// component is kept beneath ACTOVOHome and rejected if it is a symlink or a
 // non-directory entry.
 func Ensure(cfg config.Config, skill string) (string, error) {
 	dataPath, err := config.SkillDataDir(cfg, skill)
@@ -114,21 +114,21 @@ func Ensure(cfg config.Config, skill string) (string, error) {
 	}
 	defer root.Close()
 
-	canonicalRelative, err := relativeToHome(cfg.AgentDockHome, canonicalRoot)
+	canonicalRelative, err := relativeToHome(cfg.ACTOVOHome, canonicalRoot)
 	if err != nil {
 		return "", err
 	}
-	if err := ensureDirectory(root, cfg.AgentDockHome, canonicalRelative); err != nil {
+	if err := ensureDirectory(root, cfg.ACTOVOHome, canonicalRelative); err != nil {
 		return "", err
 	}
 	if err := migrateOne(root, cfg, skill); err != nil {
 		return "", err
 	}
-	dataRelative, err := relativeToHome(cfg.AgentDockHome, dataPath)
+	dataRelative, err := relativeToHome(cfg.ACTOVOHome, dataPath)
 	if err != nil {
 		return "", err
 	}
-	if err := ensureDirectory(root, cfg.AgentDockHome, dataRelative); err != nil {
+	if err := ensureDirectory(root, cfg.ACTOVOHome, dataRelative); err != nil {
 		return "", err
 	}
 	return dataPath, nil
@@ -162,11 +162,11 @@ func Cleanup(cfg config.Config, skill string, purge bool) (CleanupResult, error)
 		{path: legacyPath, legacy: true},
 	}
 	for _, location := range locations {
-		relative, relativeErr := relativeToHome(cfg.AgentDockHome, location.path)
+		relative, relativeErr := relativeToHome(cfg.ACTOVOHome, location.path)
 		if relativeErr != nil {
 			return result, relativeErr
 		}
-		parentExists, parentErr := requireDirectoryChainIfExists(root, cfg.AgentDockHome, filepath.Dir(relative))
+		parentExists, parentErr := requireDirectoryChainIfExists(root, cfg.ACTOVOHome, filepath.Dir(relative))
 		if parentErr != nil {
 			return result, parentErr
 		}
@@ -211,7 +211,7 @@ func Cleanup(cfg config.Config, skill string, purge bool) (CleanupResult, error)
 		result.State = "removed_empty"
 	}
 	for _, directory := range []string{filepath.Dir(canonicalPath), filepath.Dir(legacyPath)} {
-		relative, relativeErr := relativeToHome(cfg.AgentDockHome, directory)
+		relative, relativeErr := relativeToHome(cfg.ACTOVOHome, directory)
 		if relativeErr == nil {
 			_ = removeDirectoryIfEmpty(root, relative)
 		}
@@ -224,7 +224,7 @@ func migrateOne(root *os.Root, cfg config.Config, skill string) error {
 	if err != nil {
 		return err
 	}
-	legacyRootRelative, err := relativeToHome(cfg.AgentDockHome, legacyRoot)
+	legacyRootRelative, err := relativeToHome(cfg.ACTOVOHome, legacyRoot)
 	if err != nil {
 		return err
 	}
@@ -247,11 +247,11 @@ func migrateOne(root *os.Root, cfg config.Config, skill string) error {
 	if err != nil {
 		return err
 	}
-	legacyRelative, err := relativeToHome(cfg.AgentDockHome, legacyPath)
+	legacyRelative, err := relativeToHome(cfg.ACTOVOHome, legacyPath)
 	if err != nil {
 		return err
 	}
-	canonicalRelative, err := relativeToHome(cfg.AgentDockHome, canonicalPath)
+	canonicalRelative, err := relativeToHome(cfg.ACTOVOHome, canonicalPath)
 	if err != nil {
 		return err
 	}
@@ -307,13 +307,13 @@ func migrateOne(root *os.Root, cfg config.Config, skill string) error {
 }
 
 func openHomeRoot(cfg config.Config) (*os.Root, error) {
-	home := filepath.Clean(cfg.AgentDockHome)
+	home := filepath.Clean(cfg.ACTOVOHome)
 	if home == "." || !filepath.IsAbs(home) {
-		return nil, fmt.Errorf("AgentDockHome must be an absolute path")
+		return nil, fmt.Errorf("ACTOVOHome must be an absolute path")
 	}
 	root, err := os.OpenRoot(home)
 	if err != nil {
-		return nil, fmt.Errorf("open AgentDock home for Skill data: %w", err)
+		return nil, fmt.Errorf("open ACTOVO home for Skill data: %w", err)
 	}
 	return root, nil
 }
@@ -321,7 +321,7 @@ func openHomeRoot(cfg config.Config) (*os.Root, error) {
 func relativeToHome(home, path string) (string, error) {
 	relative, err := filepath.Rel(filepath.Clean(home), filepath.Clean(path))
 	if err != nil || !filepath.IsLocal(relative) || relative == "." {
-		return "", fmt.Errorf("Skill data path escapes AgentDockHome: %s", path)
+		return "", fmt.Errorf("Skill data path escapes ACTOVOHome: %s", path)
 	}
 	return relative, nil
 }
@@ -363,7 +363,7 @@ func requireDirectory(root *os.Root, home, relative string) error {
 func requireDirectoryChainIfExists(root *os.Root, home, relative string) (bool, error) {
 	relative = filepath.Clean(relative)
 	if !filepath.IsLocal(relative) || relative == "." {
-		return false, fmt.Errorf("Skill data path escapes AgentDockHome: %s", relative)
+		return false, fmt.Errorf("Skill data path escapes ACTOVOHome: %s", relative)
 	}
 	current := ""
 	for _, component := range strings.Split(relative, string(filepath.Separator)) {

@@ -16,11 +16,11 @@ import (
 	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-const ContextResponseCapability = "agentdock/context-response-v1"
-const StructuredResultsCapability = "agentdock/structured-results-v1"
+const ContextResponseCapability = "actovo/context-response-v1"
+const StructuredResultsCapability = "actovo/structured-results-v1"
 const ContextSummaryMaxBytes = 1024
 const ToolSummaryMaxBytes = 512
-const transportMetadataKey = "agentdock/transport"
+const transportMetadataKey = "actovo/transport"
 
 const (
 	responseTextFull    = "full"
@@ -53,7 +53,7 @@ func WithStructuredResults(ctx context.Context) context.Context {
 }
 
 func isContextResponse(name string) bool {
-	return name == "workspace_context" || name == "agentdock_context"
+	return name == "workspace_context" || name == "actovo_context"
 }
 
 func responseTextMode(ctx context.Context, name string) string {

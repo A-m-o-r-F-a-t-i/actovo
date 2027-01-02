@@ -244,7 +244,7 @@ func (r *Runtime) FinishToolResponse(ctx context.Context, response *ToolResponse
 		blocks = append(blocks, r.capabilityNoticeBlocks(response.binding)...)
 	}
 	if response.warning != "" {
-		blocks = append(blocks, "[AgentDock notice] "+response.warning)
+		blocks = append(blocks, "[ACTOVO notice] "+response.warning)
 	}
 	if !response.reserved {
 		return blocks
@@ -268,7 +268,7 @@ func (r *Runtime) FinishToolResponse(ctx context.Context, response *ToolResponse
 	}
 	items, err := r.insertions.FinishForHost(finishCtx, response.binding.CallID, encoded, response.transport)
 	if err != nil {
-		return append(blocks, "[AgentDock notice] 补充消息状态未保存，未自动重发；请核对投递状态。")
+		return append(blocks, "[ACTOVO notice] 补充消息状态未保存，未自动重发；请核对投递状态。")
 	}
 	for _, item := range items {
 		r.recordInsertionStage(finishCtx, item, "inner_appended")
@@ -283,7 +283,7 @@ func (r *Runtime) FinishToolResponse(ctx context.Context, response *ToolResponse
 		// JSON quoting makes user-controlled marker-like text unambiguous and leaves
 		// nested tool output untouched. The adapter supplies the outer block itself.
 		payload, _ := json.Marshal(map[string]any{"source": "activity_center_user", "attention": InsertionAttention, "insertion_id": item.ID, "sequence": item.Sequence, "conversation_id": item.Conversation, "text": item.Text, "receipt_token": item.ReceiptToken, "delivery_attempt": item.DeliveryAttempts})
-		blocks = append(blocks, fmt.Sprintf("[[ACTOVO_USER_INSERT_V1]]\n需要立即处理的用户中途补充：先阶段总结，再继续任务。\n%s\n%s\nConfirm with insertion_ack receipts [{insertion_id,receipt_token}] from this reserved addition, when available. Never copy tokens from logs or replay the preceding tool.\n[[END_AGENTDOCK_USER_INSERT_V1]]", InsertionResponseInstructions, payload))
+		blocks = append(blocks, fmt.Sprintf("[[ACTOVO_USER_INSERT_V1]]\n需要立即处理的用户中途补充：先阶段总结，再继续任务。\n%s\n%s\nConfirm with insertion_ack receipts [{insertion_id,receipt_token}] from this reserved addition, when available. Never copy tokens from logs or replay the preceding tool.\n[[END_ACTOVO_USER_INSERT_V1]]", InsertionResponseInstructions, payload))
 	}
 	return blocks
 }

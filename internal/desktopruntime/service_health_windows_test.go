@@ -61,7 +61,7 @@ func TestResolveAvailableCorePortsShiftsPastOccupiedPort(t *testing.T) {
 	manifest := Manifest{
 		SchemaVersion:   SchemaVersion,
 		InstallRoot:     root,
-		AgentDockBinary: filepath.Join(root, "bin", "actovo-cli.exe"),
+		ACTOVOBinary: filepath.Join(root, "bin", "actovo-cli.exe"),
 		Host:            "127.0.0.1",
 		Port:            occupiedPort,
 		AdminPort:       occupiedPort + 1,

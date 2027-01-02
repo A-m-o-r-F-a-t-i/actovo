@@ -130,30 +130,27 @@ func TestMacOSDesktopAssetsKeepBrandAndChecksumPaired(t *testing.T) {
 		wantErr string
 	}{
 		{
-			name: "prefer restored AgentDock name",
+			name: "prefer restored ACTOVO name",
 			assets: []string{
-				"AgentDock-macos-universal.zip", "AgentDock-macos-universal.zip.sha256",
+				"ACTOVO-macos-universal.zip", "ACTOVO-macos-universal.zip.sha256",
 				"ACTOVO-macos-universal.zip", "ACTOVO-macos-universal.zip.sha256",
 			},
 			want: "ACTOVO-macos-universal.zip",
 		},
 		{
-			name:   "accept exact historical ACTOVO pair",
-			assets: []string{"AgentDock-macos-universal.zip", "AgentDock-macos-universal.zip.sha256"},
-			want:   "AgentDock-macos-universal.zip",
+			name:   "accept exact ACTOVO pair",
+			assets: []string{"ACTOVO-macos-universal.zip", "ACTOVO-macos-universal.zip.sha256"},
+			want:   "ACTOVO-macos-universal.zip",
 		},
 		{
-			name: "do not downgrade when preferred checksum is missing",
-			assets: []string{
-				"ACTOVO-macos-universal.zip",
-				"AgentDock-macos-universal.zip", "AgentDock-macos-universal.zip.sha256",
-			},
+			name:    "reject missing checksum file",
+			assets:  []string{"ACTOVO-macos-universal.zip"},
 			wantErr: "ACTOVO-macos-universal.zip.sha256",
 		},
 		{
-			name:    "do not pair different brand names",
-			assets:  []string{"AgentDock-macos-universal.zip", "ACTOVO-macos-universal.zip.sha256"},
-			wantErr: "AgentDock-macos-universal.zip.sha256",
+			name:    "reject mismatched checksum filename",
+			assets:  []string{"ACTOVO-macos-universal.zip", "other-macos-universal.zip.sha256"},
+			wantErr: "ACTOVO-macos-universal.zip.sha256",
 		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
@@ -389,7 +386,7 @@ func TestRunDownloadsVerifiesAndAppliesRelease(t *testing.T) {
 	applied := false
 	err := run(context.Background(), options{
 		CurrentVersion: "0.4.4",
-		ExecutablePath: "/tmp/agentdock",
+		ExecutablePath: "/tmp/actovo",
 		GOOS:           "darwin",
 		GOARCH:         "arm64",
 		ReleaseAPI:     server.URL + "/release",
@@ -408,7 +405,7 @@ func TestRunDownloadsVerifiesAndAppliesRelease(t *testing.T) {
 		},
 		Apply: func(_ context.Context, request applyRequest) (applyResult, error) {
 			applied = true
-			if request.CurrentPath != "/tmp/agentdock" || request.TargetVersion != "v0.4.5" {
+			if request.CurrentPath != "/tmp/actovo" || request.TargetVersion != "v0.4.5" {
 				t.Fatalf("unexpected apply request: %#v", request)
 			}
 			if _, err := os.Stat(filepath.Join(request.BundlePath, "manifest.json")); err != nil {
@@ -464,7 +461,7 @@ func TestRunStagesMacOSDesktopAppWithCoreUpdate(t *testing.T) {
 	applied := false
 	err := run(context.Background(), options{
 		CurrentVersion:    "0.7.0",
-		ExecutablePath:    "/tmp/agentdock",
+		ExecutablePath:    "/tmp/actovo",
 		DesktopTargetPath: "/Applications/ACTOVO.app",
 		GOOS:              "darwin",
 		GOARCH:            "arm64",
@@ -652,7 +649,7 @@ func TestRunRejectsChecksumBeforeApplying(t *testing.T) {
 
 	err := run(context.Background(), options{
 		CurrentVersion: "0.4.4",
-		ExecutablePath: "/tmp/agentdock",
+		ExecutablePath: "/tmp/actovo",
 		GOOS:           "linux",
 		GOARCH:         "amd64",
 		ReleaseAPI:     server.URL + "/release",
@@ -681,7 +678,7 @@ func TestRunSkipsCurrentAndNewerVersions(t *testing.T) {
 			var output strings.Builder
 			err := run(context.Background(), options{
 				CurrentVersion: current,
-				ExecutablePath: "/tmp/agentdock",
+				ExecutablePath: "/tmp/actovo",
 				GOOS:           "darwin",
 				GOARCH:         "arm64",
 				ReleaseAPI:     server.URL,
@@ -710,17 +707,17 @@ func TestParseVersionOutputRequiresExactVersionLine(t *testing.T) {
 			t.Fatalf("Workbench version=%q err=%v for %q", workbench, workbenchErr, output)
 		}
 	}
-	version, err := parseVersionOutput([]byte("AgentDock v0.4.5\ncommit: abc\n"))
+	version, err := parseVersionOutput([]byte("ACTOVO v0.4.5\ncommit: abc\n"))
 	if err != nil || version != "v0.4.5" {
 		t.Fatalf("version=%q err=%v", version, err)
 	}
 	for _, output := range []string{
-		"AgentDock 0.4.5\n",
-		"AgentDock v0.4.50\n",
-		"AgentDock v0.4\n",
+		"ACTOVO 0.4.5\n",
+		"ACTOVO v0.4.50\n",
+		"ACTOVO v0.4\n",
 	} {
 		parsed, parseErr := parseVersionOutput([]byte(output))
-		if output == "AgentDock v0.4.50\n" {
+		if output == "ACTOVO v0.4.50\n" {
 			if parseErr != nil || parsed != "v0.4.50" {
 				t.Fatalf("valid exact version rejected: parsed=%q err=%v", parsed, parseErr)
 			}
@@ -794,7 +791,7 @@ func mustOpen(t *testing.T, path string) *os.File {
 }
 
 func TestDownloadWithProgressReportsKnownLength(t *testing.T) {
-	payload := bytes.Repeat([]byte("agentdock"), 32*1024)
+	payload := bytes.Repeat([]byte("actovo"), 32*1024)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Length", fmt.Sprintf("%d", len(payload)))
 		_, _ = w.Write(payload)

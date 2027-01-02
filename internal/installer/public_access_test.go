@@ -21,7 +21,7 @@ func tailscaleInstallFixture(t *testing.T) (Request, desktopruntime.Manifest, st
 	if err := layout.EnsureBase(); err != nil {
 		t.Fatal(err)
 	}
-	manifest := desktopruntime.Manifest{SchemaVersion: 1, InstallRoot: root, AgentDockBinary: layout.CoreShim(), Host: "127.0.0.1", Port: 18765, LocalMCPURL: "http://127.0.0.1:18765/mcp", TunnelMode: "none",
+	manifest := desktopruntime.Manifest{SchemaVersion: 1, InstallRoot: root, ACTOVOBinary: layout.CoreShim(), Host: "127.0.0.1", Port: 18765, LocalMCPURL: "http://127.0.0.1:18765/mcp", TunnelMode: "none",
 		PublicAccessProvider: "tailscale", PublicAccessMode: "funnel", PublicAccessURL: "https://device.example-tailnet.ts.net", TailscaleBinary: filepath.Join(root, "tailscale.exe")}
 	if err := desktopruntime.Save(filepath.Join(root, "runtime.json"), manifest); err != nil {
 		t.Fatal(err)

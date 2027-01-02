@@ -57,7 +57,7 @@ func (s *Service) SetPluginMembershipLookup(lookup PluginMembershipLookup) {
 	s.pluginMembership = lookup
 }
 
-// SetBuiltinToolLookup binds AgentDock's directly exposed device tools after
+// SetBuiltinToolLookup binds ACTOVO's directly exposed device tools after
 // runtime construction. Dynamic MCP discovery never invokes the returned tool.
 func (s *Service) SetBuiltinToolLookup(lookup func(string) (BuiltinToolSummary, bool)) {
 	s.builtinLookup = lookup

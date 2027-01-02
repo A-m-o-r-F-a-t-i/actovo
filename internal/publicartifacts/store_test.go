@@ -510,7 +510,7 @@ func TestSecretInitializationIsAtomicUnderConcurrency(t *testing.T) {
 }
 
 func TestConcurrentPublishBytesCreatesDistinctArtifacts(t *testing.T) {
-	store := New(filepath.Join(t.TempDir(), "home"), "https://agentdock.example", 1234)
+	store := New(filepath.Join(t.TempDir(), "home"), "https://actovo.example", 1234)
 	const workers = 32
 	results := make(chan PublishResult, workers)
 	errs := make(chan error, workers)

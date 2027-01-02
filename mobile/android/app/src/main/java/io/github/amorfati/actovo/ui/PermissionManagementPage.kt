@@ -101,7 +101,7 @@ fun PermissionManagementPage(state: WorkbenchUiState, model: WorkbenchViewModel,
     val conversations = state.snapshot.conversations
     Column(modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("权限与审批策略", style = MaterialTheme.typography.headlineSmall)
-        Text("此页面只更新 AgentDock 工具准入策略；不会获取 Android、Termux 或操作系统权限。")
+        Text("此页面只更新 ACTOVO 工具准入策略；不会获取 Android、Termux 或操作系统权限。")
         ResourceSection("作用域") {
             ResourceActions {
                 listOf("global" to "全局", "workspace" to "工作区", "conversation" to "对话模式").forEach { (value, label) ->

@@ -135,7 +135,7 @@ func (c *Controller) Terminate() error {
 	c.terminated = true
 
 	// PowerShell 和部分 launcher 在嵌套 Job 环境中启动 native child 时，
-	// 后代进程不一定会进入 AgentDock 新建的 Job。先按父子关系固定这些进程的
+	// 后代进程不一定会进入 ACTOVO 新建的 Job。先按父子关系固定这些进程的
 	// handle，再终止 Job 中的 wrapper，避免 wrapper 退出后子进程重新挂接而丢失。
 	descendants, snapshotErr := descendantProcessIDs(c.pid)
 	handles, openErr := openProcessesForTermination(descendants)

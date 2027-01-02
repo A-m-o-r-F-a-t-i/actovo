@@ -111,7 +111,7 @@ public class ReleaseStartupTest {
         // Preserve the failed window before finally stops the target. Collection
         // failures must never replace the original assertion or turn it green.
         try {
-            String root = "/sdcard/Download/agentdock-release-startup";
+            String root = "/sdcard/Download/actovo-release-startup";
             device.executeShellCommand("mkdir -p " + root);
             device.executeShellCommand("screencap -p " + root + "/cold-" + attempt + ".png");
             for (String command : new String[]{"pidof " + TARGET, "dumpsys window windows", "dumpsys activity activities"}) {

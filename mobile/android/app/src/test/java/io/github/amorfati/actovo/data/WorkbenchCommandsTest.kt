@@ -97,7 +97,7 @@ class WorkbenchCommandsTest {
         val windows = WorkbenchCommands.workspace(
             name = "Windows workspace",
             root = "C:\\Projects\\ACTOVO",
-            project = "agentdock",
+            project = "actovo",
             create = false,
             runtime = "windows"
         ).body()
@@ -105,10 +105,10 @@ class WorkbenchCommandsTest {
         assertEquals("C:\\Projects\\ACTOVO", windows.getString("root"))
 
         assertThrows(IllegalArgumentException::class.java) {
-            WorkbenchCommands.workspace("WSL", "/workspaces/agentdock", "agentdock", false, runtime = "wsl")
+            WorkbenchCommands.workspace("WSL", "/workspaces/actovo", "actovo", false, runtime = "wsl")
         }
         val wsl = WorkbenchCommands.workspace(
-            "WSL", "/workspaces/agentdock", "agentdock", false,
+            "WSL", "/workspaces/actovo", "actovo", false,
             runtime = "wsl", wslDistribution = "Ubuntu-24.04"
         ).body()
         assertEquals("Ubuntu-24.04", wsl.getString("wsl_distribution"))

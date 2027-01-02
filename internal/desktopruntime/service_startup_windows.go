@@ -39,7 +39,7 @@ func platformSetAutostart(ctx context.Context, runtimeRoot, component string, en
 			if enabled {
 				action = "/Enable"
 			}
-			return runScheduledTaskCommand(ctx, "/Change", "/TN", scheduledTaskPath(manifest.AgentDockTaskName), action)
+			return runScheduledTaskCommand(ctx, "/Change", "/TN", scheduledTaskPath(manifest.ACTOVOTaskName), action)
 		}
 		name := defaultString(manifest.StartupValueName, DefaultCoreStartupValueName)
 		if !enabled {
@@ -68,7 +68,7 @@ func hiddenDesktopCommandContext(ctx context.Context, name string, args ...strin
 
 func coreAutostartEnabled(ctx context.Context, manifest Manifest) (bool, error) {
 	if manifest.UsesScheduledTask() {
-		output, err := hiddenDesktopCommandContext(ctx, "schtasks.exe", "/Query", "/TN", scheduledTaskPath(manifest.AgentDockTaskName), "/XML").Output()
+		output, err := hiddenDesktopCommandContext(ctx, "schtasks.exe", "/Query", "/TN", scheduledTaskPath(manifest.ACTOVOTaskName), "/XML").Output()
 		if err != nil {
 			return false, err
 		}
@@ -146,7 +146,7 @@ func coreStartupCommand(manifest Manifest, runtimeRoot string) string {
 	if strings.TrimSpace(manifest.TrayBinary) != "" {
 		return quoteWindowsArgument(manifest.TrayBinary) + " --start-core --runtime-root " + quoteWindowsArgument(runtimeRoot)
 	}
-	return quoteWindowsArgument(manifest.AgentDockBinary) + " service start --runtime-root " + quoteWindowsArgument(runtimeRoot)
+	return quoteWindowsArgument(manifest.ACTOVOBinary) + " service start --runtime-root " + quoteWindowsArgument(runtimeRoot)
 }
 
 func quoteWindowsArgument(value string) string {

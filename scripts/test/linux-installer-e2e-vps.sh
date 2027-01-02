@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# ACTOVO Linux 安装测试通过 systemd 和独立服务用户核对旧 AgentDock 部署。
+# ACTOVO Linux 安装测试通过 systemd 和独立服务用户核对旧 ACTOVO 部署。
 # 只使用 actovo-e2e 命名空间和隔离目录；结束时校验 production 未变化。
 set -Eeuo pipefail
 
@@ -51,9 +51,9 @@ sudo rm -rf "$ROOT"
 mkdir -p "$ROOT/dist"
 
 log "STEP 0: production baseline"
-systemctl is-active agentdock >/dev/null || fail "production agentdock not active"
+systemctl is-active actovo >/dev/null || fail "production actovo not active"
 curl -sf -m 5 http://127.0.0.1:8765/healthz | grep -q '"ok":true' || fail "production healthz not ok"
-sudo sha256sum /etc/agentdock/agentdock.env /opt/agentdock/bin/agentdock | tee "$ROOT/prod-baseline.txt" >/dev/null
+sudo sha256sum /etc/actovo/actovo.env /opt/actovo/bin/actovo | tee "$ROOT/prod-baseline.txt" >/dev/null
 
 log "STEP 1: fetch isolated installer bundle and release artifact"
 curl -fsSL "$ACTOVO_E2E_BUNDLE_URL" -o "$ROOT/bundle.zip"
@@ -155,7 +155,7 @@ run_e2e_uninstall --purge-data || fail "purge uninstall failed"
 pass "purge uninstall removed isolated install/runtime"
 
 log "STEP 7: production baseline re-check"
-systemctl is-active agentdock >/dev/null || fail "production agentdock not active after e2e"
+systemctl is-active actovo >/dev/null || fail "production actovo not active after e2e"
 curl -sf -m 5 http://127.0.0.1:8765/healthz | grep -q '"ok":true' || fail "production healthz not ok after e2e"
 sudo sha256sum -c "$ROOT/prod-baseline.txt" >/dev/null || fail "production files changed"
 pass "production unchanged"

@@ -39,7 +39,7 @@ func invocationFailure(envelope map[string]any, failure *InvocationError) (map[s
 	if meta == nil {
 		meta = map[string]any{}
 	}
-	meta["agentdock/invocation-error-v1"] = failure
+	meta["actovo/invocation-error-v1"] = failure
 	meta[transportMetadataKey] = requesttrace.Snapshot{RequestID: failure.RequestID, CallID: failure.CallID, Stage: failure.Stage, HandlerDispatched: failure.HandlerDispatched}
 	output["_meta"] = meta
 	if diagnostics, ok := meta[ContextResponseCapability]; ok {
@@ -47,7 +47,7 @@ func invocationFailure(envelope map[string]any, failure *InvocationError) (map[s
 		if asMap(diagnostics)["compat_text_mode"] == "summary" {
 			ctx = WithStructuredContext(ctx)
 		}
-		measured, err := measureContextResponse(ctx, "agentdock_context", output)
+		measured, err := measureContextResponse(ctx, "actovo_context", output)
 		if err == nil {
 			output = measured
 		} else {

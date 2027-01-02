@@ -28,12 +28,12 @@ func (r *Runtime) describeRequiredSourcePage(ctx context.Context, binding activi
 		// Failed output remains readable for diagnosis, but reading its bytes
 		// cannot acknowledge a usable Context or callable schema.
 		result["output_class"] = "required_full"
-		if selected.Tool == "agentdock_context" || selected.Tool == "workspace_context" {
+		if selected.Tool == "actovo_context" || selected.Tool == "workspace_context" {
 			result["context_ready"] = false
 		}
 		return nil
 	}
-	if selected.Tool == "agentdock_context" || selected.Tool == "workspace_context" {
+	if selected.Tool == "actovo_context" || selected.Tool == "workspace_context" {
 		stamp, err := r.contextContinuationStamp(ctx, selected.ContextWorkdir, selected.Binding)
 		if err != nil {
 			return err
@@ -48,7 +48,7 @@ func (r *Runtime) describeRequiredSourcePage(ctx context.Context, binding activi
 	}
 	result["output_class"] = "required_full"
 	result["source_delivery"] = map[string]any{"snapshot_id": selected.ID, "byte_start": page.Offset, "byte_end": page.NextOffset, "has_more": page.HasMore}
-	if selected.Tool == "agentdock_context" || selected.Tool == "workspace_context" {
+	if selected.Tool == "actovo_context" || selected.Tool == "workspace_context" {
 		result["context_ready"] = !page.HasMore && selected.SourceComplete && selected.SourceDeliveredOffset == page.Offset
 	}
 	return nil

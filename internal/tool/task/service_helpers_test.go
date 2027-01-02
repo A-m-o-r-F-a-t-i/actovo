@@ -17,11 +17,11 @@ func newTaskTestService(t *testing.T) (*Service, string) {
 
 func newTaskTestServiceAt(t *testing.T, root string) (*Service, string) {
 	t.Helper()
-	cfg := &config.Config{AgentDockDefaultDir: root, AgentDockHome: filepath.Join(root, ".actovo")}
+	cfg := &config.Config{ACTOVODefaultDir: root, ACTOVOHome: filepath.Join(root, ".actovo")}
 	if err := cfg.Normalize(); err != nil {
 		t.Fatal(err)
 	}
-	tasks, err := taskstate.New(filepath.Join(cfg.AgentDockHome, "tasks"))
+	tasks, err := taskstate.New(filepath.Join(cfg.ACTOVOHome, "tasks"))
 	if err != nil {
 		t.Fatal(err)
 	}

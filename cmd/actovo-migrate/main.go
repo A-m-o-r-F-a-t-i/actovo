@@ -35,7 +35,7 @@ func run(ctx context.Context, args []string, output, stderr io.Writer) error {
 	var port *int
 	switch args[0] {
 	case "inspect", "import":
-		source = flags.String("source", "", "AgentDock state directory")
+		source = flags.String("source", "", "ACTOVO state directory")
 		if args[0] == "import" {
 			selection = flags.String("selection", "", "JSON file with selected import categories")
 			port = flags.Int("port", config.DefaultFileSettings().Server.Port, "HTTP port for the new ACTOVO instance")

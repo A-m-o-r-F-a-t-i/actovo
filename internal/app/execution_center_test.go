@@ -91,7 +91,7 @@ func TestChromiumAccessibilitySnapshotAndDiagnostics(t *testing.T) {
 func executionTestRuntime(t *testing.T) *Runtime {
 	t.Helper()
 	root := t.TempDir()
-	cfg := config.Config{AgentDockDefaultDir: root, AgentDockHome: filepath.Join(root, ".actovo")}
+	cfg := config.Config{ACTOVODefaultDir: root, ACTOVOHome: filepath.Join(root, ".actovo")}
 	if err := cfg.Normalize(); err != nil {
 		t.Fatal(err)
 	}
@@ -109,10 +109,10 @@ func executionTestRuntime(t *testing.T) *Runtime {
 func TestExecutionConversationAllReadToolsWithoutTask(t *testing.T) {
 	r := executionTestRuntime(t)
 	ctx := activity.WithSource(context.Background(), activity.Source{Principal: "test", Namespace: "chatgpt", HostConversationID: "chat-a"})
-	if err := os.WriteFile(filepath.Join(r.cfg.AgentDockDefaultDir, "sample.txt"), []byte("example needle\n"), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(r.cfg.ACTOVODefaultDir, "sample.txt"), []byte("example needle\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	boot, err := r.Call(ctx, "agentdock_context", nil)
+	boot, err := r.Call(ctx, "actovo_context", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -144,7 +144,7 @@ func TestExecutionConversationAllReadToolsWithoutTask(t *testing.T) {
 }
 func TestWorkspaceAnalysisToolsAreReadOnlyAndConfined(t *testing.T) {
 	r := executionTestRuntime(t)
-	root := r.cfg.AgentDockDefaultDir
+	root := r.cfg.ACTOVODefaultDir
 	if err := os.WriteFile(filepath.Join(root, "outline.go"), []byte("package gofile\n\nfunc Example() {}\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -193,7 +193,7 @@ func TestCompoundToolRunsConfiguredStepsAndStopsOnFailure(t *testing.T) {
 	if err := os.Mkdir(home, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	cfg := config.Config{AgentDockDefaultDir: root, AgentDockHome: home}
+	cfg := config.Config{ACTOVODefaultDir: root, ACTOVOHome: home}
 	if err := cfg.Normalize(); err != nil {
 		t.Fatal(err)
 	}
@@ -246,7 +246,7 @@ func TestCompoundToolRunsConfiguredStepsAndStopsOnFailure(t *testing.T) {
 
 func TestOfficeEditsPreserveWorkbookAndWordFormattingWithUndo(t *testing.T) {
 	r, ctx := profileRuntime(t, permission.DefaultSettings(), permission.Full)
-	root := r.cfg.AgentDockDefaultDir
+	root := r.cfg.ACTOVODefaultDir
 	book := excelize.NewFile()
 	t.Cleanup(func() { _ = book.Close() })
 	style, err := book.NewStyle(&excelize.Style{Font: &excelize.Font{Bold: true}})
@@ -391,7 +391,7 @@ func TestPDFReadToolReturnsPageTextAndPNG(t *testing.T) {
 		fmt.Fprintf(&pdf, "%010d 00000 n \n", offset)
 	}
 	fmt.Fprintf(&pdf, "trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n", len(objects)+1, xref)
-	if err := os.WriteFile(filepath.Join(r.cfg.AgentDockDefaultDir, "test.pdf"), pdf.Bytes(), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(r.cfg.ACTOVODefaultDir, "test.pdf"), pdf.Bytes(), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	r.SetEmergencyReadOnly(true)
@@ -412,7 +412,7 @@ func TestGitInspectReadsRepositoryDuringEmergencyReadOnly(t *testing.T) {
 		t.Skip("Git 未安装")
 	}
 	r := executionTestRuntime(t)
-	root := r.cfg.AgentDockDefaultDir
+	root := r.cfg.ACTOVODefaultDir
 	ctx := context.Background()
 	runGit := func(args ...string) {
 		t.Helper()
@@ -498,7 +498,7 @@ func TestTaskWorktreeBindsIsolatedWorkspaceAndReviewsExactCommit(t *testing.T) {
 	}
 	t.Setenv("ACTOVO_TEST_WORKTREE_ACP_HOST", "1")
 	r, err := newUnrestrictedTestRuntime(config.Config{
-		AgentDockDefaultDir: root, AgentDockHome: filepath.Join(parent, "state"),
+		ACTOVODefaultDir: root, ACTOVOHome: filepath.Join(parent, "state"),
 		ACPEnabled: true, ACPDefaultProfile: "fixture",
 		ACPProfiles: []config.ACPProfile{{ID: "fixture", Kind: "custom", Command: executable,
 			Args: []string{"-test.run=^TestWorktreeACPFixture$"}, Enabled: true,
@@ -633,7 +633,7 @@ func TestWorktreeACPFixture(t *testing.T) {
 func TestExecutionApprovalNoWriteUntilFixedRequestApproved(t *testing.T) {
 	r := executionTestRuntime(t)
 	ctx := activity.WithSource(context.Background(), activity.Source{Principal: "test", Provider: "openai", Namespace: "mcp", HostConversationID: "approval-fixture"})
-	boot, err := r.Call(ctx, "agentdock_context", nil)
+	boot, err := r.Call(ctx, "actovo_context", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -649,7 +649,7 @@ func TestExecutionApprovalNoWriteUntilFixedRequestApproved(t *testing.T) {
 	if result["status"] != "pending_approval" || result["executed"] != false {
 		t.Fatalf("not pending: %+v", result)
 	}
-	target := filepath.Join(r.cfg.AgentDockDefaultDir, "fixed.txt")
+	target := filepath.Join(r.cfg.ACTOVODefaultDir, "fixed.txt")
 	if _, err = os.Stat(target); !os.IsNotExist(err) {
 		t.Fatal("write happened before approval")
 	}
@@ -695,7 +695,7 @@ func TestEmergencyReadOnlyBlocksApprovalDispatchAndNewWrites(t *testing.T) {
 	if _, err := r.Call(ctx, "list_dir", map[string]any{"path": "."}); err != nil {
 		t.Fatalf("急停阻止了只读请求: %v", err)
 	}
-	target := filepath.Join(r.cfg.AgentDockDefaultDir, "emergency.txt")
+	target := filepath.Join(r.cfg.ACTOVODefaultDir, "emergency.txt")
 	if _, err := os.Stat(target); !os.IsNotExist(err) {
 		t.Fatalf("急停期间写入了文件: %v", err)
 	}
@@ -762,7 +762,7 @@ func TestExecutionBatchProtectsPendingTaskAndPreservesWorkspace(t *testing.T) {
 	if err != nil || page.Skipped != 1 || page.Succeeded != 1 {
 		t.Fatalf("bad mixed batch %+v %v", page, err)
 	}
-	sentinel := filepath.Join(r.cfg.AgentDockDefaultDir, "source.c")
+	sentinel := filepath.Join(r.cfg.ACTOVODefaultDir, "source.c")
 	if err = os.WriteFile(sentinel, []byte("source remains"), 0600); err != nil {
 		t.Fatal(err)
 	}

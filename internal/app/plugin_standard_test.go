@@ -15,7 +15,7 @@ import (
 
 func TestNormalPluginDirectDisclosureAndHeavySwitch(t *testing.T) {
 	root := t.TempDir()
-	cfg := config.Config{AgentDockHome: filepath.Join(root, "home"), AgentDockDefaultDir: root}
+	cfg := config.Config{ACTOVOHome: filepath.Join(root, "home"), ACTOVODefaultDir: root}
 	if err := cfg.Normalize(); err != nil {
 		t.Fatal(err)
 	}
@@ -46,14 +46,14 @@ func TestNormalPluginDirectDisclosureAndHeavySwitch(t *testing.T) {
 	if _, err := rt.Call(context.Background(), "plugin_manage", map[string]any{"action": "install", "source": source, "review_token": reviewAppPluginForTest(t, rt, source).ReviewToken}); err != nil {
 		t.Fatal(err)
 	}
-	installed := filepath.Join(cfg.AgentDockHome, "plugins", "pcb", "plugin.json")
+	installed := filepath.Join(cfg.ACTOVOHome, "plugins", "pcb", "plugin.json")
 	original, err := os.ReadFile(installed)
 	if err != nil {
 		t.Fatal(err)
 	}
 	check := func(heavy bool) {
 		t.Helper()
-		result, err := rt.Call(context.Background(), "agentdock_context", map[string]any{})
+		result, err := rt.Call(context.Background(), "actovo_context", map[string]any{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -125,7 +125,7 @@ func TestPortableFixtureStandardStdioMCPRoundTrip(t *testing.T) {
 		t.Skip("Node.js is required by the portable MCP fixture")
 	}
 	root := t.TempDir()
-	cfg := config.Config{AgentDockHome: filepath.Join(root, "home"), AgentDockDefaultDir: root}
+	cfg := config.Config{ACTOVOHome: filepath.Join(root, "home"), ACTOVODefaultDir: root}
 	if err := cfg.Normalize(); err != nil {
 		t.Fatal(err)
 	}

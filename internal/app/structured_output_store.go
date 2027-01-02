@@ -222,7 +222,7 @@ func (r *Runtime) resumeStructuredOutput(ctx context.Context, p *preparedExecuti
 	if err := r.authorizeStructuredSnapshot(ctx, snapshot.Binding, p.state.binding); err != nil {
 		return nil, nil, err
 	}
-	isContext := snapshot.Tool == "agentdock_context" || snapshot.Tool == "workspace_context"
+	isContext := snapshot.Tool == "actovo_context" || snapshot.Tool == "workspace_context"
 	if isContext && snapshot.PermissionRevision != p.decision.Revision {
 		r.discardStructuredSnapshot(snapshot.ID)
 		return nil, nil, toolError("CONTEXT_REVISION_CHANGED", "The permission contract changed during paging; request the current Context snapshot.", "conflict")
@@ -234,7 +234,7 @@ func (r *Runtime) resumeStructuredOutput(ctx context.Context, p *preparedExecuti
 		}
 		if snapshot.ContextGuardStamp == "" || stamp != snapshot.ContextGuardStamp {
 			r.discardStructuredSnapshot(snapshot.ID)
-			return nil, nil, toolError("CONTEXT_REVISION_CHANGED", "Context rules or workspace changed during paging. Call agentdock_context once to receive the current snapshot.", "conflict")
+			return nil, nil, toolError("CONTEXT_REVISION_CHANGED", "Context rules or workspace changed during paging. Call actovo_context once to receive the current snapshot.", "conflict")
 		}
 	}
 	if position.Consumed && snapshot.OutputFailure == nil {
@@ -332,7 +332,7 @@ func (r *Runtime) ownsSelectedContextSource(source string, binding activity.Bind
 	defer r.structuredOutputMu.Unlock()
 	now := time.Now()
 	for _, snapshot := range r.structuredSnapshots {
-		if snapshot != nil && snapshot.Tool == "agentdock_context" && snapshot.SourceComplete &&
+		if snapshot != nil && snapshot.Tool == "actovo_context" && snapshot.SourceComplete &&
 			snapshot.SourceURI == source && !now.After(snapshot.ExpiresAt) &&
 			snapshot.Binding.SourceOwnerKey == binding.SourceOwnerKey &&
 			snapshot.Binding.ConversationID == binding.ConversationID &&

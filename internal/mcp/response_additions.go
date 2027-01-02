@@ -68,7 +68,7 @@ func (s *Server) finishResponse(ctx context.Context, name string, arguments map[
 		additions := pending.CompletedAdditions()
 		additions.CommandCompletions = nil
 		envelope = appendTrustedAdditions(baseEnvelope, additions)
-		envelope = appendResponseBlocks(envelope, []string{"[AgentDock notice] Command completion notification could not be committed; inspect the original command activity. The business tool must not be replayed."})
+		envelope = appendResponseBlocks(envelope, []string{"[ACTOVO notice] Command completion notification could not be committed; inspect the original command activity. The business tool must not be replayed."})
 		if !s.uiEnabled() {
 			envelope = filterTextOnlyEnvelope(envelope, name == "mcp_tool_call")
 		}
@@ -107,13 +107,13 @@ func appendTrustedAdditions(original map[string]any, additions app.ResponseAddit
 			structured["result"] = original["structuredContent"]
 		}
 	}
-	guidance := maps.Clone(asMap(structured["agentdock_guidance"]))
+	guidance := maps.Clone(asMap(structured["actovo_guidance"]))
 	if guidance == nil {
 		guidance = map[string]any{}
 	}
 	// An unexpected non-object reserved field stays in business data rather than
 	// being discarded. Normal Runtime results already use the owned object form.
-	if previous, exists := structured["agentdock_guidance"]; exists && len(asMap(previous)) == 0 && previous != nil {
+	if previous, exists := structured["actovo_guidance"]; exists && len(asMap(previous)) == 0 && previous != nil {
 		if _, object := previous.(map[string]any); !object {
 			structured = map[string]any{"result": original["structuredContent"]}
 		}
@@ -151,9 +151,9 @@ func appendTrustedAdditions(original map[string]any, additions app.ResponseAddit
 	if len(additions.UserMessages) > 0 {
 		guidance["response_additions"] = existing
 		if _, ok := guidance["source"]; !ok {
-			guidance["source"] = "agentdock"
+			guidance["source"] = "actovo"
 		}
-		structured["agentdock_guidance"] = guidance
+		structured["actovo_guidance"] = guidance
 		envelope["structuredContent"] = structured
 	}
 	// Reconstructing an already augmented response returns the same additions,

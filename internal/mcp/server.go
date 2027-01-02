@@ -57,10 +57,10 @@ func NewServer(runtime *app.Runtime, cfg config.Config) *Server {
 		StructuredResultsCapability: map[string]any{
 			"text_modes": []string{responseTextFull, responseTextSummary}, "default_for_modern_protocol": responseTextSummary, "structured_required": true,
 		},
-		"agentdock/response-additions-v1": map[string]any{"passthrough": true, "receipt_tool": "insertion_ack", "context_commit_requires_host": true},
+		"actovo/response-additions-v1": map[string]any{"passthrough": true, "receipt_tool": "insertion_ack", "context_commit_requires_host": true},
 	}
 	if toolContractRevision != "" {
-		experimental["agentdock/tool-contract-v1"] = map[string]any{"revision": toolContractRevision}
+		experimental["actovo/tool-contract-v1"] = map[string]any{"revision": toolContractRevision}
 	}
 	server := &Server{runtime: runtime, cfg: cfg, registeredTools: map[string]struct{}{}}
 	serverOptions := &mcpsdk.ServerOptions{
@@ -200,7 +200,7 @@ func (s *Server) ToolDescriptors() []map[string]any {
 
 func (s *Server) Invoke(ctx context.Context, name string, arguments map[string]any) (map[string]any, error) {
 	if s == nil || s.runtime == nil {
-		return nil, errors.New("AgentDock runtime is not initialized")
+		return nil, errors.New("ACTOVO runtime is not initialized")
 	}
 	var traceErr error
 	ctx, traceErr = requesttrace.Ensure(ctx, "")
@@ -231,7 +231,7 @@ func (s *Server) ServeStdio(in io.Reader, out io.Writer) error {
 
 func (s *Server) registerTool(def ToolDefinition) {
 	tool := sdkToolDefinition(def, s.uiEnabled())
-	// 使用低层 AddTool：AgentDock 的参数校验、权限错误和结构化输出都由
+	// 使用低层 AddTool：ACTOVO 的参数校验、权限错误和结构化输出都由
 	// Runtime 统一处理，SDK 只负责协议、会话与传输语义。
 	s.sdk.AddTool(tool, func(ctx context.Context, request *mcpsdk.CallToolRequest) (*mcpsdk.CallToolResult, error) {
 		return s.callTool(ctx, def.Name, request)
@@ -450,7 +450,7 @@ func requestConversationContext(ctx context.Context, meta map[string]any) (conte
 	source := activity.SourceFromContext(ctx)
 	source.Provider = "openai"
 	source.HostConversationID = hostID
-	if title, ok := meta["agentdock/conversation-title"].(string); ok && len(title) <= 512 {
+	if title, ok := meta["actovo/conversation-title"].(string); ok && len(title) <= 512 {
 		source.HostTitle = title
 	}
 	return activity.WithSource(ctx, source), nil

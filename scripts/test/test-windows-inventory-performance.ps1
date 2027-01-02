@@ -40,7 +40,7 @@ try {
         $start.CreateNoWindow = $true
         $start.RedirectStandardOutput = $true
         $start.RedirectStandardError = $true
-        foreach ($key in @($start.Environment.Keys)) { if ($key.StartsWith('AGENTDOCK_', [StringComparison]::OrdinalIgnoreCase)) { [void]$start.Environment.Remove($key) } }
+        foreach ($key in @($start.Environment.Keys)) { if ($key.StartsWith('ACTOVO_', [StringComparison]::OrdinalIgnoreCase)) { [void]$start.Environment.Remove($key) } }
         $token = [Guid]::NewGuid().ToString('N')
         $start.Environment['ACTOVO_HOME'] = $testHome
         $start.Environment['ACTOVO_DEFAULT_DIR'] = $workspace

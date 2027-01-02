@@ -55,12 +55,12 @@ type ToolDefinition struct {
 	FileArgRewritePaths    []string
 	FileResultRewritePaths []string
 	InputSchema            map[string]any
-	// OutputSchema is the optional model-facing MCP output contract. AgentDock
+	// OutputSchema is the optional model-facing MCP output contract. ACTOVO
 	// omits it because structured results include a server-owned execution
 	// envelope in addition to the capability business result.
 	OutputSchema map[string]any
 	// ValidationOutputSchema is the complete internal result contract: business
-	// output plus the AgentDock execution envelope and approval alternative.
+	// output plus the ACTOVO execution envelope and approval alternative.
 	ValidationOutputSchema map[string]any
 	Annotations            *ToolAnnotations
 }

@@ -19,7 +19,7 @@ func platformOpenCoreLog(runtimeRoot string) (io.WriteCloser, error) {
 		// systemd 继续交给 journald 管理日志容量和保留策略。
 		return nil, nil
 	}
-	path, err := openRCLogPath(manifest.ServiceName, "agentdock.err.log")
+	path, err := openRCLogPath(manifest.ServiceName, "actovo.err.log")
 	if err != nil {
 		return nil, err
 	}

@@ -18,7 +18,7 @@ import (
 
 func TestEnableEmergencyReadOnlyUsesLocalManagementListener(t *testing.T) {
 	root := t.TempDir()
-	if err := writeProtectedText(filepath.Join(root, "auth-token.dpapi"), "fixture-token", "agentdock.startup.v1"); err != nil {
+	if err := writeProtectedText(filepath.Join(root, "auth-token.dpapi"), "fixture-token", "actovo.startup.v1"); err != nil {
 		t.Fatal(err)
 	}
 	for _, tc := range []struct {
@@ -59,8 +59,8 @@ func TestPrepareCoreEnvironmentKeepsMissingOptionalAgent(t *testing.T) {
 	}
 	manifest := Manifest{
 		SchemaVersion: SchemaVersion, InstallRoot: root,
-		AgentDockHome: filepath.Join(root, "data"), AgentDockDefaultDir: root,
-		AgentDockBinary: filepath.Join(root, "bin", "actovo.exe"),
+		ACTOVOHome: filepath.Join(root, "data"), ACTOVODefaultDir: root,
+		ACTOVOBinary: filepath.Join(root, "bin", "actovo.exe"),
 		Host:            "127.0.0.1", Port: 18765, LocalMCPURL: "http://127.0.0.1:18765/mcp",
 		TunnelMode: "none", InstallChannel: "test",
 	}
@@ -216,7 +216,7 @@ func TestPlatformPrepareCoreEnvironmentRecoversCorruptGeneratedCredentialsConsis
 	manifest := Manifest{
 		SchemaVersion:   SchemaVersion,
 		InstallRoot:     root,
-		AgentDockBinary: filepath.Join(root, "bin", "actovo.exe"),
+		ACTOVOBinary: filepath.Join(root, "bin", "actovo.exe"),
 		Host:            "127.0.0.1",
 		Port:            18765,
 		LocalMCPURL:     "http://127.0.0.1:18765/mcp",
@@ -226,7 +226,7 @@ func TestPlatformPrepareCoreEnvironmentRecoversCorruptGeneratedCredentialsConsis
 	if err := Save(filepath.Join(root, "runtime.json"), manifest); err != nil {
 		t.Fatalf("Save() error = %v", err)
 	}
-	if err := os.WriteFile(filepath.Join(root, "server-url.txt"), []byte("https://agentdock.example"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(root, "server-url.txt"), []byte("https://actovo.example"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 
@@ -237,9 +237,9 @@ func TestPlatformPrepareCoreEnvironmentRecoversCorruptGeneratedCredentialsConsis
 		envName string
 		length  int
 	}{
-		{path: "auth-token.dpapi", entropy: "agentdock.startup.v1", envName: "ACTOVO_AUTH_TOKEN", length: 64},
-		{path: "oauth-password.dpapi", entropy: "agentdock.oauth.password.v1", envName: "ACTOVO_OAUTH_PASSWORD", length: 24},
-		{path: "oauth-token-secret.dpapi", entropy: "agentdock.oauth.secret.v1", envName: "ACTOVO_OAUTH_TOKEN_SECRET", length: 64},
+		{path: "auth-token.dpapi", entropy: "actovo.startup.v1", envName: "ACTOVO_AUTH_TOKEN", length: 64},
+		{path: "oauth-password.dpapi", entropy: "actovo.oauth.password.v1", envName: "ACTOVO_OAUTH_PASSWORD", length: 24},
+		{path: "oauth-token-secret.dpapi", entropy: "actovo.oauth.secret.v1", envName: "ACTOVO_OAUTH_TOKEN_SECRET", length: 64},
 	}
 	for _, credential := range credentials {
 		if err := os.WriteFile(filepath.Join(root, credential.path), []byte(garbage), 0o600); err != nil {
@@ -279,7 +279,7 @@ func TestPlatformPrepareCoreEnvironmentRecoversCorruptGeneratedCredentialsConsis
 	if got := os.Getenv("ACTOVO_OAUTH_ENABLED"); got != "true" {
 		t.Fatalf("ACTOVO_OAUTH_ENABLED = %q, want true", got)
 	}
-	if got := os.Getenv("ACTOVO_SERVER_URL"); got != "https://agentdock.example" {
+	if got := os.Getenv("ACTOVO_SERVER_URL"); got != "https://actovo.example" {
 		t.Fatalf("ACTOVO_SERVER_URL = %q", got)
 	}
 }

@@ -72,8 +72,8 @@ func TestWindowsInstallerControlsTrialThroughGenerationCore(t *testing.T) {
 	}
 	manifest := desktopruntime.Manifest{
 		SchemaVersion: desktopruntime.SchemaVersion, InstallRoot: root,
-		AgentDockHome: home, AgentDockDefaultDir: root, AgentDockBinary: layout.CoreShim(),
-		PrivilegeMode: "standard", StartupValueName: "AgentDock-Installer-Regression",
+		ACTOVOHome: home, ACTOVODefaultDir: root, ACTOVOBinary: layout.CoreShim(),
+		PrivilegeMode: "standard", StartupValueName: "ACTOVO-Installer-Regression",
 		Host: "127.0.0.1", Port: port, LocalMCPURL: "http://127.0.0.1:" + strconv.Itoa(port) + "/mcp",
 		TunnelMode: "none", InstallChannel: "setup",
 	}

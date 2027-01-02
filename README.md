@@ -74,7 +74,7 @@ Set `max_storage_bytes` under `[recall.capacity]` to limit storage on the author
 
 ## Import selected data
 
-Run `actovo-migrate inspect` with `--source` pointing to the stopped AgentDock Workbench state directory and `--destination` pointing to an empty ACTOVO state directory. Then run `actovo-migrate import` with the same directories and `--selection` pointing to a JSON file containing the chosen categories. The following selection adds one artifact by its path relative to the source artifacts directory.
+Run `actovo-migrate inspect` with `--source` pointing to the stopped ACTOVO Workbench state directory and `--destination` pointing to an empty ACTOVO state directory. Then run `actovo-migrate import` with the same directories and `--selection` pointing to a JSON file containing the chosen categories. The following selection adds one artifact by its path relative to the source artifacts directory.
 
     {"categories":["settings","tasks","artifacts"],"artifacts":["example.txt"]}
 
@@ -82,4 +82,4 @@ The import report lists new IDs and files that require review. Use `actovo-migra
 
 ## Source and license
 
-ACTOVO is the independently maintained successor to [AgentDock Workbench](https://github.com/A-m-o-r-F-a-t-i/AgentDock-Workbench), which was based on the Apache-2.0-licensed [uvwt/agentdock](https://github.com/uvwt/agentdock). ACTOVO maintains its own Core contracts, Workbench clients, packaging and releases. The [project lineage](./docs/project-lineage.md), [license](./LICENSE), and [notices](./NOTICE) record the source and attribution.
+ACTOVO is the independently maintained successor to [ACTOVO Workbench](https://github.com/A-m-o-r-F-a-t-i/ACTOVO-Workbench), which was based on the Apache-2.0-licensed [uvwt/actovo](https://github.com/uvwt/actovo). ACTOVO maintains its own Core contracts, Workbench clients, packaging and releases. The [project lineage](./docs/project-lineage.md), [license](./LICENSE), and [notices](./NOTICE) record the source and attribution.

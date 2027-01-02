@@ -131,7 +131,7 @@ func TestExecutionCompletedTaskClearsContinuation(t *testing.T) {
 }
 
 func TestExecutionCompletedTaskSubmitsLocalRecallDraft(t *testing.T) {
-	cfg := config.Config{AgentDockDefaultDir: t.TempDir(), AgentDockHome: t.TempDir(),
+	cfg := config.Config{ACTOVODefaultDir: t.TempDir(), ACTOVOHome: t.TempDir(),
 		Recall: config.RecallSettings{Mode: "host", CaptureTaskCompletion: true}}
 	r, err := NewRuntime(cfg)
 	if err != nil {
@@ -224,7 +224,7 @@ func TestExecutionApprovalRetainsTaskAfterSwitch(t *testing.T) {
 	if got := stringArg(scopeRead(t, r, ctx), "task_id"); got != taskB {
 		t.Fatal("approved old call changed new continuation")
 	}
-	content, err := os.ReadFile(filepath.Join(r.cfg.AgentDockDefaultDir, "snapshot.txt"))
+	content, err := os.ReadFile(filepath.Join(r.cfg.ACTOVODefaultDir, "snapshot.txt"))
 	if err != nil || normalizePatchText(content) != "fixed snapshot\n" {
 		t.Fatalf("fixed write: %q %v", content, err)
 	}
@@ -264,7 +264,7 @@ func TestExecutionMissingMetadataNeverMintsGlobalConversation(t *testing.T) {
 	r := executionTestRuntime(t)
 	ctx := context.Background()
 	for i := 0; i < 3; i++ {
-		result, err := r.Call(ctx, "agentdock_context", nil)
+		result, err := r.Call(ctx, "actovo_context", nil)
 		if err != nil {
 			t.Fatal(err)
 		}

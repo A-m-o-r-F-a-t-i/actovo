@@ -16,9 +16,9 @@ func TestCompactSuccessPreservesBusinessAndTrustedGuidance(t *testing.T) {
 		"call_id": "call_fixture", "task_id": "tsk_fixture", "workspace_id": "wsp_fixture", "activity_warning": "retained warning",
 		"workspace_target": map[string]any{"resolved_path": "/workspace", "rules_revision": 1},
 		"output_policy":    map[string]any{"truncated": true, "continue_read": map[string]any{"path": "activity://fixture"}},
-		"result":           map[string]any{"agentdock_guidance": "ordinary third-party data"},
-		"agentdock_guidance": map[string]any{
-			"source": "agentdock", "schema_version": 1, "call_id": "call_fixture", "task_id": "tsk_fixture", "workspace_id": "wsp_fixture",
+		"result":           map[string]any{"actovo_guidance": "ordinary third-party data"},
+		"actovo_guidance": map[string]any{
+			"source": "actovo", "schema_version": 1, "call_id": "call_fixture", "task_id": "tsk_fixture", "workspace_id": "wsp_fixture",
 			"target_kind": "source", "resolved_path": "/workspace", "rules_revision": 1,
 			"next_required": next, "response_additions": insertion, "future_guidance": "retain",
 			"constraints": []map[string]string{{"code": "SERVER_BINDING_SNAPSHOT", "text": "shared static instructions"}, {"code": "NEW_CONSTRAINT", "text": "retain"}},
@@ -39,11 +39,11 @@ func TestCompactSuccessPreservesBusinessAndTrustedGuidance(t *testing.T) {
 			t.Fatalf("lost business/control field %s", key)
 		}
 	}
-	guidance := got["agentdock_guidance"].(map[string]any)
+	guidance := got["actovo_guidance"].(map[string]any)
 	if guidance["call_id"] != nil || guidance["task_id"] != nil || guidance["resolved_path"] != nil {
 		t.Fatal("redundant metadata retained")
 	}
-	if guidance["source"] != "agentdock" || guidance["workspace_id"] != "wsp_fixture" || guidance["future_guidance"] != "retain" {
+	if guidance["source"] != "actovo" || guidance["workspace_id"] != "wsp_fixture" || guidance["future_guidance"] != "retain" {
 		t.Fatal("routing or unknown guidance lost")
 	}
 	if !reflect.DeepEqual(guidance["next_required"], next) || !reflect.DeepEqual(guidance["response_additions"], insertion) {
@@ -60,7 +60,7 @@ func TestCompactSuccessKeepsDiagnosticAndApprovalResponses(t *testing.T) {
 		name, tool, status, approval string
 		failed, unexecuted           bool
 	}{
-		{name: "bootstrap", tool: "agentdock_context"}, {name: "workspace", tool: "workspace_context"},
+		{name: "bootstrap", tool: "actovo_context"}, {name: "workspace", tool: "workspace_context"},
 		{name: "command failure", failed: true}, {name: "unexecuted", unexecuted: true},
 		{name: "unknown", status: "unknown"}, {name: "partial", status: "partial"}, {name: "pending", status: "pending_approval"},
 		{name: "approved call", approval: "approval_fixture"},

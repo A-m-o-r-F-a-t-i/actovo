@@ -22,7 +22,7 @@ func (r *Runtime) executionGuidance(name string, args map[string]any, state exec
 		}
 	}
 	if len(steps) > 0 {
-		return map[string]any{"source": "agentdock", "schema_version": 1, "next_required": steps[:1]}
+		return map[string]any{"source": "actovo", "schema_version": 1, "next_required": steps[:1]}
 	}
 	if failed || result["already_delivered"] == true || (name == "session_observe" && result["changed"] == false) {
 		return nil
@@ -41,7 +41,7 @@ func (r *Runtime) executionGuidance(name string, args map[string]any, state exec
 	if state.binding.ConversationID != "" && state.binding.SourceOwnerKey != "" {
 		delivery = "next_root_call"
 	}
-	return map[string]any{"source": "agentdock", "schema_version": 1, "continuation": map[string]any{
+	return map[string]any{"source": "actovo", "schema_version": 1, "continuation": map[string]any{
 		"kind": "command_session", "session_id": result["session_id"], "completion_delivery": delivery,
 		"recommended_action":  "continue_independent_work",
 		"observe_when_needed": map[string]any{"tool": writeStdinTool, "arguments": arguments},
@@ -63,7 +63,7 @@ func structuredOutputFollowups(name string, args map[string]any, result Result) 
 	}
 	// Bootstrap already supports routing. Its explicit detail action is not a
 	// conversation-wide prerequisite, and does not need a second guidance copy.
-	if name == "agentdock_context" && result["bootstrap_complete"] == true {
+	if name == "actovo_context" && result["bootstrap_complete"] == true {
 		return nil
 	}
 	if toolcontract.ResolveOutputClass(name, args, result) != toolcontract.OutputRequiredFull {
@@ -115,7 +115,7 @@ func structuredOutputFollowups(name string, args map[string]any, result Result) 
 }
 
 func dynamicMCPHandoff(name string, result Result) []map[string]any {
-	if name != "mcp_tool_search" || stringArg(result, "scope") != toolmcp.ScopeAgentDockMCP ||
+	if name != "mcp_tool_search" || stringArg(result, "scope") != toolmcp.ScopeACTOVOMCP ||
 		result["resolved"] != true || result["terminal"] != true {
 		return nil
 	}
@@ -152,7 +152,7 @@ func (r *Runtime) hostBuiltinHandoff(name string, result Result) []map[string]an
 		}
 		for _, exact := range names {
 			summaries = append(summaries, toolmcp.BuiltinToolSummary{
-				Name: exact, Scope: toolmcp.ScopeAgentDockBuiltin, Origin: toolmcp.ScopeAgentDockBuiltin,
+				Name: exact, Scope: toolmcp.ScopeACTOVOBuiltin, Origin: toolmcp.ScopeACTOVOBuiltin,
 				InvokeVia: toolmcp.InvokeDirect,
 			})
 		}
@@ -169,8 +169,8 @@ func (r *Runtime) hostBuiltinHandoff(name string, result Result) []map[string]an
 		seen[summary.Name] = true
 		steps = append(steps, map[string]any{
 			"action": "call_host_tool", "tool": summary.Name, "invoke_via": toolmcp.InvokeDirect,
-			"scope": toolmcp.ScopeAgentDockBuiltin, "origin": toolmcp.ScopeAgentDockBuiltin,
-			"text": "Call this AgentDock device built-in directly from the caller tools/list namespace. Stop dynamic MCP search and inspect. No business action ran.",
+			"scope": toolmcp.ScopeACTOVOBuiltin, "origin": toolmcp.ScopeACTOVOBuiltin,
+			"text": "Call this ACTOVO device built-in directly from the caller tools/list namespace. Stop dynamic MCP search and inspect. No business action ran.",
 		})
 	}
 	return steps
@@ -178,7 +178,7 @@ func (r *Runtime) hostBuiltinHandoff(name string, result Result) []map[string]an
 
 // Only a locally marked routing error can replace generic failure guidance.
 func (r *Runtime) executionErrorGuidance(state executionObservation, err error) map[string]any {
-	guidance := map[string]any{"source": "agentdock", "schema_version": 1}
+	guidance := map[string]any{"source": "actovo", "schema_version": 1}
 	var routeErr *ToolError
 	if errors.As(err, &routeErr) && routeErr.Code == "TOOL_BUNDLE_REQUIRED" {
 		bundle := stringArg(routeErr.Details, "bundle")

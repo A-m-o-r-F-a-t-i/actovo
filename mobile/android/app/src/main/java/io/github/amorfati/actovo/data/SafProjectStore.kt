@@ -178,7 +178,7 @@ class SafProjectStore(context: Context) {
                 val sourceEntries = ProjectArchivePolicy.collectBounded(zip.entries())
                 val plan = ProjectArchivePolicy.validate(sourceEntries.map { ArchivePlanEntry(it.name, it.isDirectory, it.size) })
                 val byPath = sourceEntries.associateBy { it.name.removeSuffix("/").split('/').joinToString("/") }
-                val stageName = "AgentDock Import ${UUID.randomUUID()}"
+                val stageName = "ACTOVO Import ${UUID.randomUUID()}"
                 val stage = create(tree, parent, stageName, true)
                 var written = 0L
                 var count = 0
@@ -220,7 +220,7 @@ class SafProjectStore(context: Context) {
                     if (existing != null && conflict == "rename") targetName = availableName(tree, parent, initialName)
                     var backup: SafEntry? = null
                     if (existing != null && conflict == "replace") {
-                        val backupName = "AgentDock Backup ${UUID.randomUUID()}"
+                        val backupName = "ACTOVO Backup ${UUID.randomUUID()}"
                         backup = rename(existing, backupName)
                     }
                     val published = try {

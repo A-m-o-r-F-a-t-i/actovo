@@ -136,7 +136,7 @@ func (r *Runtime) updateConversationName(ctx context.Context, id, tool string, a
 		return
 	}
 	item, err := r.conversations.Get(ctx, id)
-	if err != nil || item.TitleSource == "manual" || item.TitleSource == "host" {
+	if err != nil || item.TitleSource == "manual" || item.TitleSource == "host" || item.TitleSource == "model" {
 		return
 	}
 	if item.TitleSource == "" && item.Title != "" && item.Title != "新对话" {
@@ -151,7 +151,7 @@ func (r *Runtime) updateConversationName(ctx context.Context, id, tool string, a
 	if isTaskLifecycleTool(tool) && taskLifecycleAction(tool, stringArg(args, "action")) == "create" {
 		return
 	}
-	if title := strings.TrimSpace(stringArg(args, "activity_label")); title != "" && tool != "agentdock_context" {
+	if title := strings.TrimSpace(stringArg(args, "activity_label")); title != "" && tool != "actovo_context" {
 		_ = r.conversations.AutoName(ctx, id, title, "operation")
 		return
 	}

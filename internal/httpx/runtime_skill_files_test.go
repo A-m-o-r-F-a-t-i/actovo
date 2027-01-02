@@ -20,7 +20,7 @@ func TestRuntimeAPISkillFilesStayInsideCurrentManagedPackage(t *testing.T) {
 		t.Fatalf("new runtime: %v", err)
 	}
 
-	sourceDir := filepath.Join(cfg.AgentDockDefaultDir, "demo-skill")
+	sourceDir := filepath.Join(cfg.ACTOVODefaultDir, "demo-skill")
 	if err := os.MkdirAll(filepath.Join(sourceDir, "references"), 0o755); err != nil {
 		t.Fatalf("mkdir source: %v", err)
 	}
@@ -32,7 +32,7 @@ func TestRuntimeAPISkillFilesStayInsideCurrentManagedPackage(t *testing.T) {
 		t.Fatalf("install skill: %v", err)
 	}
 
-	installedDir := filepath.Join(cfg.AgentDockHome, "skills", "demo-skill")
+	installedDir := filepath.Join(cfg.ACTOVOHome, "skills", "demo-skill")
 	outside := filepath.Join(t.TempDir(), "outside-secret.txt")
 	writeTestFile(t, outside, "must not be exposed")
 

@@ -24,7 +24,7 @@ type RuntimeManifest struct {
 	AdminPort     int    `json:"admin_port"`
 	ListenPort    int    `json:"listen_port"`
 	LocalMCPURL   string `json:"local_mcp_url"`
-	AgentDockHome string `json:"agentdock_home"`
+	ACTOVOHome string `json:"actovo_home"`
 	InstallRoot   string `json:"install_root"`
 	Version       string `json:"version"`
 }
@@ -126,8 +126,8 @@ func DiscoverRuntimeState() RuntimeState {
 	if host == "" {
 		host = "127.0.0.1"
 	}
-	if strings.TrimSpace(manifest.AgentDockHome) != "" {
-		coreHome = strings.TrimSpace(manifest.AgentDockHome)
+	if strings.TrimSpace(manifest.ACTOVOHome) != "" {
+		coreHome = strings.TrimSpace(manifest.ACTOVOHome)
 	}
 	if strings.TrimSpace(manifest.Version) == "" {
 		manifest.Version = defaultVersion

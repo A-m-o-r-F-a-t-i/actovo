@@ -43,7 +43,7 @@ type executionHTTPFixture struct {
 func newExecutionHTTPFixture(t *testing.T) *executionHTTPFixture {
 	t.Helper()
 	root := t.TempDir()
-	cfg := config.Config{AgentDockDefaultDir: root, AgentDockHome: filepath.Join(root, ".actovo"), AuthToken: "execution-fixture-token"}
+	cfg := config.Config{ACTOVODefaultDir: root, ACTOVOHome: filepath.Join(root, ".actovo"), AuthToken: "execution-fixture-token"}
 	if err := cfg.Normalize(); err != nil {
 		t.Fatal(err)
 	}

@@ -23,16 +23,16 @@ $BaselineArchive=(Resolve-Path -LiteralPath $BaselineArchive).Path
 $CloudflaredBinary=(Resolve-Path -LiteralPath $CloudflaredBinary).Path
 $ReportPath=[IO.Path]::GetFullPath($ReportPath)
 $utf8=New-Object Text.UTF8Encoding($false)
-$testRoot=Join-Path ([IO.Path]::GetTempPath()) ('agentdock upgrade 回归 '+[Guid]::NewGuid().ToString('N'))
+$testRoot=Join-Path ([IO.Path]::GetTempPath()) ('actovo upgrade 回归 '+[Guid]::NewGuid().ToString('N'))
 $runtimeRoot=Join-Path $testRoot '安装目录 with spaces'
 $installDir=Join-Path $runtimeRoot 'bin'
 $homeRoot=Join-Path $testRoot '用户数据'
 $workRoot=Join-Path $testRoot '工作目录'
 $suffix=[Guid]::NewGuid().ToString('N')
-$names=@("AgentDockTestCore-$suffix","AgentDockTestTray-$suffix","AgentDockTestTunnel-$suffix")
+$names=@("ACTOVOTestCore-$suffix","ACTOVOTestTray-$suffix","ACTOVOTestTunnel-$suffix")
 $runKey='HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
 $oldEnv=@{}
-Get-ChildItem Env:AGENTDOCK_* | ForEach-Object {$oldEnv[$_.Name]=$_.Value}
+Get-ChildItem Env:ACTOVO_* | ForEach-Object {$oldEnv[$_.Name]=$_.Value}
 $listener=New-Object Net.Sockets.TcpListener([Net.IPAddress]::Loopback,0)
 $listener.Start();$port=$listener.LocalEndpoint.Port;$listener.Stop()
 $cases=New-Object Collections.Generic.List[object]
@@ -64,8 +64,8 @@ function Read-Health([string]$Expected){
 function Assert-Preserved([bool]$AllowLegacy=$false) {
     if([IO.File]::ReadAllText((Join-Path $homeRoot 'user-data-sentinel.txt')) -ne 'preserve-user-data'){throw 'User data marker changed'}
     $manifest=Get-Content -LiteralPath (Join-Path $runtimeRoot 'runtime.json') -Raw -Encoding UTF8 | ConvertFrom-Json
-    if(-not $AllowLegacy -or $manifest.PSObject.Properties['agentdock_home']) {
-        if($manifest.agentdock_home -ne $homeRoot -or $manifest.agentdock_default_dir -ne $workRoot){throw 'Unicode data/workspace paths were not preserved'}
+    if(-not $AllowLegacy -or $manifest.PSObject.Properties['actovo_home']) {
+        if($manifest.actovo_home -ne $homeRoot -or $manifest.actovo_default_dir -ne $workRoot){throw 'Unicode data/workspace paths were not preserved'}
     }
     $pointerPath=Join-Path $runtimeRoot 'active-version.json'
     if((Test-Path -LiteralPath $pointerPath) -or -not $AllowLegacy) {
@@ -101,8 +101,8 @@ function Run-Installer([string]$Payload,[string]$Channel,[string]$Script,[string
 }
 try{
     # Standard-user production installs need no fixed scheduled task. Refuse to
-    # run on a machine whose elevated AgentDock task could be affected.
-    if(Get-ScheduledTask -TaskName 'AgentDock' -TaskPath '\' -ErrorAction SilentlyContinue){throw 'Run this regression in a separate user profile when a fixed AgentDock scheduled task exists.'}
+    # run on a machine whose elevated ACTOVO task could be affected.
+    if(Get-ScheduledTask -TaskName 'ACTOVO' -TaskPath '\' -ErrorAction SilentlyContinue){throw 'Run this regression in a separate user profile when a fixed ACTOVO scheduled task exists.'}
     foreach($key in $oldEnv.Keys){[Environment]::SetEnvironmentVariable($key,$null,'Process')}
     $env:ACTOVO_HOME=$homeRoot;$env:ACTOVO_DEFAULT_DIR=$workRoot
     if($SeedStaleEnvironment) {
@@ -165,7 +165,7 @@ try{
     $currentPath=[Environment]::GetEnvironmentVariable('Path','User')
     $cleanPath=($currentPath -split ';' | Where-Object { $_.Trim().TrimEnd('\') -ne $installDir.TrimEnd('\') }) -join ';'
     [Environment]::SetEnvironmentVariable('Path',$cleanPath,'User')
-    Get-ChildItem Env:AGENTDOCK_* | ForEach-Object {[Environment]::SetEnvironmentVariable($_.Name,$null,'Process')}
+    Get-ChildItem Env:ACTOVO_* | ForEach-Object {[Environment]::SetEnvironmentVariable($_.Name,$null,'Process')}
     foreach($key in $oldEnv.Keys){[Environment]::SetEnvironmentVariable($key,$oldEnv[$key],'Process')}
     Save-Report
     if($allPassed){Remove-Item -LiteralPath $testRoot -Recurse -Force -ErrorAction SilentlyContinue}

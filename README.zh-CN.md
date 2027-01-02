@@ -74,7 +74,7 @@ Recall 索引卡片、文档、事实、工作流和演进记录。搜索结果�
 
 ## 导入选定数据
 
-用 `actovo-migrate inspect` 检查已停止的 AgentDock Workbench 数据目录。通过 `--source` 指定源目录，通过 `--destination` 指定空的 ACTOVO 数据目录。随后运行 `actovo-migrate import`，沿用这两个目录，并通过 `--selection` 传入所选类别的 JSON 文件。以下选择还指定了一个附件，路径相对于源目录的 artifacts 文件夹。
+用 `actovo-migrate inspect` 检查已停止的 ACTOVO Workbench 数据目录。通过 `--source` 指定源目录，通过 `--destination` 指定空的 ACTOVO 数据目录。随后运行 `actovo-migrate import`，沿用这两个目录，并通过 `--selection` 传入所选类别的 JSON 文件。以下选择还指定了一个附件，路径相对于源目录的 artifacts 文件夹。
 
     {"categories":["settings","tasks","artifacts"],"artifacts":["example.txt"]}
 
@@ -82,4 +82,4 @@ Recall 索引卡片、文档、事实、工作流和演进记录。搜索结果�
 
 ## 来源与许可证
 
-ACTOVO 是 [AgentDock Workbench](https://github.com/A-m-o-r-F-a-t-i/AgentDock-Workbench) 的独立后继项目。AgentDock Workbench 基于采用 Apache License 2.0 的 [uvwt/agentdock](https://github.com/uvwt/agentdock)。ACTOVO 独立维护 Core 合同、工作台客户端、安装包和发行版。[项目沿革](./docs/project-lineage.md)、[许可证](./LICENSE)和[署名说明](./NOTICE)记录了两层来源和版权。
+ACTOVO 是 [ACTOVO Workbench](https://github.com/A-m-o-r-F-a-t-i/ACTOVO-Workbench) 的独立后继项目。ACTOVO Workbench 基于采用 Apache License 2.0 的 [uvwt/actovo](https://github.com/uvwt/actovo)。ACTOVO 独立维护 Core 合同、工作台客户端、安装包和发行版。[项目沿革](./docs/project-lineage.md)、[许可证](./LICENSE)和[署名说明](./NOTICE)记录了两层来源和版权。

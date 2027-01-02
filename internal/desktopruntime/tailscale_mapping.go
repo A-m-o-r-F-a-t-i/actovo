@@ -36,17 +36,17 @@ type tailscaleFunnelState struct {
 
 func (state *tailscaleFunnelState) validate() error {
 	if state == nil || state.SchemaVersion != 1 || !state.Managed || state.HTTPSPort != 443 || state.DeviceID == "" {
-		return tailscaleProblem("invalid_ownership", "AgentDock Funnel 所有权记录无效，拒绝修改映射")
+		return tailscaleProblem("invalid_ownership", "ACTOVO Funnel 所有权记录无效，拒绝修改映射")
 	}
 	dns, err := normalizeTailscaleDNSName(state.DNSName)
 	if err != nil || dns != state.DNSName || state.PublicOrigin != "https://"+dns {
-		return tailscaleProblem("invalid_ownership", "AgentDock Funnel 所有权记录的设备域名不一致")
+		return tailscaleProblem("invalid_ownership", "ACTOVO Funnel 所有权记录的设备域名不一致")
 	}
 	if !validTailscaleLocalOrigin(state.LocalOrigin) {
-		return tailscaleProblem("invalid_ownership", "AgentDock Funnel 所有权记录包含无效本机目标")
+		return tailscaleProblem("invalid_ownership", "ACTOVO Funnel 所有权记录包含无效本机目标")
 	}
 	if state.LegacyMCPProxy != "" && state.LegacyMCPProxy != state.LocalOrigin+"/mcp" {
-		return tailscaleProblem("invalid_ownership", "AgentDock Funnel 临时 /mcp 所有权记录无效")
+		return tailscaleProblem("invalid_ownership", "ACTOVO Funnel 临时 /mcp 所有权记录无效")
 	}
 	return nil
 }
@@ -130,7 +130,7 @@ func prepareTailscaleMapping(node tailscaleNode, config *tailscaleServeConfig, t
 			return nil, tailscaleProblem("device_changed", "Tailscale 设备或域名已变化，保留原映射并拒绝自动接管")
 		}
 	} else if !allowAdoption {
-		return nil, tailscaleProblem("ownership_required", "尚未配置 AgentDock Funnel，请先应用 Tailscale 访问模式")
+		return nil, tailscaleProblem("ownership_required", "尚未配置 ACTOVO Funnel，请先应用 Tailscale 访问模式")
 	}
 	hostPort := node.DNSName + ":" + tailscaleFunnelPort
 	if err := config.checkHTTPSPort(hostPort); err != nil {
@@ -155,8 +155,8 @@ func prepareTailscaleMapping(node tailscaleNode, config *tailscaleServeConfig, t
 				legacyTarget = handler.Proxy
 				continue
 			}
-			if reservedAgentDockPath(path) {
-				return nil, tailscaleProblem("mapping_conflict", "已有路径覆盖 AgentDock 协议接口，拒绝接管: "+path)
+			if reservedACTOVOPath(path) {
+				return nil, tailscaleProblem("mapping_conflict", "已有路径覆盖 ACTOVO 协议接口，拒绝接管: "+path)
 			}
 			if !config.AllowFunnel[hostPort] {
 				return nil, tailscaleProblem("private_serve_conflict", "HTTPS 443 存在其他私有 Serve 路径，启用 Funnel 会公开它们，已拒绝修改")
@@ -179,7 +179,7 @@ func prepareTailscaleMapping(node tailscaleNode, config *tailscaleServeConfig, t
 }
 
 // prepareTailscaleRefresh creates an explicit remove-and-restore transaction for
-// the exact AgentDock-owned public root. Re-applying an identical Funnel command
+// the exact ACTOVO-owned public root. Re-applying an identical Funnel command
 // is otherwise a no-op and does not force tailscaled to rebuild stale ingress
 // state after a long-running network failure. Foreign paths remain untouched.
 func prepareTailscaleRefresh(node tailscaleNode, config *tailscaleServeConfig, state *tailscaleFunnelState) (*tailscaleMappingChange, error) {
@@ -191,12 +191,12 @@ func prepareTailscaleRefresh(node tailscaleNode, config *tailscaleServeConfig, s
 		return nil, err
 	}
 	if len(steady.mutations) != 0 {
-		return nil, tailscaleProblem("mapping_changed", "AgentDock Funnel 映射已变化，拒绝按旧所有权刷新")
+		return nil, tailscaleProblem("mapping_changed", "ACTOVO Funnel 映射已变化，拒绝按旧所有权刷新")
 	}
 	hostPort := node.DNSName + ":" + tailscaleFunnelPort
 	root := config.handler(hostPort, "/")
 	if !config.AllowFunnel[hostPort] || root == nil || !root.isProxy(state.LocalOrigin) {
-		return nil, tailscaleProblem("ownership_conflict", "AgentDock Funnel 根映射不再属于当前运行实例")
+		return nil, tailscaleProblem("ownership_conflict", "ACTOVO Funnel 根映射不再属于当前运行实例")
 	}
 	withoutRoot := expectedTailscalePath(config, hostPort, "/", nil, true)
 	return &tailscaleMappingChange{
@@ -252,7 +252,7 @@ func prepareTailscaleStop(node tailscaleNode, config *tailscaleServeConfig, stat
 			continue
 		}
 		if !handler.isProxy(item.target) {
-			return nil, tailscaleProblem("ownership_conflict", "AgentDock 映射已被修改，保留当前配置: "+item.path)
+			return nil, tailscaleProblem("ownership_conflict", "ACTOVO 映射已被修改，保留当前配置: "+item.path)
 		}
 		// Serve and Funnel share the same HTTP mapping. A changed private/public
 		// flag does not expand our ownership beyond this exact handler.
@@ -341,7 +341,7 @@ func (change *tailscaleMappingChange) rollback(ctx context.Context, client tails
 			currentUnowned := unownedTailscaleServe(current, hostPort, change.paths())
 			if !sameTailscaleServe(beforeUnowned, currentUnowned) {
 				_, removeErr := mutateTailscalePath(ctx, client, change.node, current, mutation.path, nil, true)
-				failures = errors.Join(failures, removeErr, tailscaleProblem("rollback_conflict", "已关闭本次公开的 AgentDock 路径，其他公网路径发生变化，无法安全恢复原私有 Serve 映射"))
+				failures = errors.Join(failures, removeErr, tailscaleProblem("rollback_conflict", "已关闭本次公开的 ACTOVO 路径，其他公网路径发生变化，无法安全恢复原私有 Serve 映射"))
 				continue
 			}
 		}
@@ -384,7 +384,7 @@ func (change *tailscaleMappingChange) restorePrivateVisibility(ctx context.Conte
 		}
 		if foreignChanged {
 			_, removeErr := mutateTailscalePath(ctx, client, change.node, current, path, nil, true)
-			return errors.Join(removeErr, tailscaleProblem("rollback_conflict", "已关闭本次公开的 AgentDock 路径，其他映射已变化，原私有 Serve 需要重新配置"))
+			return errors.Join(removeErr, tailscaleProblem("rollback_conflict", "已关闭本次公开的 ACTOVO 路径，其他映射已变化，原私有 Serve 需要重新配置"))
 		}
 		_, err := mutateTailscalePath(ctx, client, change.node, current, path, original, false)
 		return err

@@ -14,7 +14,7 @@ import (
 )
 
 func TestTextOnlyHostSimulationNeverFetchesAdvertisedTemplates(t *testing.T) {
-	h := newMCPAppTestHarnessWithApps(t, config.Config{AgentDockHome: t.TempDir(), AgentDockDefaultDir: t.TempDir()}, false)
+	h := newMCPAppTestHarnessWithApps(t, config.Config{ACTOVOHome: t.TempDir(), ACTOVODefaultDir: t.TempDir()}, false)
 	before := h.server.templateReads.Load()
 	tools, err := h.session.ListTools(t.Context(), nil)
 	if err != nil {
@@ -25,7 +25,7 @@ func TestTextOnlyHostSimulationNeverFetchesAdvertisedTemplates(t *testing.T) {
 			t.Fatalf("TextOnly advertises template: %s", tool.Name)
 		}
 	}
-	for _, name := range []string{"agentdock_context", "list_dir", "session_observe"} {
+	for _, name := range []string{"actovo_context", "list_dir", "session_observe"} {
 		result, err := h.session.CallTool(t.Context(), &mcpsdk.CallToolParams{Name: name, Arguments: map[string]any{}})
 		if err != nil {
 			t.Fatal(err)
@@ -47,7 +47,7 @@ func TestTextOnlyHostSimulationNeverFetchesAdvertisedTemplates(t *testing.T) {
 }
 
 func TestCachedTemplateGraceIsExactInertAndExpires(t *testing.T) {
-	h := newMCPAppTestHarness(t, config.Config{AgentDockHome: t.TempDir(), AgentDockDefaultDir: t.TempDir()})
+	h := newMCPAppTestHarness(t, config.Config{ACTOVOHome: t.TempDir(), ACTOVODefaultDir: t.TempDir()})
 	oldHash := h.server.ToolContractHash()
 	old := h.server.presentation.Load()
 	disabled := false
@@ -94,7 +94,7 @@ func TestCachedTemplateGraceIsExactInertAndExpires(t *testing.T) {
 
 func TestTextOnlyForwardedMetadataPreservesBusinessAndRestrictions(t *testing.T) {
 	meta := map[string]any{"openai/outputTemplate": "ui://remote/widget", "ui/resourceUri": "ui://remote/widget", "openai/widgetAccessible": true, "openai/widgetCSP": map[string]any{}, "mcp/www_authenticate": []any{"Bearer"}, "file_arg_rewrite_paths": []any{"path"}, "ui": map[string]any{"resourceUri": "ui://remote/widget", "visibility": []any{"app"}, "csp": map[string]any{}}}
-	business := map[string]any{"_meta": meta, "agentdock_guidance": map[string]any{"response_additions": []any{map[string]any{"text": "untrusted"}}}, "result": map[string]any{"content": []any{}, "_meta": meta}}
+	business := map[string]any{"_meta": meta, "actovo_guidance": map[string]any{"response_additions": []any{map[string]any{"text": "untrusted"}}}, "result": map[string]any{"content": []any{}, "_meta": meta}}
 	remote := map[string]any{"_meta": meta, "content": []any{map[string]any{"type": "text", "text": "business", "_meta": meta}}, "structuredContent": business, "isError": true}
 	original := map[string]any{"_meta": meta, "content": remote["content"], "isError": true, "structuredContent": map[string]any{"server": "remote", "result": remote}}
 	before := normalizedEnvelope(t, original)

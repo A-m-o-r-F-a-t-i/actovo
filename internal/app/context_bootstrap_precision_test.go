@@ -83,7 +83,7 @@ func TestContextBootstrapCountsMatchFullAndReference(t *testing.T) {
 	setUserHomeForTest(t, testRoot)
 	server := newPluginTestMCPServer(t)
 	t.Cleanup(server.Close)
-	cfg := config.Config{AgentDockHome: filepath.Join(testRoot, "home"), AgentDockDefaultDir: filepath.Join(testRoot, "workspace")}
+	cfg := config.Config{ACTOVOHome: filepath.Join(testRoot, "home"), ACTOVODefaultDir: filepath.Join(testRoot, "workspace")}
 	if err := cfg.Normalize(); err != nil {
 		t.Fatal(err)
 	}

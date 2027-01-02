@@ -29,7 +29,7 @@ func TestToolRegistryHasNoDuplicates(t *testing.T) {
 
 func TestRuntimeToolsHaveRegistryDefinitionsAndSchemas(t *testing.T) {
 	cfg := config.Config{
-		AgentDockDefaultDir: t.TempDir(), AgentDockHome: filepath.Join(t.TempDir(), ".actovo"),
+		ACTOVODefaultDir: t.TempDir(), ACTOVOHome: filepath.Join(t.TempDir(), ".actovo"),
 	}
 	if err := cfg.Normalize(); err != nil {
 		t.Fatalf("Normalize() error = %v", err)
@@ -69,7 +69,7 @@ func TestToolOutputSchemasDoNotExposeGenericOK(t *testing.T) {
 
 func TestRuntimeExposesSingleToolSet(t *testing.T) {
 	cfg := config.Config{
-		AgentDockDefaultDir: t.TempDir(), AgentDockHome: filepath.Join(t.TempDir(), ".actovo"),
+		ACTOVODefaultDir: t.TempDir(), ACTOVOHome: filepath.Join(t.TempDir(), ".actovo"),
 	}
 	if err := cfg.Normalize(); err != nil {
 		t.Fatalf("Normalize() error = %v", err)
@@ -82,7 +82,7 @@ func TestRuntimeExposesSingleToolSet(t *testing.T) {
 	for _, name := range rt.ToolNames() {
 		seen[name] = true
 	}
-	for _, name := range []string{"agentdock_context", "workspace_context", "apply_patch", "session_observe", "session_act", "recall_read", "recall_write", "skill_package", "mcp_manage", "mcp_tool_search", "mcp_tool_inspect", "mcp_tool_call"} {
+	for _, name := range []string{"actovo_context", "workspace_context", "apply_patch", "session_observe", "session_act", "recall_read", "recall_write", "skill_package", "mcp_manage", "mcp_tool_search", "mcp_tool_inspect", "mcp_tool_call"} {
 		if !seen[name] {
 			t.Fatalf("single tool set missing %s: %#v", name, seen)
 		}
@@ -94,18 +94,18 @@ func TestRuntimeExposesSingleToolSet(t *testing.T) {
 	}
 }
 
-func TestAgentDockContextSchemaIsStructuredEntrypoint(t *testing.T) {
-	def, ok := toolDefinition("agentdock_context")
+func TestACTOVOContextSchemaIsStructuredEntrypoint(t *testing.T) {
+	def, ok := toolDefinition("actovo_context")
 	if !ok {
-		t.Fatal("agentdock_context definition missing")
+		t.Fatal("actovo_context definition missing")
 	}
 	for _, phrase := range []string{"first page keeps workspace and tool routes", "unrelated work may continue"} {
 		if !strings.Contains(def.Description, phrase) {
-			t.Fatalf("agentdock_context description missing %q: %q", phrase, def.Description)
+			t.Fatalf("actovo_context description missing %q: %q", phrase, def.Description)
 		}
 	}
 
-	inputProps := schemaProperties(t, "agentdock_context")
+	inputProps := schemaProperties(t, "actovo_context")
 	if inputProps["conversation_id"] != nil || inputProps["call_id"] != nil {
 		t.Fatal("invalid public execution context")
 	}
@@ -117,23 +117,23 @@ func TestAgentDockContextSchemaIsStructuredEntrypoint(t *testing.T) {
 		delete(businessProps, key)
 	}
 	if len(businessProps) != 4 || inputProps["workdir"] == nil || inputProps["known_context_revision"] == nil || inputProps["cursor"] == nil || inputProps["force_refresh"] == nil || inputProps["max_response_bytes"] != nil {
-		t.Fatalf("agentdock_context should expose workdir, revision, refresh and cursor controls without a caller-owned response budget: %#v", inputProps)
+		t.Fatalf("actovo_context should expose workdir, revision, refresh and cursor controls without a caller-owned response budget: %#v", inputProps)
 	}
-	if required, _ := inputSchema("agentdock_context")["required"].([]string); len(required) != 0 {
-		t.Fatalf("agentdock_context must still accept empty arguments: %#v", required)
+	if required, _ := inputSchema("actovo_context")["required"].([]string); len(required) != 0 {
+		t.Fatalf("actovo_context must still accept empty arguments: %#v", required)
 	}
-	output := outputSchema("agentdock_context")
+	output := outputSchema("actovo_context")
 	outputProps, ok := output["properties"].(map[string]any)
 	if !ok {
-		t.Fatal("agentdock_context output schema properties missing")
+		t.Fatal("actovo_context output schema properties missing")
 	}
 	for _, name := range []string{"runtime", "skills", "dynamic_mcp", "acp", "recall", "rules", "warnings", "instruction_files", "context_revision"} {
 		if _, ok := outputProps[name]; !ok {
-			t.Fatalf("agentdock_context output schema missing %q: %#v", name, outputProps)
+			t.Fatalf("actovo_context output schema missing %q: %#v", name, outputProps)
 		}
 	}
 	if _, legacy := outputProps["context"]; legacy {
-		t.Fatalf("agentdock_context output schema still exposes legacy Markdown context: %#v", outputProps)
+		t.Fatalf("actovo_context output schema still exposes legacy Markdown context: %#v", outputProps)
 	}
 	alternatives, ok := output["anyOf"].([]any)
 	if !ok || len(alternatives) != 3 {
@@ -142,13 +142,13 @@ func TestAgentDockContextSchemaIsStructuredEntrypoint(t *testing.T) {
 	success := alternatives[0].(map[string]any)
 	required, ok := success["required"].([]string)
 	if !ok || !reflect.DeepEqual(required, []string{"runtime", "skills", "dynamic_mcp", "rules"}) {
-		t.Fatalf("agentdock_context output schema required = %#v", success["required"])
+		t.Fatalf("actovo_context output schema required = %#v", success["required"])
 	}
 }
 
-func TestAgentDockContextValidationRejectsRemovedResponseBudget(t *testing.T) {
+func TestACTOVOContextValidationRejectsRemovedResponseBudget(t *testing.T) {
 	root := t.TempDir()
-	cfg := config.Config{AgentDockHome: filepath.Join(root, ".actovo"), AgentDockDefaultDir: root}
+	cfg := config.Config{ACTOVOHome: filepath.Join(root, ".actovo"), ACTOVODefaultDir: root}
 	if err := cfg.Normalize(); err != nil {
 		t.Fatal(err)
 	}
@@ -157,10 +157,10 @@ func TestAgentDockContextValidationRejectsRemovedResponseBudget(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = runtime.Close() })
-	_, err = runtime.Call(context.Background(), "agentdock_context", map[string]any{"max_response_bytes": 4096})
+	_, err = runtime.Call(context.Background(), "actovo_context", map[string]any{"max_response_bytes": 4096})
 	var toolErr *app.ToolError
 	if !errors.As(err, &toolErr) || toolErr.Code != "INVALID_ARGUMENT" {
-		t.Fatalf("agentdock_context accepted removed max_response_bytes: %v", err)
+		t.Fatalf("actovo_context accepted removed max_response_bytes: %v", err)
 	}
 }
 
@@ -193,7 +193,7 @@ func TestWorkspaceContextSchemaUsesSupportedSelectors(t *testing.T) {
 		t.Fatalf("workspace_context description should explain workspace rules: %q", def.Description)
 	}
 	inputProps := schemaProperties(t, "workspace_context")
-	expected := []string{"workspace_id", "path", "workdir", "known_context_revision", "expected_binding_revision", "refresh", "target_kind"}
+	expected := []string{"workspace_id", "conversation_title", "path", "workdir", "known_context_revision", "expected_binding_revision", "refresh", "target_kind"}
 	if len(inputProps) != len(expected) {
 		t.Fatalf("workspace_context selector schema: %#v", inputProps)
 	}
@@ -215,7 +215,7 @@ func TestWorkspaceContextSchemaUsesSupportedSelectors(t *testing.T) {
 
 func TestRecallToolNamesHideLegacyMemoryTools(t *testing.T) {
 	cfg := config.Config{
-		AgentDockDefaultDir: t.TempDir(), AgentDockHome: filepath.Join(t.TempDir(), ".actovo"),
+		ACTOVODefaultDir: t.TempDir(), ACTOVOHome: filepath.Join(t.TempDir(), ".actovo"),
 	}
 	if err := cfg.Normalize(); err != nil {
 		t.Fatalf("Normalize() error = %v", err)
@@ -245,7 +245,7 @@ func TestRecallToolNamesHideLegacyMemoryTools(t *testing.T) {
 
 func TestPrivateNoteManageIsHiddenInDefaultDirectory(t *testing.T) {
 	cfg := config.Config{
-		AgentDockDefaultDir: t.TempDir(), AgentDockHome: filepath.Join(t.TempDir(), ".actovo"),
+		ACTOVODefaultDir: t.TempDir(), ACTOVOHome: filepath.Join(t.TempDir(), ".actovo"),
 	}
 	if err := cfg.Normalize(); err != nil {
 		t.Fatalf("Normalize() error = %v", err)
@@ -262,7 +262,7 @@ func TestPrivateNoteManageIsHiddenInDefaultDirectory(t *testing.T) {
 
 func TestRecallBootstrapIsNotModelFacing(t *testing.T) {
 	if _, ok := toolDefinition("recall_bootstrap"); ok {
-		t.Fatal("recall_bootstrap should be absorbed by agentdock_context")
+		t.Fatal("recall_bootstrap should be absorbed by actovo_context")
 	}
 }
 

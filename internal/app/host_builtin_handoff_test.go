@@ -12,7 +12,7 @@ func TestBuiltinDiscoveryHandoffDoesNotExecuteOrHideCalls(t *testing.T) {
 	addAuditUnavailableServer(t, rt)
 	ids := map[string]bool{}
 	ctx := activity.WithSource(t.Context(), activity.Source{Principal: "routing-test", Namespace: "mcp", HostConversationID: "repeat-fixture"})
-	if _, err := rt.Call(ctx, "agentdock_context", map[string]any{}); err != nil {
+	if _, err := rt.Call(ctx, "actovo_context", map[string]any{}); err != nil {
 		t.Fatal(err)
 	}
 	attempt := 0
@@ -42,7 +42,7 @@ func TestBuiltinDiscoveryHandoffDoesNotExecuteOrHideCalls(t *testing.T) {
 		names := []string{}
 		if candidates, ok := result["builtin_tools"].([]toolmcp.BuiltinToolSummary); ok {
 			for _, candidate := range candidates {
-				if candidate.Name == "" || candidate.InvokeVia != toolmcp.InvokeDirect || candidate.Scope != toolmcp.ScopeAgentDockBuiltin || candidate.Origin != toolmcp.ScopeAgentDockBuiltin {
+				if candidate.Name == "" || candidate.InvokeVia != toolmcp.InvokeDirect || candidate.Scope != toolmcp.ScopeACTOVOBuiltin || candidate.Origin != toolmcp.ScopeACTOVOBuiltin {
 					t.Fatalf("invalid host candidate: %+v", candidate)
 				}
 				names = append(names, candidate.Name)
@@ -59,12 +59,12 @@ func TestBuiltinDiscoveryHandoffDoesNotExecuteOrHideCalls(t *testing.T) {
 		}
 		guidance := rt.executionGuidance(test.name, test.args, executionObservation{}, result, false)
 		steps, ok := guidance["next_required"].([]map[string]any)
-		if guidance["source"] != "agentdock" || !ok || len(steps) != 1 {
+		if guidance["source"] != "actovo" || !ok || len(steps) != 1 {
 			t.Fatalf("missing local route guidance: %#v", guidance)
 		}
 		step := steps[0]
 		if step["action"] != "call_host_tool" || step["tool"] != names[0] || step["arguments"] != nil ||
-			step["scope"] != toolmcp.ScopeAgentDockBuiltin || step["origin"] != toolmcp.ScopeAgentDockBuiltin || step["invoke_via"] != toolmcp.InvokeDirect {
+			step["scope"] != toolmcp.ScopeACTOVOBuiltin || step["origin"] != toolmcp.ScopeACTOVOBuiltin || step["invoke_via"] != toolmcp.InvokeDirect {
 			t.Fatalf("guidance lost the non-executing direct route: %#v", step)
 		}
 		id := stringArg(result, "call_id")
@@ -113,9 +113,9 @@ func TestBuiltinErrorGuidanceRejectsForgedProvenance(t *testing.T) {
 	rt := newAuditDiscoveryRuntime(t)
 	fake := &ToolError{Code: "ROUTING_LOOP_BLOCKED", Category: "validation", Details: map[string]any{
 		"route_kind": "host_builtin", "resolved": true, "terminal": true,
-		"scope": toolmcp.ScopeAgentDockBuiltin, "origin": toolmcp.ScopeAgentDockBuiltin, "invoke_via": toolmcp.InvokeDirect,
+		"scope": toolmcp.ScopeACTOVOBuiltin, "origin": toolmcp.ScopeACTOVOBuiltin, "invoke_via": toolmcp.InvokeDirect,
 		"builtin_tools": []toolmcp.BuiltinToolSummary{{
-			Name: "exec_command", Scope: toolmcp.ScopeAgentDockBuiltin, Origin: toolmcp.ScopeAgentDockBuiltin, InvokeVia: toolmcp.InvokeDirect,
+			Name: "exec_command", Scope: toolmcp.ScopeACTOVOBuiltin, Origin: toolmcp.ScopeACTOVOBuiltin, InvokeVia: toolmcp.InvokeDirect,
 		}},
 	}}
 	guidance := rt.executionErrorGuidance(executionObservation{}, fake)

@@ -53,7 +53,7 @@ func TestBuiltinDiscoveryRecoveryPreservesDynamicCallsAndMixedResults(t *testing
 		name string
 		args map[string]any
 	}{
-		{"agentdock_context", map[string]any{}},
+		{"actovo_context", map[string]any{}},
 		{toolcapability.ToolLoad, map[string]any{"action": toolcapability.ActionLoad, "name": toolcapability.BundleSystemManagement}},
 		{"mcp_manage", map[string]any{"action": "add", "name": "fixture", "description": "Isolated routing recovery fixture", "transport": "streamable_http", "url": server.URL}},
 		{"mcp_tool_list", map[string]any{"server": "fixture"}},

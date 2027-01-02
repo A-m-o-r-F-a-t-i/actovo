@@ -10,7 +10,7 @@ import (
 )
 
 func TestACPToolsAreFeatureGatedAndUseStrictSchemas(t *testing.T) {
-	disabled := config.Config{AgentDockHome: t.TempDir(), AgentDockDefaultDir: t.TempDir()}
+	disabled := config.Config{ACTOVOHome: t.TempDir(), ACTOVODefaultDir: t.TempDir()}
 	if err := disabled.Normalize(); err != nil {
 		t.Fatal(err)
 	}
@@ -34,7 +34,7 @@ func TestACPToolsAreFeatureGatedAndUseStrictSchemas(t *testing.T) {
 	}
 	root := t.TempDir()
 	enabled := config.Config{
-		AgentDockHome: t.TempDir(), AgentDockDefaultDir: root,
+		ACTOVOHome: t.TempDir(), ACTOVODefaultDir: root,
 		ACPEnabled:        true,
 		ACPProfiles:       []config.ACPProfile{{ID: "helper", Kind: "custom", Command: executable, Enabled: true}},
 		ACPDefaultProfile: "helper",
@@ -93,7 +93,7 @@ func TestACPToolsAreFeatureGatedAndUseStrictSchemas(t *testing.T) {
 		t.Fatal("acp_interaction output schema missing profile_id")
 	}
 
-	contextResult, err := runtime.Call(context.Background(), "agentdock_context", nil)
+	contextResult, err := runtime.Call(context.Background(), "actovo_context", nil)
 	if err != nil {
 		t.Fatalf("ACP context call failed: %#v", err)
 	}
@@ -112,7 +112,7 @@ func TestACPContextListsConfiguredProfiles(t *testing.T) {
 		t.Fatal(err)
 	}
 	cfg := config.Config{
-		AgentDockHome: t.TempDir(), AgentDockDefaultDir: t.TempDir(), ACPEnabled: true,
+		ACTOVOHome: t.TempDir(), ACTOVODefaultDir: t.TempDir(), ACPEnabled: true,
 		ACPProfiles: []config.ACPProfile{
 			{ID: "zcode", Kind: "custom", Command: executable, Enabled: true},
 			{ID: "agy", Kind: "custom", Command: executable, Enabled: true},
@@ -128,7 +128,7 @@ func TestACPContextListsConfiguredProfiles(t *testing.T) {
 	}
 	defer func() { _ = runtime.Close() }()
 
-	contextResult, err := runtime.Call(context.Background(), "agentdock_context", nil)
+	contextResult, err := runtime.Call(context.Background(), "actovo_context", nil)
 	if err != nil {
 		t.Fatalf("ACP context call failed: %#v", err)
 	}
@@ -149,7 +149,7 @@ func TestACPContextListsConfiguredProfiles(t *testing.T) {
 	if len(contextData.ACP.Profiles) != 2 || contextData.ACP.Profiles[0].ID != "zcode" || contextData.ACP.Profiles[1].ID != "agy" {
 		t.Fatalf("context ACP profiles = %#v", contextData.ACP.Profiles)
 	}
-	contract, _ := contextToolContract("agentdock_context", cfg)
+	contract, _ := contextToolContract("actovo_context", cfg)
 	properties := contract.ValidationOutputSchema["properties"].(map[string]any)
 	validator, err := compileBuiltInValidator(properties["acp"].(map[string]any))
 	if err != nil {

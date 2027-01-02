@@ -15,13 +15,13 @@ func TestLoadForBinary(t *testing.T) {
 	}
 	manifest := `{
   "schema_version": 1,
-  "agentdock_binary": "` + filepath.ToSlash(binary) + `",
+  "actovo_binary": "` + filepath.ToSlash(binary) + `",
   "tray_binary": "` + filepath.ToSlash(filepath.Join(root, "bin", "ACTOVO.exe")) + `",
-  "agentdock_launcher": "` + filepath.ToSlash(filepath.Join(root, "start-agentdock.ps1")) + `",
+  "actovo_launcher": "` + filepath.ToSlash(filepath.Join(root, "start-actovo.ps1")) + `",
   "cloudflared_binary": "` + filepath.ToSlash(filepath.Join(root, "bin", "cloudflared.exe")) + `",
-  "startup_value_name": "AgentDockCore",
-  "tray_startup_value_name": "AgentDockTray",
-  "cloudflared_startup_value_name": "AgentDockCloudflared",
+  "startup_value_name": "ACTOVOCore",
+  "tray_startup_value_name": "ACTOVOTray",
+  "cloudflared_startup_value_name": "ACTOVOCloudflared",
   "host": "127.0.0.1",
   "port": 8765,
   "local_mcp_url": "http://127.0.0.1:8765/mcp",
@@ -38,7 +38,7 @@ func TestLoadForBinary(t *testing.T) {
 	if got := loaded.HealthURL(); got != "http://127.0.0.1:8765/healthz" {
 		t.Fatalf("unexpected health URL: %s", got)
 	}
-	if loaded.StartupValueName != "AgentDockCore" || loaded.TrayStartupValueName != "AgentDockTray" {
+	if loaded.StartupValueName != "ACTOVOCore" || loaded.TrayStartupValueName != "ACTOVOTray" {
 		t.Fatalf("startup names were not loaded: %#v", loaded)
 	}
 	if got := filepath.Base(loaded.CloudflaredBinary); got != "cloudflared.exe" {
@@ -57,7 +57,7 @@ func TestLoadRebasesPathsFromRecordedInstallRoot(t *testing.T) {
 		filepath.Join(binDir, "actovo.exe"),
 		filepath.Join(binDir, "ACTOVO.exe"),
 		filepath.Join(binDir, "cloudflared.exe"),
-		filepath.Join(runtimeRoot, "start-agentdock.ps1"),
+		filepath.Join(runtimeRoot, "start-actovo.ps1"),
 		filepath.Join(runtimeRoot, "start-cloudflared.ps1"),
 	} {
 		if err := os.WriteFile(path, []byte("test"), 0o600); err != nil {
@@ -68,9 +68,9 @@ func TestLoadRebasesPathsFromRecordedInstallRoot(t *testing.T) {
 	manifest := Manifest{
 		SchemaVersion:       SchemaVersion,
 		InstallRoot:         recordedRoot,
-		AgentDockBinary:     filepath.Join(recordedRoot, "bin", "actovo.exe"),
+		ACTOVOBinary:     filepath.Join(recordedRoot, "bin", "actovo.exe"),
 		TrayBinary:          filepath.Join(recordedRoot, "bin", "ACTOVO.exe"),
-		AgentDockLauncher:   filepath.Join(recordedRoot, "start-agentdock.ps1"),
+		ACTOVOLauncher:   filepath.Join(recordedRoot, "start-actovo.ps1"),
 		CloudflaredBinary:   filepath.Join(recordedRoot, "bin", "cloudflared.exe"),
 		CloudflaredLauncher: filepath.Join(recordedRoot, "start-cloudflared.ps1"),
 		Host:                "127.0.0.1",
@@ -93,9 +93,9 @@ func TestLoadRebasesPathsFromRecordedInstallRoot(t *testing.T) {
 	}
 	for name, pair := range map[string][2]string{
 		"install_root":         {loaded.InstallRoot, runtimeRoot},
-		"agentdock_binary":     {loaded.AgentDockBinary, filepath.Join(binDir, "actovo.exe")},
+		"actovo_binary":     {loaded.ACTOVOBinary, filepath.Join(binDir, "actovo.exe")},
 		"tray_binary":          {loaded.TrayBinary, filepath.Join(binDir, "ACTOVO.exe")},
-		"agentdock_launcher":   {loaded.AgentDockLauncher, filepath.Join(runtimeRoot, "start-agentdock.ps1")},
+		"actovo_launcher":   {loaded.ACTOVOLauncher, filepath.Join(runtimeRoot, "start-actovo.ps1")},
 		"cloudflared_binary":   {loaded.CloudflaredBinary, filepath.Join(binDir, "cloudflared.exe")},
 		"cloudflared_launcher": {loaded.CloudflaredLauncher, filepath.Join(runtimeRoot, "start-cloudflared.ps1")},
 	} {
@@ -122,7 +122,7 @@ func TestLoadFallsBackWhenRecordedBinaryIsMissing(t *testing.T) {
 	manifest := Manifest{
 		SchemaVersion:   SchemaVersion,
 		InstallRoot:     runtimeRoot,
-		AgentDockBinary: filepath.Join(runtimeRoot, "missing", "actovo.exe"),
+		ACTOVOBinary: filepath.Join(runtimeRoot, "missing", "actovo.exe"),
 		TrayBinary:      filepath.Join(runtimeRoot, "missing", "ACTOVO.exe"),
 		Host:            "127.0.0.1",
 		Port:            8765,
@@ -142,8 +142,8 @@ func TestLoadFallsBackWhenRecordedBinaryIsMissing(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !samePath(loaded.AgentDockBinary, corePath) {
-		t.Fatalf("agentdock_binary = %q, want %q", loaded.AgentDockBinary, corePath)
+	if !samePath(loaded.ACTOVOBinary, corePath) {
+		t.Fatalf("actovo_binary = %q, want %q", loaded.ACTOVOBinary, corePath)
 	}
 	if !samePath(loaded.TrayBinary, trayPath) {
 		t.Fatalf("tray_binary = %q, want %q", loaded.TrayBinary, trayPath)
@@ -169,7 +169,7 @@ func TestLoadKeepsExistingExternalManagedPath(t *testing.T) {
 	manifest := Manifest{
 		SchemaVersion:     SchemaVersion,
 		InstallRoot:       runtimeRoot,
-		AgentDockBinary:   corePath,
+		ACTOVOBinary:   corePath,
 		CloudflaredBinary: externalCloudflared,
 		Host:              "127.0.0.1",
 		Port:              8765,
@@ -214,7 +214,7 @@ func TestLoadKeepsMissingExternalCloudflaredPath(t *testing.T) {
 	manifest := Manifest{
 		SchemaVersion:     SchemaVersion,
 		InstallRoot:       runtimeRoot,
-		AgentDockBinary:   corePath,
+		ACTOVOBinary:   corePath,
 		CloudflaredBinary: externalCloudflared,
 		Host:              "127.0.0.1",
 		Port:              8765,
@@ -242,7 +242,7 @@ func TestLoadKeepsMissingExternalCloudflaredPath(t *testing.T) {
 func TestManifestAllowsQuickModeWithoutPublicURL(t *testing.T) {
 	manifest := Manifest{
 		SchemaVersion:   SchemaVersion,
-		AgentDockBinary: filepath.Join(t.TempDir(), "actovo.exe"),
+		ACTOVOBinary: filepath.Join(t.TempDir(), "actovo.exe"),
 		Host:            "127.0.0.1",
 		Port:            8765,
 		LocalMCPURL:     "http://127.0.0.1:8765/mcp",
@@ -256,7 +256,7 @@ func TestManifestAllowsQuickModeWithoutPublicURL(t *testing.T) {
 func TestManifestRejectsPublicURLInLocalMode(t *testing.T) {
 	manifest := Manifest{
 		SchemaVersion:   SchemaVersion,
-		AgentDockBinary: filepath.Join(t.TempDir(), "actovo.exe"),
+		ACTOVOBinary: filepath.Join(t.TempDir(), "actovo.exe"),
 		Host:            "127.0.0.1",
 		Port:            8765,
 		LocalMCPURL:     "http://127.0.0.1:8765/mcp",
@@ -271,7 +271,7 @@ func TestManifestRejectsPublicURLInLocalMode(t *testing.T) {
 func TestManifestElevatedModeRequiresScheduledTask(t *testing.T) {
 	manifest := Manifest{
 		SchemaVersion:   SchemaVersion,
-		AgentDockBinary: filepath.Join(t.TempDir(), "actovo.exe"),
+		ACTOVOBinary: filepath.Join(t.TempDir(), "actovo.exe"),
 		PrivilegeMode:   "elevated",
 		Host:            "127.0.0.1",
 		Port:            8765,
@@ -282,7 +282,7 @@ func TestManifestElevatedModeRequiresScheduledTask(t *testing.T) {
 		t.Fatal("expected elevated mode without a scheduled task to fail")
 	}
 
-	manifest.AgentDockTaskName = "ACTOVO"
+	manifest.ACTOVOTaskName = "ACTOVO"
 	if err := manifest.Validate(); err != nil {
 		t.Fatalf("elevated manifest should be valid: %v", err)
 	}
@@ -294,7 +294,7 @@ func TestManifestElevatedModeRequiresScheduledTask(t *testing.T) {
 func TestManifestKeepsLegacyStandardModeCompatible(t *testing.T) {
 	manifest := Manifest{
 		SchemaVersion:   SchemaVersion,
-		AgentDockBinary: filepath.Join(t.TempDir(), "actovo.exe"),
+		ACTOVOBinary: filepath.Join(t.TempDir(), "actovo.exe"),
 		Host:            "127.0.0.1",
 		Port:            8765,
 		LocalMCPURL:     "http://127.0.0.1:8765/mcp",
@@ -312,13 +312,13 @@ func TestSaveManifestRoundTrip(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "runtime.json")
 	manifest := Manifest{
 		SchemaVersion:               SchemaVersion,
-		AgentDockHome:               filepath.Join(filepath.Dir(path), "state"),
-		AgentDockDefaultDir:         filepath.Join(filepath.Dir(path), "workspace"),
-		AgentDockBinary:             filepath.Join(filepath.Dir(path), "bin", "actovo.exe"),
+		ACTOVOHome:               filepath.Join(filepath.Dir(path), "state"),
+		ACTOVODefaultDir:         filepath.Join(filepath.Dir(path), "workspace"),
+		ACTOVOBinary:             filepath.Join(filepath.Dir(path), "bin", "actovo.exe"),
 		TrayBinary:                  filepath.Join(filepath.Dir(path), "bin", "ACTOVO.exe"),
 		CloudflaredBinary:           filepath.Join(filepath.Dir(path), "bin", "cloudflared.exe"),
-		StartupValueName:            "AgentDockCoreTest",
-		CloudflaredStartupValueName: "AgentDockTunnelTest",
+		StartupValueName:            "ACTOVOCoreTest",
+		CloudflaredStartupValueName: "ACTOVOTunnelTest",
 		Host:                        "127.0.0.1",
 		Port:                        28765,
 		LocalMCPURL:                 "http://127.0.0.1:28765/mcp",
@@ -334,7 +334,7 @@ func TestSaveManifestRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 	if loaded.PublicURL != manifest.PublicURL || loaded.CloudflaredStartupValueName != manifest.CloudflaredStartupValueName ||
-		loaded.AgentDockHome != manifest.AgentDockHome || loaded.AgentDockDefaultDir != manifest.AgentDockDefaultDir {
+		loaded.ACTOVOHome != manifest.ACTOVOHome || loaded.ACTOVODefaultDir != manifest.ACTOVODefaultDir {
 		t.Fatalf("manifest round trip mismatch: %#v", loaded)
 	}
 }
@@ -342,15 +342,15 @@ func TestSaveManifestRoundTrip(t *testing.T) {
 func TestManifestRejectsRelativeRuntimeStatePaths(t *testing.T) {
 	manifest := Manifest{
 		SchemaVersion:       SchemaVersion,
-		AgentDockHome:       "relative-state",
-		AgentDockDefaultDir: filepath.Join(t.TempDir(), "workspace"),
-		AgentDockBinary:     filepath.Join(t.TempDir(), "actovo.exe"),
+		ACTOVOHome:       "relative-state",
+		ACTOVODefaultDir: filepath.Join(t.TempDir(), "workspace"),
+		ACTOVOBinary:     filepath.Join(t.TempDir(), "actovo.exe"),
 		Host:                "127.0.0.1",
 		Port:                8765,
 		LocalMCPURL:         "http://127.0.0.1:8765/mcp",
 		TunnelMode:          "none",
 	}
 	if err := manifest.Validate(); err == nil {
-		t.Fatal("expected relative agentdock_home to be rejected")
+		t.Fatal("expected relative actovo_home to be rejected")
 	}
 }

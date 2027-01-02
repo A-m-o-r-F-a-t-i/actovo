@@ -15,7 +15,7 @@ import (
 
 func completionRuntime(t *testing.T) *Runtime {
 	t.Helper()
-	r, err := newUnrestrictedTestRuntime(config.Config{AgentDockHome: t.TempDir(), AgentDockDefaultDir: t.TempDir()})
+	r, err := newUnrestrictedTestRuntime(config.Config{ACTOVOHome: t.TempDir(), ACTOVODefaultDir: t.TempDir()})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -109,8 +109,8 @@ jobs:
           (cd android-input && sha256sum --check actovo-core-arm64.tgz.sha256)
           cp android-input/actovo-core-arm64.tgz mobile/android/termux/actovo-core-arm64.tgz
           gradle -p mobile/android :app:assembleRelease \
-            -PagentdockCandidateSha="$(git rev-parse HEAD)" \
-            -PagentdockAndroidSigningLabel=release
+            -PactovoCandidateSha="$(git rev-parse HEAD)" \
+            -PactovoAndroidSigningLabel=release
       - name: Sign and verify the Android release
         env:
           RELEASE_TAG: ${{ inputs.tag }}
@@ -441,8 +441,8 @@ jobs:
           & .\packaging\windows\build-windows-offline-setup.ps1 `
             -Version $version `
             -Architecture $architecture `
-            -AgentDockArchive '.\payload\actovo_windows_${{ matrix.goarch }}.zip' `
-            -AgentDockChecksumFile '.\payload\actovo_windows_${{ matrix.goarch }}.zip.sha256' `
+            -ACTOVOArchive '.\payload\actovo_windows_${{ matrix.goarch }}.zip' `
+            -ACTOVOChecksumFile '.\payload\actovo_windows_${{ matrix.goarch }}.zip.sha256' `
             -CloudflaredBinary '.\payload\cloudflared.exe' `
             -OutputDirectory $outputDir `
             -CorePayloadDirectory $corePayload `
@@ -824,7 +824,7 @@ jobs:
           ACTOVO_INSTALL_DIR="$RUNNER_TEMP/bin" \
             sh "$installer" --uninstall --purge-data \
               --actovo-home "$RUNNER_TEMP/home/.actovo" \
-              --actovo-default-dir "$RUNNER_TEMP/home/AgentDock"
+              --actovo-default-dir "$RUNNER_TEMP/home/ACTOVO"
           test ! -e "$RUNNER_TEMP/bin/actovo"
           test ! -e "$RUNNER_TEMP/home/.actovo"
 

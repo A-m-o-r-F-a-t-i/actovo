@@ -21,7 +21,7 @@ func TestComputerUsePluginIsExplicitAndLaunchAppRequiresIntent(t *testing.T) {
 	defer upstream.Close()
 
 	root := t.TempDir()
-	cfg := config.Config{AgentDockHome: filepath.Join(root, "home"), AgentDockDefaultDir: root}
+	cfg := config.Config{ACTOVOHome: filepath.Join(root, "home"), ACTOVODefaultDir: root}
 	if err := cfg.Normalize(); err != nil {
 		t.Fatal(err)
 	}

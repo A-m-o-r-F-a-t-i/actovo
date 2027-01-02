@@ -21,7 +21,7 @@ func TestTaskLifecyclePersistsLiveProgress(t *testing.T) {
 		t.Fatal(err)
 	}
 	task, err := store.Create(
-		"Deploy AgentDock",
+		"Deploy ACTOVO",
 		"deploy and verify",
 		[]string{"health is 200", "tool call succeeds"},
 		[]TaskStepInput{

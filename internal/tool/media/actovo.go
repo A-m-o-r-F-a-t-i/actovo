@@ -11,20 +11,20 @@ type ControlPath struct {
 	Display string
 }
 
-func (s *Service) agentDockRoot() (ControlPath, error) {
-	if s.cfg.AgentDockHome == "" {
-		return ControlPath{}, toolError("AGENT_DOCK_DISABLED", "AgentDock home is not configured", "validation")
+func (s *Service) actovoRoot() (ControlPath, error) {
+	if s.cfg.ACTOVOHome == "" {
+		return ControlPath{}, toolError("AGENT_DOCK_DISABLED", "ACTOVO home is not configured", "validation")
 	}
-	abs := filepath.Clean(s.cfg.AgentDockHome)
+	abs := filepath.Clean(s.cfg.ACTOVOHome)
 	return ControlPath{Abs: abs, Display: abs}, nil
 }
 
 func (s *Service) resolveControlForWrite(path string) (ControlPath, error) {
-	return s.resolveAgentDockPath(path, false)
+	return s.resolveACTOVOPath(path, false)
 }
 
 func (s *Service) resolveControlExisting(path string) (ControlPath, error) {
-	p, err := s.resolveAgentDockPath(path, true)
+	p, err := s.resolveACTOVOPath(path, true)
 	if err != nil {
 		return ControlPath{}, err
 	}
@@ -34,8 +34,8 @@ func (s *Service) resolveControlExisting(path string) (ControlPath, error) {
 	return p, nil
 }
 
-func (s *Service) resolveAgentDockPath(path string, existing bool) (ControlPath, error) {
-	root, err := s.agentDockRoot()
+func (s *Service) resolveACTOVOPath(path string, existing bool) (ControlPath, error) {
+	root, err := s.actovoRoot()
 	if err != nil {
 		return ControlPath{}, err
 	}
@@ -46,7 +46,7 @@ func (s *Service) resolveAgentDockPath(path string, existing bool) (ControlPath,
 		abs = filepath.Clean(filepath.Join(root.Abs, path))
 	}
 	if !isWithinRoot(root.Abs, abs) {
-		return ControlPath{}, toolError("PATH_OUTSIDE_AGENT_DOCK", "path escapes AgentDock directory", "validation")
+		return ControlPath{}, toolError("PATH_OUTSIDE_AGENT_DOCK", "path escapes ACTOVO directory", "validation")
 	}
 	if existing {
 		if _, err := os.Stat(abs); err != nil {

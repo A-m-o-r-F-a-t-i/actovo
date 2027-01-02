@@ -32,7 +32,7 @@ func sample(action string) Request {
 		case "path":
 			r.Path = "/sdcard/test package.apk"
 		case "capture_dir":
-			r.CaptureDir = "/storage/emulated/0/Termux/AgentDock/Captures"
+			r.CaptureDir = "/storage/emulated/0/Termux/ACTOVO/Captures"
 		case "x":
 			r.X = ptr(0)
 		case "y":

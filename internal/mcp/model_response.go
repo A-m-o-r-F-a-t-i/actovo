@@ -257,7 +257,7 @@ func compactModelResponse(name string, args map[string]any, original map[string]
 	full := asMap(original["structuredContent"])
 	class := modelOutputClass(name, args, full)
 	payload := map[string]any{}
-	for _, key := range []string{"operation", "capture", "agentdock_guidance", "required_action", "effect_state", "operation_status", "execution_performed", "retry_safe", "outcome", "counts", "saved", "origin_call_id", "output_class", "call_id", "request_id", "conversation_id", "task_id", "thread_id", "workspace_id", "session_id", "status", "command_ok", "exit_code", "timed_out", "cancelled", "signal", "action", "changed", "files_changed", "verified", "error", "code", "category", "retryable", "executed", "route_code", "required_host_tool", "retry_dynamic_search", "no_change", "next_observe_after_ms", "upstream_failure"} {
+	for _, key := range []string{"operation", "capture", "actovo_guidance", "required_action", "effect_state", "operation_status", "execution_performed", "retry_safe", "outcome", "counts", "saved", "origin_call_id", "output_class", "call_id", "request_id", "conversation_id", "task_id", "thread_id", "workspace_id", "session_id", "status", "command_ok", "exit_code", "timed_out", "cancelled", "signal", "action", "changed", "files_changed", "verified", "error", "code", "category", "retryable", "executed", "route_code", "required_host_tool", "retry_dynamic_search", "no_change", "next_observe_after_ms", "upstream_failure"} {
 		if value, exists := full[key]; exists {
 			if text, ok := value.(string); ok {
 				value = toolcontract.JSONTextPrefix(text, 512)
@@ -300,12 +300,12 @@ func compactModelResponse(name string, args map[string]any, original map[string]
 	if source != "" {
 		payload["continue_read"] = map[string]any{"tool": "read_file", "arguments": map[string]any{"path": source, "offset": 0, "limit_chars": 8000}}
 	}
-	if name == "agentdock_context" || name == "workspace_context" {
+	if name == "actovo_context" || name == "workspace_context" {
 		payload["context_ready"] = false
 		payload["context_revision"] = full["context_revision"]
 		payload["context_diagnostics"] = map[string]any{"complete": false, "components_complete": asMap(full["context_diagnostics"])["components_complete"], "binding_status": asMap(full["context_diagnostics"])["binding_status"]}
 	}
-	if name == "agentdock_context" && full["bootstrap_complete"] == true {
+	if name == "actovo_context" && full["bootstrap_complete"] == true {
 		// Emergency projection keeps the exact routing header. Only detail payloads
 		// move to the retained source; large diagnostics must not hide known tools.
 		for _, key := range []string{"runtime", "workspace", "workdir", "workspace_id", "host_tools", "builtin_tool_bundles", "dynamic_mcp_summary", "task_binding", "tool_catalog_revision"} {

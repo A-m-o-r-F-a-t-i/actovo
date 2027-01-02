@@ -37,7 +37,7 @@ func newWSLPatchIntegrationService(t *testing.T) (*Service, fileRuntimeSelection
 		return os.Environ(), nil
 	})
 	selection := fileRuntimeSelection{Runtime: "wsl"}
-	root := fmt.Sprintf("/tmp/agentdock-wsl-patch-e2e-%d", time.Now().UnixNano())
+	root := fmt.Sprintf("/tmp/actovo-wsl-patch-e2e-%d", time.Now().UnixNano())
 	if output, err := exec.Command(wslPath, "--exec", "mkdir", "-p", root).CombinedOutput(); err != nil {
 		t.Fatalf("create WSL integration root: %v (%s)", err, output)
 	}

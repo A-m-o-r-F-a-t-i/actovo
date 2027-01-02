@@ -13,7 +13,7 @@ import (
 func TestSDKInitializedHostReceiptsAndCapabilityRefusal(t *testing.T) {
 	for _, supported := range []bool{false, true} {
 		t.Run(map[bool]string{false: "unnegotiated", true: "initialized"}[supported], func(t *testing.T) {
-			h := newMCPAppTestHarness(t, config.Config{AgentDockHome: t.TempDir(), AgentDockDefaultDir: t.TempDir()})
+			h := newMCPAppTestHarness(t, config.Config{ACTOVOHome: t.TempDir(), ACTOVODefaultDir: t.TempDir()})
 			experimental := map[string]any{}
 			if supported {
 				experimental[insertionCapability] = map[string]any{"passthrough": true, "context_acknowledgement": true}
@@ -46,7 +46,7 @@ func TestSDKInitializedHostReceiptsAndCapabilityRefusal(t *testing.T) {
 				}
 				return normalizedEnvelope(t, result), nil
 			}
-			first, err := call("list_dir", map[string]any{"path": h.runtime.Config().AgentDockDefaultDir, "max_entries": 1}, "first", nil)
+			first, err := call("list_dir", map[string]any{"path": h.runtime.Config().ACTOVODefaultDir, "max_entries": 1}, "first", nil)
 			if err != nil {
 				t.Fatal(err)
 			}

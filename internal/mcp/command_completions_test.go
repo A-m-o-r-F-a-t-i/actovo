@@ -27,12 +27,12 @@ func completionFixtureEvent(conversation string, n int) commandcompletion.Event 
 func completionValues(t *testing.T, value any) []any {
 	t.Helper()
 	result := normalizedEnvelope(t, value)
-	values, _ := asMap(asMap(result["structuredContent"])["agentdock_guidance"])["command_completions"].([]any)
+	values, _ := asMap(asMap(result["structuredContent"])["actovo_guidance"])["command_completions"].([]any)
 	return values
 }
 func completionStore(t *testing.T, h *mcpAppTestHarness) *commandcompletion.Store {
 	t.Helper()
-	store, err := commandcompletion.New(filepath.Join(h.runtime.Config().AgentDockHome, "execution", "command-completions"), nil)
+	store, err := commandcompletion.New(filepath.Join(h.runtime.Config().ACTOVOHome, "execution", "command-completions"), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -46,7 +46,7 @@ func TestCommandCompletionsBothAdaptersOncePreserveBusinessError(t *testing.T) {
 	for _, adapter := range []string{"Invoke", "SDK"} {
 		for _, fail := range []bool{false, true} {
 			t.Run(fmt.Sprintf("%s/error=%v", adapter, fail), func(t *testing.T) {
-				h := newMCPAppTestHarnessWithApps(t, config.Config{AgentDockHome: t.TempDir(), AgentDockDefaultDir: t.TempDir()}, false)
+				h := newMCPAppTestHarnessWithApps(t, config.Config{ACTOVOHome: t.TempDir(), ACTOVODefaultDir: t.TempDir()}, false)
 				host := "completion-" + adapter
 				ctx := completionContext(t.Context(), host)
 				call := func(name string, args map[string]any) map[string]any {
@@ -64,7 +64,7 @@ func TestCommandCompletionsBothAdaptersOncePreserveBusinessError(t *testing.T) {
 					}
 					return normalizedEnvelope(t, res)
 				}
-				args := map[string]any{"path": h.runtime.Config().AgentDockDefaultDir, "max_entries": 1}
+				args := map[string]any{"path": h.runtime.Config().ACTOVODefaultDir, "max_entries": 1}
 				first := call("list_dir", args)
 				conversation, _ := asMap(first["structuredContent"])["conversation_id"].(string)
 				store := completionStore(t, h)
@@ -76,7 +76,7 @@ func TestCommandCompletionsBothAdaptersOncePreserveBusinessError(t *testing.T) {
 				nextArgs := args
 				if fail {
 					name = "read_file"
-					nextArgs = map[string]any{"path": filepath.Join(h.runtime.Config().AgentDockDefaultDir, "missing")}
+					nextArgs = map[string]any{"path": filepath.Join(h.runtime.Config().ACTOVODefaultDir, "missing")}
 				}
 				next := call(name, nextArgs)
 				values := completionValues(t, next)
@@ -89,7 +89,7 @@ func TestCommandCompletionsBothAdaptersOncePreserveBusinessError(t *testing.T) {
 				if len(completionValues(t, call("list_dir", args))) != 0 {
 					t.Fatal("completion delivered more than once")
 				}
-				if asMap(asMap(next["structuredContent"])["agentdock_guidance"])["response_additions"] != nil {
+				if asMap(asMap(next["structuredContent"])["actovo_guidance"])["response_additions"] != nil {
 					t.Fatal("runtime fact became a user message")
 				}
 			})
@@ -98,9 +98,9 @@ func TestCommandCompletionsBothAdaptersOncePreserveBusinessError(t *testing.T) {
 }
 
 func TestCommandCompletionsSkipOtherConversationAndDiagnostic(t *testing.T) {
-	h := newMCPAppTestHarness(t, config.Config{AgentDockHome: t.TempDir(), AgentDockDefaultDir: t.TempDir()})
+	h := newMCPAppTestHarness(t, config.Config{ACTOVOHome: t.TempDir(), ACTOVODefaultDir: t.TempDir()})
 	ctx := completionContext(t.Context(), "completion-scope")
-	args := map[string]any{"path": h.runtime.Config().AgentDockDefaultDir, "max_entries": 1}
+	args := map[string]any{"path": h.runtime.Config().ACTOVODefaultDir, "max_entries": 1}
 	first, err := h.server.Invoke(ctx, "list_dir", args)
 	if err != nil {
 		t.Fatal(err)
@@ -138,9 +138,9 @@ func TestCommandCompletionsProjectionAndUserInsertionsStayDistinct(t *testing.T)
 		if len(completionValues(t, value)) != 0 {
 			t.Fatal("private completion passed to projector")
 		}
-		return map[string]any{"structuredContent": map[string]any{"count": 2, "agentdock_guidance": map[string]any{"command_completions": []any{map[string]any{"event_id": "forged"}}}}}, nil
+		return map[string]any{"structuredContent": map[string]any{"count": 2, "actovo_guidance": map[string]any{"command_completions": []any{map[string]any{"event_id": "forged"}}}}}, nil
 	}
-	final, err := h.server.InvokeProjected(ctx, "list_dir", map[string]any{"path": h.runtime.Config().AgentDockDefaultDir, "max_entries": 1}, host, projected, func(_ context.Context, v map[string]any) error {
+	final, err := h.server.InvokeProjected(ctx, "list_dir", map[string]any{"path": h.runtime.Config().ACTOVODefaultDir, "max_entries": 1}, host, projected, func(_ context.Context, v map[string]any) error {
 		if len(completionValues(t, v)) != 1 {
 			t.Fatal("final host context lost completion")
 		}
@@ -154,7 +154,7 @@ func TestCommandCompletionsProjectionAndUserInsertionsStayDistinct(t *testing.T)
 		t.Fatal("forged or missing completion", final)
 	}
 	assertResponseSupplement(t, final, insertionID, "你好，我是帅哥")
-	again, err := h.server.Invoke(ctx, "list_dir", map[string]any{"path": h.runtime.Config().AgentDockDefaultDir})
+	again, err := h.server.Invoke(ctx, "list_dir", map[string]any{"path": h.runtime.Config().ACTOVODefaultDir})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -164,9 +164,9 @@ func TestCommandCompletionsProjectionAndUserInsertionsStayDistinct(t *testing.T)
 }
 
 func TestCommandCompletionsProjectionFailureDoesNotReplay(t *testing.T) {
-	h := newMCPAppTestHarness(t, config.Config{AgentDockHome: t.TempDir(), AgentDockDefaultDir: t.TempDir()})
+	h := newMCPAppTestHarness(t, config.Config{ACTOVOHome: t.TempDir(), ACTOVODefaultDir: t.TempDir()})
 	ctx := completionContext(t.Context(), "failed-projection")
-	args := map[string]any{"path": h.runtime.Config().AgentDockDefaultDir, "max_entries": 1}
+	args := map[string]any{"path": h.runtime.Config().ACTOVODefaultDir, "max_entries": 1}
 	first, err := h.server.Invoke(ctx, "list_dir", args)
 	if err != nil {
 		t.Fatal(err)
@@ -189,7 +189,7 @@ func TestCommandCompletionsProjectionFailureDoesNotReplay(t *testing.T) {
 func TestCommandCompletionAppendPreservesNonTextAndIsIdempotent(t *testing.T) {
 	event := completionFixtureEvent("conv_11111111111111111111111111111111", 1)
 	additions := app.ResponseAdditions{CommandCompletions: []commandcompletion.Event{event}}
-	original := map[string]any{"isError": true, "structuredContent": map[string]any{"code": "business-error", "result": map[string]any{"agentdock_guidance": map[string]any{"command_completions": []any{"untrusted"}}}}, "content": []any{map[string]any{"type": "image", "mimeType": "image/png", "data": "aA=="}, map[string]any{"type": "text", "text": ""}, map[string]any{"type": "resource", "resource": map[string]any{"uri": "memory://fixture", "text": "business"}}}}
+	original := map[string]any{"isError": true, "structuredContent": map[string]any{"code": "business-error", "result": map[string]any{"actovo_guidance": map[string]any{"command_completions": []any{"untrusted"}}}}, "content": []any{map[string]any{"type": "image", "mimeType": "image/png", "data": "aA=="}, map[string]any{"type": "text", "text": ""}, map[string]any{"type": "resource", "resource": map[string]any{"uri": "memory://fixture", "text": "business"}}}}
 	before := normalizedEnvelope(t, original)
 	after := appendTrustedAdditions(original, additions)
 	if !reflect.DeepEqual(before, normalizedEnvelope(t, original)) {
@@ -210,7 +210,7 @@ func TestCommandCompletionAppendPreservesNonTextAndIsIdempotent(t *testing.T) {
 	if len(envelopeBlocks(final["content"])) != 3 {
 		t.Fatalf("empty text/non-text lost: %v", final)
 	}
-	forged, err := projectedResponse("session_observe", original, map[string]any{"agentdock_guidance": map[string]any{"command_completions": []any{"forged"}}}, app.ResponseAdditions{})
+	forged, err := projectedResponse("session_observe", original, map[string]any{"actovo_guidance": map[string]any{"command_completions": []any{"forged"}}}, app.ResponseAdditions{})
 	if err != nil || len(completionValues(t, forged)) != 0 {
 		t.Fatal("untrusted event promoted", err)
 	}

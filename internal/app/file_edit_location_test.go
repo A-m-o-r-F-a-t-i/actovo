@@ -9,7 +9,7 @@ import (
 
 func TestFileEditLocationKeepsRecordedRoot(t *testing.T) {
 	rt := newRuntimeValidationTestRuntime(t)
-	root := rt.cfg.AgentDockDefaultDir
+	root := rt.cfg.ACTOVODefaultDir
 	selected := &workspace.Record{Root: root, Runtime: workspace.HostRuntime()}
 	details := rt.fileEditDetails(map[string]any{"action": "replace", "path": filepath.Join(root, "nested", "file.txt")}, Result{"changed": true}, executionObservation{executed: true, selected: selected}, nil)
 	if details.PathBase != root || details.Path != "nested/file.txt" {

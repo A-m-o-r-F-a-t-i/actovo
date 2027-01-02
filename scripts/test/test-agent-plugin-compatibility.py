@@ -31,14 +31,14 @@ def check_codex(fixture: Path) -> dict:
     executable = shutil.which("codex.cmd" if os.name == "nt" else "codex")
     if not executable:
         raise RuntimeError("Codex CLI is required for --codex")
-    with tempfile.TemporaryDirectory(prefix="agentdock-plugin-compat-") as temporary:
+    with tempfile.TemporaryDirectory(prefix="actovo-plugin-compat-") as temporary:
         root = Path(temporary)
         marketplace = root / "marketplace"
         installed_source = marketplace / "plugins" / "portable-demo"
         shutil.copytree(fixture, installed_source)
         descriptor = marketplace / ".agents" / "plugins" / "marketplace.json"
         descriptor.parent.mkdir(parents=True)
-        descriptor.write_text(json.dumps({"name": "agentdock-compat", "plugins": [{
+        descriptor.write_text(json.dumps({"name": "actovo-compat", "plugins": [{
             "name": "portable-demo", "source": {"source": "local", "path": "./plugins/portable-demo"},
             "policy": {"installation": "AVAILABLE", "authentication": "ON_INSTALL"}, "category": "Productivity",
         }]}), encoding="utf-8")
@@ -55,8 +55,8 @@ def check_codex(fixture: Path) -> dict:
 
         version = invoke("--version").strip()
         invoke("plugin", "marketplace", "add", str(marketplace), "--json")
-        install = json.loads(invoke("plugin", "add", "portable-demo@agentdock-compat", "--json"))
-        listing = json.loads(invoke("plugin", "list", "--marketplace", "agentdock-compat", "--json"))
+        install = json.loads(invoke("plugin", "add", "portable-demo@actovo-compat", "--json"))
+        listing = json.loads(invoke("plugin", "list", "--marketplace", "actovo-compat", "--json"))
         if not any(item.get("enabled") for item in listing["installed"]):
             raise RuntimeError("Codex did not enable the installed fixture")
         cache = Path(install["installedPath"])

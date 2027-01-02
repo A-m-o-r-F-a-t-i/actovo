@@ -16,7 +16,7 @@ func platformOpenCoreLog(string) (io.WriteCloser, error) {
 	if err != nil {
 		return nil, err
 	}
-	return logfile.OpenDefault(filepath.Join(logDir, "agentdock.err.log"))
+	return logfile.OpenDefault(filepath.Join(logDir, "actovo.err.log"))
 }
 
 func platformOpenTunnelLogs(unixRuntimeManifest) (*processLogs, error) {

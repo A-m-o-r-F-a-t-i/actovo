@@ -21,24 +21,24 @@ func tailServiceLogFile(ctx context.Context, path string, lines int, follow bool
 	}
 	file, err := os.Open(path)
 	if err != nil {
-		return fmt.Errorf("打开 AgentDock 服务日志失败: %w", err)
+		return fmt.Errorf("打开 ACTOVO 服务日志失败: %w", err)
 	}
 	defer func() { _ = file.Close() }()
 
 	info, err := file.Stat()
 	if err != nil {
-		return fmt.Errorf("读取 AgentDock 服务日志状态失败: %w", err)
+		return fmt.Errorf("读取 ACTOVO 服务日志状态失败: %w", err)
 	}
 	start := info.Size() - maxServiceLogTailBytes
 	if start < 0 {
 		start = 0
 	}
 	if _, err := file.Seek(start, io.SeekStart); err != nil {
-		return fmt.Errorf("定位 AgentDock 服务日志失败: %w", err)
+		return fmt.Errorf("定位 ACTOVO 服务日志失败: %w", err)
 	}
 	data, err := io.ReadAll(io.LimitReader(file, maxServiceLogTailBytes))
 	if err != nil {
-		return fmt.Errorf("读取 AgentDock 服务日志失败: %w", err)
+		return fmt.Errorf("读取 ACTOVO 服务日志失败: %w", err)
 	}
 	if start > 0 {
 		if newline := bytes.IndexByte(data, '\n'); newline >= 0 {
@@ -48,11 +48,11 @@ func tailServiceLogFile(ctx context.Context, path string, lines int, follow bool
 	data = lastLogLines(data, lines)
 	if len(data) != 0 {
 		if _, err := output.Write(data); err != nil {
-			return fmt.Errorf("写入 AgentDock 服务日志失败: %w", err)
+			return fmt.Errorf("写入 ACTOVO 服务日志失败: %w", err)
 		}
 		if data[len(data)-1] != '\n' {
 			if _, err := io.WriteString(output, "\n"); err != nil {
-				return fmt.Errorf("写入 AgentDock 服务日志换行失败: %w", err)
+				return fmt.Errorf("写入 ACTOVO 服务日志换行失败: %w", err)
 			}
 		}
 	}
@@ -74,7 +74,7 @@ func tailServiceLogFile(ctx context.Context, path string, lines int, follow bool
 				if errors.Is(statErr, os.ErrNotExist) {
 					continue
 				}
-				return fmt.Errorf("读取 AgentDock 服务日志状态失败: %w", statErr)
+				return fmt.Errorf("读取 ACTOVO 服务日志状态失败: %w", statErr)
 			}
 			if !os.SameFile(activeInfo, current) {
 				if err := file.Close(); err != nil {
@@ -82,7 +82,7 @@ func tailServiceLogFile(ctx context.Context, path string, lines int, follow bool
 				}
 				file, err = os.Open(path)
 				if err != nil {
-					return fmt.Errorf("重新打开轮转后的 AgentDock 服务日志失败: %w", err)
+					return fmt.Errorf("重新打开轮转后的 ACTOVO 服务日志失败: %w", err)
 				}
 				activeInfo = current
 				offset = 0

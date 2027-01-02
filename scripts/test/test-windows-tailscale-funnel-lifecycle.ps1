@@ -14,18 +14,18 @@ $Archive = (Resolve-Path -LiteralPath $Archive).Path
 $FakeTailscaleBinary = (Resolve-Path -LiteralPath $FakeTailscaleBinary).Path
 $root = [IO.Path]::GetFullPath($ReportRoot)
 if (Test-Path -LiteralPath $root) { throw 'Funnel installer E2E requires a fresh fixture directory.' }
-if (Get-ScheduledTask -TaskName 'AgentDock' -TaskPath '\' -ErrorAction SilentlyContinue) { throw 'Do not run installer E2E next to a production elevated AgentDock task.' }
+if (Get-ScheduledTask -TaskName 'ACTOVO' -TaskPath '\' -ErrorAction SilentlyContinue) { throw 'Do not run installer E2E next to a production elevated ACTOVO task.' }
 $runtimeRoot = Join-Path $root 'runtime with spaces'
 $homeRoot = Join-Path $root 'user-state'
 $workspace = Join-Path $root 'workspace'
 $fixturePath = Join-Path $root 'fake-tailscale.json'
 $installer = Join-Path $repository 'scripts\install\install.ps1'
 $uninstaller = Join-Path $repository 'scripts\install\uninstall-windows.ps1'
-$prefix = 'AgentDockFunnelE2E-' + [Guid]::NewGuid().ToString('N')
+$prefix = 'ACTOVOFunnelE2E-' + [Guid]::NewGuid().ToString('N')
 $names = @("$prefix-Core","$prefix-Tray","$prefix-Cloudflare")
 $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
 $originalEnvironment = @{}
-Get-ChildItem Env:AGENTDOCK_* | ForEach-Object { $originalEnvironment[$_.Name]=$_.Value }
+Get-ChildItem Env:ACTOVO_* | ForEach-Object { $originalEnvironment[$_.Name]=$_.Value }
 $originalFakeState = $env:FAKE_TAILSCALE_STATE
 $utf8 = [Text.UTF8Encoding]::new($false)
 $listener = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback,0)
@@ -144,7 +144,7 @@ try {
     if($handlers.ContainsKey('/') -or $handlers['/other'].Proxy -ne 'http://127.0.0.1:9000'){throw 'Uninstall did not preserve the unrelated mapping.'}
     if(-not(Test-Path $FakeTailscaleBinary) -or [IO.File]::ReadAllText((Join-Path $homeRoot 'user-marker.txt')) -ne 'preserve'){throw 'Uninstall removed client or user data.'}
     foreach($command in $fixture.commands){if($command -contains 'reset' -or $command -contains 'down' -or $command -contains 'logout'){throw 'Unsafe Tailscale command observed.'}}
-    $cases.Add('uninstall removes only AgentDock root and preserves client, sibling mapping and user data')
+    $cases.Add('uninstall removes only ACTOVO root and preserves client, sibling mapping and user data')
     $passed=$true
 } finally {
     Get-CimInstance Win32_Process | Where-Object {$_.ExecutablePath -and $_.ExecutablePath.StartsWith($root+'\',[StringComparison]::OrdinalIgnoreCase)} | ForEach-Object {Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue}
@@ -152,7 +152,7 @@ try {
     $currentPath=[Environment]::GetEnvironmentVariable('Path','User')
     $cleanPath=($currentPath -split ';' | Where-Object {-not $_.Trim().StartsWith($root+'\',[StringComparison]::OrdinalIgnoreCase)}) -join ';'
     [Environment]::SetEnvironmentVariable('Path',$cleanPath,'User')
-    Get-ChildItem Env:AGENTDOCK_* | ForEach-Object {[Environment]::SetEnvironmentVariable($_.Name,$null,'Process')}
+    Get-ChildItem Env:ACTOVO_* | ForEach-Object {[Environment]::SetEnvironmentVariable($_.Name,$null,'Process')}
     foreach($key in $originalEnvironment.Keys){[Environment]::SetEnvironmentVariable($key,$originalEnvironment[$key],'Process')}
     $env:FAKE_TAILSCALE_STATE=$originalFakeState
     Save-Json (Join-Path $root 'result.json') @{passed=$passed;version=$ExpectedVersion;cases=$cases.ToArray();real_tailscale_modified=$false}

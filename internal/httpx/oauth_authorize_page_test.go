@@ -14,7 +14,7 @@ func TestAuthorizePageEscapesOAuthValues(t *testing.T) {
 		"redirect_uri":          {`https://client.example/callback?next=<script>alert(1)</script>`},
 		"code_challenge":        {"challenge"},
 		"code_challenge_method": {"S256"},
-		"resource":              {"https://agentdock.example/mcp"},
+		"resource":              {"https://actovo.example/mcp"},
 		"state":                 {`state"><img src=x onerror=alert(1)>`},
 	}
 

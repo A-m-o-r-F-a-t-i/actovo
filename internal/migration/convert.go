@@ -36,7 +36,7 @@ func legacyJSON(root *os.Root, name string, output any) (bool, error) {
 }
 
 func importSettings(root *os.Root, settings *config.FileSettings, report *Report) error {
-	file, err := root.Open("agentdock.env")
+	file, err := root.Open("actovo.env")
 	if errors.Is(err, os.ErrNotExist) {
 		return nil
 	}
@@ -52,13 +52,13 @@ func importSettings(root *os.Root, settings *config.FileSettings, report *Report
 		}
 		name, value = strings.TrimPrefix(name, "export "), strings.Trim(strings.TrimSpace(value), "'\"")
 		switch name {
-		case "AGENTDOCK_DEFAULT_DIR":
+		case "ACTOVO_DEFAULT_DIR":
 			if !availableProject(root.Name(), value) {
 				report.Review = append(report.Review, "Review the legacy default workspace path.")
 				continue
 			}
 			settings.Runtime.WorkspaceRoot = value
-		case "AGENTDOCK_LOG_LEVEL":
+		case "ACTOVO_LOG_LEVEL":
 			switch value {
 			case "debug", "info", "warn", "error":
 				settings.Runtime.LogLevel = value
@@ -66,7 +66,7 @@ func importSettings(root *os.Root, settings *config.FileSettings, report *Report
 				report.Review = append(report.Review, "Review the legacy logging preference.")
 				continue
 			}
-		case "AGENTDOCK_WINDOWS_COMMAND_SHELL":
+		case "ACTOVO_WINDOWS_COMMAND_SHELL":
 			settings.Execution.Shell = value
 		default:
 			continue

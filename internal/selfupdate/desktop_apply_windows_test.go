@@ -34,7 +34,7 @@ func TestWindowsDesktopUpdateInstallRestoreAndCommit(t *testing.T) {
 	manifest := desktopruntime.Manifest{
 		SchemaVersion:   desktopruntime.SchemaVersion,
 		InstallRoot:     runtimeRoot,
-		AgentDockBinary: corePath,
+		ACTOVOBinary: corePath,
 		TrayBinary:      trayPath,
 		Host:            "127.0.0.1",
 		Port:            28765,
@@ -104,7 +104,7 @@ func TestApplyWindowsDesktopOnlyWritesVersionMarker(t *testing.T) {
 	if err := desktopruntime.Save(filepath.Join(runtimeRoot, "runtime.json"), desktopruntime.Manifest{
 		SchemaVersion:   desktopruntime.SchemaVersion,
 		InstallRoot:     runtimeRoot,
-		AgentDockBinary: corePath,
+		ACTOVOBinary: corePath,
 		TrayBinary:      trayPath,
 		Host:            "127.0.0.1",
 		Port:            28766,

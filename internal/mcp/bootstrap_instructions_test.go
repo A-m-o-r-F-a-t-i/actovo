@@ -97,9 +97,9 @@ func TestInstructionBootstrapAndLiveContextThroughMCP(t *testing.T) {
 			name = "explicit global override"
 		}
 		t.Run(name, func(t *testing.T) {
-			cfg := config.Config{AgentDockHome: t.TempDir(), AgentDockDefaultDir: t.TempDir()}
-			global := writeBootstrapInstructions(t, cfg.AgentDockHome, "global-before-marker")
-			writeBootstrapInstructions(t, cfg.AgentDockDefaultDir, "workspace-before-marker")
+			cfg := config.Config{ACTOVOHome: t.TempDir(), ACTOVODefaultDir: t.TempDir()}
+			global := writeBootstrapInstructions(t, cfg.ACTOVOHome, "global-before-marker")
+			writeBootstrapInstructions(t, cfg.ACTOVODefaultDir, "workspace-before-marker")
 			if explicit {
 				cfg.InstructionsFile = global
 			}
@@ -127,11 +127,11 @@ func TestInstructionBootstrapAndLiveContextThroughMCP(t *testing.T) {
 					t.Fatalf("initialize duplicated scoped file %q: %s", marker, initial)
 				}
 			}
-			before := readMCPInstructionSnapshot(t, session, cfg.AgentDockDefaultDir)
+			before := readMCPInstructionSnapshot(t, session, cfg.ACTOVODefaultDir)
 			if len(before.Files) != 2 || before.Files[0].Content != "global-before-marker" || before.Files[1].Content != "workspace-before-marker" {
 				t.Fatalf("context must preserve global-before-workspace rule order: %#v", before.Files)
 			}
-			writeBootstrapInstructions(t, cfg.AgentDockHome, "global-after-marker")
+			writeBootstrapInstructions(t, cfg.ACTOVOHome, "global-after-marker")
 			selected := t.TempDir()
 			writeBootstrapInstructions(t, selected, "selected-workspace-marker")
 			metadata := mcpsdk.Meta{"openai/session": "mcp-workspace-selection"}
@@ -168,9 +168,9 @@ func TestInstructionBootstrapAndLiveContextThroughMCP(t *testing.T) {
 }
 
 func TestInstructionBootstrapOptOutAndFileErrors(t *testing.T) {
-	cfg := config.Config{AgentDockHome: t.TempDir(), AgentDockDefaultDir: t.TempDir(), AgentsAutoLoadDisabled: true}
-	writeBootstrapInstructions(t, cfg.AgentDockHome, "disabled-global-marker")
-	writeBootstrapInstructions(t, cfg.AgentDockDefaultDir, "disabled-workspace-marker")
+	cfg := config.Config{ACTOVOHome: t.TempDir(), ACTOVODefaultDir: t.TempDir(), AgentsAutoLoadDisabled: true}
+	writeBootstrapInstructions(t, cfg.ACTOVOHome, "disabled-global-marker")
+	writeBootstrapInstructions(t, cfg.ACTOVODefaultDir, "disabled-workspace-marker")
 	if err := cfg.Normalize(); err != nil {
 		t.Fatal(err)
 	}
@@ -184,7 +184,7 @@ func TestInstructionBootstrapOptOutAndFileErrors(t *testing.T) {
 		t.Fatal("initialize must carry only the device contract")
 	}
 	disabledSession := connectInstructionClient(t, NewServer(rt, cfg))
-	disabledSnapshot := readMCPInstructionSnapshot(t, disabledSession, cfg.AgentDockDefaultDir)
+	disabledSnapshot := readMCPInstructionSnapshot(t, disabledSession, cfg.ACTOVODefaultDir)
 	encoded, err := json.Marshal(disabledSnapshot)
 	if err != nil {
 		t.Fatal(err)
@@ -193,7 +193,7 @@ func TestInstructionBootstrapOptOutAndFileErrors(t *testing.T) {
 		t.Fatalf("opt-out still loaded automatic files: %s", encoded)
 	}
 	cfg.AgentsAutoLoadDisabled = false
-	writeBootstrapInstructions(t, cfg.AgentDockHome, strings.Repeat("x", agentinstructions.MaxFileBytes+1))
+	writeBootstrapInstructions(t, cfg.ACTOVOHome, strings.Repeat("x", agentinstructions.MaxFileBytes+1))
 	enabled, err := app.NewRuntime(cfg)
 	if err != nil {
 		t.Fatal(err)
@@ -204,7 +204,7 @@ func TestInstructionBootstrapOptOutAndFileErrors(t *testing.T) {
 		t.Fatal("initialize duplicated a scoped file or file diagnostic")
 	}
 	enabledSession := connectInstructionClient(t, NewServer(enabled, cfg))
-	failedSnapshot := readMCPInstructionSnapshot(t, enabledSession, cfg.AgentDockDefaultDir)
+	failedSnapshot := readMCPInstructionSnapshot(t, enabledSession, cfg.ACTOVODefaultDir)
 	encoded, err = json.Marshal(failedSnapshot)
 	if err != nil {
 		t.Fatal(err)

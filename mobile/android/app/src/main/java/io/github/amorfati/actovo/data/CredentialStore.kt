@@ -14,7 +14,7 @@ import javax.crypto.spec.GCMParameterSpec
 
 /** App-private envelope encryption; tokens are never placed in DataStore, logs, Intents, or Termux arguments. */
 class CredentialStore(context: Context) {
-    private val preferences = context.getSharedPreferences("agentdock_credentials", Context.MODE_PRIVATE)
+    private val preferences = context.getSharedPreferences("actovo_credentials", Context.MODE_PRIVATE)
     private val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
 
     fun putCore(origin: URI, bearer: String) {
@@ -79,7 +79,7 @@ class CredentialStore(context: Context) {
     }
 
     companion object {
-        private const val KEY_ALIAS = "agentdock.workbench.credentials.v1"
+        private const val KEY_ALIAS = "actovo.workbench.credentials.v1"
         private const val TRANSFORMATION = "AES/GCM/NoPadding"
         private val ALLOWED_KEYS = setOf("core_bearer", "oauth_session", "pairing_secret", "public_access_secret", "android_executor")
     }

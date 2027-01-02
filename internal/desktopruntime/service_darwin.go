@@ -103,7 +103,7 @@ func platformServiceAction(ctx context.Context, runtimeRoot, action string) erro
 		}
 		return errors.New("macOS 后台服务停用由 ACTOVO.app 的 SMAppService 管理")
 	default:
-		return errors.New("不支持的 AgentDock 服务操作")
+		return errors.New("不支持的 ACTOVO 服务操作")
 	}
 }
 

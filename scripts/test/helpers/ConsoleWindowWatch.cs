@@ -6,7 +6,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
 
-namespace AgentDock.Testing
+namespace ACTOVO.Testing
 {
     public sealed class ConsoleWindowEvent
     {
@@ -38,7 +38,7 @@ namespace AgentDock.Testing
         {
             callback = OnWindowEvent;
             callbackRoot = GCHandle.Alloc(callback);
-            thread = new Thread(MessageLoop) { IsBackground = true, Name = "AgentDock console-window regression observer" };
+            thread = new Thread(MessageLoop) { IsBackground = true, Name = "ACTOVO console-window regression observer" };
             thread.SetApartmentState(ApartmentState.STA);
             thread.Start();
             if (!initialized.Wait(TimeSpan.FromSeconds(5))) { Dispose(); throw new TimeoutException("Console observer did not initialize."); }
@@ -63,7 +63,7 @@ namespace AgentDock.Testing
             {
                 using (var observer = new ConsoleWindowWatch())
                 {
-                    hidden = CreateWindowEx(0x08000080, windowClass.Name, "AgentDock offscreen observer self-test", 0x80000000, -32000, -32000, 1, 1, IntPtr.Zero, IntPtr.Zero, instance, IntPtr.Zero);
+                    hidden = CreateWindowEx(0x08000080, windowClass.Name, "ACTOVO offscreen observer self-test", 0x80000000, -32000, -32000, 1, 1, IntPtr.Zero, IntPtr.Zero, instance, IntPtr.Zero);
                     if (hidden == IntPtr.Zero) throw new Win32Exception(Marshal.GetLastWin32Error());
                     ShowWindow(hidden, 4);
                     NotifyWinEvent(0x8002, hidden, 0, 0);

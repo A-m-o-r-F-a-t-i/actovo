@@ -7,8 +7,8 @@ import (
 
 func TestWithBaseURLRoundTrip(t *testing.T) {
 	ctx := context.Background()
-	wrapped := WithBaseURL(ctx, "https://agentdock.example/base")
-	if got := BaseURL(wrapped); got != "https://agentdock.example/base" {
+	wrapped := WithBaseURL(ctx, "https://actovo.example/base")
+	if got := BaseURL(wrapped); got != "https://actovo.example/base" {
 		t.Fatalf("BaseURL() = %q", got)
 	}
 }

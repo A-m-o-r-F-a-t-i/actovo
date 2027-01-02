@@ -1,4 +1,4 @@
-// Package permission decides whether AgentDock may dispatch a fixed request.
+// Package permission decides whether ACTOVO may dispatch a fixed request.
 // It does not elevate OS privileges or implement an operating-system sandbox.
 package permission
 

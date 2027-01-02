@@ -26,7 +26,7 @@ func modelWireEnvelope(ctx context.Context, name string, logical map[string]any)
 	if meta == nil {
 		meta = map[string]any{}
 	}
-	meta["agentdock/output_format"] = "text_only"
+	meta["actovo/output_format"] = "text_only"
 	out["_meta"], out["content"] = meta, blocks
 	delete(out, "structuredContent")
 	return out, nil

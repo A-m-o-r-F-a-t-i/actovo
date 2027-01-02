@@ -18,7 +18,7 @@ func newSkillTestService(t *testing.T) (*Service, string) {
 
 func newSkillTestServiceAtRoot(t *testing.T, root string) (*Service, string) {
 	t.Helper()
-	cfg := config.Config{AgentDockDefaultDir: root, AgentDockHome: filepath.Join(root, ".actovo")}
+	cfg := config.Config{ACTOVODefaultDir: root, ACTOVOHome: filepath.Join(root, ".actovo")}
 	if err := cfg.Normalize(); err != nil {
 		t.Fatal(err)
 	}
@@ -26,7 +26,7 @@ func newSkillTestServiceAtRoot(t *testing.T, root string) (*Service, string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	envs, err := envstore.New(cfg.AgentDockHome)
+	envs, err := envstore.New(cfg.ACTOVOHome)
 	if err != nil {
 		t.Fatal(err)
 	}

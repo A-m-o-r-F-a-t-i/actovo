@@ -40,8 +40,8 @@ func callToolForHost(t *testing.T, harness *mcpAppTestHarness, host, name string
 func TestTrustedToolDirectoriesLoadLowFrequencyBundlesPerConversation(t *testing.T) {
 	root := t.TempDir()
 	harness := newMCPAppTestHarness(t, config.Config{
-		AgentDockDefaultDir: root,
-		AgentDockHome:       filepath.Join(root, ".actovo"),
+		ACTOVODefaultDir: root,
+		ACTOVOHome:       filepath.Join(root, ".actovo"),
 	})
 
 	unscoped := listToolsForHost(t, harness, "")

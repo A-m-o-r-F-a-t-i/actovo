@@ -17,7 +17,7 @@ func snapshotWindowsRuntimeState(request Request, journal *rollbackJournal) erro
 	}
 	binary := windowsServiceBinary(request)
 	if binary == "" {
-		return fmt.Errorf("Windows 状态快照找不到 agentdock 二进制")
+		return fmt.Errorf("Windows 状态快照找不到 actovo 二进制")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -26,11 +26,11 @@ func snapshotWindowsRuntimeState(request Request, journal *rollbackJournal) erro
 		command string
 		name    string
 	}{
-		{command: "service", name: "agentdock"},
-		{command: "tunnel", name: "agentdock-tunnel"},
+		{command: "service", name: "actovo"},
+		{command: "tunnel", name: "actovo-tunnel"},
 	} {
 		// Funnel belongs to the persistent Tailscale service. A Core upgrade
-		// neither stops it nor adopts it as an AgentDock child process.
+		// neither stops it nor adopts it as an ACTOVO child process.
 		if component.command == "tunnel" && manifest.EffectivePublicAccess().Provider == desktopruntime.PublicAccessProviderTailscale {
 			continue
 		}
@@ -72,14 +72,14 @@ func probeWindowsComponentRunning(ctx context.Context, binary, component, runtim
 func startWindowsServices(ctx context.Context, request Request, journal *rollbackJournal) error {
 	binary := windowsServiceBinary(request)
 	if binary == "" {
-		return fmt.Errorf("Windows 启动找不到 agentdock 二进制")
+		return fmt.Errorf("Windows 启动找不到 actovo 二进制")
 	}
-	if !journal.hasService("agentdock") {
-		if err := journal.NoteService(journalService{Manager: "windows", Name: "agentdock"}); err != nil {
+	if !journal.hasService("actovo") {
+		if err := journal.NoteService(journalService{Manager: "windows", Name: "actovo"}); err != nil {
 			return err
 		}
 	}
-	if err := journal.updateService("agentdock", func(service *journalService) {
+	if err := journal.updateService("actovo", func(service *journalService) {
 		service.StartAttempted = true
 	}); err != nil {
 		return err
@@ -87,18 +87,18 @@ func startWindowsServices(ctx context.Context, request Request, journal *rollbac
 	if err := runCmd(ctx, binary, "service", "start", "--runtime-root", request.RuntimeRoot); err != nil {
 		return err
 	}
-	return journal.updateService("agentdock", func(service *journalService) {
+	return journal.updateService("actovo", func(service *journalService) {
 		service.StartedByUs = true
 	})
 }
 
 func startWindowsTunnel(_ context.Context, request Request, journal *rollbackJournal) error {
-	if !journal.hasService("agentdock-tunnel") {
-		if err := journal.NoteService(journalService{Manager: "windows", Name: "agentdock-tunnel"}); err != nil {
+	if !journal.hasService("actovo-tunnel") {
+		if err := journal.NoteService(journalService{Manager: "windows", Name: "actovo-tunnel"}); err != nil {
 			return err
 		}
 	}
-	if err := journal.updateService("agentdock-tunnel", func(service *journalService) {
+	if err := journal.updateService("actovo-tunnel", func(service *journalService) {
 		service.StartAttempted = true
 	}); err != nil {
 		return err
@@ -108,7 +108,7 @@ func startWindowsTunnel(_ context.Context, request Request, journal *rollbackJou
 	if err := launchWindowsTunnelProxy(request.RuntimeRoot); err != nil {
 		return err
 	}
-	return journal.updateService("agentdock-tunnel", func(service *journalService) {
+	return journal.updateService("actovo-tunnel", func(service *journalService) {
 		service.StartedByUs = true
 	})
 }

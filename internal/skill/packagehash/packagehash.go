@@ -11,7 +11,7 @@ import (
 )
 
 // Directory returns the stable digest used for installed Skill package content.
-// AgentDock installation metadata is excluded and file modes are normalized to
+// ACTOVO installation metadata is excluded and file modes are normalized to
 // the same 0755 mask used while copying or extracting packages.
 func Directory(root string) (string, error) {
 	rootAbs, err := filepath.Abs(root)

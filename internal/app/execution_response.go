@@ -11,7 +11,7 @@ import (
 // Approval, failure and bootstrap responses keep their complete diagnostics.
 func compactExecutionSuccess(result Result, p *preparedExecution) Result {
 	if result == nil || p == nil || p.decision.Effect != permission.Allow || p.approvalID != "" ||
-		p.spec.Name == "agentdock_context" || p.spec.Name == "workspace_context" ||
+		p.spec.Name == "actovo_context" || p.spec.Name == "workspace_context" ||
 		resultReportsFailure(result) || result["command_ok"] == false || result["executed"] == false {
 		return result
 	}
@@ -21,8 +21,8 @@ func compactExecutionSuccess(result Result, p *preparedExecution) Result {
 	}
 	compact := maps.Clone(result)
 	delete(compact, "permission")
-	if guidance, ok := result["agentdock_guidance"].(map[string]any); ok {
-		compact["agentdock_guidance"] = compactSuccessGuidance(guidance, result)
+	if guidance, ok := result["actovo_guidance"].(map[string]any); ok {
+		compact["actovo_guidance"] = compactSuccessGuidance(guidance, result)
 	}
 	if isTaskLifecycleTool(p.spec.Name) {
 		switch taskLifecycleAction(p.spec.Name, stringArg(p.args, "action")) {

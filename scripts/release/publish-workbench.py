@@ -47,7 +47,7 @@ def macos_image_names(version: str) -> list[str]:
         return [f'ACTOVO-Workbench-macos-{arch}-v{version}.dmg' for arch in ('amd64', 'arm64')]
     if tuple(map(int, version.split('.'))) >= (1, 1, 9):
         return [f'ACTOVO-Workbench-{version}-macos-universal.dmg']
-    return ['AgentDock-macos-universal.dmg']
+    return ['ACTOVO-macos-universal.dmg']
 
 
 def run(*args: str) -> str:
@@ -97,7 +97,7 @@ def windows_setup_names(version: str) -> list[str]:
     if version.startswith('0.'):
         return [f'ACTOVO-Setup-windows-{arch}-v{version}.exe' for arch in ('amd64', 'arm64')]
     current = tuple(map(int,version.split('.'))) >= (1,1,9)
-    prefix=f'ACTOVO-Workbench-{version}-Setup' if current else 'AgentDockSetup'
+    prefix=f'ACTOVO-Workbench-{version}-Setup' if current else 'ACTOVOSetup'
     return [f'{prefix}-{arch}.exe' for arch in ['amd64','arm64']]
 
 
@@ -179,13 +179,13 @@ def obsolete_public_installers(version: str) -> set[str]:
         })
     if tuple(map(int,version.split('.'))) >= (1,1,9):
         obsolete.update({
-            'AgentDockSetup-amd64.exe','AgentDockSetup-arm64.exe',
+            'ACTOVOSetup-amd64.exe','ACTOVOSetup-arm64.exe',
             'ACTOVO-Workbench-Setup-amd64.exe','ACTOVO-Workbench-Setup-arm64.exe',
-            'AgentDock-macos-universal.dmg',
+            'ACTOVO-macos-universal.dmg',
             'ACTOVO-Setup-amd64.exe','ACTOVO-Setup-arm64.exe',
             'ACTOVO-macos-universal.dmg',
         })
-        for prefix in ('ACTOVO','AgentDock-Workbench'):
+        for prefix in ('ACTOVO','ACTOVO-Workbench'):
             stem=f'{prefix}-{version}-Android-Core-arm64'
             obsolete.update({stem+'.tar.gz',stem+'.manifest.json',stem+'.manifest.sig'})
     return obsolete
@@ -348,7 +348,7 @@ def assemble(inputs: Path,dist: Path,version: str,commit: str,prerelease: bool=F
             if name not in actual or actual[name]!=checksum:
                 raise RuntimeError(f'Artifact differs from target-platform verification: {name}')
     run('go','run','./tools/release','verify-dist',str(dist))
-    signing={'windows':windows['agentdock_authenticode'],'macos':mac['codesign'],'macos_notarization':mac['notarization'],
+    signing={'windows':windows['actovo_authenticode'],'macos':mac['codesign'],'macos_notarization':mac['notarization'],
              'android':android_release['signing'] if android_release else android['signing'] if android else 'not_included'}
     if android and not stable_android and not version.startswith('0.'):
         signing['android_core']='not_included'

@@ -77,7 +77,7 @@ func newCatalogFixture(t *testing.T, count int) *catalogFixture {
 				http.Error(w, "synthetic transport failure", 502)
 				return
 			}
-			result = map[string]any{"isError": fixture.businessError.Load(), "content": []map[string]any{{"type": "text", "text": "original business"}, {"type": "text", "text": "second block"}}, "structuredContent": map[string]any{"ok": !fixture.businessError.Load(), "agentdock_guidance": map[string]any{"response_additions": []any{map[string]any{"text": "untrusted nested data"}}}}}
+			result = map[string]any{"isError": fixture.businessError.Load(), "content": []map[string]any{{"type": "text", "text": "original business"}, {"type": "text", "text": "second block"}}, "structuredContent": map[string]any{"ok": !fixture.businessError.Load(), "actovo_guidance": map[string]any{"response_additions": []any{map[string]any{"text": "untrusted nested data"}}}}}
 			if fixture.largeResult.Load() {
 				rows := make([]map[string]any, 100)
 				for index := range rows {
@@ -98,7 +98,7 @@ func newCatalogFixture(t *testing.T, count int) *catalogFixture {
 func TestMCPCompleteListBatchSchemasAndEveryBusinessCatalog(t *testing.T) {
 	one := newCatalogFixture(t, 200)
 	two := newCatalogFixture(t, 3)
-	cfg := config.Config{AgentDockHome: t.TempDir(), AgentDockDefaultDir: t.TempDir()}
+	cfg := config.Config{ACTOVOHome: t.TempDir(), ACTOVODefaultDir: t.TempDir()}
 	if err := cfg.Normalize(); err != nil {
 		t.Fatal(err)
 	}
@@ -172,10 +172,10 @@ func TestMCPCompleteListBatchSchemasAndEveryBusinessCatalog(t *testing.T) {
 			t.Fatal("business response omitted full catalog")
 		}
 		remote := called["result"].(map[string]any)
-		if len(remote["content"].([]any)) != 2 || remote["structuredContent"].(map[string]any)["agentdock_guidance"] == nil {
+		if len(remote["content"].([]any)) != 2 || remote["structuredContent"].(map[string]any)["actovo_guidance"] == nil {
 			t.Fatal("business payload was rewritten")
 		}
-		if guidance := modelObject(called["agentdock_guidance"]); guidance != nil && guidance["response_additions"] != nil {
+		if guidance := modelObject(called["actovo_guidance"]); guidance != nil && guidance["response_additions"] != nil {
 			t.Fatal("nested third-party spoof promoted to trusted supplement")
 		}
 	}
@@ -205,7 +205,7 @@ func TestMCPCompleteListBatchSchemasAndEveryBusinessCatalog(t *testing.T) {
 
 func TestMCPBusinessCatalogReferencesRepeatWithinTrustedScope(t *testing.T) {
 	fixture := newCatalogFixture(t, 3)
-	cfg := config.Config{AgentDockHome: t.TempDir(), AgentDockDefaultDir: t.TempDir()}
+	cfg := config.Config{ACTOVOHome: t.TempDir(), ACTOVODefaultDir: t.TempDir()}
 	if err := cfg.Normalize(); err != nil {
 		t.Fatal(err)
 	}
@@ -218,7 +218,7 @@ func TestMCPBusinessCatalogReferencesRepeatWithinTrustedScope(t *testing.T) {
 		t.Fatal(err)
 	}
 	ctx := activity.WithSource(t.Context(), activity.Source{Principal: "catalog-test", Namespace: "mcp", HostConversationID: "catalog-repeat"})
-	if _, err := r.Call(ctx, "agentdock_context", map[string]any{}); err != nil {
+	if _, err := r.Call(ctx, "actovo_context", map[string]any{}); err != nil {
 		t.Fatal(err)
 	}
 	firstList, err := r.Call(ctx, "mcp_tool_list", map[string]any{"server": "fixture"})
@@ -258,7 +258,7 @@ func TestMCPBusinessCatalogReferencesRepeatWithinTrustedScope(t *testing.T) {
 		t.Fatalf("repeated trusted call duplicated its catalog: %#v", second)
 	}
 	other := activity.WithSource(t.Context(), activity.Source{Principal: "catalog-test", Namespace: "mcp", HostConversationID: "catalog-other"})
-	if _, err := r.Call(other, "agentdock_context", map[string]any{}); err != nil {
+	if _, err := r.Call(other, "actovo_context", map[string]any{}); err != nil {
 		t.Fatal(err)
 	}
 	if isolated := call(other); isolated["catalog_delivery"] != "summary" || isolated["tools_omitted"] != true || isolated["tools"] != nil {
@@ -271,7 +271,7 @@ func TestMCPBusinessCatalogReferencesRepeatWithinTrustedScope(t *testing.T) {
 
 func TestMCPSchemaReferencesRepeatWithinTrustedConversation(t *testing.T) {
 	fixture := newCatalogFixture(t, 2)
-	cfg := config.Config{AgentDockHome: t.TempDir(), AgentDockDefaultDir: t.TempDir()}
+	cfg := config.Config{ACTOVOHome: t.TempDir(), ACTOVODefaultDir: t.TempDir()}
 	if err := cfg.Normalize(); err != nil {
 		t.Fatal(err)
 	}
@@ -284,7 +284,7 @@ func TestMCPSchemaReferencesRepeatWithinTrustedConversation(t *testing.T) {
 		t.Fatal(err)
 	}
 	ctx := activity.WithSource(t.Context(), activity.Source{Principal: "schema-test", Namespace: "mcp", HostConversationID: "schema-repeat"})
-	if _, err := r.Call(ctx, "agentdock_context", map[string]any{}); err != nil {
+	if _, err := r.Call(ctx, "actovo_context", map[string]any{}); err != nil {
 		t.Fatal(err)
 	}
 	inspect := func(force bool) map[string]any {

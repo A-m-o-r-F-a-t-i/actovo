@@ -16,7 +16,7 @@ func freshPermissionRequest(t *testing.T) Request {
 	t.Helper()
 	root := t.TempDir()
 	return Request{Action: ActionInstall, InstallRoot: filepath.Join(root, "opt"),
-		RuntimeRoot: filepath.Join(root, "runtime"), AgentDockHome: filepath.Join(root, "home")}
+		RuntimeRoot: filepath.Join(root, "runtime"), ACTOVOHome: filepath.Join(root, "home")}
 }
 
 func assertFreshPermissionPolicy(t *testing.T, home string) []byte {
@@ -39,7 +39,7 @@ func assertFreshPermissionPolicy(t *testing.T, home string) []byte {
 func TestFreshInstallPermissionsAreExclusiveIdempotentAndJournaled(t *testing.T) {
 	request := freshPermissionRequest(t)
 	home := provenFreshPermissionHome(request)
-	if home != request.AgentDockHome {
+	if home != request.ACTOVOHome {
 		t.Fatal("clean installation was not recognized")
 	}
 	journal := newJournal(request.RuntimeRoot, "permissions")
@@ -71,7 +71,7 @@ func TestFreshInstallPermissionsPreserveExistingHomesAndSchemas(t *testing.T) {
 		`{"schema_version":3,"global_mode":"standard","custom_permissions_enabled":true}`} {
 		t.Run(content, func(t *testing.T) {
 			request := freshPermissionRequest(t)
-			root := filepath.Join(request.AgentDockHome, "execution", "permissions")
+			root := filepath.Join(request.ACTOVOHome, "execution", "permissions")
 			if err := os.MkdirAll(root, 0o700); err != nil {
 				t.Fatal(err)
 			}
@@ -174,7 +174,7 @@ func TestEngineWiresFreshInstallPermissionsBeforeActivation(t *testing.T) {
 				if err == nil || result.State != updateengine.StateRolledBack {
 					t.Fatalf("expected isolated activation rollback: %+v %v", result, err)
 				}
-				if _, err := os.Stat(request.AgentDockHome); !os.IsNotExist(err) {
+				if _, err := os.Stat(request.ACTOVOHome); !os.IsNotExist(err) {
 					t.Fatal("failed installation left full permission behind")
 				}
 				return
@@ -182,7 +182,7 @@ func TestEngineWiresFreshInstallPermissionsBeforeActivation(t *testing.T) {
 			if err != nil || result.State != updateengine.StateCommitted {
 				t.Fatalf("isolated install: %+v %v", result, err)
 			}
-			assertFreshPermissionPolicy(t, request.AgentDockHome)
+			assertFreshPermissionPolicy(t, request.ACTOVOHome)
 		})
 	}
 }

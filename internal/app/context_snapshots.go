@@ -51,7 +51,7 @@ func newContextSnapshots(cfg config.Config) *contextSnapshots {
 		// read and continuation; ordinary Git directory writes are not rule edits.
 		return name == "AGENTS.md" || path == cfg.InstructionsFile
 	}
-	skillRoot := filepath.Join(cfg.AgentDockHome, "skills")
+	skillRoot := filepath.Join(cfg.ACTOVOHome, "skills")
 	skillFilter := func(path string) bool {
 		relative, err := filepath.Rel(skillRoot, path)
 		if err != nil {

@@ -416,13 +416,13 @@ func (p *PreparedMCPCall) OutputPolicy() (string, string) {
 	if p == nil {
 		return "", ""
 	}
-	class, _ := p.tool.Annotations["agentdock/outputClass"].(string)
+	class, _ := p.tool.Annotations["actovo/outputClass"].(string)
 	switch class {
 	case "required_full", "recoverable_preview", "compact_receipt":
 	default:
 		return "", ""
 	}
-	mode, _ := p.tool.Annotations["agentdock/previewMode"].(string)
+	mode, _ := p.tool.Annotations["actovo/previewMode"].(string)
 	switch mode {
 	case "items", "head_tail", "tail", "full":
 	default:

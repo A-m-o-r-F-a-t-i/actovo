@@ -17,7 +17,7 @@ type unixRuntimeManifest struct {
 	ServiceManager    string `json:"service_manager"`
 	ServiceName       string `json:"service_name"`
 	TunnelServiceName string `json:"tunnel_service_name"`
-	AgentDockBinary   string `json:"agentdock_binary"`
+	ACTOVOBinary   string `json:"actovo_binary"`
 	CloudflaredBinary string `json:"cloudflared_binary"`
 	EnvironmentFile   string `json:"environment_file"`
 	TunnelEnvironment string `json:"tunnel_environment"`

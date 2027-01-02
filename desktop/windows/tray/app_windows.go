@@ -205,7 +205,7 @@ func RunAt(manifestPath string) error {
 	defer runtime.UnlockOSThread()
 
 	// The tray is a view/controller only. A per-user mutex prevents duplicate
-	// icons without turning the tray into the AgentDock process supervisor.
+	// icons without turning the tray into the ACTOVO process supervisor.
 	mutexName, err := windows.UTF16PtrFromString(`Local\ACTOVOTray`)
 	if err != nil {
 		return err
@@ -236,7 +236,7 @@ func (app *trayApp) runMessageLoop() error {
 	app.icon = loadTrayIcon(app.manifestPath)
 	cursor, _, _ := procLoadCursorW.Call(0, idcArrow)
 
-	className := windows.StringToUTF16Ptr("AgentDockTrayWindow")
+	className := windows.StringToUTF16Ptr("ACTOVOTrayWindow")
 	class := windowClassEx{
 		Size:            uint32(unsafe.Sizeof(windowClassEx{})),
 		WindowProcedure: syscall.NewCallback(windowProcedure),
@@ -251,7 +251,7 @@ func (app *trayApp) runMessageLoop() error {
 		return fmt.Errorf("register tray window class: %w", registerErr)
 	}
 
-	windowName := windows.StringToUTF16Ptr("AgentDock Tray")
+	windowName := windows.StringToUTF16Ptr("ACTOVO Tray")
 	window, _, createErr := procCreateWindowExW.Call(
 		0,
 		uintptr(unsafe.Pointer(className)),
@@ -421,15 +421,15 @@ func (app *trayApp) showMenu() {
 	if state.Manifest.TunnelMode == "quick" {
 		appendMenu(
 			menu,
-			menuFlags(state.Manifest.AgentDockBinary != ""),
+			menuFlags(state.Manifest.ACTOVOBinary != ""),
 			menuRefreshQuickURL,
 			labels.RefreshQuickURL,
 		)
 	}
 	appendMenu(menu, mfSeparator, 0, "")
-	appendMenu(menu, menuFlags(!state.Healthy && state.Manifest.AgentDockBinary != ""), menuStart, labels.StartAgentDock)
-	appendMenu(menu, menuFlags(state.Manifest.AgentDockBinary != ""), menuRestart, labels.RestartAgentDock)
-	appendMenu(menu, menuFlags(state.Manifest.AgentDockBinary != ""), menuUpdate, labels.InstallUpdate)
+	appendMenu(menu, menuFlags(!state.Healthy && state.Manifest.ACTOVOBinary != ""), menuStart, labels.StartACTOVO)
+	appendMenu(menu, menuFlags(state.Manifest.ACTOVOBinary != ""), menuRestart, labels.RestartACTOVO)
+	appendMenu(menu, menuFlags(state.Manifest.ACTOVOBinary != ""), menuUpdate, labels.InstallUpdate)
 	appendMenu(menu, mfSeparator, 0, "")
 	appendMenu(menu, mfString, menuOpenFolder, labels.OpenRuntimeFolder)
 	appendMenu(menu, mfString, menuOpenDocs, labels.OpenDocumentation)
@@ -499,13 +499,13 @@ func (app *trayApp) handleMenu(command uint16) {
 		}
 		app.notify("ACTOVO", labels.RefreshQuickStarted, false)
 	case menuStart:
-		if err := startAgentDock(state.Manifest); err != nil {
+		if err := startACTOVO(state.Manifest); err != nil {
 			app.notify("ACTOVO", fmt.Sprintf(labels.StartFailed, err), true)
 			return
 		}
 		app.notify("ACTOVO", labels.StartStarted, false)
 	case menuRestart:
-		if err := restartAgentDock(state.Manifest); err != nil {
+		if err := restartACTOVO(state.Manifest); err != nil {
 			app.notify("ACTOVO", fmt.Sprintf(labels.RestartFailed, err), true)
 			return
 		}
@@ -564,7 +564,7 @@ func (app *trayApp) notify(title, body string, failed bool) {
 }
 
 func (app *trayApp) openDocumentation() {
-	_ = exec.Command("rundll32.exe", "url.dll,FileProtocolHandler", "https://uvwt.github.io/agentdock-docs/").Start()
+	_ = exec.Command("rundll32.exe", "url.dll,FileProtocolHandler", "https://uvwt.github.io/actovo-docs/").Start()
 }
 
 func (app *trayApp) openWorkbench(status bool) {
@@ -654,19 +654,19 @@ func setClipboardText(value string) error {
 }
 
 func runtimeRootForManifest(manifest desktopruntime.Manifest) (string, error) {
-	binary := strings.TrimSpace(manifest.AgentDockBinary)
+	binary := strings.TrimSpace(manifest.ACTOVOBinary)
 	if binary == "" {
 		return "", errors.New(currentTrayText().RuntimeIncomplete)
 	}
 	return filepath.Dir(desktopruntime.PathForBinary(binary)), nil
 }
 
-func runNativeAgentDock(manifest desktopruntime.Manifest, arguments ...string) error {
+func runNativeACTOVO(manifest desktopruntime.Manifest, arguments ...string) error {
 	runtimeRoot, err := runtimeRootForManifest(manifest)
 	if err != nil {
 		return err
 	}
-	binary := strings.TrimSpace(manifest.AgentDockBinary)
+	binary := strings.TrimSpace(manifest.ACTOVOBinary)
 	if _, err := os.Stat(binary); err != nil {
 		return fmt.Errorf(currentTrayText().CoreUnavailable, err)
 	}
@@ -683,19 +683,19 @@ func regenerateQuickTunnel(manifest desktopruntime.Manifest) error {
 	if manifest.TunnelMode != "quick" {
 		return errors.New(currentTrayText().QuickTunnelNotActive)
 	}
-	return runNativeAgentDock(manifest, "tunnel", "regenerate")
+	return runNativeACTOVO(manifest, "tunnel", "regenerate")
 }
 
-func startAgentDock(manifest desktopruntime.Manifest) error {
-	return runNativeAgentDock(manifest, "service", "start")
+func startACTOVO(manifest desktopruntime.Manifest) error {
+	return runNativeACTOVO(manifest, "service", "start")
 }
 
-func restartAgentDock(manifest desktopruntime.Manifest) error {
-	return runNativeAgentDock(manifest, "service", "restart")
+func restartACTOVO(manifest desktopruntime.Manifest) error {
+	return runNativeACTOVO(manifest, "service", "restart")
 }
 
 func launchUpdate(manifest desktopruntime.Manifest) error {
-	binary := strings.TrimSpace(manifest.AgentDockBinary)
+	binary := strings.TrimSpace(manifest.ACTOVOBinary)
 	if binary == "" {
 		return errors.New(currentTrayText().CoreUnavailablePlain)
 	}

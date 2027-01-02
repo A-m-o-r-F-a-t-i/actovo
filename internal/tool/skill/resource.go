@@ -96,5 +96,5 @@ func (s *Service) ResolveResource(ctx context.Context, raw string) (string, stri
 }
 
 func invalidSkillResourceURI(raw string) error {
-	return toolErrorDetails("INVALID_SKILL_URI", "Skill resource URI does not match a supported AgentDock Skill reference", "validation", map[string]any{"path": raw})
+	return toolErrorDetails("INVALID_SKILL_URI", "Skill resource URI does not match a supported ACTOVO Skill reference", "validation", map[string]any{"path": raw})
 }

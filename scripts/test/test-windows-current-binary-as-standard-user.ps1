@@ -11,19 +11,19 @@ $ProgressPreference = 'SilentlyContinue'
 
 $resolvedBinary = Resolve-Path -LiteralPath $BinaryPath
 $userName = 'adockbin' + [Guid]::NewGuid().ToString('N').Substring(0, 8)
-$passwordText = 'AgentDock-Binary-' + [Guid]::NewGuid().ToString('N') + 'Aa1!'
+$passwordText = 'ACTOVO-Binary-' + [Guid]::NewGuid().ToString('N') + 'Aa1!'
 $password = ConvertTo-SecureString $passwordText -AsPlainText -Force
 $credential = New-Object System.Management.Automation.PSCredential(".\$userName", $password)
-$testRoot = Join-Path $env:PUBLIC ('agentdock-binary-e2e-' + [Guid]::NewGuid().ToString('N'))
+$testRoot = Join-Path $env:PUBLIC ('actovo-binary-e2e-' + [Guid]::NewGuid().ToString('N'))
 $testBinary = Join-Path $testRoot 'actovo.exe'
-$launcherPath = Join-Path $testRoot 'start-current-agentdock.ps1'
-$stdoutPath = Join-Path $env:RUNNER_TEMP 'agentdock-current-binary.stdout.log'
-$stderrPath = Join-Path $env:RUNNER_TEMP 'agentdock-current-binary.stderr.log'
+$launcherPath = Join-Path $testRoot 'start-current-actovo.ps1'
+$stdoutPath = Join-Path $env:RUNNER_TEMP 'actovo-current-binary.stdout.log'
+$stderrPath = Join-Path $env:RUNNER_TEMP 'actovo-current-binary.stderr.log'
 $healthUrl = "http://127.0.0.1:$Port/healthz"
 $launcherProcess = $null
 
-function Stop-TestAgentDock {
-    Get-Process -Name 'agentdock' -ErrorAction SilentlyContinue | Where-Object {
+function Stop-TestACTOVO {
+    Get-Process -Name 'actovo' -ErrorAction SilentlyContinue | Where-Object {
         try {
             [string]::Equals(
                 [IO.Path]::GetFullPath($_.Path),
@@ -53,7 +53,7 @@ try {
 if (`$principal.IsInRole([System.Security.Principal.WindowsBuiltInRole]::Administrator)) {
     throw 'Current binary smoke test must run as a non-administrator.'
 }
-`$env:ACTOVO_AUTH_TOKEN = 'agentdock-current-binary-e2e'
+`$env:ACTOVO_AUTH_TOKEN = 'actovo-current-binary-e2e'
 `$env:ACTOVO_HOST = '127.0.0.1'
 `$env:ACTOVO_PORT = '$Port'
 & '$escapedBinary'
@@ -97,12 +97,12 @@ if (`$principal.IsInRole([System.Security.Principal.WindowsBuiltInRole]::Adminis
             Write-Host '--- current binary stderr ---'
             Get-Content -LiteralPath $stderrPath | Write-Host
         }
-        throw "Current AgentDock binary failed health check at $healthUrl"
+        throw "Current ACTOVO binary failed health check at $healthUrl"
     }
 
-    Write-Host 'AgentDock current Windows binary standard-user smoke test passed.'
+    Write-Host 'ACTOVO current Windows binary standard-user smoke test passed.'
 } finally {
-    Stop-TestAgentDock
+    Stop-TestACTOVO
     if ($null -ne $launcherProcess -and -not $launcherProcess.HasExited) {
         Stop-Process -Id $launcherProcess.Id -Force -ErrorAction SilentlyContinue
     }

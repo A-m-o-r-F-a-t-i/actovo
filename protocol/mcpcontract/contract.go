@@ -1,7 +1,7 @@
 package mcpcontract
 
 const (
-	ToolAgentDockContext  = "agentdock_context"
+	ToolACTOVOContext  = "actovo_context"
 	ToolWorkspaceContext  = "workspace_context"
 	ToolRecallSearch      = "recall_search"
 	ToolRecallRead        = "recall_read"
@@ -12,7 +12,7 @@ const (
 )
 
 var toolNames = []string{
-	ToolAgentDockContext,
+	ToolACTOVOContext,
 	ToolWorkspaceContext,
 	ToolRecallSearch,
 	ToolRecallRead,
@@ -45,7 +45,7 @@ func AnnotationContract(name string) (Annotations, bool) {
 	readOnly := false
 	destructive := true
 	switch name {
-	case ToolAgentDockContext, ToolWorkspaceContext, ToolRecallSearch, ToolRecallRead, ToolRecallQueryTasks:
+	case ToolACTOVOContext, ToolWorkspaceContext, ToolRecallSearch, ToolRecallRead, ToolRecallQueryTasks:
 		readOnly = true
 		destructive = false
 	case ToolRecallWrite, ToolRecallMaintain, ToolPrivateNoteManage:

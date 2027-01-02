@@ -54,7 +54,7 @@ func run() error {
 	}
 	port := listener.Addr().(*net.TCPAddr).Port
 	listener.Close()
-	cfg := config.Config{AgentDockDefaultDir: root, AgentDockHome: filepath.Join(root, "home"),
+	cfg := config.Config{ACTOVODefaultDir: root, ACTOVOHome: filepath.Join(root, "home"),
 		Host: "127.0.0.1", Port: port, AuthToken: fixtureToken, ContextTimeoutMS: 30000}
 	if err := cfg.Normalize(); err != nil {
 		return err

@@ -157,14 +157,14 @@ func TestMacOSDesktopUpdateInstallsAndRestoresApp(t *testing.T) {
 func TestApplyPlatformUpdateRestoresCoreAndAppWhenSkillBootstrapFails(t *testing.T) {
 	dir := t.TempDir()
 	coreTarget := filepath.Join(dir, "bin", "actovo")
-	coreStaged := filepath.Join(dir, "staged-agentdock")
+	coreStaged := filepath.Join(dir, "staged-actovo")
 	if err := os.MkdirAll(filepath.Dir(coreTarget), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	writeVersionScript(t, coreTarget, "v0.7.0")
 	failedCore := `#!/bin/sh
 case "${1:-}" in
-  --version) printf 'AgentDock v0.7.1\n' ;;
+  --version) printf 'ACTOVO v0.7.1\n' ;;
   skill) printf 'bootstrap failed\n' >&2; exit 1 ;;
   *) exit 2 ;;
 esac
@@ -296,9 +296,9 @@ func writeHandoffTestMacOSApp(t *testing.T, root string) string {
 	plist := `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-<key>CFBundleExecutable</key><string>AgentDock</string>
+<key>CFBundleExecutable</key><string>ACTOVO</string>
 <key>CFBundleIdentifier</key><string>io.github.amorfati.actovo.handoff-test</string>
-<key>CFBundleName</key><string>AgentDock</string>
+<key>CFBundleName</key><string>ACTOVO</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>0.7.1</string>
 <key>CFBundleVersion</key><string>0.7.1</string>
@@ -347,7 +347,7 @@ func writeSignedMacOSAppWithArbiter(t *testing.T, root, version string, includeA
 		t.Fatal(err)
 	}
 	coreSource := filepath.Join(root, "core.c")
-	coreProgram := "#include <stdio.h>\n#include <string.h>\nint main(int argc, char **argv) { if (argc > 1 && strcmp(argv[1], \"--version\") == 0) { puts(\"AgentDock v" + version + "\"); return 0; } return 0; }\n"
+	coreProgram := "#include <stdio.h>\n#include <string.h>\nint main(int argc, char **argv) { if (argc > 1 && strcmp(argv[1], \"--version\") == 0) { puts(\"ACTOVO v" + version + "\"); return 0; } return 0; }\n"
 	if err := os.WriteFile(coreSource, []byte(coreProgram), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -383,9 +383,9 @@ func writeSignedMacOSAppWithArbiter(t *testing.T, root, version string, includeA
 	plist := `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-<key>CFBundleExecutable</key><string>AgentDock</string>
+<key>CFBundleExecutable</key><string>ACTOVO</string>
 <key>CFBundleIdentifier</key><string>io.github.amorfati.actovo</string>
-<key>CFBundleName</key><string>AgentDock</string>
+<key>CFBundleName</key><string>ACTOVO</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>` + version + `</string>
 <key>CFBundleVersion</key><string>` + version + `</string>

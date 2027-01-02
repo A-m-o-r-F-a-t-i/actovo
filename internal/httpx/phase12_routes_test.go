@@ -193,7 +193,7 @@ func TestEmergencyReadOnlyCancelsPendingMCPWrites(t *testing.T) {
 
 func TestPhase12ReadOnlyEndpointVirtualSliceProjectionAndObservability(t *testing.T) {
 	cfg := testConfig(t)
-	if err := os.WriteFile(filepath.Join(cfg.AgentDockDefaultDir, "keep-me.txt"), []byte("drop-me"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(cfg.ACTOVODefaultDir, "keep-me.txt"), []byte("drop-me"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	rt, err := app.NewRuntime(cfg)

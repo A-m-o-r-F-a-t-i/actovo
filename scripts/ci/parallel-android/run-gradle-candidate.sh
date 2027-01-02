@@ -9,10 +9,10 @@ gradle -p mobile/android --no-daemon --stacktrace --warning-mode all \
   --init-script "$PWD/scripts/ci/parallel-android/emulator-dependencies.gradle" \
   lintDebug testDebugUnitTest assembleDebug assembleRelease assembleDebugAndroidTest :release-check:assembleRelease \
   :app:resolveEmulatorDependencies :release-check:resolveEmulatorDependencies \
-  -PagentdockAndroidVersionCode="$version_code" \
-  -PagentdockCandidateSha="$SOURCE_SHA" \
-  -PagentdockCandidateRunId="$GITHUB_RUN_ID" \
-  -PagentdockCandidateRunAttempt="$GITHUB_RUN_ATTEMPT" \
+  -PactovoAndroidVersionCode="$version_code" \
+  -PactovoCandidateSha="$SOURCE_SHA" \
+  -PactovoCandidateRunId="$GITHUB_RUN_ID" \
+  -PactovoCandidateRunAttempt="$GITHUB_RUN_ATTEMPT" \
   2>&1 | tee evidence/build/gradle.log
 gradle_status=${PIPESTATUS[0]}
 set -e

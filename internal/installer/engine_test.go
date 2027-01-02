@@ -261,7 +261,7 @@ func TestSkillFailureAfterActivateRestoresSourceAsActiveVersion(t *testing.T) {
 		StartService:   false,
 		SkipSkills:     true,
 		ServiceManager: "none",
-		AgentDockHome:  filepath.Join(root, "home"),
+		ACTOVOHome:  filepath.Join(root, "home"),
 	}
 	first := base
 	first.PayloadDir = filepath.Dir(payload1)
@@ -487,13 +487,13 @@ func TestWindowsGenerationLayoutAndManifest(t *testing.T) {
 		Host:                        "127.0.0.1",
 		Port:                        8765,
 		TunnelMode:                  "none",
-		AgentDockHome:               filepath.Join(root, "home", ".actovo"),
-		AgentDockDefaultDir:         filepath.Join(root, "home", "ACTOVO"),
+		ACTOVOHome:               filepath.Join(root, "home", ".actovo"),
+		ACTOVODefaultDir:         filepath.Join(root, "home", "ACTOVO"),
 		PrivilegeMode:               "standard",
-		TaskName:                    "AgentDockMustNotLeak",
-		StartupValueName:            "AgentDockE2E",
-		TrayStartupValueName:        "AgentDockTrayE2E",
-		CloudflaredStartupValueName: "AgentDockCloudflaredE2E",
+		TaskName:                    "ACTOVOMustNotLeak",
+		StartupValueName:            "ACTOVOE2E",
+		TrayStartupValueName:        "ACTOVOTrayE2E",
+		CloudflaredStartupValueName: "ACTOVOCloudflaredE2E",
 		SkipHealth:                  true,
 		StartService:                false,
 	}
@@ -520,12 +520,12 @@ func TestWindowsGenerationLayoutAndManifest(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if manifest.AgentDockTaskName != "" {
-		t.Fatalf("standard install leaked scheduled task name: %q", manifest.AgentDockTaskName)
+	if manifest.ACTOVOTaskName != "" {
+		t.Fatalf("standard install leaked scheduled task name: %q", manifest.ACTOVOTaskName)
 	}
-	if manifest.StartupValueName != "AgentDockE2E" ||
-		manifest.TrayStartupValueName != "AgentDockTrayE2E" ||
-		manifest.CloudflaredStartupValueName != "AgentDockCloudflaredE2E" {
+	if manifest.StartupValueName != "ACTOVOE2E" ||
+		manifest.TrayStartupValueName != "ACTOVOTrayE2E" ||
+		manifest.CloudflaredStartupValueName != "ACTOVOCloudflaredE2E" {
 		t.Fatalf("custom Windows startup identity was not preserved: %+v", manifest)
 	}
 	store, err := updateengine.NewStore(request.InstallRoot)
@@ -571,12 +571,12 @@ func TestWindowsGenerationLayoutAndManifest(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if manifest.AgentDockTaskName != "" || manifest.PrivilegeMode != "standard" {
-		t.Fatalf("standard repair restored a scheduled task identity: task=%q privilege=%q", manifest.AgentDockTaskName, manifest.PrivilegeMode)
+	if manifest.ACTOVOTaskName != "" || manifest.PrivilegeMode != "standard" {
+		t.Fatalf("standard repair restored a scheduled task identity: task=%q privilege=%q", manifest.ACTOVOTaskName, manifest.PrivilegeMode)
 	}
-	if manifest.StartupValueName != "AgentDockE2E" ||
-		manifest.TrayStartupValueName != "AgentDockTrayE2E" ||
-		manifest.CloudflaredStartupValueName != "AgentDockCloudflaredE2E" {
+	if manifest.StartupValueName != "ACTOVOE2E" ||
+		manifest.TrayStartupValueName != "ACTOVOTrayE2E" ||
+		manifest.CloudflaredStartupValueName != "ACTOVOCloudflaredE2E" {
 		t.Fatalf("repair lost custom Windows startup identity: %+v", manifest)
 	}
 }
@@ -736,8 +736,8 @@ func TestActivateWindowsDoesNotRewriteActiveVersion(t *testing.T) {
 		Host:                "127.0.0.1",
 		Port:                8765,
 		TunnelMode:          "none",
-		AgentDockHome:       filepath.Join(root, "home"),
-		AgentDockDefaultDir: filepath.Join(root, "workspace"),
+		ACTOVOHome:       filepath.Join(root, "home"),
+		ACTOVODefaultDir: filepath.Join(root, "workspace"),
 		SkipHealth:          true,
 		StartService:        false,
 	}
@@ -794,8 +794,8 @@ func TestActivateWindowsWritesDesktopVersionFile(t *testing.T) {
 		Host:                "127.0.0.1",
 		Port:                8765,
 		TunnelMode:          "none",
-		AgentDockHome:       filepath.Join(root, "home"),
-		AgentDockDefaultDir: filepath.Join(root, "workspace"),
+		ACTOVOHome:       filepath.Join(root, "home"),
+		ACTOVODefaultDir: filepath.Join(root, "workspace"),
 		SkipHealth:          true,
 		StartService:        false,
 	}
@@ -885,7 +885,7 @@ func TestLinuxTunnelUnitIsSnapshottedInJournal(t *testing.T) {
 		InstallRoot:    filepath.Join(root, "opt"),
 		RuntimeRoot:    filepath.Join(root, "etc"),
 		SystemdDir:     filepath.Join(root, "systemd"),
-		ServiceName:    "agentdock",
+		ServiceName:    "actovo",
 		ServiceManager: "systemd",
 		TunnelMode:     "named",
 		ServerURL:      "https://agent.example.test",
@@ -906,7 +906,7 @@ func TestLinuxTunnelUnitIsSnapshottedInJournal(t *testing.T) {
 	if _, err := activateLinux(context.Background(), request, staged); err != nil {
 		t.Fatal(err)
 	}
-	unit := filepath.Join(request.SystemdDir, "agentdock-cloudflared.service")
+	unit := filepath.Join(request.SystemdDir, "actovo-cloudflared.service")
 	if !fileExists(unit) {
 		t.Fatal("tunnel unit was not written")
 	}
@@ -1579,7 +1579,7 @@ func TestWaitNamedTunnelReadyRequiresRunningProcess(t *testing.T) {
 		RuntimeRoot:    root,
 		TunnelMode:     "named",
 		ServerURL:      "https://named.example.test",
-		ServiceName:    "agentdock",
+		ServiceName:    "actovo",
 		ServiceManager: "none",
 	}
 	if err := waitTunnelReady(context.Background(), request, 200*time.Millisecond); err == nil {
@@ -1598,7 +1598,7 @@ func TestWaitWindowsQuickTunnelReadyUsesRuntimeFiles(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(root, "quick-tunnel-url.txt"), []byte(url+"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(root, "actovo.env"), []byte("ACTOVO_SERVER_URL="+url+"\nAGENTDOCK_OAUTH_ENABLED=true\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(root, "actovo.env"), []byte("ACTOVO_SERVER_URL="+url+"\nACTOVO_OAUTH_ENABLED=true\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if err := waitWindowsQuickTunnelReady(ctx, request, 200*time.Millisecond); err == nil {
@@ -1609,7 +1609,7 @@ func TestWaitWindowsQuickTunnelReadyUsesRuntimeFiles(t *testing.T) {
 	}
 	manifest := desktopruntime.Manifest{
 		SchemaVersion:   desktopruntime.SchemaVersion,
-		AgentDockBinary: filepath.Join(root, "bin", "actovo-core.exe"),
+		ACTOVOBinary: filepath.Join(root, "bin", "actovo-core.exe"),
 		Host:            "127.0.0.1",
 		Port:            8765,
 		LocalMCPURL:     "http://127.0.0.1:8765/mcp",
@@ -1728,7 +1728,7 @@ func TestStartLinuxServicesReportsEnableFailure(t *testing.T) {
 	err := startLinuxServices(context.Background(), Request{
 		InstallRoot:    root,
 		RuntimeRoot:    root,
-		ServiceName:    "agentdock",
+		ServiceName:    "actovo",
 		ServiceManager: "systemd",
 	}, journal)
 	if err == nil {
@@ -1739,7 +1739,7 @@ func TestStartLinuxServicesReportsEnableFailure(t *testing.T) {
 func TestLinuxUnitsKeepManagedLogging(t *testing.T) {
 	dir := t.TempDir()
 	unit := filepath.Join(dir, "actovo.service")
-	if err := writeSystemdUnit(unit, "agentdock", "agentdock", "agentdock", "/opt/agentdock", "/etc/agentdock/agentdock.env", "/etc/agentdock"); err != nil {
+	if err := writeSystemdUnit(unit, "actovo", "actovo", "actovo", "/opt/actovo", "/etc/actovo/actovo.env", "/etc/actovo"); err != nil {
 		t.Fatal(err)
 	}
 	data, err := os.ReadFile(unit)
@@ -2105,7 +2105,7 @@ func TestRolledBackResultDoesNotKeepFailedTrialURLs(t *testing.T) {
 	second.SkipSkills = false
 	second.SkillBundle = badBundle
 	second.PrivilegeMode = "elevated"
-	second.AgentDockHome = filepath.Join(root, "home")
+	second.ACTOVOHome = filepath.Join(root, "home")
 	result, err := (Engine{}).Run(context.Background(), second)
 	if err == nil {
 		t.Fatal("expected v2 skill bootstrap to fail")

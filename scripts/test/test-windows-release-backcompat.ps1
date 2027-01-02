@@ -13,11 +13,11 @@ $tempBase = if (-not [string]::IsNullOrWhiteSpace($env:RUNNER_TEMP)) { $env:RUNN
 $utf8NoBom = [Text.UTF8Encoding]::new($false)
 
 if ([string]::IsNullOrWhiteSpace($TargetVersion)) {
-    $versionProbeRoot = Join-Path $tempBase ('agentdock-backcompat-version-' + [Guid]::NewGuid().ToString('N'))
+    $versionProbeRoot = Join-Path $tempBase ('actovo-backcompat-version-' + [Guid]::NewGuid().ToString('N'))
     try {
         Expand-Archive -LiteralPath $archive -DestinationPath $versionProbeRoot -Force
         $versionOutput = (& (Join-Path $versionProbeRoot 'actovo.exe') --version | Out-String).Trim()
-        if ($LASTEXITCODE -ne 0 -or $versionOutput -notmatch '^AgentDock(?: Workbench)? v(?<version>[0-9]+\.[0-9]+\.[0-9]+)') {
+        if ($LASTEXITCODE -ne 0 -or $versionOutput -notmatch '^ACTOVO(?: Workbench)? v(?<version>[0-9]+\.[0-9]+\.[0-9]+)') {
             throw "cannot derive Windows Release version from: $versionOutput"
         }
         $TargetVersion = $Matches.version
@@ -54,7 +54,7 @@ func TestCurrentWindowsReleaseAcceptedByPublishedUpdater(t *testing.T) {
 '@
 
 foreach ($tag in @('v0.8.2', 'v0.8.3')) {
-    $worktree = Join-Path $tempBase ("agentdock-backcompat-" + $tag.Replace('.', '-') + '-' + [Guid]::NewGuid().ToString('N'))
+    $worktree = Join-Path $tempBase ("actovo-backcompat-" + $tag.Replace('.', '-') + '-' + [Guid]::NewGuid().ToString('N'))
     try {
         & git -C $repoRoot worktree add --detach $worktree $tag
         if ($LASTEXITCODE -ne 0) {

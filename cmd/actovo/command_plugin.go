@@ -42,7 +42,7 @@ func runPluginCommand(ctx context.Context, args []string, stdout, stderr io.Writ
 		if *source == "" || *home != "" {
 			return errors.New("validate 需要 --source，且不接受 --home")
 		}
-		temporary, err := os.MkdirTemp("", "agentdock-plugin-validation-")
+		temporary, err := os.MkdirTemp("", "actovo-plugin-validation-")
 		if err != nil {
 			return err
 		}

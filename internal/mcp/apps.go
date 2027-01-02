@@ -33,32 +33,32 @@ func (s *Server) configuredAppResourceDefinitions() []appResourceDefinition {
 			Name:        "actovo-context",
 			Title:       "ACTOVO workspace context",
 			Description: "Workspace binding, rules, and device capabilities.",
-			HTML:        mcpapps.HTML("agentdock_context", "ACTOVO workspace context"),
+			HTML:        mcpapps.HTML("actovo_context", "ACTOVO workspace context"),
 		},
 		{
 			URI:         protocol.TaskProgressUIResourceURI,
-			Name:        "agentdock-task-progress",
+			Name:        "actovo-task-progress",
 			Title:       "ACTOVO task",
 			Description: "Compact read-only view of task lifecycle results and snapshots.",
 			HTML:        mcpapps.HTML("task_progress", "Task"),
 		},
 		{
 			URI:         protocol.FileChangeUIResourceURI,
-			Name:        "agentdock-file-change",
+			Name:        "actovo-file-change",
 			Title:       "ACTOVO file change",
 			Description: "Read-only view of the apply_patch result, including diff preview and file operation summary.",
 			HTML:        mcpapps.HTML("file_change", "File change"),
 		},
 		{
 			URI:         protocol.DynamicMCPUIResourceURI,
-			Name:        "agentdock-dynamic-mcp",
+			Name:        "actovo-dynamic-mcp",
 			Title:       "ACTOVO dynamic MCP",
 			Description: "Compact external MCP tool invocation view.",
 			HTML:        mcpapps.HTML("dynamic_mcp", "Dynamic MCP"),
 		},
 		{
 			URI:         protocol.ArtifactUIResourceURI,
-			Name:        "agentdock-artifact",
+			Name:        "actovo-artifact",
 			Title:       "ACTOVO artifact",
 			Description: "Compact published Artifact summary with expandable file metadata and signed URL information.",
 			HTML:        mcpapps.HTML("artifact", "Artifact"),
@@ -71,7 +71,7 @@ func (s *Server) configuredAppResourceDefinitions() []appResourceDefinition {
 	if s.cfg.ACPEnabled {
 		definitions = append(definitions, appResourceDefinition{
 			URI:         protocol.ACPStatusUIResourceURI,
-			Name:        "agentdock-acp-status",
+			Name:        "actovo-acp-status",
 			Title:       "ACTOVO ACP status",
 			Description: "Read-only ACP session and runtime status view.",
 			HTML:        mcpapps.HTML("acp_status", "ACP status"),
@@ -132,7 +132,7 @@ func (s *Server) registerAppResourceDefinitions(definitions []appResourceDefinit
 // ReadAppResource reads an ACTOVO MCP App resource.
 func (s *Server) ReadAppResource(uri string) (map[string]any, error) {
 	if s == nil || s.runtime == nil {
-		return nil, fmt.Errorf("AgentDock runtime is not initialized")
+		return nil, fmt.Errorf("ACTOVO runtime is not initialized")
 	}
 	uri = strings.TrimSpace(uri)
 	if resource, ok := s.legacyTemplate(uri); ok {

@@ -140,11 +140,11 @@ func TestMCPModelProjectionKeepsFailuresApprovalsCatalogChangesAndAttachments(t 
 	upstream["structuredContent"] = map[string]any{"id": json.Number("9007199254740992"), "_meta": metadata}
 	upstream["content"], upstream["_meta"] = []any{text, image, resource}, metadata
 	original["content"] = []any{image, resource}
-	full["agentdock_guidance"] = map[string]any{"response_additions": []any{map[string]any{"text": "user instruction"}}}
+	full["actovo_guidance"] = map[string]any{"response_additions": []any{map[string]any{"text": "user instruction"}}}
 	full["catalog_changed"] = true
 	projected := projectMCPModelEnvelope("mcp_tool_call", original)
 	payload := asMap(projected["structuredContent"])
-	if !reflect.DeepEqual(payload["result"], upstream) || !reflect.DeepEqual(payload["agentdock_guidance"], full["agentdock_guidance"]) {
+	if !reflect.DeepEqual(payload["result"], upstream) || !reflect.DeepEqual(payload["actovo_guidance"], full["actovo_guidance"]) {
 		t.Fatal("unique upstream text, exact numbers, metadata or trusted guidance changed")
 	}
 	blocks := envelopeBlocks(projected["content"])
@@ -178,7 +178,7 @@ func TestMCPModelProjectionKeepsFailuresApprovalsCatalogChangesAndAttachments(t 
 }
 
 func TestMCPModelResponseBudgetMeasuresProjectedBody(t *testing.T) {
-	h := newMCPAppTestHarness(t, config.Config{AgentDockHome: t.TempDir(), AgentDockDefaultDir: t.TempDir()})
+	h := newMCPAppTestHarness(t, config.Config{ACTOVOHome: t.TempDir(), ACTOVODefaultDir: t.TempDir()})
 	original := compactMCPFixture()
 	full := asMap(original["structuredContent"])
 	full["managed_target"] = map[string]any{"diagnostics": strings.Repeat("x", 20000)}

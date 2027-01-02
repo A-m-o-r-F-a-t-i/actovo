@@ -79,7 +79,7 @@ func TestActivityCommandLifecycleRedactionAndRecovery(t *testing.T) {
 	if _, err = r.Call(context.Background(), "task_manage", map[string]any{"action": "thread_switch", "task_id": id, "thread_id": branch.ID}); err != nil {
 		t.Fatal(err)
 	}
-	contextResult, err := r.AgentDockContext(context.Background())
+	contextResult, err := r.ACTOVOContext(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -187,11 +187,11 @@ func TestActivityAsyncSessionKeepsOriginalThread(t *testing.T) {
 
 func TestActivityContextDegradesWhenTaskTransactionDamaged(t *testing.T) {
 	r := newRuntimeValidationTestRuntime(t)
-	path := filepath.Join(r.cfg.AgentDockHome, "tasks", ".thread-transaction.json")
+	path := filepath.Join(r.cfg.ACTOVOHome, "tasks", ".thread-transaction.json")
 	if err := os.WriteFile(path, []byte("invalid"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	result, err := r.AgentDockContext(context.Background())
+	result, err := r.ACTOVOContext(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}

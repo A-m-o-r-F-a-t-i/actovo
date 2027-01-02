@@ -54,9 +54,9 @@ class ShizukuBackend(private val context: Context) : AndroidExecutionBackend {
     // Binder transactions cannot be interrupted reliably. Bound the worker and
     // queue population instead of creating an unbounded thread on each timeout.
     private val calls = ThreadPoolExecutor(2, 2, 30, TimeUnit.SECONDS, ArrayBlockingQueue<Runnable>(8),
-        { work -> Thread(work, "agentdock-shizuku-control").apply { isDaemon = true } }, ThreadPoolExecutor.AbortPolicy())
+        { work -> Thread(work, "actovo-shizuku-control").apply { isDaemon = true } }, ThreadPoolExecutor.AbortPolicy())
     private val args = Shizuku.UserServiceArgs(ComponentName(context.packageName, PhoneShellService::class.java.name))
-        .tag("agentdock-phone-shell-v1").version(BuildConfig.VERSION_CODE).daemon(true)
+        .tag("actovo-phone-shell-v1").version(BuildConfig.VERSION_CODE).daemon(true)
         .processNameSuffix("phone_shell").debuggable(BuildConfig.DEBUG)
     private val received = Shizuku.OnBinderReceivedListener { invalidate("verification_required"); refresh() }
     private val dead = Shizuku.OnBinderDeadListener { invalidate("not_running"); refresh() }

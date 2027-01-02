@@ -10,12 +10,12 @@ import (
 	"testing"
 )
 
-func TestAgentDockHomeMigrationUsesDirectPlugins(t *testing.T) {
+func TestACTOVOHomeMigrationUsesDirectPlugins(t *testing.T) {
 	repository, err := filepath.Abs(filepath.Join("..", ".."))
 	if err != nil {
 		t.Fatal(err)
 	}
-	script := filepath.Join(repository, "scripts", "migrate", "migrate-agentdock-home.ps1")
+	script := filepath.Join(repository, "scripts", "migrate", "migrate-actovo-home.ps1")
 	data, err := os.ReadFile(script)
 	if err != nil {
 		t.Fatal(err)
@@ -34,10 +34,10 @@ func TestAgentDockHomeMigrationUsesDirectPlugins(t *testing.T) {
 	source := filepath.Join(root, "old")
 	destination := filepath.Join(root, "new")
 	writeTestSkill(t, filepath.Join(source, "skill-store", "installed", "demo", "1.0.0"), "demo", "1.0.0")
-	writeTestSkill(t, filepath.Join(source, "skill-store", "installed", "agentdock-user-guide", "1.1.0"), "agentdock-user-guide", "1.1.0")
+	writeTestSkill(t, filepath.Join(source, "skill-store", "installed", "actovo-user-guide", "1.1.0"), "actovo-user-guide", "1.1.0")
 	writeJSONFile(t, filepath.Join(source, "skill-store", "state", "demo.json"), map[string]any{"active_version": "1.0.0", "history": []string{}})
-	writeJSONFile(t, filepath.Join(source, "skill-store", "state", "agentdock-user-guide.json"), map[string]any{"active_version": "1.1.0", "history": []string{}})
-	writeJSONFile(t, filepath.Join(source, "skill-store", "bundled-skills.json"), map[string]any{"skills": []string{"agentdock-user-guide"}})
+	writeJSONFile(t, filepath.Join(source, "skill-store", "state", "actovo-user-guide.json"), map[string]any{"active_version": "1.1.0", "history": []string{}})
+	writeJSONFile(t, filepath.Join(source, "skill-store", "bundled-skills.json"), map[string]any{"skills": []string{"actovo-user-guide"}})
 
 	implementation := filepath.Join(root, "implementation")
 	if err := os.MkdirAll(implementation, 0o700); err != nil {
@@ -89,14 +89,14 @@ func TestAgentDockHomeMigrationUsesDirectPlugins(t *testing.T) {
 	}
 	command := exec.Command("powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script,
 		"-SourceHome", source, "-DestinationHome", destination, "-RepositoryRoot", repository,
-		"-PluginPlanPath", plan, "-AgentDockBinary", binary)
+		"-PluginPlanPath", plan, "-ACTOVOBinary", binary)
 	if output, err := command.CombinedOutput(); err != nil {
 		t.Fatalf("migration failed: %v\n%s", err, output)
 	}
 	for _, path := range []string{
 		filepath.Join(destination, "plugins", "demo-plugin", "plugin.json"),
 		filepath.Join(destination, "plugins", "demo-plugin", "skills", "demo", "SKILL.md"),
-		filepath.Join(destination, "skills", ".system", "agentdock-user-guide", "SKILL.md"),
+		filepath.Join(destination, "skills", ".system", "actovo-user-guide", "SKILL.md"),
 		filepath.Join(destination, "migration-archive", "mcp-env", "old-mcp.env"),
 		filepath.Join(destination, "migration-report.json"),
 	} {

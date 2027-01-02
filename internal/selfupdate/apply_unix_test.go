@@ -13,8 +13,8 @@ import (
 
 func TestApplyPlatformUpdateReplacesBinaryAndKeepsBackup(t *testing.T) {
 	dir := t.TempDir()
-	target := filepath.Join(dir, "agentdock")
-	staged := filepath.Join(dir, "staged-agentdock")
+	target := filepath.Join(dir, "actovo")
+	staged := filepath.Join(dir, "staged-actovo")
 	bundle := writeCoreSkillBundle(t, dir)
 	writeVersionScript(t, target, "v0.4.4")
 	writeVersionScript(t, staged, "v0.4.5")
@@ -38,8 +38,8 @@ func TestApplyPlatformUpdateReplacesBinaryAndKeepsBackup(t *testing.T) {
 
 func TestApplyPlatformUpdateRestoresBackupWhenNewBinaryIsInvalid(t *testing.T) {
 	dir := t.TempDir()
-	target := filepath.Join(dir, "agentdock")
-	staged := filepath.Join(dir, "staged-agentdock")
+	target := filepath.Join(dir, "actovo")
+	staged := filepath.Join(dir, "staged-actovo")
 	bundle := writeCoreSkillBundle(t, dir)
 	writeVersionScript(t, target, "v0.4.4")
 	writeVersionScript(t, staged, "v9.9.9")
@@ -62,13 +62,13 @@ func TestApplyPlatformUpdateRestoresBackupWhenNewBinaryIsInvalid(t *testing.T) {
 
 func TestApplyPlatformUpdateRestoresBackupWhenCoreSkillBootstrapFails(t *testing.T) {
 	dir := t.TempDir()
-	target := filepath.Join(dir, "agentdock")
-	staged := filepath.Join(dir, "staged-agentdock")
+	target := filepath.Join(dir, "actovo")
+	staged := filepath.Join(dir, "staged-actovo")
 	bundle := writeCoreSkillBundle(t, dir)
 	writeVersionScript(t, target, "v0.4.4")
 	content := `#!/bin/sh
 case "${1:-}" in
-  --version) printf 'AgentDock v0.4.5\n' ;;
+  --version) printf 'ACTOVO v0.4.5\n' ;;
   skill) printf 'bootstrap failed\n' >&2; exit 1 ;;
 esac
 `
@@ -101,15 +101,15 @@ func TestApplyPlatformUpdateFinalizesSkillMigrationOnlyAfterSuccessfulBootstrap(
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			dir := t.TempDir()
-			target := filepath.Join(dir, "agentdock")
-			staged := filepath.Join(dir, "staged-agentdock")
+			target := filepath.Join(dir, "actovo")
+			staged := filepath.Join(dir, "staged-actovo")
 			bundle := writeCoreSkillBundle(t, dir)
 			prepared := filepath.Join(dir, "migration-prepared")
 			finalized := filepath.Join(dir, "migration-finalized")
 			writeVersionScript(t, target, "v0.8.4")
 			content := fmt.Sprintf(`#!/bin/sh
 case "${1:-}" in
-  --version) printf 'AgentDock v0.8.9\n' ;;
+  --version) printf 'ACTOVO v0.8.9\n' ;;
   skill)
     case "${2:-}" in
       bootstrap)
@@ -183,7 +183,7 @@ func writeVersionScript(t *testing.T, path, version string) {
 	t.Helper()
 	content := `#!/bin/sh
 case "${1:-}" in
-  --version) printf 'AgentDock ` + version + `\n' ;;
+  --version) printf 'ACTOVO ` + version + `\n' ;;
   skill)
     case "${2:-}" in
       bootstrap) [ "${3:-}" = --bundle ] && [ -f "${4:-}/manifest.json" ] || exit 2 ;;

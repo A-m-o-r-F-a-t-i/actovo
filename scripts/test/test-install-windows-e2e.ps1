@@ -15,7 +15,7 @@ if (-not $InstallerPath) {
     $InstallerPath = Join-Path $PSScriptRoot '..\install\install.ps1'
 }
 $resolvedInstaller = Resolve-Path -LiteralPath $InstallerPath
-$testRoot = Join-Path ([IO.Path]::GetTempPath()) ('agentdock-installer-e2e-' + [Guid]::NewGuid().ToString('N'))
+$testRoot = Join-Path ([IO.Path]::GetTempPath()) ('actovo-installer-e2e-' + [Guid]::NewGuid().ToString('N'))
 $installDir = Join-Path $testRoot 'bin'
 $binaryPath = Join-Path $installDir 'actovo-cli.exe'
 $trayBinaryPath = Join-Path $installDir 'ACTOVO.exe'
@@ -33,7 +33,7 @@ if ($ReleaseBaseUrl) {
     $env:ACTOVO_RELEASE_BASE_URL = $ReleaseBaseUrl
 }
 
-function Stop-TestAgentDock {
+function Stop-TestACTOVO {
     $generationRoot = [IO.Path]::GetFullPath((Join-Path $testRoot 'versions')) + '\'
     Get-Process -Name 'ACTOVO' -ErrorAction SilentlyContinue | Where-Object {
         try {
@@ -53,43 +53,43 @@ function Stop-TestAgentDock {
     }
 }
 
-function Assert-AgentDockHealthy {
+function Assert-ACTOVOHealthy {
     $response = Invoke-WebRequest -UseBasicParsing -Uri $healthUrl -TimeoutSec 5
     if ($response.StatusCode -ne 200) {
-        throw "Unexpected AgentDock health status: $($response.StatusCode)"
+        throw "Unexpected ACTOVO health status: $($response.StatusCode)"
     }
     if (-not (Test-Path -LiteralPath $binaryPath -PathType Leaf)) {
-        throw "AgentDock binary was not installed: $binaryPath"
+        throw "ACTOVO binary was not installed: $binaryPath"
     }
     if (-not (Test-Path -LiteralPath $trayIconPath -PathType Leaf)) {
-        throw "AgentDock tray icon was not installed: $trayIconPath"
+        throw "ACTOVO tray icon was not installed: $trayIconPath"
     }
     if (-not (Test-Path -LiteralPath $trayBinaryPath -PathType Leaf)) {
-        throw "AgentDock tray was not installed: $trayBinaryPath"
+        throw "ACTOVO tray was not installed: $trayBinaryPath"
     }
     if (-not (Test-Path -LiteralPath $runtimeManifestPath -PathType Leaf)) {
-        throw "AgentDock runtime manifest was not created: $runtimeManifestPath"
+        throw "ACTOVO runtime manifest was not created: $runtimeManifestPath"
     }
     if (-not (Test-Path -LiteralPath $desktopVersionPath -PathType Leaf)) {
-        throw "AgentDock desktop version marker was not created: $desktopVersionPath"
+        throw "ACTOVO desktop version marker was not created: $desktopVersionPath"
     }
     $installedVersion = (& $binaryPath version --json | ConvertFrom-Json).version
     $desktopVersion = (Get-Content -LiteralPath $desktopVersionPath -Raw).Trim()
     if ($desktopVersion -ne ("v" + ([string] $installedVersion).TrimStart('v'))) {
-        throw "AgentDock desktop version marker does not match the installed core: $desktopVersion / $installedVersion"
+        throw "ACTOVO desktop version marker does not match the installed core: $desktopVersion / $installedVersion"
     }
     $runtimeManifest = Get-Content -LiteralPath $runtimeManifestPath -Raw | ConvertFrom-Json
     if ($runtimeManifest.tunnel_mode -ne 'none' -or $runtimeManifest.local_mcp_url -ne "http://127.0.0.1:$Port/mcp") {
-        throw 'AgentDock runtime manifest contains unexpected local settings.'
+        throw 'ACTOVO runtime manifest contains unexpected local settings.'
     }
     if (-not [string]::Equals(
         [IO.Path]::GetFullPath([string] $runtimeManifest.install_root),
         [IO.Path]::GetFullPath($testRoot),
         [StringComparison]::OrdinalIgnoreCase)) {
-        throw "AgentDock runtime manifest install_root does not match the real runtime root: $($runtimeManifest.install_root) / $testRoot"
+        throw "ACTOVO runtime manifest install_root does not match the real runtime root: $($runtimeManifest.install_root) / $testRoot"
     }
     foreach ($entry in @(
-        @{ Name = 'agentdock_binary'; Expected = $binaryPath },
+        @{ Name = 'actovo_binary'; Expected = $binaryPath },
         @{ Name = 'tray_binary'; Expected = $trayBinaryPath }
     )) {
         $recordedPath = [string] $runtimeManifest.($entry.Name)
@@ -97,28 +97,28 @@ function Assert-AgentDockHealthy {
             [IO.Path]::GetFullPath($recordedPath),
             [IO.Path]::GetFullPath([string] $entry.Expected),
             [StringComparison]::OrdinalIgnoreCase)) {
-            throw "AgentDock runtime manifest $($entry.Name) does not match the installed file: $recordedPath / $($entry.Expected)"
+            throw "ACTOVO runtime manifest $($entry.Name) does not match the installed file: $recordedPath / $($entry.Expected)"
         }
         if (-not (Test-Path -LiteralPath $recordedPath -PathType Leaf)) {
-            throw "AgentDock runtime manifest $($entry.Name) records a missing file: $recordedPath"
+            throw "ACTOVO runtime manifest $($entry.Name) records a missing file: $recordedPath"
         }
     }
     if (-not (Test-Path -LiteralPath $tokenPath -PathType Leaf)) {
-        throw "AgentDock DPAPI token was not created: $tokenPath"
+        throw "ACTOVO DPAPI token was not created: $tokenPath"
     }
     $startupCommand = Get-ItemPropertyValue -LiteralPath $runKey -Name $runValueName -ErrorAction Stop
     $trayStartupCommand = Get-ItemPropertyValue -LiteralPath $runKey -Name $trayRunValueName -ErrorAction Stop
     if (-not $trayStartupCommand.Contains($trayBinaryPath) -or -not $trayStartupCommand.Contains('--background')) {
-        throw "AgentDock tray HKCU startup command is incorrect: $trayStartupCommand"
+        throw "ACTOVO tray HKCU startup command is incorrect: $trayStartupCommand"
     }
     if (-not $startupCommand.Contains($trayBinaryPath) -or
         -not $startupCommand.Contains('--start-core') -or
         -not $startupCommand.Contains('--runtime-root') -or
         -not $startupCommand.Contains($testRoot)) {
-        throw "AgentDock core HKCU startup command is not native: $startupCommand"
+        throw "ACTOVO core HKCU startup command is not native: $startupCommand"
     }
-    if ($startupCommand.Contains('powershell.exe') -or $startupCommand.Contains('start-agentdock.ps1')) {
-        throw "AgentDock core HKCU startup command still uses the legacy launcher: $startupCommand"
+    if ($startupCommand.Contains('powershell.exe') -or $startupCommand.Contains('start-actovo.ps1')) {
+        throw "ACTOVO core HKCU startup command still uses the legacy launcher: $startupCommand"
     }
 
     $userHome = [Environment]::GetFolderPath('UserProfile')
@@ -144,15 +144,15 @@ function Assert-AgentDockHealthy {
 function Assert-RedirectedManifestRecovery {
     $stableBinary = $binaryPath
     if (-not (Test-Path -LiteralPath $stableBinary -PathType Leaf)) {
-        throw "AgentDock stable binary was not installed: $stableBinary"
+        throw "ACTOVO stable binary was not installed: $stableBinary"
     }
 
     $manifest = Get-Content -LiteralPath $runtimeManifestPath -Raw | ConvertFrom-Json
-    $staleRoot = Join-Path ([IO.Path]::GetTempPath()) ('agentdock-msix-stale-' + [Guid]::NewGuid().ToString('N'))
+    $staleRoot = Join-Path ([IO.Path]::GetTempPath()) ('actovo-msix-stale-' + [Guid]::NewGuid().ToString('N'))
     $manifest.install_root = $staleRoot
-    $manifest.agentdock_binary = Join-Path $staleRoot 'bin\actovo-cli.exe'
+    $manifest.actovo_binary = Join-Path $staleRoot 'bin\actovo-cli.exe'
     $manifest.tray_binary = Join-Path $staleRoot 'bin\ACTOVO.exe'
-    $manifest | Add-Member -Force -NotePropertyName agentdock_launcher -NotePropertyValue (Join-Path $staleRoot 'start-agentdock.ps1')
+    $manifest | Add-Member -Force -NotePropertyName actovo_launcher -NotePropertyValue (Join-Path $staleRoot 'start-actovo.ps1')
     if ($null -ne $manifest.PSObject.Properties['cloudflared_binary'] -and
         -not [string]::IsNullOrWhiteSpace([string] $manifest.cloudflared_binary)) {
         $manifest.cloudflared_binary = Join-Path $staleRoot 'bin\cloudflared.exe'
@@ -166,17 +166,17 @@ function Assert-RedirectedManifestRecovery {
         ($manifest | ConvertTo-Json -Depth 4),
         (New-Object System.Text.UTF8Encoding($false)))
 
-    if (Test-Path -LiteralPath $manifest.agentdock_binary -PathType Leaf) {
+    if (Test-Path -LiteralPath $manifest.actovo_binary -PathType Leaf) {
         throw 'Issue #22 fixture is invalid: stale core path unexpectedly exists.'
     }
     & $stableBinary service restart --runtime-root $testRoot | Out-Null
     if ($LASTEXITCODE -ne 0) {
-        throw "AgentDock native service restart could not recover a redirected runtime manifest: $LASTEXITCODE"
+        throw "ACTOVO native service restart could not recover a redirected runtime manifest: $LASTEXITCODE"
     }
 
     $response = Invoke-WebRequest -UseBasicParsing -Uri $healthUrl -TimeoutSec 5
     if ($response.StatusCode -ne 200) {
-        throw "AgentDock redirected manifest recovery health check failed: $($response.StatusCode)"
+        throw "ACTOVO redirected manifest recovery health check failed: $($response.StatusCode)"
     }
     $after = Get-Content -LiteralPath $runtimeManifestPath -Raw | ConvertFrom-Json
     if (-not [string]::Equals(
@@ -200,9 +200,9 @@ try {
         -RegisterStartup `
         -TunnelMode none `
         -Port $Port `
-        -AuthToken 'agentdock-e2e-token'
+        -AuthToken 'actovo-e2e-token'
 
-    Assert-AgentDockHealthy
+    Assert-ACTOVOHealthy
     $tokenHashBeforeUpgrade = (Get-FileHash -LiteralPath $tokenPath -Algorithm SHA256).Hash
 
     # 第二次执行必须覆盖正在运行的二进制，并保留已有 DPAPI Token。
@@ -213,17 +213,17 @@ try {
         -TunnelMode none `
         -Port $Port
 
-    Assert-AgentDockHealthy
+    Assert-ACTOVOHealthy
     $tokenHashAfterUpgrade = (Get-FileHash -LiteralPath $tokenPath -Algorithm SHA256).Hash
     if ($tokenHashBeforeUpgrade -ne $tokenHashAfterUpgrade) {
-        throw 'AgentDock DPAPI token changed during an in-place upgrade.'
+        throw 'ACTOVO DPAPI token changed during an in-place upgrade.'
     }
 
     Assert-RedirectedManifestRecovery
-    Write-Host 'AgentDock Windows full install, in-place upgrade, and redirected manifest recovery passed.'
+    Write-Host 'ACTOVO Windows full install, in-place upgrade, and redirected manifest recovery passed.'
 }
 finally {
-    Stop-TestAgentDock
+    Stop-TestACTOVO
     Remove-ItemProperty -LiteralPath $runKey -Name $runValueName -ErrorAction SilentlyContinue
     Remove-ItemProperty -LiteralPath $runKey -Name $trayRunValueName -ErrorAction SilentlyContinue
     Remove-Item -LiteralPath $testRoot -Recurse -Force -ErrorAction SilentlyContinue

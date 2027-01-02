@@ -30,8 +30,8 @@ func activateWindows(ctx context.Context, request Request, staged stagedInstall)
 	tunnelMode := request.TunnelMode
 	publicURL := strings.TrimSpace(request.ServerURL)
 	privilege := request.PrivilegeMode
-	home := request.AgentDockHome
-	defaultDir := request.AgentDockDefaultDir
+	home := request.ACTOVOHome
+	defaultDir := request.ACTOVODefaultDir
 	taskName := request.TaskName
 	startupValueName := request.StartupValueName
 	trayStartupValueName := request.TrayStartupValueName
@@ -62,13 +62,13 @@ func activateWindows(ctx context.Context, request Request, staged stagedInstall)
 			privilege = existing.PrivilegeMode
 		}
 		if home == "" {
-			home = existing.AgentDockHome
+			home = existing.ACTOVOHome
 		}
 		if defaultDir == "" {
-			defaultDir = existing.AgentDockDefaultDir
+			defaultDir = existing.ACTOVODefaultDir
 		}
 		if taskName == "" {
-			taskName = existing.AgentDockTaskName
+			taskName = existing.ACTOVOTaskName
 		}
 		if startupValueName == "" {
 			startupValueName = existing.StartupValueName
@@ -144,12 +144,12 @@ func activateWindows(ctx context.Context, request Request, staged stagedInstall)
 	manifest := desktopruntime.Manifest{
 		SchemaVersion:               1,
 		InstallRoot:                 request.InstallRoot,
-		AgentDockHome:               home,
-		AgentDockDefaultDir:         defaultDir,
-		AgentDockBinary:             layout.CoreShim(),
+		ACTOVOHome:               home,
+		ACTOVODefaultDir:         defaultDir,
+		ACTOVOBinary:             layout.CoreShim(),
 		TrayBinary:                  layout.TrayShim(),
-		AgentDockLauncher:           filepath.Join(request.InstallRoot, "start-agentdock.ps1"),
-		AgentDockTaskName:           taskName,
+		ACTOVOLauncher:           filepath.Join(request.InstallRoot, "start-actovo.ps1"),
+		ACTOVOTaskName:           taskName,
 		PrivilegeMode:               privilege,
 		CloudflaredBinary:           filepath.Join(binDir, "cloudflared.exe"),
 		CloudflaredLauncher:         filepath.Join(request.InstallRoot, "start-cloudflared.ps1"),

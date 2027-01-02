@@ -19,7 +19,7 @@ if (Test-Path $root) { throw 'Inno regression requires a fresh test root.' }
 if (Get-ScheduledTask -TaskName 'ACTOVO' -TaskPath '\' -ErrorAction SilentlyContinue) { throw 'A fixed production elevated task exists; use another Windows profile.' }
 $repository = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $id = [Guid]::NewGuid().ToString().ToUpperInvariant()
-$prefix = 'AgentDockTest-' + $id
+$prefix = 'ACTOVOTest-' + $id
 $names = @("$prefix-Core", "$prefix-Tray", "$prefix-Tunnel")
 $testHome = Join-Path $root 'user data 中文'
 $workspace = Join-Path $root 'workspace'
@@ -36,7 +36,7 @@ $oldVersion = ''
 $preservedData = @{}
 $legacyActivity = ''
 $initialEnvironment = @{}
-Get-ChildItem Env:AGENTDOCK_* | ForEach-Object { $initialEnvironment[$_.Name] = $_.Value }
+Get-ChildItem Env:ACTOVO_* | ForEach-Object { $initialEnvironment[$_.Name] = $_.Value }
 $initialPath = [Environment]::GetEnvironmentVariable('Path', 'User')
 $listener = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0)
 $listener.Start(); $port = $listener.LocalEndpoint.Port; $listener.Stop()
@@ -49,9 +49,9 @@ $productionPointerHash = if (Test-Path $productionPointer) { (Get-FileHash $prod
 $compiler = Join-Path $env:LOCALAPPDATA 'Programs\Inno Setup 6\ISCC.exe'
 if (-not (Test-Path $compiler)) { $compiler = (Get-Command ISCC.exe -ErrorAction Stop).Source }
 New-Item -ItemType Directory -Path $root, $testHome, $workspace, $payload, $normalOutput, $faultOutput, (Join-Path $copyRoot 'packaging'), (Join-Path $copyRoot 'scripts') -Force | Out-Null
-if (-not ('AgentDock.Testing.ConsoleWindowWatch' -as [type])) { Add-Type -Path (Join-Path $PSScriptRoot 'helpers\ConsoleWindowWatch.cs') }
-[AgentDock.Testing.ConsoleWindowWatch]::ValidateEventDelivery()
-$beforeTasks = @(Get-ScheduledTask | Where-Object TaskName -Like 'AgentDock Setup Native *' | ForEach-Object TaskName)
+if (-not ('ACTOVO.Testing.ConsoleWindowWatch' -as [type])) { Add-Type -Path (Join-Path $PSScriptRoot 'helpers\ConsoleWindowWatch.cs') }
+[ACTOVO.Testing.ConsoleWindowWatch]::ValidateEventDelivery()
+$beforeTasks = @(Get-ScheduledTask | Where-Object TaskName -Like 'ACTOVO Setup Native *' | ForEach-Object TaskName)
 
 function Set-TestText([string] $Path, [string] $Content) { [IO.File]::WriteAllText($Path, $Content, [Text.UTF8Encoding]::new($true)) }
 function Replace-Once([string] $Text, [string] $Old, [string] $New) {
@@ -65,7 +65,7 @@ function Invoke-IsolatedProcess([string] $Executable, [string[]] $Arguments, [st
     $start.RedirectStandardOutput = $true; $start.RedirectStandardError = $true
     foreach ($argument in $Arguments) { $start.ArgumentList.Add($argument) }
     $process = [Diagnostics.Process]::new(); $process.StartInfo = $start
-    $watch = if ($Observe) { [AgentDock.Testing.ConsoleWindowWatch]::new() } else { $null }
+    $watch = if ($Observe) { [ACTOVO.Testing.ConsoleWindowWatch]::new() } else { $null }
     $timer = [Diagnostics.Stopwatch]::StartNew()
     try {
         if (-not $process.Start()) { throw "$Label failed to launch." }
@@ -143,8 +143,8 @@ function Set-StaleAdapterRollbackFixture([string] $SourceVersion, [string] $Targ
         phase = 'rollback'
         install_root = $runtimeRoot
         runtime_root = $runtimeRoot
-        agentdock_home = $testHome
-        agentdock_default_dir = $workspace
+        actovo_home = $testHome
+        actovo_default_dir = $workspace
         started_at = $timestamp
         updated_at = $timestamp
         completed_at = $timestamp
@@ -191,7 +191,7 @@ function Get-ProductionStartupFingerprint {
     $snapshot = [ordered]@{}
     $values = Get-ItemProperty $runKey -ErrorAction SilentlyContinue
     if ($null -ne $values) {
-        foreach ($name in @('ACTOVO','ACTOVOTray','ACTOVOCloudflared','AgentDock','AgentDockTray','AgentDockTunnel','AgentDockCloudflared')) {
+        foreach ($name in @('ACTOVO','ACTOVOTray','ACTOVOCloudflared','ACTOVO','ACTOVOTray','ACTOVOTunnel','ACTOVOCloudflared')) {
             if ($values.PSObject.Properties[$name]) { $snapshot[$name] = [string]$values.$name }
         }
     }
@@ -236,7 +236,7 @@ try {
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     $zip = [IO.Compression.ZipFile]::OpenRead($Archive)
     try {
-        [IO.Compression.ZipFileExtensions]::ExtractToFile($zip.GetEntry('actovo-tray-shim.exe'), (Join-Path $payload 'agentdock-setup-launcher.exe'), $true)
+        [IO.Compression.ZipFileExtensions]::ExtractToFile($zip.GetEntry('actovo-tray-shim.exe'), (Join-Path $payload 'actovo-setup-launcher.exe'), $true)
         [IO.Compression.ZipFileExtensions]::ExtractToFile($zip.GetEntry('actovo-migrate.exe'), (Join-Path $payload 'actovo-migrate.exe'), $true)
     } finally { $zip.Dispose() }
     Invoke-IsolatedProcess $compiler @("/DAppVersion=$ExpectedVersion", "/DOutputDir=$normalOutput", "/DOfflinePayloadDir=$payload", $definition) 'compile-normal'
@@ -251,12 +251,12 @@ try {
         $failingExtract = Join-Path $root 'core-failure-extract'
         New-Item -ItemType Directory -Path $failingPayload, $coreFailureOutput -Force | Out-Null
         [IO.Compression.ZipFile]::ExtractToDirectory($Archive, $failingExtract)
-        Move-Item (Join-Path $failingExtract 'actovo.exe') (Join-Path $failingExtract 'agentdock-real.exe')
+        Move-Item (Join-Path $failingExtract 'actovo.exe') (Join-Path $failingExtract 'actovo-real.exe')
         Copy-Item -LiteralPath $CoreFailureWrapper -Destination (Join-Path $failingExtract 'actovo.exe')
         $failingArchive = Join-Path $failingPayload 'actovo_windows_amd64.zip'
         [IO.Compression.ZipFile]::CreateFromDirectory($failingExtract, $failingArchive)
         ((Get-FileHash $failingArchive).Hash.ToLowerInvariant() + '  actovo_windows_amd64.zip') | Set-Content ($failingArchive + '.sha256') -Encoding ascii
-        Copy-Item (Join-Path $payload 'cloudflared.exe'), (Join-Path $payload 'agentdock-setup-launcher.exe'), (Join-Path $payload 'actovo-migrate.exe') $failingPayload
+        Copy-Item (Join-Path $payload 'cloudflared.exe'), (Join-Path $payload 'actovo-setup-launcher.exe'), (Join-Path $payload 'actovo-migrate.exe') $failingPayload
         Invoke-IsolatedProcess $compiler @("/DAppVersion=$ExpectedVersion", "/DOutputDir=$coreFailureOutput", "/DOfflinePayloadDir=$failingPayload", $definition) 'compile-core-failure'
     }
 
@@ -335,7 +335,7 @@ try {
         if ([IO.File]::ReadAllText((Join-Path $workspace 'project-sentinel.txt')) -ne 'preserve-project-source') { throw 'Clean profile install changed project source.' }
         Invoke-IsolatedProcess (Join-Path $runtimeRoot 'unins000.exe') @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART') 'inno-clean-profile-uninstall' 0 $true
     }
-    $leftovers = @(Get-ScheduledTask | Where-Object { $_.TaskName -like 'AgentDock Setup Native *' -and $_.TaskName -notin $beforeTasks })
+    $leftovers = @(Get-ScheduledTask | Where-Object { $_.TaskName -like 'ACTOVO Setup Native *' -and $_.TaskName -notin $beforeTasks })
     if ($leftovers.Count) { throw 'Temporary native tasks remain after the Inno matrix.' }
     [IO.File]::WriteAllText((Join-Path $root 'production-startup-after.json'),(Get-ProductionStartupFingerprint))
     if ((Get-ProductionStartupFingerprint) -ne $productionStartupBefore) { throw 'Production startup configuration changed during isolated regression.' }
@@ -351,7 +351,7 @@ finally {
     if (Test-Path $uninstallKey) { Remove-Item $uninstallKey -Recurse -Force }
     $group = Join-Path ([Environment]::GetFolderPath('StartMenu')) "Programs\$prefix"
     if (Test-Path $group) { Remove-Item $group -Recurse -Force }
-    Get-ChildItem Env:AGENTDOCK_* | ForEach-Object { [Environment]::SetEnvironmentVariable($_.Name,$null,'Process') }
+    Get-ChildItem Env:ACTOVO_* | ForEach-Object { [Environment]::SetEnvironmentVariable($_.Name,$null,'Process') }
     foreach ($key in $initialEnvironment.Keys) { [Environment]::SetEnvironmentVariable($key,$initialEnvironment[$key],'Process') }
     [ordered]@{
         passed = ($null -eq $failure); version = $ExpectedVersion; baseline_version = $oldVersion; runtime_root = $runtimeRoot; port = $port

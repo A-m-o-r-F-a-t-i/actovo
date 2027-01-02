@@ -46,7 +46,7 @@ func TestStructuredOutputPagesRetainedResultWithoutReexecution(t *testing.T) {
 	if pageBytes := integerArgument(meta["page_bytes"]); pageBytes <= 0 || pageBytes > 4096 {
 		t.Fatalf("first page bytes = %d, want 1..4096", pageBytes)
 	}
-	guidance, _ := result["agentdock_guidance"].(map[string]any)
+	guidance, _ := result["actovo_guidance"].(map[string]any)
 	if steps, ok := guidance["next_required"].([]map[string]any); ok && len(steps) != 0 {
 		t.Fatalf("optional query continuation became mandatory: %#v", steps)
 	}
@@ -120,7 +120,7 @@ func TestStructuredOutputCursorRejectsSelectorChanges(t *testing.T) {
 
 func TestStructuredSnapshotBindingUsesCommittedContextScope(t *testing.T) {
 	p := &preparedExecution{
-		spec: ToolSpec{Name: "agentdock_context"},
+		spec: ToolSpec{Name: "actovo_context"},
 		state: executionObservation{binding: activity.Binding{
 			ConversationID: "conv-context", TaskID: "task-old", ThreadID: "thread-old", WorkspaceID: "workspace-old",
 		}},
@@ -157,8 +157,8 @@ func TestStructuredOutputPagesRealSearchAndDirectoryResults(t *testing.T) {
 	ctx := activity.WithSource(context.Background(), activity.Source{
 		Principal: "structured-output-test", Namespace: "mcp", HostConversationID: "structured-output-real-tools",
 	})
-	root := r.cfg.AgentDockDefaultDir
-	if _, err := r.Call(ctx, "agentdock_context", map[string]any{"workdir": root}); err != nil {
+	root := r.cfg.ACTOVODefaultDir
+	if _, err := r.Call(ctx, "actovo_context", map[string]any{"workdir": root}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -220,9 +220,9 @@ func TestStructuredOutputPagesLargeContextCollections(t *testing.T) {
 	}
 	contextResult := Result{
 		"workspace_id":        "workspace-context",
-		"workspace":           map[string]any{"workspace_id": "workspace-context", "root": r.cfg.AgentDockDefaultDir, "runtime": "windows", "rules_revision": 1},
-		"runtime":             map[string]any{"version": "1.1.9", "os": "windows", "arch": "amd64", "agentdock_home": r.cfg.AgentDockHome, "agentdock_default_dir": r.cfg.AgentDockDefaultDir, "default_cwd": r.cfg.AgentDockDefaultDir, "path_model": "windows"},
-		"instruction_files":   map[string]any{"auto_load": true, "workdir": r.cfg.AgentDockDefaultDir, "workspace_root": r.cfg.AgentDockDefaultDir, "files": files},
+		"workspace":           map[string]any{"workspace_id": "workspace-context", "root": r.cfg.ACTOVODefaultDir, "runtime": "windows", "rules_revision": 1},
+		"runtime":             map[string]any{"version": "1.1.9", "os": "windows", "arch": "amd64", "actovo_home": r.cfg.ACTOVOHome, "actovo_default_dir": r.cfg.ACTOVODefaultDir, "default_cwd": r.cfg.ACTOVODefaultDir, "path_model": "windows"},
+		"instruction_files":   map[string]any{"auto_load": true, "workdir": r.cfg.ACTOVODefaultDir, "workspace_root": r.cfg.ACTOVODefaultDir, "files": files},
 		"skills":              items("skill", 24, 80),
 		"common_skills":       map[string]any{"root": "skills://common", "total": 12, "truncated": false, "items": items("common", 12, 80)},
 		"plugins":             items("plugin", 16, 80),
@@ -234,7 +234,7 @@ func TestStructuredOutputPagesLargeContextCollections(t *testing.T) {
 		"tasks":               map[string]any{"total": 12, "truncated": false, "items": items("task", 12, 80)},
 		"context_diagnostics": map[string]any{"complete": true, "components_complete": true, "binding_status": "updated"},
 	}
-	paths := structuredOutputPaths("agentdock_context")
+	paths := structuredOutputPaths("actovo_context")
 	expected := map[string]int{}
 	for _, path := range paths {
 		expected[structuredPathName(path)] = len(structuredPathItems(contextResult, path))
@@ -243,7 +243,7 @@ func TestStructuredOutputPagesLargeContextCollections(t *testing.T) {
 	for path := range expected {
 		seen[path] = map[int]bool{}
 	}
-	p := &preparedExecution{spec: ToolSpec{Name: "agentdock_context"}, args: map[string]any{}, state: executionObservation{binding: binding}}
+	p := &preparedExecution{spec: ToolSpec{Name: "actovo_context"}, args: map[string]any{}, state: executionObservation{binding: binding}}
 	page := r.applyStructuredOutputPolicy(p, contextResult)
 	allowSyntheticContextPaging(t, r, page)
 	pageCount := 0
@@ -311,7 +311,7 @@ func TestStructuredOutputPagesLargeContextCollections(t *testing.T) {
 			break
 		}
 		next := &preparedExecution{
-			spec: ToolSpec{Name: "agentdock_context"}, args: map[string]any{"cursor": cursor},
+			spec: ToolSpec{Name: "actovo_context"}, args: map[string]any{"cursor": cursor},
 			state: executionObservation{binding: binding},
 		}
 		full, resume, err := r.resumeStructuredOutput(ctx, next)
@@ -358,7 +358,7 @@ func TestStructuredOutputOversizedRequiredItemUsesLosslessPages(t *testing.T) {
 	ctx := activity.WithSource(context.Background(), activity.Source{Principal: "structured-output-test", Namespace: "mcp", HostConversationID: "large-required-contract"})
 	binding := activity.Binding{CallID: "call_" + strings.Repeat("a", 32), SourceOwnerKey: activity.SourceOwnerKey(ctx)}
 	text := strings.Repeat("oversized-rule-", 6000)
-	p := &preparedExecution{spec: ToolSpec{Name: "agentdock_context"}, args: map[string]any{}, state: executionObservation{binding: binding}}
+	p := &preparedExecution{spec: ToolSpec{Name: "actovo_context"}, args: map[string]any{}, state: executionObservation{binding: binding}}
 	page := r.applyStructuredOutputPolicy(p, Result{"rules": []any{text}, "skills": []any{map[string]any{"name": "after-oversized"}}, "context_diagnostics": map[string]any{"complete": true, "components_complete": true, "binding_status": "updated"}})
 	allowSyntheticContextPaging(t, r, page)
 	recovered, foundSkill := "", false
@@ -390,7 +390,7 @@ func TestStructuredOutputOversizedRequiredItemUsesLosslessPages(t *testing.T) {
 		if modelObject(page["context_diagnostics"])["complete"] != true || page["context_ready"] == true {
 			t.Fatal("detail page changed source completeness or became ready without Bootstrap")
 		}
-		next := &preparedExecution{spec: ToolSpec{Name: "agentdock_context"}, args: map[string]any{"cursor": cursor}, state: executionObservation{binding: binding}}
+		next := &preparedExecution{spec: ToolSpec{Name: "actovo_context"}, args: map[string]any{"cursor": cursor}, state: executionObservation{binding: binding}}
 		full, resume, err := r.resumeStructuredOutput(ctx, next)
 		if err != nil {
 			t.Fatal(err)
@@ -556,7 +556,7 @@ func TestModelV2FileBytePagingAndSourceChange(t *testing.T) {
 	ctx := activity.WithSource(context.Background(), activity.Source{Principal: "output-v2", Namespace: "mcp", HostConversationID: "file-v2"})
 	ctx = WithModelProjection(ctx)
 	text := strings.Repeat("行💡\n长行\"\\", 6000)
-	path := filepath.Join(r.cfg.AgentDockDefaultDir, "page-v2.txt")
+	path := filepath.Join(r.cfg.ACTOVODefaultDir, "page-v2.txt")
 	if err := os.WriteFile(path, []byte(text), 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -652,7 +652,7 @@ func TestModelV2ContextSourceIdentityStable(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := r.agentDockContext(ctx, ""); err != nil {
+		if _, err := r.actovoContext(ctx, ""); err != nil {
 			t.Fatal(err)
 		}
 		after, err := r.contextSourceIdentity(ctx, "", activity.Binding{})

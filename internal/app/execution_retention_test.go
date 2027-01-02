@@ -19,7 +19,7 @@ func TestExecutionRecycleExpiryAndLegacyMetadataIsolation(t *testing.T) {
 		t.Fatal(err)
 	}
 	id := stringArg(result, "task_id")
-	sentinel := filepath.Join(r.cfg.AgentDockDefaultDir, "keep.txt")
+	sentinel := filepath.Join(r.cfg.ACTOVODefaultDir, "keep.txt")
 	if err = os.WriteFile(sentinel, []byte("workspace must remain"), 0600); err != nil {
 		t.Fatal(err)
 	}

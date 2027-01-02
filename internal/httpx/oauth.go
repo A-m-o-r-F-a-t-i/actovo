@@ -842,7 +842,7 @@ func newOAuthProtocolServer(cfg config.Config, store *auth.OAuthStore) *oauthser
 		return store.ClientAllowsGrant(clientID, grant.String()), nil
 	})
 	protocol.SetUserAuthorizationHandler(func(http.ResponseWriter, *http.Request) (string, error) {
-		return "agentdock-user", nil
+		return "actovo-user", nil
 	})
 	protocol.SetInternalErrorHandler(func(err error) *oautherrors.Response {
 		var capacity *auth.OAuthCapacityError

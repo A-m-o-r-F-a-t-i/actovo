@@ -18,7 +18,7 @@ func sourceResultComplete(result Result) (bool, string) {
 	}
 	if diagnostics, ok := result["context_diagnostics"].(map[string]any); ok {
 		if complete, exists := diagnostics["complete"].(bool); exists && !complete {
-			return false, "AgentDock context generation was incomplete before model-facing pagination."
+			return false, "ACTOVO context generation was incomplete before model-facing pagination."
 		}
 	}
 	if complete, exists := result["complete"].(bool); exists && !complete {
@@ -61,7 +61,7 @@ func (r *Runtime) applyStructuredOutputPolicy(p *preparedExecution, result Resul
 	}
 	// Match against the complete, revalidated result before paging can mark its
 	// delivery incomplete. Cursor requests must always deliver their next page.
-	if p.structuredResume == nil && (p.spec.Name == "agentdock_context" || p.spec.Name == "workspace_context") {
+	if p.structuredResume == nil && (p.spec.Name == "actovo_context" || p.spec.Name == "workspace_context") {
 		projected := contextguide.ProjectReference(p.spec.Name, stringArg(p.args, "known_context_revision"), result)
 		if projected["delivery"] == "reference" {
 			return projected
@@ -175,7 +175,7 @@ func (r *Runtime) applyStructuredOutputPolicy(p *preparedExecution, result Resul
 	meta["remaining_items"] = countRemainingStructuredItems(full, paths, next)
 	page["has_more"] = hasMore
 	page["structured_output"] = meta
-	if p.spec.Name == "agentdock_context" || p.spec.Name == "workspace_context" {
+	if p.spec.Name == "actovo_context" || p.spec.Name == "workspace_context" {
 		setContextDeliveryComplete(page, !deliveryIncomplete && !snapshot.OversizedItems)
 	}
 	for range 3 {
@@ -194,7 +194,7 @@ func setContextDeliveryComplete(page Result, delivered bool) {
 		return
 	}
 	sourceComplete, _ := diagnostics["complete"].(bool)
-	// agentdock_context is usable after its fixed Bootstrap arrives; optional
+	// actovo_context is usable after its fixed Bootstrap arrives; optional
 	// detail pages remain represented by delivery.sequence_complete/has_more.
 	page["context_ready"] = sourceComplete && delivered
 }

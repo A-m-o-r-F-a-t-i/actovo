@@ -131,7 +131,7 @@ func runSetupLaunchBroker(path string, request SetupLaunchRequest) error {
 		return err
 	}
 	request.OwnerSID = sid
-	request.TaskName = "AgentDock Setup Native " + hex.EncodeToString(nonce[:])
+	request.TaskName = "ACTOVO Setup Native " + hex.EncodeToString(nonce[:])
 	if err := writeSetupJSON(path, request); err != nil {
 		return err
 	}
@@ -224,7 +224,7 @@ func runSetupLaunchWorker(path string, request SetupLaunchRequest) (runErr error
 	if err != nil {
 		return err
 	}
-	if sid != request.OwnerSID || !strings.HasPrefix(request.TaskName, "AgentDock Setup Native ") {
+	if sid != request.OwnerSID || !strings.HasPrefix(request.TaskName, "ACTOVO Setup Native ") {
 		return errors.New("setup worker user or task identity mismatch")
 	}
 	// Worker cleanup also runs if the installer/broker has already exited.
@@ -355,7 +355,7 @@ func registerSetupTask(request SetupLaunchRequest, executable, path string) erro
 }
 
 func deleteSetupTask(name string, stop bool) error {
-	if !strings.HasPrefix(name, "AgentDock Setup Native ") {
+	if !strings.HasPrefix(name, "ACTOVO Setup Native ") {
 		return errors.New("refusing unrelated task cleanup")
 	}
 	return withSetupTaskFolder(func(folder *iDispatch) error {

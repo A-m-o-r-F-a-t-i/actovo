@@ -304,8 +304,8 @@ func (s *Service) Inspect(ctx context.Context, request InspectRequest) (Result, 
 				"selector": item.Name, "code": typed.Code, "status": "host_builtin",
 				"message": typed.Message, "retryable": false,
 				"required_host_tool": item.Name, "invoke_via": InvokeDirect,
-				"scope": ScopeAgentDockBuiltin, "origin": ScopeAgentDockBuiltin,
-				"requested_scope": ScopeAgentDockMCP, "resolution_status": "wrong_scope", "wrong_scope": true,
+				"scope": ScopeACTOVOBuiltin, "origin": ScopeACTOVOBuiltin,
+				"requested_scope": ScopeACTOVOMCP, "resolution_status": "wrong_scope", "wrong_scope": true,
 			})
 		}
 	}

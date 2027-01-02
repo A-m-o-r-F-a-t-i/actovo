@@ -20,7 +20,7 @@ func TestListSessionsEnvelopeKeepsStructuredResultAndUsesCompactText(t *testing.
 			"settings":            strings.Repeat("configured-permission-", 100),
 			"configured_settings": strings.Repeat("configured-permission-", 100),
 		},
-		"agentdock_guidance": map[string]any{"call_id": "call_fixture", "conversation_id": "conv_fixture"},
+		"actovo_guidance": map[string]any{"call_id": "call_fixture", "conversation_id": "conv_fixture"},
 	}
 
 	envelope := toolEnvelope("list_sessions", structured, nil)
@@ -91,7 +91,7 @@ func TestSessionObserveErrorTextIsCompact(t *testing.T) {
 	if text != "session_observe failed: session not found" {
 		t.Fatalf("error text = %q", text)
 	}
-	if strings.Contains(text, "permission") || strings.Contains(text, "agentdock_guidance") {
+	if strings.Contains(text, "permission") || strings.Contains(text, "actovo_guidance") {
 		t.Fatalf("error text repeated structured metadata: %q", text)
 	}
 }
@@ -99,8 +99,8 @@ func TestSessionObserveErrorTextIsCompact(t *testing.T) {
 func TestListSessionsServerInvokeReturnsCompactEmptyList(t *testing.T) {
 	root := t.TempDir()
 	cfg := config.Config{
-		AgentDockHome:       filepath.Join(root, "home"),
-		AgentDockDefaultDir: root,
+		ACTOVOHome:       filepath.Join(root, "home"),
+		ACTOVODefaultDir: root,
 	}
 	if err := cfg.Normalize(); err != nil {
 		t.Fatalf("Normalize() error = %v", err)

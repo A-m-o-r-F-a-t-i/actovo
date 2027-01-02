@@ -36,13 +36,13 @@ func TestContextBindingWindowsShortPathSelectsSameDirectory(t *testing.T) {
 		t.Fatal("native short path identifies a different directory")
 	}
 	ctx := scopeHost("short-path-context")
-	result, err := r.Call(ctx, "agentdock_context", map[string]any{"workdir": short})
+	result, err := r.Call(ctx, "actovo_context", map[string]any{"workdir": short})
 	if err != nil {
 		t.Fatal(err)
 	}
 	selected := assertContextScope(t, result, short, "short-path-workspace-rule")
 	assertContextScope(t, result, root, "short-path-workspace-rule")
-	again, err := r.Call(ctx, "agentdock_context", map[string]any{"workdir": root})
+	again, err := r.Call(ctx, "actovo_context", map[string]any{"workdir": root})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -34,7 +34,7 @@ func CheckExecutionCompatibility(ctx context.Context, runtimeRoot, targetCore st
 	if err != nil {
 		return fmt.Errorf("read execution-policy data location: %w", err)
 	}
-	home := strings.TrimSpace(manifest.AgentDockHome)
+	home := strings.TrimSpace(manifest.ACTOVOHome)
 	if home == "" {
 		userHome, err := os.UserHomeDir()
 		if err != nil {

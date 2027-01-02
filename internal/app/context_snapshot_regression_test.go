@@ -17,7 +17,7 @@ import (
 
 func newContextRegressionRuntime(t *testing.T) *Runtime {
 	t.Helper()
-	cfg := config.Config{AgentDockHome: t.TempDir(), AgentDockDefaultDir: t.TempDir()}
+	cfg := config.Config{ACTOVOHome: t.TempDir(), ACTOVODefaultDir: t.TempDir()}
 	if err := cfg.Normalize(); err != nil {
 		t.Fatal(err)
 	}
@@ -335,7 +335,7 @@ func TestFilesystemContextScansRespectCancelledRequest(t *testing.T) {
 
 func TestContextCursorSurvivesCatalogAndGitWritesButRejectsChangedRules(t *testing.T) {
 	rt := newContextRegressionRuntime(t)
-	root := rt.cfg.AgentDockDefaultDir
+	root := rt.cfg.ACTOVODefaultDir
 	git := filepath.Join(root, ".git")
 	if err := os.Mkdir(git, 0700); err != nil {
 		t.Fatal(err)

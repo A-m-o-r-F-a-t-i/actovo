@@ -6,9 +6,9 @@ param(
     [ValidateSet('amd64', 'arm64')]
     [string] $Architecture,
     [Parameter(Mandatory = $true)]
-    [string] $AgentDockArchive,
+    [string] $ACTOVOArchive,
     [Parameter(Mandatory = $true)]
-    [string] $AgentDockChecksumFile,
+    [string] $ACTOVOChecksumFile,
     [Parameter(Mandatory = $true)]
     [string] $CloudflaredBinary,
     [Parameter(Mandatory = $true)]
@@ -54,14 +54,14 @@ function Resolve-InnoSetupCompiler {
     throw "Inno Setup compiler was not found. Checked PATH and: $($candidates -join ', ')"
 }
 
-$archivePath = Resolve-RequiredFile -Path $AgentDockArchive -Description 'AgentDock archive'
-$checksumPath = Resolve-RequiredFile -Path $AgentDockChecksumFile -Description 'AgentDock checksum file'
+$archivePath = Resolve-RequiredFile -Path $ACTOVOArchive -Description 'ACTOVO archive'
+$checksumPath = Resolve-RequiredFile -Path $ACTOVOChecksumFile -Description 'ACTOVO checksum file'
 $cloudflaredPath = Resolve-RequiredFile -Path $CloudflaredBinary -Description 'cloudflared binary'
 
 $expectedHash = ((Get-Content -LiteralPath $checksumPath -Raw).Trim() -split '\s+')[0].ToLowerInvariant()
 $actualHash = (Get-FileHash -LiteralPath $archivePath -Algorithm SHA256).Hash.ToLowerInvariant()
 if ($actualHash -ne $expectedHash) {
-    throw "AgentDock archive SHA-256 mismatch. Expected $expectedHash, got $actualHash."
+    throw "ACTOVO archive SHA-256 mismatch. Expected $expectedHash, got $actualHash."
 }
 
 Add-Type -AssemblyName System.IO.Compression.FileSystem
@@ -82,7 +82,7 @@ try {
         'share/actovo/core-skills/manifest.json'
     )) {
         if ($entryNames -notcontains $requiredEntry) {
-            throw "AgentDock archive does not contain required entry: $requiredEntry"
+            throw "ACTOVO archive does not contain required entry: $requiredEntry"
         }
     }
 } finally {
@@ -98,7 +98,7 @@ $iscc = Resolve-InnoSetupCompiler
 
 $outputRoot = [IO.Path]::GetFullPath($OutputDirectory)
 New-Item -ItemType Directory -Path $outputRoot -Force | Out-Null
-$payloadRoot = Join-Path ([IO.Path]::GetTempPath()) ('agentdock-offline-payload-' + [Guid]::NewGuid().ToString('N'))
+$payloadRoot = Join-Path ([IO.Path]::GetTempPath()) ('actovo-offline-payload-' + [Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $payloadRoot -Force | Out-Null
 
 try {
@@ -112,7 +112,7 @@ try {
 	$archive = [IO.Compression.ZipFile]::OpenRead($archivePath)
 	try {
 		$nativeEntry = $archive.GetEntry('actovo-tray-shim.exe')
-		$nativeTarget = Join-Path $payloadRoot 'agentdock-setup-launcher.exe'
+		$nativeTarget = Join-Path $payloadRoot 'actovo-setup-launcher.exe'
 		[IO.Compression.ZipFileExtensions]::ExtractToFile($nativeEntry, $nativeTarget, $true)
 		[IO.Compression.ZipFileExtensions]::ExtractToFile($archive.GetEntry('actovo-migrate.exe'), (Join-Path $payloadRoot 'actovo-migrate.exe'), $true)
 		$image = [IO.File]::ReadAllBytes($nativeTarget)

@@ -31,8 +31,8 @@ func TestReadFileDescriptionUsesHostIssuedSkillURI(t *testing.T) {
 
 func TestReadFileSupportsSkillURI(t *testing.T) {
 	cfg := config.Config{
-		AgentDockDefaultDir: t.TempDir(),
-		AgentDockHome:       filepath.Join(t.TempDir(), ".actovo"),
+		ACTOVODefaultDir: t.TempDir(),
+		ACTOVOHome:       filepath.Join(t.TempDir(), ".actovo"),
 	}
 	if err := cfg.Normalize(); err != nil {
 		t.Fatal(err)
@@ -65,7 +65,7 @@ func TestReadFileSupportsSkillURI(t *testing.T) {
 }
 
 func TestSkillDocumentPagesThenReusesCompletedRevision(t *testing.T) {
-	cfg := config.Config{AgentDockDefaultDir: t.TempDir(), AgentDockHome: filepath.Join(t.TempDir(), ".actovo")}
+	cfg := config.Config{ACTOVODefaultDir: t.TempDir(), ACTOVOHome: filepath.Join(t.TempDir(), ".actovo")}
 	if err := cfg.Normalize(); err != nil {
 		t.Fatal(err)
 	}
@@ -141,8 +141,8 @@ func TestSkillDocumentPagesThenReusesCompletedRevision(t *testing.T) {
 
 func TestReadFileRejectsSkillURITraversalAndSymlinkEscape(t *testing.T) {
 	cfg := config.Config{
-		AgentDockDefaultDir: t.TempDir(),
-		AgentDockHome:       filepath.Join(t.TempDir(), ".actovo"),
+		ACTOVODefaultDir: t.TempDir(),
+		ACTOVOHome:       filepath.Join(t.TempDir(), ".actovo"),
 	}
 	if err := cfg.Normalize(); err != nil {
 		t.Fatal(err)

@@ -115,7 +115,7 @@ func (s *sessionStore) markInterrupted() error {
 			continue
 		}
 		record.Status = SessionInterrupted
-		record.LastStopReason = "agentdock_restart"
+		record.LastStopReason = "actovo_restart"
 		record.UpdatedAt = now
 		if err := s.saveLocked(record); err != nil {
 			return err

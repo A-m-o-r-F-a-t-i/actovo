@@ -84,9 +84,9 @@ def main() -> int:
         raise RuntimeError(f"native package acceptance is incomplete: {report.get('package_installation')!r}")
 
     if not args.home_sentinel.is_file():
-        raise RuntimeError("existing AgentDock home sentinel was removed")
+        raise RuntimeError("existing ACTOVO home sentinel was removed")
     if sha256(args.home_sentinel) != args.home_sentinel_sha256:
-        raise RuntimeError("existing AgentDock home sentinel was modified")
+        raise RuntimeError("existing ACTOVO home sentinel was modified")
     preservation_path = output / f"home-preservation-linux-{args.arch}.json"
     preservation = read_json(preservation_path)
     if preservation.get("sha256") != args.home_sentinel_sha256 or preservation.get("preserved") is not True:

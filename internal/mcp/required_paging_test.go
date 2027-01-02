@@ -70,7 +70,7 @@ func requiredPayload(t *testing.T, first map[string]any, arguments map[string]an
 				continue
 			}
 			if cursor, _ := body["next_cursor"].(string); cursor != "" {
-				page = call("agentdock_context", map[string]any{"cursor": cursor})
+				page = call("actovo_context", map[string]any{"cursor": cursor})
 				continue
 			}
 		}

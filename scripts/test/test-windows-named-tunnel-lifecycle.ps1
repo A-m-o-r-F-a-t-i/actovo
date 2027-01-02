@@ -5,9 +5,9 @@ param(
     [Parameter(Mandatory = $true)]
     [string] $UninstallerPath,
     [Parameter(Mandatory = $true)]
-    [string] $TargetAgentDockArchive,
+    [string] $TargetACTOVOArchive,
     [Parameter(Mandatory = $true)]
-    [string] $TargetAgentDockChecksumFile,
+    [string] $TargetACTOVOChecksumFile,
     [Parameter(Mandatory = $true)]
     [string] $SourceCoreBinary,
     [Parameter(Mandatory = $true)]
@@ -30,17 +30,17 @@ function Get-FreeTcpPort {
     }
 }
 
-function Get-AgentDockVersion {
+function Get-ACTOVOVersion {
     param([string] $BinaryPath)
 
     $metadata = (& $BinaryPath version --json | ConvertFrom-Json)
     if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace([string] $metadata.version)) {
-        throw "Could not read AgentDock version from: $BinaryPath"
+        throw "Could not read ACTOVO version from: $BinaryPath"
     }
     return 'v' + ([string] $metadata.version).Trim().TrimStart('v')
 }
 
-function New-AgentDockArchiveVariant {
+function New-ACTOVOArchiveVariant {
     param(
         [string] $BaseArchive,
         [string] $CoreBinary,
@@ -54,7 +54,7 @@ function New-AgentDockArchiveVariant {
     Expand-Archive -LiteralPath $BaseArchive -DestinationPath $payloadRoot -Force
     $payloadCore = Join-Path $payloadRoot 'actovo.exe'
     if (-not (Test-Path -LiteralPath $payloadCore -PathType Leaf)) {
-        throw "Base AgentDock archive does not contain actovo.exe: $BaseArchive"
+        throw "Base ACTOVO archive does not contain actovo.exe: $BaseArchive"
     }
     Copy-Item -LiteralPath $CoreBinary -Destination $payloadCore -Force
     Compress-Archive -Path (Join-Path $payloadRoot '*') -DestinationPath $archivePath -Force
@@ -136,7 +136,7 @@ function Wait-Healthy {
         } catch {
         }
     } while ([DateTime]::UtcNow -lt $deadline)
-    throw "AgentDock did not become healthy: $Url"
+    throw "ACTOVO did not become healthy: $Url"
 }
 
 function Assert-TextFile {
@@ -254,7 +254,7 @@ function Assert-NamedRuntime {
     if (-not (Test-Path -LiteralPath $activeCore -PathType Leaf)) {
         throw "Active Named Tunnel generation is missing: $activeCore"
     }
-    if ((Get-AgentDockVersion -BinaryPath $activeCore) -ne $ExpectedVersion) {
+    if ((Get-ACTOVOVersion -BinaryPath $activeCore) -ne $ExpectedVersion) {
         throw "Active generation binary does not report $ExpectedVersion."
     }
 
@@ -264,7 +264,7 @@ function Assert-NamedRuntime {
     if ((Get-FileHash -LiteralPath $authPath -Algorithm SHA256).Hash -ne $ExpectedAuthHash -or
         (Get-FileHash -LiteralPath $oauthPasswordPath -Algorithm SHA256).Hash -ne $ExpectedOAuthPasswordHash -or
         (Get-FileHash -LiteralPath $oauthSecretPath -Algorithm SHA256).Hash -ne $ExpectedOAuthSecretHash) {
-        throw 'Named Tunnel install/update rotated existing AgentDock credentials.'
+        throw 'Named Tunnel install/update rotated existing ACTOVO credentials.'
     }
 
     Wait-ProcessCountByPath -ProcessName 'cloudflared' -BinaryPath $cloudflaredBinary -ExpectedCount 1
@@ -308,11 +308,11 @@ function Invoke-Installer {
 }
 
 $testId = [Guid]::NewGuid().ToString('N')
-$root = Join-Path $env:RUNNER_TEMP "agentdock-named-lifecycle-$testId"
+$root = Join-Path $env:RUNNER_TEMP "actovo-named-lifecycle-$testId"
 $variantRoot = Join-Path $root 'payloads'
-$installDir = Join-Path $root 'AgentDock\bin'
+$installDir = Join-Path $root 'ACTOVO\bin'
 $runtimeDir = Split-Path -Parent $installDir
-$agentDockBinary = Join-Path $installDir 'actovo.exe'
+$actovoBinary = Join-Path $installDir 'actovo.exe'
 $trayBinary = Join-Path $installDir 'ACTOVO.exe'
 $cloudflaredBinary = Join-Path $installDir 'cloudflared.exe'
 $manifestPath = Join-Path $runtimeDir 'runtime.json'
@@ -327,14 +327,14 @@ $oauthPasswordPath = Join-Path $runtimeDir 'oauth-password.dpapi'
 $oauthSecretPath = Join-Path $runtimeDir 'oauth-token-secret.dpapi'
 $namedTokenEnvMarker = Join-Path $installDir 'named-token-env-ok.txt'
 $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
-$startupName = "AgentDockNamedLifecycle-$testId"
-$cloudflaredStartupName = "AgentDockCloudflaredNamedLifecycle-$testId"
-$trayStartupName = "AgentDockTrayNamedLifecycle-$testId"
+$startupName = "ACTOVONamedLifecycle-$testId"
+$cloudflaredStartupName = "ACTOVOCloudflaredNamedLifecycle-$testId"
+$trayStartupName = "ACTOVOTrayNamedLifecycle-$testId"
 $port = Get-FreeTcpPort
 $healthUrl = "http://127.0.0.1:$port/healthz"
-$fixedUrl = 'https://named-agentdock-e2e.example.com'
-$stableTunnelToken = 'agentdock-test-stable-named-token'
-$invalidTunnelToken = 'agentdock-test-invalid-named-token'
+$fixedUrl = 'https://named-actovo-e2e.example.com'
+$stableTunnelToken = 'actovo-test-stable-named-token'
+$invalidTunnelToken = 'actovo-test-invalid-named-token'
 $stableTokenFile = Join-Path $root 'stable-tunnel-token.txt'
 $invalidTokenFile = Join-Path $root 'invalid-tunnel-token.txt'
 $oldUserPath = [Environment]::GetEnvironmentVariable('Path', 'User')
@@ -350,22 +350,22 @@ try {
     $env:ACTOVO_DEFAULT_DIR = Join-Path $root 'workspace'
 
     $targetProbeRoot = Join-Path $variantRoot 'target-probe'
-    Expand-Archive -LiteralPath $TargetAgentDockArchive -DestinationPath $targetProbeRoot -Force
+    Expand-Archive -LiteralPath $TargetACTOVOArchive -DestinationPath $targetProbeRoot -Force
     $targetCore = Join-Path $targetProbeRoot 'actovo.exe'
-    $sourceVersion = Get-AgentDockVersion -BinaryPath $SourceCoreBinary
-    $targetVersion = Get-AgentDockVersion -BinaryPath $targetCore
-    $trialVersion = Get-AgentDockVersion -BinaryPath $TrialCoreBinary
+    $sourceVersion = Get-ACTOVOVersion -BinaryPath $SourceCoreBinary
+    $targetVersion = Get-ACTOVOVersion -BinaryPath $targetCore
+    $trialVersion = Get-ACTOVOVersion -BinaryPath $TrialCoreBinary
     if ($sourceVersion -eq $targetVersion -or $targetVersion -eq $trialVersion -or $sourceVersion -eq $trialVersion) {
         throw "Named lifecycle requires three distinct generations: $sourceVersion / $targetVersion / $trialVersion"
     }
 
-    $sourcePayload = New-AgentDockArchiveVariant `
-        -BaseArchive $TargetAgentDockArchive `
+    $sourcePayload = New-ACTOVOArchiveVariant `
+        -BaseArchive $TargetACTOVOArchive `
         -CoreBinary $SourceCoreBinary `
         -OutputRoot $variantRoot `
         -Name 'source'
-    $trialPayload = New-AgentDockArchiveVariant `
-        -BaseArchive $TargetAgentDockArchive `
+    $trialPayload = New-ACTOVOArchiveVariant `
+        -BaseArchive $TargetACTOVOArchive `
         -CoreBinary $TrialCoreBinary `
         -OutputRoot $variantRoot `
         -Name 'trial'
@@ -416,7 +416,7 @@ try {
         -ExpectedOAuthSecretHash $oauthSecretHash
 
     # Upgrade to the real current payload, again without repeating Named configuration.
-    Invoke-Installer -Archive $TargetAgentDockArchive -Checksum $TargetAgentDockChecksumFile
+    Invoke-Installer -Archive $TargetACTOVOArchive -Checksum $TargetACTOVOChecksumFile
     Assert-NamedRuntime `
         -ExpectedVersion $targetVersion `
         -ExpectedTokenHash $tokenHash `
@@ -439,7 +439,7 @@ try {
         throw "Invalid Named Token must not roll back a healthy Core generation: $($invalidActive | ConvertTo-Json -Compress)"
     }
     $invalidCore = Join-Path $runtimeDir "versions\$trialVersion\actovo-core.exe"
-    if ((Get-AgentDockVersion -BinaryPath $invalidCore) -ne $trialVersion) {
+    if ((Get-ACTOVOVersion -BinaryPath $invalidCore) -ne $trialVersion) {
         throw "Committed Core does not report the expected trial version: $trialVersion"
     }
     Wait-TextFileContains `
@@ -454,7 +454,7 @@ try {
     if ((Get-FileHash -LiteralPath $authPath -Algorithm SHA256).Hash -ne $authHash -or
         (Get-FileHash -LiteralPath $oauthPasswordPath -Algorithm SHA256).Hash -ne $oauthPasswordHash -or
         (Get-FileHash -LiteralPath $oauthSecretPath -Algorithm SHA256).Hash -ne $oauthSecretHash) {
-        throw 'Invalid Named Token update rotated unrelated AgentDock credentials.'
+        throw 'Invalid Named Token update rotated unrelated ACTOVO credentials.'
     }
     Assert-NoTunnelTokenInProcessArguments -Tokens @($stableTunnelToken, $invalidTunnelToken)
 

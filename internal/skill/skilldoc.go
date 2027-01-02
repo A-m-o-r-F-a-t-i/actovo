@@ -146,8 +146,8 @@ func hasLeadingWhitespace(value string) bool {
 }
 
 func ValidatePackage(packageDir string) error {
-	if _, err := os.Stat(filepath.Join(packageDir, "agentdock.yaml")); err == nil {
-		return packageError(ErrInvalidPackage, "package.legacy_manifest", errors.New("agentdock.yaml is not supported; Skill packages are document-only"))
+	if _, err := os.Stat(filepath.Join(packageDir, "actovo.yaml")); err == nil {
+		return packageError(ErrInvalidPackage, "package.legacy_manifest", errors.New("actovo.yaml is not supported; Skill packages are document-only"))
 	} else if !os.IsNotExist(err) {
 		return packageError(ErrInvalidPackage, "package.legacy_manifest", err)
 	}

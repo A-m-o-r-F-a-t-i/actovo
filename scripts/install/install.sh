@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 
-# AgentDock Unix 公开 bootstrap。
+# ACTOVO Unix 公开 bootstrap。
 # 只负责：平台/架构识别、Release 载荷下载与校验、必要 OS bootstrap，随后交给 Go Installer Engine。
 # 安装事务、配置保留、服务、health、Skill、Tunnel 与 rollback 只能由 actovo install/uninstall 决策。
 

@@ -24,10 +24,10 @@ func toolResultText(name string, structured any) string {
 	if name == "mcp_tool_search" || name == "mcp_tool_inspect" {
 		result := asMap(structured)
 		route := result
-		if details := asMap(result["details"]); details["scope"] == "agentdock_builtin" || details["route_kind"] == "host_builtin" {
+		if details := asMap(result["details"]); details["scope"] == "actovo_builtin" || details["route_kind"] == "host_builtin" {
 			route = details
 		}
-		if (route["scope"] == "agentdock_builtin" || route["route_kind"] == "host_builtin") && route["resolved"] == true && route["terminal"] == true {
+		if (route["scope"] == "actovo_builtin" || route["route_kind"] == "host_builtin") && route["resolved"] == true && route["terminal"] == true {
 			return hostBuiltinRouteText(route)
 		}
 	}
@@ -187,7 +187,7 @@ func toolResultSummary(name string, envelope map[string]any) string {
 }
 
 func hasResponseAdditions(result map[string]any) bool {
-	value := asMap(result["agentdock_guidance"])["response_additions"]
+	value := asMap(result["actovo_guidance"])["response_additions"]
 	switch items := value.(type) {
 	case []any:
 		return len(items) > 0
@@ -243,9 +243,9 @@ func hostBuiltinRouteText(result map[string]any) string {
 	}
 	label := strings.Join(names, ", ")
 	if label == "" {
-		label = "AgentDock direct device built-in"
+		label = "ACTOVO direct device built-in"
 	}
-	return "Resolved host-tool handoff: " + label + ". Invoke the AgentDock direct device built-in from the caller tools/list namespace. Do not repeat nested dynamic MCP search or inspect. No business action ran."
+	return "Resolved host-tool handoff: " + label + ". Invoke the ACTOVO direct device built-in from the caller tools/list namespace. Do not repeat nested dynamic MCP search or inspect. No business action ran."
 }
 
 func sessionListResultText(result map[string]any) string {

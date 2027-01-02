@@ -22,7 +22,7 @@ func main() {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
-	command := exec.Command(filepath.Join(filepath.Dir(executable), "agentdock-real.exe"), os.Args[1:]...)
+	command := exec.Command(filepath.Join(filepath.Dir(executable), "actovo-real.exe"), os.Args[1:]...)
 	command.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: 0x08000000}
 	command.Stdout, command.Stderr, command.Stdin = os.Stdout, os.Stderr, os.Stdin
 	if err := command.Run(); err != nil {

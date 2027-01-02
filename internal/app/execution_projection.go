@@ -17,7 +17,7 @@ func (r *Runtime) decorateExecution(result Result, p *preparedExecution) Result 
 	}
 	decorated := executionResultEnvelope(projected, p)
 	if guidance := r.executionGuidance(p.spec.Name, p.args, p.state, projected, false); len(guidance) > 0 {
-		decorated["agentdock_guidance"] = guidance
+		decorated["actovo_guidance"] = guidance
 	}
 	if p.modelOutput {
 		decorated = r.finishModelOutput(p, r.applyToolOutputPolicy(p, decorated))
@@ -37,7 +37,7 @@ func executionResultEnvelope(result Result, p *preparedExecution) Result {
 		if value != "" {
 			// Context reports its selected scope; the immutable root retains the
 			// entry scope in the journal, even when this call changes continuation.
-			if key == "workspace_id" && p.spec.Name == "agentdock_context" && stringArg(result, key) != "" {
+			if key == "workspace_id" && p.spec.Name == "actovo_context" && stringArg(result, key) != "" {
 				continue
 			}
 			decorated[key] = value

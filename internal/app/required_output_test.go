@@ -29,7 +29,7 @@ func TestRequiredSourceReadOnlyWhenRecoveryIsNeeded(t *testing.T) {
 
 func TestContextRequiredOutputUsesServerOwnedBudget(t *testing.T) {
 	want := toolcontract.ModelVisibleBodyChars
-	for _, name := range []string{"agentdock_context", "workspace_context"} {
+	for _, name := range []string{"actovo_context", "workspace_context"} {
 		for _, requested := range []int{4096, 65536} {
 			if got := requiredOutputPageBudget(name, map[string]any{"max_response_bytes": requested}); got != want {
 				t.Fatalf("%s budget with request %d = %d, want %d", name, requested, got, want)
@@ -43,7 +43,7 @@ func TestContextRequiredOutputUsesServerOwnedBudget(t *testing.T) {
 
 func TestContextStructuredContinuationUsesOnlyCursor(t *testing.T) {
 	cursor := "scur_1234567890abcdef1234567890abcdef"
-	for _, name := range []string{"agentdock_context", "workspace_context"} {
+	for _, name := range []string{"actovo_context", "workspace_context"} {
 		result := Result{
 			"has_more": true, "next_cursor": cursor,
 			"structured_output": map[string]any{"minimum_response_bytes": 65536},
@@ -68,7 +68,7 @@ func TestContextStructuredContinuationUsesOnlyCursor(t *testing.T) {
 
 func TestContextReplayReceiptUsesOnlyNextCursor(t *testing.T) {
 	cursor := "scur_abcdef1234567890abcdef1234567890"
-	for _, name := range []string{"agentdock_context", "workspace_context"} {
+	for _, name := range []string{"actovo_context", "workspace_context"} {
 		receipt := (&Runtime{}).structuredCursorReplayReceipt(&structuredOutputSnapshot{
 			ID: name, Tool: name,
 			ResumeArguments: map[string]any{"workdir": "C:\\workspace", "max_response_bytes": 4096},

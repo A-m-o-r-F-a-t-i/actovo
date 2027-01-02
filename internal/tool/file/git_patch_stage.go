@@ -34,7 +34,7 @@ func (svc *Service) applyGitPatch(ctx context.Context, request EditRequest, work
 	if err != nil {
 		return nil, unchangedEditError(err)
 	}
-	mirror, err := os.MkdirTemp("", "agentdock-patch-evaluate-*")
+	mirror, err := os.MkdirTemp("", "actovo-patch-evaluate-*")
 	if err != nil {
 		return nil, unchangedEditError(err)
 	}

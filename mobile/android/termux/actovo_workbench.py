@@ -485,8 +485,8 @@ class NodeBackend:
             permission = self.request("/internal/runtime/permissions/effective")
             effective = permission.get("effective")
             revision = permission.get("revision") if not isinstance(effective, dict) else effective.get("revision", permission.get("revision"))
-            return (result.get("ok") is True and result.get("source") == "agentdock-api"
-                    and result.get("agentdock_home") == "/opt/actovo-workbench/data"
+            return (result.get("ok") is True and result.get("source") == "actovo-api"
+                    and result.get("actovo_home") == "/opt/actovo-workbench/data"
                     and (not expected_version or result.get("version") == expected_version)
                     and type(revision) is int and revision > 0)
         except (BridgeError, OSError, ValueError, TypeError):
@@ -1360,7 +1360,7 @@ class Deployment:
             path = tasker / name
             if path.exists() or path.is_symlink():
                 path.unlink()
-        return {"status": "ok", "message": "AgentDock 私有运行环境已卸载，公共工作区、制品和共享 Termux 依赖已保留",
+        return {"status": "ok", "message": "ACTOVO 私有运行环境已卸载，公共工作区、制品和共享 Termux 依赖已保留",
                 "data": {"distro_removed": distro_removed, "workspace_path": preview["workspace_path"],
                          "artifact_path": preview["artifact_path"], "workspace_preserved": True,
                          "artifacts_preserved": True, "termux_packages_preserved": True}}

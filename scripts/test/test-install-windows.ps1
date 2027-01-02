@@ -48,8 +48,8 @@ foreach ($forbidden in @(
     '$AclSelfTest',
     '$sddl',
     'CanElevate',
-    'Invoke-AgentDockTaskAdminAction',
-    'New-ElevatedAgentDockScheduledTask',
+    'Invoke-ACTOVOTaskAdminAction',
+    'New-ElevatedACTOVOScheduledTask',
     '--installer-admin-action',
     '-TaskAdminAction'
 )) {
@@ -65,10 +65,10 @@ if ($content.Contains('Get-FileHash')) {
     throw "$InstallerPath must compute runtime SHA-256 without depending on Get-FileHash"
 }
 
-$resultInitializationIndex = $content.IndexOf("-Message 'AgentDock installation is initializing.'")
+$resultInitializationIndex = $content.IndexOf("-Message 'ACTOVO installation is initializing.'")
 $protectedInitializationIndex = $content.IndexOf('$Utf8NoBom = New-Object System.Text.UTF8Encoding($false)', $resultInitializationIndex)
-$architectureProbeIndex = $content.IndexOf('$architecture = Get-AgentDockArchitecture', $resultInitializationIndex)
-$taskProbeIndex = $content.IndexOf('$taskState = Get-AgentDockTaskState', $resultInitializationIndex)
+$architectureProbeIndex = $content.IndexOf('$architecture = Get-ACTOVOArchitecture', $resultInitializationIndex)
+$taskProbeIndex = $content.IndexOf('$taskState = Get-ACTOVOTaskState', $resultInitializationIndex)
 if ($resultInitializationIndex -lt 0 -or
     $protectedInitializationIndex -le $resultInitializationIndex -or
     $architectureProbeIndex -le $resultInitializationIndex -or
@@ -76,13 +76,13 @@ if ($resultInitializationIndex -lt 0 -or
     throw "$InstallerPath must create ResultFile before protected runtime, architecture, or scheduled-task initialization"
 }
 $payloadPreflightIndex = $content.IndexOf('$preflightVersionOutput = @(& $sourceBinary version --json 2>&1)')
-$taskMutationIndex = $content.IndexOf('$taskActionResult = Start-ElevatedAgentDockTaskAction')
+$taskMutationIndex = $content.IndexOf('$taskActionResult = Start-ElevatedACTOVOTaskAction')
 if ($payloadPreflightIndex -lt 0 -or $taskMutationIndex -le $payloadPreflightIndex) {
     throw "$InstallerPath must validate the unpacked payload before mutating an existing scheduled task"
 }
 
 if (-not $StaticOnly) {
-$earlyResultPath = Join-Path ([IO.Path]::GetTempPath()) ('agentdock-install-early-result-' + [Guid]::NewGuid().ToString('N') + '.ini')
+$earlyResultPath = Join-Path ([IO.Path]::GetTempPath()) ('actovo-install-early-result-' + [Guid]::NewGuid().ToString('N') + '.ini')
 try {
     $previousErrorActionPreference = $ErrorActionPreference
     try {
@@ -119,7 +119,7 @@ foreach ($functionName in @(
     $extractedFunctions[$functionName] = $true
 }
 
-$encodingProbeRoot = Join-Path ([IO.Path]::GetTempPath()) ('agentdock-install-encoding-' + [Guid]::NewGuid().ToString('N'))
+$encodingProbeRoot = Join-Path ([IO.Path]::GetTempPath()) ('actovo-install-encoding-' + [Guid]::NewGuid().ToString('N'))
 $engineResultDirectory = Join-Path $encodingProbeRoot 'install'
 $engineResultPath = Join-Path $engineResultDirectory 'result.json'
 $encodingResultPath = Join-Path $encodingProbeRoot 'result.ini'
@@ -186,9 +186,9 @@ foreach ($required in @('Success=false', 'Code=install-validation-failed', 'Mess
 
 foreach ($required in @(
     'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run',
-    'Get-AgentDockTaskState',
+    'Get-ACTOVOTaskState',
     'Get-InteractiveDesktopUser',
-    'Start-ElevatedAgentDockTaskAction',
+    'Start-ElevatedACTOVOTaskAction',
     '--task-admin $Action',
     '--backup-directory',
     '--launcher-path',
@@ -203,7 +203,7 @@ foreach ($required in @(
     'WarningCode=$WarningCode',
     '-WarningCode $installWarningCode',
     '-ErrorCode ''install-validation-failed''',
-    'Administrator approval for AgentDock rollback was not completed',
+    'Administrator approval for ACTOVO rollback was not completed',
     'scheduled-task-recovery-',
     'Recovery files: $taskRecoveryPath',
     'setup-elevated-context',
@@ -213,9 +213,9 @@ foreach ($required in @(
     'Unable to write current-user startup registry value',
     'Set-RunValue -RegistryPath $runKey -Name $runValueName',
     'Set-RunValue -RegistryPath $runKey -Name $cloudflaredRunValueName',
-    'Start-AgentDockLauncher -LauncherPath $launcherPath',
+    'Start-ACTOVOLauncher -LauncherPath $launcherPath',
     'Start-CloudflaredLauncher -LauncherPath $cloudflaredLauncherPath',
-    'Start-AgentDockTask -AgentDockBinary $destinationBinary -ExpectedUserSid $taskUser.Sid',
+    'Start-ACTOVOTask -ACTOVOBinary $destinationBinary -ExpectedUserSid $taskUser.Sid',
     'service', 'task-start',
     'Initialize-OAuthCredentials',
     'named-server-url.txt',
@@ -318,18 +318,18 @@ if ($null -eq $setRunValueFunction) {
 $runValueProbeAssertions = @'
 $testRegistryPath = 'HKCU:\Software\ACTOVOInstallerValidation-' + [Guid]::NewGuid().ToString('N')
 try {
-    Set-RunValue -RegistryPath $testRegistryPath -Name 'AgentDockTest' -Value 'first'
+    Set-RunValue -RegistryPath $testRegistryPath -Name 'ACTOVOTest' -Value 'first'
     if (-not (Test-Path -LiteralPath $testRegistryPath)) {
         throw 'Set-RunValue did not create a missing registry key'
     }
-    $actualValue = Get-ItemPropertyValue -LiteralPath $testRegistryPath -Name 'AgentDockTest' -ErrorAction Stop
+    $actualValue = Get-ItemPropertyValue -LiteralPath $testRegistryPath -Name 'ACTOVOTest' -ErrorAction Stop
     if ($actualValue -ne 'first') {
         throw "Set-RunValue did not write the initial registry value: $actualValue"
     }
 
     New-ItemProperty -Path $testRegistryPath -Name 'SiblingValue' -Value 'keep-me' -PropertyType String -Force | Out-Null
-    Set-RunValue -RegistryPath $testRegistryPath -Name 'AgentDockTest' -Value 'second'
-    $actualValue = Get-ItemPropertyValue -LiteralPath $testRegistryPath -Name 'AgentDockTest' -ErrorAction Stop
+    Set-RunValue -RegistryPath $testRegistryPath -Name 'ACTOVOTest' -Value 'second'
+    $actualValue = Get-ItemPropertyValue -LiteralPath $testRegistryPath -Name 'ACTOVOTest' -ErrorAction Stop
     if ($actualValue -ne 'second') {
         throw "Set-RunValue did not update the existing registry value: $actualValue"
     }
@@ -372,7 +372,7 @@ function New-ItemProperty {
 '@
 $runValueDiagnosticAssertions = @'
 $probePath = 'HKCU:\Software\ACTOVORegistryDiagnosticProbe'
-$probeName = 'AgentDockTest'
+$probeName = 'ACTOVOTest'
 $prepareError = ''
 try {
     Set-RunValue -RegistryPath $probePath -Name $probeName -Value 'value'
@@ -422,8 +422,8 @@ function Invoke-DiagnosticProbe {
 }
 '@
 $installResultProbeAssertions = @'
-$resultPath = Join-Path ([IO.Path]::GetTempPath()) ("agentdock-install-result-test-" + [Guid]::NewGuid().ToString('N') + '.ini')
-$diagnosticSecret = 'agentdock-diagnostic-secret-value'
+$resultPath = Join-Path ([IO.Path]::GetTempPath()) ("actovo-install-result-test-" + [Guid]::NewGuid().ToString('N') + '.ini')
+$diagnosticSecret = 'actovo-diagnostic-secret-value'
 try {
     try {
         Invoke-DiagnosticProbe -SensitiveValue $diagnosticSecret
@@ -475,14 +475,14 @@ if (-not $StaticOnly) { & $installResultProbe }
 $taskStateFunction = $installerAst.Find({
     param($node)
     $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and
-        $node.Name -eq 'Get-AgentDockTaskState'
+        $node.Name -eq 'Get-ACTOVOTaskState'
 }, $true)
 if ($null -eq $taskStateFunction) {
-    throw "$InstallerPath does not define Get-AgentDockTaskState"
+    throw "$InstallerPath does not define Get-ACTOVOTaskState"
 }
 $taskStateProbePreamble = @'
 $managedTaskName = 'ACTOVO'
-function Test-AgentDockTaskEligible {
+function Test-ACTOVOTaskEligible {
     return $true
 }
 function Get-ScheduledTask {
@@ -493,8 +493,8 @@ function Get-ScheduledTask {
 }
 '@
 $taskStateProbeAssertions = @'
-$state = Get-AgentDockTaskState `
-    -AgentDockValueName 'ACTOVO' `
+$state = Get-ACTOVOTaskState `
+    -ACTOVOValueName 'ACTOVO' `
     -CloudflaredValueName 'ACTOVOCloudflared' `
     -TrayValueName 'ACTOVOTray'
 if ($state.SchedulerAvailable -ne $false -or $state.Exists -ne $false) {
@@ -536,10 +536,10 @@ if (-not $StaticOnly) { & $identityProbe }
 $elevationFunction = $installerAst.Find({
     param($node)
     $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and
-        $node.Name -eq 'Start-ElevatedAgentDockTaskAction'
+        $node.Name -eq 'Start-ElevatedACTOVOTaskAction'
 }, $true)
 if ($null -eq $elevationFunction) {
-    throw "$InstallerPath does not define Start-ElevatedAgentDockTaskAction"
+    throw "$InstallerPath does not define Start-ElevatedACTOVOTaskAction"
 }
 
 $elevationProbePreamble = @'
@@ -550,7 +550,7 @@ $script:mockStartProcessArguments = ''
 $script:mockStartProcessVerb = ''
 $script:mockProcessWaited = $false
 $script:mockAdministratorToken = $false
-function Test-AgentDockAdministratorToken { return $script:mockAdministratorToken }
+function Test-ACTOVOAdministratorToken { return $script:mockAdministratorToken }
 function Start-Process {
     param(
         [string] $FilePath,
@@ -577,7 +577,7 @@ $taskUser = [pscustomobject]@{
     Sid = 'S-1-5-21-test'
     Name = 'TEST\ACTOVO'
 }
-$result = Start-ElevatedAgentDockTaskAction `
+$result = Start-ElevatedACTOVOTaskAction `
     -Action prepare-elevated `
     -BackupDirectory 'C:\Temp\ACTOVOBackup' `
     -AdminLauncherPath 'C:\ACTOVO\ACTOVO.exe' `
@@ -591,12 +591,12 @@ if ($script:mockStartProcessFilePath -notlike '*ACTOVO.exe' -or
     $script:mockStartProcessArguments -notlike '*--task-admin prepare-elevated --task-name ACTOVO*' -or
     $script:mockStartProcessVerb -ne 'RunAs' -or
     $script:mockStartProcessArguments -like '*--script*') {
-    throw "UAC must elevate the fixed AgentDock task helper instead of PowerShell: $script:mockStartProcessFilePath $script:mockStartProcessArguments"
+    throw "UAC must elevate the fixed ACTOVO task helper instead of PowerShell: $script:mockStartProcessFilePath $script:mockStartProcessArguments"
 }
 
 $script:mockStartProcessMode = 'helper-error'
 $script:mockAdministratorToken = $true
-$helperResult = Start-ElevatedAgentDockTaskAction `
+$helperResult = Start-ElevatedACTOVOTaskAction `
     -Action prepare-elevated `
     -BackupDirectory 'C:\Temp\ACTOVOBackup' `
     -AdminLauncherPath 'C:\ACTOVO\ACTOVO.exe' `
@@ -674,12 +674,12 @@ $setupMessagesPath = Join-Path $repoRoot 'packaging\windows\includes\messages.is
 $setupCode = Get-Content -LiteralPath $setupCodePath -Raw
 $setupMessages = Get-Content -LiteralPath $setupMessagesPath -Raw
 foreach ($required in @(
-    "GetIniString('AgentDock', 'WarningCode', '', ResultFilePath)",
-    "GetIniString('AgentDock', 'ErrorType', '', ResultFilePath)",
-    "GetIniString('AgentDock', 'ErrorLine', '', ResultFilePath)",
-    "GetIniString('AgentDock', 'ErrorStack', '', ResultFilePath)",
-    "Log('AgentDock installation diagnostics: type=' + ErrorType",
-    "Log('AgentDock installation stack: ' + ErrorStack)",
+    "GetIniString('ACTOVO', 'WarningCode', '', ResultFilePath)",
+    "GetIniString('ACTOVO', 'ErrorType', '', ResultFilePath)",
+    "GetIniString('ACTOVO', 'ErrorLine', '', ResultFilePath)",
+    "GetIniString('ACTOVO', 'ErrorStack', '', ResultFilePath)",
+    "Log('ACTOVO installation diagnostics: type=' + ErrorType",
+    "Log('ACTOVO installation stack: ' + ErrorStack)",
     "Pos('elevated-mode-fallback', InstallWarningCode) > 0",
     "Pos('runtime-launch-deferred', InstallWarningCode) > 0",
     "Pos('runtime-launch-deferred', InstallWarningCode) = 0",

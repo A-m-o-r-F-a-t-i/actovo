@@ -5,7 +5,7 @@ import "testing"
 func supplementReceipts(t *testing.T, envelope map[string]any) map[string]any {
 	t.Helper()
 	value := normalizedEnvelope(t, envelope)
-	messages, _ := asMap(asMap(value["structuredContent"])["agentdock_guidance"])["response_additions"].([]any)
+	messages, _ := asMap(asMap(value["structuredContent"])["actovo_guidance"])["response_additions"].([]any)
 	if len(messages) == 0 {
 		t.Fatal("no supplement to acknowledge")
 	}

@@ -7,19 +7,19 @@ fun productVersion(): String {
     val source = rootProject.file("../../internal/buildinfo/buildinfo.go")
     check(source.isFile) { "Missing product version source: $source" }
     val match = Regex("Version\\s*=\\s*\"([^\"]+)\"").find(source.readText())
-        ?: error("Unable to parse AgentDock product version")
+        ?: error("Unable to parse ACTOVO product version")
     return match.groupValues[1]
 }
 
 val productVersion = productVersion()
 val (versionMajor, versionMinor, versionPatch) = productVersion.split(".").map(String::toInt)
 // 发布版本号在 v0.0.2 的工作流构建号之后递增。
-val androidVersionCode = providers.gradleProperty("agentdockAndroidVersionCode")
+val androidVersionCode = providers.gradleProperty("actovoAndroidVersionCode")
     .orElse((102_000_000 + versionMajor * 1_000_000 + versionMinor * 1_000 + versionPatch).toString()).get().toInt()
-val signingLabel = providers.gradleProperty("agentdockAndroidSigningLabel").orElse("test-signed-debug").get()
-val candidateSha = providers.gradleProperty("agentdockCandidateSha").orElse("local").get()
-val candidateRunId = providers.gradleProperty("agentdockCandidateRunId").orElse("local").get()
-val candidateRunAttempt = providers.gradleProperty("agentdockCandidateRunAttempt").orElse("1").get()
+val signingLabel = providers.gradleProperty("actovoAndroidSigningLabel").orElse("test-signed-debug").get()
+val candidateSha = providers.gradleProperty("actovoCandidateSha").orElse("local").get()
+val candidateRunId = providers.gradleProperty("actovoCandidateRunId").orElse("local").get()
+val candidateRunAttempt = providers.gradleProperty("actovoCandidateRunAttempt").orElse("1").get()
 
 android {
     namespace = "io.github.amorfati.actovo"

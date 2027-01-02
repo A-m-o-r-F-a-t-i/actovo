@@ -126,7 +126,7 @@ ACTOVO 将环境值保存在独立私有目录，通过 `skill_package env_*` �
 
 禁止：
 
-- `agentdock.yaml`；
+- `actovo.yaml`；
 - `.env` 或其他真实环境值文件；
 - 密码、Token、Cookie、私钥；
 - `__pycache__`、`*.pyc`、`node_modules`；

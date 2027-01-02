@@ -33,7 +33,7 @@ func TestMCPDiscoveryEndToEndPerformance(t *testing.T) {
 	}
 	rows := []sample{}
 	newRuntime := func() *Runtime {
-		cfg := config.Config{AgentDockHome: t.TempDir(), AgentDockDefaultDir: t.TempDir()}
+		cfg := config.Config{ACTOVOHome: t.TempDir(), ACTOVODefaultDir: t.TempDir()}
 		if err := cfg.Normalize(); err != nil {
 			t.Fatal(err)
 		}
@@ -63,7 +63,7 @@ func TestMCPDiscoveryEndToEndPerformance(t *testing.T) {
 			args    map[string]any
 			elapsed *float64
 		}{
-			{"agentdock_context", map[string]any{"workdir": r.cfg.AgentDockDefaultDir}, &row.ContextMS},
+			{"actovo_context", map[string]any{"workdir": r.cfg.ACTOVODefaultDir}, &row.ContextMS},
 			{"mcp_tool_list", map[string]any{"server": "catalog"}, &row.ListMS},
 			{"mcp_tool_inspect", map[string]any{"names": []string{"catalog:*"}}, &row.InspectMS},
 			{"mcp_tool_call", map[string]any{"name": "catalog:tool_000", "arguments": map[string]any{"text": "ok"}}, &row.BusinessMS},

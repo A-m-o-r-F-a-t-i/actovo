@@ -108,7 +108,7 @@ func TestPrepareWSLSkillInvocationUsesPrivateDataDirectory(t *testing.T) {
 				key, otherKey = otherKey, key
 				lease.PluginName, lease.EnvName = "demo.plugin", ""
 				dataDir, err = config.PluginDataDir(*cfg, lease.PluginName)
-				lease.RuntimeEnv["plugin_data_dir"] = cfg.AgentDockDefaultDir
+				lease.RuntimeEnv["plugin_data_dir"] = cfg.ACTOVODefaultDir
 			}
 			if err != nil {
 				t.Fatal(err)

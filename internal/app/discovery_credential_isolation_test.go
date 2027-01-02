@@ -13,7 +13,7 @@ import (
 // dependencies compatible with that version; current routing contracts have
 // their own tests in discovery_routing_test.go and discovery_recovery_test.go.
 func TestAuditDiscoveryCredentialIsolationPortable(t *testing.T) {
-	cfg := config.Config{AgentDockDefaultDir: t.TempDir(), AgentDockHome: filepath.Join(t.TempDir(), "home")}
+	cfg := config.Config{ACTOVODefaultDir: t.TempDir(), ACTOVOHome: filepath.Join(t.TempDir(), "home")}
 	if err := cfg.Normalize(); err != nil {
 		t.Fatal(err)
 	}

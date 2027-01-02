@@ -68,8 +68,8 @@ func (m *Manager) EnsureSessionActive(ctx context.Context, id string) (SessionRe
 	return SessionResult{Session: record, Modes: state.Modes, ConfigOptions: state.ConfigOptions, Agent: process.initialize.AgentInfo}, nil
 }
 
-// OpenSession 接受 AgentDock session id 或 Adapter 原生 remote id。
-// 对 remote id，AgentDock 只建立轻量映射，不复制 transcript，再自动选择 resume/load 激活。
+// OpenSession 接受 ACTOVO session id 或 Adapter 原生 remote id。
+// 对 remote id，ACTOVO 只建立轻量映射，不复制 transcript，再自动选择 resume/load 激活。
 func (m *Manager) OpenSession(ctx context.Context, sessionID, remoteSessionID string) (SessionResult, bool, error) {
 	sessionID = strings.TrimSpace(sessionID)
 	remoteSessionID = strings.TrimSpace(remoteSessionID)

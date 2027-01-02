@@ -21,8 +21,8 @@ func TestWriteCoreEnvironmentKeepsServiceDataDirectories(t *testing.T) {
 	work := filepath.Join(t.TempDir(), "custom-work")
 
 	if err := writeCoreEnvironment(envFile, Request{
-		AgentDockHome:       home,
-		AgentDockDefaultDir: work,
+		ACTOVOHome:       home,
+		ACTOVODefaultDir: work,
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -101,11 +101,11 @@ func TestEngineLinuxUpgradeKeepsServiceDataDirectories(t *testing.T) {
 
 			request := unixInstallRequest(filepath.Join(root, "install"), filepath.Join(root, "runtime"), payload("1.0.0"), "v1.0.0")
 			request.DataDir = dataDir
-			request.ServiceName = "agentdock-home-regression"
+			request.ServiceName = "actovo-home-regression"
 			request.SkipSkills = false
 			if tc.custom {
-				request.AgentDockHome = home
-				request.AgentDockDefaultDir = work
+				request.ACTOVOHome = home
+				request.ACTOVODefaultDir = work
 			}
 			var authToken string
 			for _, version := range []string{"1.0.0", "1.0.1"} {
@@ -114,8 +114,8 @@ func TestEngineLinuxUpgradeKeepsServiceDataDirectories(t *testing.T) {
 						trial := request
 						trial.Version = "v2.0.0"
 						trial.PayloadDir = payload("2.0.0")
-						trial.AgentDockHome = filepath.Join(root, "uncommitted-state")
-						trial.AgentDockDefaultDir = filepath.Join(root, "uncommitted-work")
+						trial.ACTOVOHome = filepath.Join(root, "uncommitted-state")
+						trial.ACTOVODefaultDir = filepath.Join(root, "uncommitted-work")
 						trial.DeferCommit = true
 						result, err := (Engine{}).Run(t.Context(), trial)
 						if err != nil || result.State != updateengine.StateTrial {
@@ -124,8 +124,8 @@ func TestEngineLinuxUpgradeKeepsServiceDataDirectories(t *testing.T) {
 					}
 					request.Version = "v" + version
 					request.PayloadDir = payload(version)
-					request.AgentDockHome = ""
-					request.AgentDockDefaultDir = ""
+					request.ACTOVOHome = ""
+					request.ACTOVODefaultDir = ""
 				}
 				result, err := (Engine{}).Run(t.Context(), request)
 				if err != nil {

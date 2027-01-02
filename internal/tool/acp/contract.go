@@ -18,12 +18,12 @@ func InputSchema(name string) (map[string]any, bool) {
 	switch name {
 	case ToolSession:
 		props["profile_id"] = stringProp("Configured ACP profile id. Omit to use the default profile.")
-		props["action"] = map[string]any{"type": "string", "description": "AgentDock ACP session management action.", "enum": []string{"info", "new", "list", "inspect", "open", "update", "close", "delete"}}
+		props["action"] = map[string]any{"type": "string", "description": "ACTOVO ACP session management action.", "enum": []string{"info", "new", "list", "inspect", "open", "update", "close", "delete"}}
 		props["auth_method_id"] = stringProp("Optional authentication method advertised by info. info authenticates and then returns refreshed agent metadata; other session actions authenticate before performing the requested action.")
-		props["session_id"] = stringProp("AgentDock managed session id for inspect, open, update, close, or delete.")
-		props["remote_session_id"] = stringProp("Adapter-native session id for inspect, open, or delete without requiring a prior AgentDock mapping.")
+		props["session_id"] = stringProp("ACTOVO managed session id for inspect, open, update, close, or delete.")
+		props["remote_session_id"] = stringProp("Adapter-native session id for inspect, open, or delete without requiring a prior ACTOVO mapping.")
 		props["from_session_id"] = stringProp("Optional managed source session for new. When present and the Adapter supports fork, new creates an independent fork.")
-		props["cwd"] = stringProp("Working directory for new, list filtering, or remote inspection fallback. Relative paths resolve from AgentDock's default directory.")
+		props["cwd"] = stringProp("Working directory for new, list filtering, or remote inspection fallback. Relative paths resolve from ACTOVO's default directory.")
 		props["additional_directories"] = map[string]any{"type": "array", "maxItems": 16, "uniqueItems": true, "items": map[string]any{"type": "string"}, "description": "Additional workspace directories for new or forked sessions."}
 		props["cursor"] = stringProp("Adapter session/list cursor. Pass next_cursor unchanged to continue native-session pagination.")
 		props["include_history"] = boolProp("For inspect, load Adapter-owned history through standard session/load. Defaults to false.")
@@ -33,9 +33,9 @@ func InputSchema(name string) (map[string]any, bool) {
 		required = []string{"action"}
 	case ToolPrompt:
 		props["profile_id"] = stringProp("Configured ACP profile id. Omit to use the default profile.")
-		props["action"] = map[string]any{"type": "string", "description": "AgentDock ACP prompt Run action.", "enum": []string{"start", "events", "cancel"}}
-		props["session_id"] = stringProp("AgentDock managed session id for start or cancel.")
-		props["run_id"] = stringProp("AgentDock prompt Run id for events or cancel.")
+		props["action"] = map[string]any{"type": "string", "description": "ACTOVO ACP prompt Run action.", "enum": []string{"start", "events", "cancel"}}
+		props["session_id"] = stringProp("ACTOVO managed session id for start or cancel.")
+		props["run_id"] = stringProp("ACTOVO prompt Run id for events or cancel.")
 		props["prompt"] = map[string]any{
 			"type": "array", "minItems": 1, "maxItems": 64,
 			"items":       map[string]any{"type": "object", "additionalProperties": true},
@@ -54,7 +54,7 @@ func InputSchema(name string) (map[string]any, bool) {
 			"type": "object",
 			"properties": map[string]any{
 				"action":    map[string]any{"type": "string", "enum": []string{"cancel"}, "description": "Cancel the pending interaction."},
-				"option_id": stringProp("Permission option id offered by the Adapter and allowed by local AgentDock policy."),
+				"option_id": stringProp("Permission option id offered by the Adapter and allowed by local ACTOVO policy."),
 			},
 			"additionalProperties": false,
 			"description":          "Permission response. Provide option_id to choose an offered option, or action=cancel to cancel it.",
@@ -78,7 +78,7 @@ func OutputSchema(name string) (map[string]any, bool) {
 	switch name {
 	case ToolSession:
 		props["profile_id"] = stringProp("ACP profile id that handled the request.")
-		props["action"] = stringProp("Completed AgentDock ACP session action.")
+		props["action"] = stringProp("Completed ACTOVO ACP session action.")
 		props["protocol_version"] = intProp("Negotiated ACP protocol version for info.")
 		props["auth_method_id"] = stringProp("Authentication method completed by info when auth_method_id was supplied.")
 		props["authenticated"] = boolProp("Whether the requested Adapter authentication completed successfully.")
@@ -89,20 +89,20 @@ func OutputSchema(name string) (map[string]any, bool) {
 		props["event_policy"] = objectProp("Bounded incremental Run event delivery policy.")
 		props["interaction_policy"] = objectProp("In-memory interaction bounds and local authorization policy.")
 		props["steering_policy"] = objectProp("Capability-driven steering policy used internally by acp_prompt start.")
-		props["session"] = objectProp("AgentDock managed ACP session record.")
+		props["session"] = objectProp("ACTOVO managed ACP session record.")
 		props["runtime_state"] = objectProp("Process-local projection of non-transcript ACP session/update state such as mode, config, commands, info, and usage.")
 		props["remote_session"] = objectProp("Adapter-native session metadata.")
-		props["sessions"] = arrayProp("Canonical session list combining managed AgentDock mappings and Adapter-native sessions. Each item declares source, managed, session_id, and remote_session_id as applicable.")
+		props["sessions"] = arrayProp("Canonical session list combining managed ACTOVO mappings and Adapter-native sessions. Each item declares source, managed, session_id, and remote_session_id as applicable.")
 		props["count"] = intProp("Number of unique session rows returned by list.")
-		props["managed_count"] = intProp("Number of AgentDock managed sessions considered by list.")
+		props["managed_count"] = intProp("Number of ACTOVO managed sessions considered by list.")
 		props["remote_count"] = intProp("Number of native sessions returned on this page.")
 		props["remote_available"] = boolProp("Whether the Adapter advertises standard session/list.")
 		props["remote_error"] = objectProp("Capability error explaining why native listing is unavailable.")
 		props["next_cursor"] = stringProp("Adapter-native pagination cursor for list.")
-		props["attached"] = boolProp("Whether open created a new AgentDock mapping for a native session.")
+		props["attached"] = boolProp("Whether open created a new ACTOVO mapping for a native session.")
 		props["history_source"] = stringProp("History source. Adapter is the only transcript source.")
 		props["history_events"] = arrayProp("Raw public session/update events replayed by standard session/load.")
-		props["history_truncated"] = boolProp("Whether AgentDock bounded an oversized history replay response.")
+		props["history_truncated"] = boolProp("Whether ACTOVO bounded an oversized history replay response.")
 		props["modes"] = objectProp("Session modes returned by the ACP agent when present.")
 		props["config_options"] = arrayProp("Current session configuration options returned by the ACP agent when present.")
 		props["changed"] = boolProp("Whether update changed at least one session setting.")
@@ -110,11 +110,11 @@ func OutputSchema(name string) (map[string]any, bool) {
 	case ToolPrompt:
 		props["profile_id"] = stringProp("ACP profile id that handled the request.")
 		props["action"] = stringProp("Completed ACP prompt action.")
-		props["run_id"] = stringProp("AgentDock ACP prompt run id.")
-		props["session_id"] = stringProp("AgentDock ACP session id.")
+		props["run_id"] = stringProp("ACTOVO ACP prompt run id.")
+		props["session_id"] = stringProp("ACTOVO ACP session id.")
 		props["status"] = stringProp("ACP prompt Run status.")
 		props["disposition"] = stringProp("How start handled the input: started, steered, or restarted.")
-		props["events"] = arrayProp("Ordered AgentDock Run events with monotonic seq values. Each event includes source=acp or source=agentdock.")
+		props["events"] = arrayProp("Ordered ACTOVO Run events with monotonic seq values. Each event includes source=acp or source=actovo.")
 		props["next_seq"] = intProp("Cursor to pass unchanged as after_seq on the next events call.")
 		props["first_seq"] = intProp("Oldest event sequence still retained in the bounded run event ring.")
 		props["latest_seq"] = intProp("Newest event sequence observed for the run when this page was read.")
@@ -124,7 +124,7 @@ func OutputSchema(name string) (map[string]any, bool) {
 		props["started_at"] = stringProp("Prompt run start timestamp.")
 		props["ended_at"] = stringProp("Prompt run end timestamp when settled.")
 		props["stop_reason"] = stringProp("ACP stop reason when supplied by the agent.")
-		props["error_code"] = stringProp("AgentDock ACP error code when the run failed.")
+		props["error_code"] = stringProp("ACTOVO ACP error code when the run failed.")
 		props["message"] = stringProp("ACP run error message when present.")
 		props["cancel_requested"] = boolProp("Whether cancellation has been requested while the Run is still draining final ACP updates.")
 	case ToolInteraction:
@@ -133,7 +133,7 @@ func OutputSchema(name string) (map[string]any, bool) {
 		props["interaction"] = objectProp("ACP human interaction state.")
 		props["interactions"] = arrayProp("ACP human interactions. Permission is supported; elicitation is not advertised until its full lifecycle is implemented.")
 		props["count"] = intProp("Returned ACP interaction count.")
-		props["responded"] = boolProp("Whether the interaction response was accepted by AgentDock.")
+		props["responded"] = boolProp("Whether the interaction response was accepted by ACTOVO.")
 	default:
 		return nil, false
 	}

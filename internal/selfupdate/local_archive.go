@@ -50,7 +50,7 @@ func RunLocalArchive(ctx context.Context, archivePath, checksumPath, targetVersi
 	if err != nil {
 		return err
 	}
-	tempDir, err := os.MkdirTemp("", "agentdock-local-update-*")
+	tempDir, err := os.MkdirTemp("", "actovo-local-update-*")
 	if err != nil {
 		return err
 	}

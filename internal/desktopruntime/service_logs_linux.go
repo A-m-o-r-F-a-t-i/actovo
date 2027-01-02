@@ -33,7 +33,7 @@ func platformServiceLogs(ctx context.Context, runtimeRoot string, lines int, fol
 		}
 		return nil
 	case "openrc":
-		path, err := openRCLogPath(manifest.ServiceName, "agentdock.err.log")
+		path, err := openRCLogPath(manifest.ServiceName, "actovo.err.log")
 		if err != nil {
 			return err
 		}

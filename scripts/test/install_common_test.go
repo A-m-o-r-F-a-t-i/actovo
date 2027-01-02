@@ -69,7 +69,7 @@ func TestDesktopRuntimeSurfacesDoNotUseLegacyLaunchers(t *testing.T) {
 	}
 	tray := string(trayData)
 	for _, want := range []string{
-		"runNativeAgentDock",
+		"runNativeACTOVO",
 		"procSetClipboardData",
 		"procShellExecuteW",
 		`"tunnel", "regenerate"`,
@@ -82,7 +82,7 @@ func TestDesktopRuntimeSurfacesDoNotUseLegacyLaunchers(t *testing.T) {
 	for _, forbidden := range []string{
 		"powershell.exe",
 		"startPowerShellScript",
-		"AgentDockLauncher",
+		"ACTOVOLauncher",
 		"CloudflaredLauncher",
 	} {
 		if strings.Contains(tray, forbidden) {
@@ -104,7 +104,7 @@ func TestDesktopRuntimeSurfacesDoNotUseLegacyLaunchers(t *testing.T) {
 			t.Fatalf("macOS self-update adapter missing native LaunchAgent contract %q", want)
 		}
 	}
-	for _, forbidden := range []string{"start-agentdock.sh", "startScript"} {
+	for _, forbidden := range []string{"start-actovo.sh", "startScript"} {
 		if strings.Contains(selfUpdate, forbidden) {
 			t.Fatalf("macOS self-update adapter still depends on legacy launcher %q", forbidden)
 		}

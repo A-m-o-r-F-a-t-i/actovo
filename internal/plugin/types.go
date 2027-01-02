@@ -13,7 +13,7 @@ const (
 	StateFilename      = "state.json"
 	ManifestSchema     = "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json"
 	MCPSchema          = "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json"
-	ExtensionNamespace = "io.github.uvwt.agentdock"
+	ExtensionNamespace = "io.github.uvwt.actovo"
 )
 
 // Manifest contains only the portable Agent Plugins 1.0.0 fields.

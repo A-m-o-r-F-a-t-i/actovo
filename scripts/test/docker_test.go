@@ -36,7 +36,7 @@ func TestDockerSmokeUsesStreamableHTTPAcceptHeader(t *testing.T) {
 		})
 	}
 }
-func TestCloudflareComposeKeepsTunnelTokenOutOfAgentDock(t *testing.T) {
+func TestCloudflareComposeKeepsTunnelTokenOutOfACTOVO(t *testing.T) {
 	data, err := os.ReadFile("../../docker-compose.yml")
 	if err != nil {
 		t.Fatalf("read docker-compose.yml: %v", err)
@@ -53,7 +53,7 @@ func TestCloudflareComposeKeepsTunnelTokenOutOfAgentDock(t *testing.T) {
 			t.Fatalf("docker-compose.yml missing %q", want)
 		}
 	}
-	// TUNNEL_TOKEN 环境变量只应挂在 cloudflared-named，不能注入 agentdock 主服务。
+	// TUNNEL_TOKEN 环境变量只应挂在 cloudflared-named，不能注入 actovo 主服务。
 	// 用 "KEY: " 赋值形态判断，避免中文注释里提到同名变量时误报。
 	agentStart := strings.Index(compose, "\n  actovo:")
 	if agentStart < 0 {

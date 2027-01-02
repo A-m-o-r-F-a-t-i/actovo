@@ -20,12 +20,12 @@ func appendCommandCompletions(original map[string]any, events []commandcompletio
 			structured["result"] = original["structuredContent"]
 		}
 	}
-	guidance := maps.Clone(asMap(structured["agentdock_guidance"]))
+	guidance := maps.Clone(asMap(structured["actovo_guidance"]))
 	if guidance == nil {
-		guidance = map[string]any{"source": "agentdock"}
+		guidance = map[string]any{"source": "actovo"}
 	}
 	guidance["command_completions"] = commandcompletion.Clone(events)
-	structured["agentdock_guidance"] = guidance
+	structured["actovo_guidance"] = guidance
 	envelope["structuredContent"] = structured
 	text := commandcompletion.Text(events)
 	for _, block := range envelopeBlocks(original["content"]) {

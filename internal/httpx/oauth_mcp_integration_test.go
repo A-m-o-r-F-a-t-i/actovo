@@ -45,7 +45,7 @@ func testOAuthTLSMCPFlow(t *testing.T, prefix string) {
 	cfg.AdminPort = 8766
 	cfg.AuthToken = "isolated-static-token-not-used-for-oauth"
 	cfg.OAuthAllowedRedirectHosts = []string{"client.example"}
-	fixture := filepath.Join(cfg.AgentDockDefaultDir, "oauth-read-fixture.txt")
+	fixture := filepath.Join(cfg.ACTOVODefaultDir, "oauth-read-fixture.txt")
 	if err := os.WriteFile(fixture, []byte("oauth-read-flow-verified"), 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -56,7 +56,7 @@ func testOAuthTLSMCPFlow(t *testing.T, prefix string) {
 				t.Fatal(err)
 			}
 		}
-		store, err := auth.NewPersistentOAuthStore(filepath.Join(cfg.AgentDockHome, "oauth", "state-v1.json"), oauthSigningKey())
+		store, err := auth.NewPersistentOAuthStore(filepath.Join(cfg.ACTOVOHome, "oauth", "state-v1.json"), oauthSigningKey())
 		if err != nil {
 			t.Fatal(err)
 		}

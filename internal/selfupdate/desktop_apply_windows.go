@@ -47,7 +47,7 @@ func applyWindowsDesktopOnlyUpdate(ctx context.Context, request applyRequest) (a
 		return applyResult{}, fmt.Errorf("检查 Windows 核心进程失败: %w", err)
 	}
 	taskWasRunning := manifest.UsesScheduledTask() && coreWasRunning
-	taskName := windowsScheduledTaskPath(manifest.AgentDockTaskName)
+	taskName := windowsScheduledTaskPath(manifest.ACTOVOTaskName)
 	runtimeRoot := filepath.Dir(filepath.Dir(request.CurrentPath))
 
 	update, err := prepareWindowsDesktopUpdate(request.CurrentPath, request.DesktopTargetPath, request.DesktopStagedPath)

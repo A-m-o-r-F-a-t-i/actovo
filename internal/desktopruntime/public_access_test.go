@@ -22,7 +22,7 @@ func TestPublicAccessLegacyProjection(t *testing.T) {
 
 func TestPublicAccessTailscaleRoundTripAndDowngrade(t *testing.T) {
 	root := t.TempDir()
-	manifest := Manifest{SchemaVersion: 1, AgentDockBinary: filepath.Join(root, "actovo.exe"),
+	manifest := Manifest{SchemaVersion: 1, ACTOVOBinary: filepath.Join(root, "actovo.exe"),
 		Host: "127.0.0.1", Port: 8765, LocalMCPURL: "http://127.0.0.1:8765/mcp", TunnelMode: "none"}
 	manifest.setPublicAccess("tailscale", "funnel", "https://device.example-tailnet.ts.net")
 	manifest.TailscaleBinary = filepath.Join(root, "tailscale.exe")

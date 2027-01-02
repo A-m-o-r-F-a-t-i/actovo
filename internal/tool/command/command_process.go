@@ -84,7 +84,7 @@ func (svc *Service) Exec(ctx context.Context, request ExecRequest) (Result, erro
 
 	if !svc.sessions.TryReserve(maxConcurrentCommandSessions) {
 		if svc.sessions.Closing() {
-			return nil, toolError("RUNTIME_CLOSING", "AgentDock runtime is shutting down", "runtime")
+			return nil, toolError("RUNTIME_CLOSING", "ACTOVO runtime is shutting down", "runtime")
 		}
 		return nil, toolErrorDetails(
 			"SESSION_LIMIT_REACHED",
@@ -110,8 +110,8 @@ func (svc *Service) Exec(ctx context.Context, request ExecRequest) (Result, erro
 		return nil, err
 	}
 	s, sandboxStatus, err := invocation.start(commandCtx, timeout, func(command *exec.Cmd) (func(), session.PreparationStatus) {
-		// AgentDock 不额外过滤命令，实际权限边界由所选运行环境决定。
-		privilegeWarning := "exec_command runs with the AgentDock process OS user privileges"
+		// ACTOVO 不额外过滤命令，实际权限边界由所选运行环境决定。
+		privilegeWarning := "exec_command runs with the ACTOVO process OS user privileges"
 		if invocation.execution.Runtime == "wsl" {
 			privilegeWarning = "runtime=wsl executes with the selected distribution's default Linux user privileges"
 		}

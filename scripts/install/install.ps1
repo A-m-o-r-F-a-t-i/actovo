@@ -59,7 +59,7 @@ function Invoke-SetupRuntimeProcess {
     # generation may still contain the task-start bug being repaired.
     & $setupRuntimeLauncherPath `
         -FilePath $FilePath `
-        -AgentDockBinary $sourceBinary `
+        -ACTOVOBinary $sourceBinary `
         -Arguments $Arguments `
         -WaitForExit:$WaitForExit `
         -PassThruOutput:$PassThruOutput `
@@ -90,7 +90,7 @@ function Test-OwnInstallerTransaction {
     } catch { return $false }
 }
 
-function Get-AgentDockArchitecture {
+function Get-ACTOVOArchitecture {
     $architecture = $env:PROCESSOR_ARCHITECTURE
     if ($env:PROCESSOR_ARCHITEW6432) {
         $architecture = $env:PROCESSOR_ARCHITEW6432
@@ -165,7 +165,7 @@ function Add-UserPath {
     }
 }
 
-function New-AgentDockSecret {
+function New-ACTOVOSecret {
     param([int] $ByteCount = 32)
 
     $bytes = New-Object byte[] $ByteCount
@@ -178,8 +178,8 @@ function New-AgentDockSecret {
     return -join ($bytes | ForEach-Object { $_.ToString('x2') })
 }
 
-function New-AgentDockToken {
-    return New-AgentDockSecret -ByteCount 32
+function New-ACTOVOToken {
+    return New-ACTOVOSecret -ByteCount 32
 }
 
 function Write-ProtectedText {
@@ -358,7 +358,7 @@ function Resolve-AvailableTunnelToken {
         [string] $TokenFile
     )
 
-    $existingToken = Read-ProtectedText -Path $TokenPath -Entropy 'agentdock.cloudflare.tunnel.v1'
+    $existingToken = Read-ProtectedText -Path $TokenPath -Entropy 'actovo.cloudflare.tunnel.v1'
     $resolvedToken = $RequestedToken
     if ([string]::IsNullOrWhiteSpace($resolvedToken) -and -not [string]::IsNullOrWhiteSpace($TokenFile)) {
         $resolvedToken = Read-SecretFile -Path $TokenFile
@@ -384,7 +384,7 @@ function Initialize-OAuthCredentials {
         [string] $RequestedTokenSecret
     )
 
-    $existingPassword = Read-ProtectedText -Path $PasswordPath -Entropy 'agentdock.oauth.password.v1'
+    $existingPassword = Read-ProtectedText -Path $PasswordPath -Entropy 'actovo.oauth.password.v1'
     $password = $RequestedPassword
     if ([string]::IsNullOrWhiteSpace($password)) {
         $password = [Environment]::GetEnvironmentVariable('ACTOVO_OAUTH_PASSWORD')
@@ -393,7 +393,7 @@ function Initialize-OAuthCredentials {
         $password = $existingPassword
     }
     if ([string]::IsNullOrWhiteSpace($password)) {
-        $password = New-AgentDockSecret -ByteCount 12
+        $password = New-ACTOVOSecret -ByteCount 12
     }
     if ($password.Length -lt 12) {
         throw 'OAuth password must contain at least 12 characters.'
@@ -402,10 +402,10 @@ function Initialize-OAuthCredentials {
         if ([string]::IsNullOrWhiteSpace($existingPassword)) {
             Backup-UnreadableProtectedText -Path $PasswordPath
         }
-        Write-ProtectedText -Path $PasswordPath -Value $password -Entropy 'agentdock.oauth.password.v1'
+        Write-ProtectedText -Path $PasswordPath -Value $password -Entropy 'actovo.oauth.password.v1'
     }
 
-    $existingTokenSecret = Read-ProtectedText -Path $TokenSecretPath -Entropy 'agentdock.oauth.secret.v1'
+    $existingTokenSecret = Read-ProtectedText -Path $TokenSecretPath -Entropy 'actovo.oauth.secret.v1'
     $tokenSecret = $RequestedTokenSecret
     if ([string]::IsNullOrWhiteSpace($tokenSecret)) {
         $tokenSecret = [Environment]::GetEnvironmentVariable('ACTOVO_OAUTH_TOKEN_SECRET')
@@ -414,7 +414,7 @@ function Initialize-OAuthCredentials {
         $tokenSecret = $existingTokenSecret
     }
     if ([string]::IsNullOrWhiteSpace($tokenSecret)) {
-        $tokenSecret = New-AgentDockSecret -ByteCount 32
+        $tokenSecret = New-ACTOVOSecret -ByteCount 32
     }
     if ([Text.Encoding]::UTF8.GetByteCount($tokenSecret) -lt 32) {
         throw 'OAuth token secret must contain at least 32 bytes.'
@@ -423,7 +423,7 @@ function Initialize-OAuthCredentials {
         if ([string]::IsNullOrWhiteSpace($existingTokenSecret)) {
             Backup-UnreadableProtectedText -Path $TokenSecretPath
         }
-        Write-ProtectedText -Path $TokenSecretPath -Value $tokenSecret -Entropy 'agentdock.oauth.secret.v1'
+        Write-ProtectedText -Path $TokenSecretPath -Value $tokenSecret -Entropy 'actovo.oauth.secret.v1'
     }
 
     return [pscustomobject]@{
@@ -503,7 +503,7 @@ function Write-InstallResult {
     $safeErrorScript = ConvertTo-InstallResultValue -Value $errorScript
     $safeErrorStack = ConvertTo-InstallResultValue -Value $errorStack -MaxLength 2048
     $lines = @(
-        '[AgentDock]',
+        '[ACTOVO]',
         "Success=$($Success.ToString().ToLowerInvariant())",
         "Code=$ErrorCode",
         "Message=$safeMessage",
@@ -605,11 +605,11 @@ function Get-ProcessesByPath {
     })
 }
 
-function Get-AgentDockProcesses {
+function Get-ACTOVOProcesses {
     param([string] $BinaryPath)
     $processName = [IO.Path]::GetFileNameWithoutExtension($BinaryPath)
     if ([string]::IsNullOrWhiteSpace($processName)) {
-        throw "Unable to resolve AgentDock process name from path: $BinaryPath"
+        throw "Unable to resolve ACTOVO process name from path: $BinaryPath"
     }
     return @(Get-ProcessesByPath -ProcessName $processName -BinaryPath $BinaryPath)
 }
@@ -619,26 +619,26 @@ function Get-CloudflaredProcesses {
     return @(Get-ProcessesByPath -ProcessName 'cloudflared' -BinaryPath $BinaryPath)
 }
 
-function Get-AgentDockTrayProcesses {
+function Get-ACTOVOTrayProcesses {
     param([string] $BinaryPath)
     return @(Get-ProcessesByPath -ProcessName 'ACTOVO' -BinaryPath $BinaryPath)
 }
 
-function Test-AgentDockTaskEligible {
+function Test-ACTOVOTaskEligible {
     param(
-        [string] $AgentDockValueName,
+        [string] $ACTOVOValueName,
         [string] $CloudflaredValueName,
         [string] $TrayValueName
     )
 
-    return $AgentDockValueName -eq 'ACTOVO' -and
+    return $ACTOVOValueName -eq 'ACTOVO' -and
         $CloudflaredValueName -eq 'ACTOVOCloudflared' -and
         $TrayValueName -eq 'ACTOVOTray'
 }
 
-function Get-AgentDockTaskState {
+function Get-ACTOVOTaskState {
     param(
-        [string] $AgentDockValueName,
+        [string] $ACTOVOValueName,
         [string] $CloudflaredValueName,
         [string] $TrayValueName,
         [string] $RuntimeRoot,
@@ -656,8 +656,8 @@ function Get-AgentDockTaskState {
         SchedulerAvailable = $true
         SchedulerError = ''
     }
-    $state.Eligible = Test-AgentDockTaskEligible `
-        -AgentDockValueName $AgentDockValueName `
+    $state.Eligible = Test-ACTOVOTaskEligible `
+        -ACTOVOValueName $ACTOVOValueName `
         -CloudflaredValueName $CloudflaredValueName `
         -TrayValueName $TrayValueName
     if (-not $state.Eligible) {
@@ -738,13 +738,13 @@ function Get-InteractiveDesktopUser {
     }
 }
 
-function Test-AgentDockAdministratorToken {
+function Test-ACTOVOAdministratorToken {
     $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
     $principal = [Security.Principal.WindowsPrincipal]::new($identity)
     return $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 }
 
-function Start-ElevatedAgentDockTaskAction {
+function Start-ElevatedACTOVOTaskAction {
     param(
         [ValidateSet('prepare-elevated', 'prepare-standard', 'restore', 'remove')]
         [string] $Action,
@@ -777,7 +777,7 @@ function Start-ElevatedAgentDockTaskAction {
             PassThru = $true
         }
         # An existing administrator token can launch the fixed helper directly.
-        if (-not (Test-AgentDockAdministratorToken)) {
+        if (-not (Test-ACTOVOAdministratorToken)) {
             $launch.Verb = 'RunAs'
         }
         $process = Start-Process @launch
@@ -795,30 +795,30 @@ function Start-ElevatedAgentDockTaskAction {
         Started = $true
         Succeeded = $succeeded
         ExitCode = $process.ExitCode
-        ErrorMessage = $(if ($succeeded) { '' } else { "AgentDock administrator task action failed with exit code $($process.ExitCode)." })
+        ErrorMessage = $(if ($succeeded) { '' } else { "ACTOVO administrator task action failed with exit code $($process.ExitCode)." })
     }
 }
 
-function Enable-AgentDockTask {
+function Enable-ACTOVOTask {
     Enable-ScheduledTask -TaskName $managedTaskName -TaskPath '\' -ErrorAction Stop | Out-Null
 }
 
-function Start-AgentDockTask {
+function Start-ACTOVOTask {
     param(
-        [Parameter(Mandatory = $true)][string] $AgentDockBinary,
+        [Parameter(Mandatory = $true)][string] $ACTOVOBinary,
         [string] $ExpectedUserSid = ''
     )
 
-    if (-not (Test-Path -LiteralPath $AgentDockBinary -PathType Leaf)) {
-        throw "AgentDock native task launcher was not found: $AgentDockBinary"
+    if (-not (Test-Path -LiteralPath $ACTOVOBinary -PathType Leaf)) {
+        throw "ACTOVO native task launcher was not found: $ACTOVOBinary"
     }
     $arguments = @('service', 'task-start', '--task-name', $managedTaskName)
     if (-not [string]::IsNullOrWhiteSpace($ExpectedUserSid)) {
         $arguments += @('--expected-user-sid', $ExpectedUserSid)
     }
-    & $AgentDockBinary @arguments | Out-Null
+    & $ACTOVOBinary @arguments | Out-Null
     if ($LASTEXITCODE -ne 0) {
-        throw "AgentDock native task-start failed with exit code $LASTEXITCODE."
+        throw "ACTOVO native task-start failed with exit code $LASTEXITCODE."
     }
 }
 
@@ -879,7 +879,7 @@ function Stop-ProcessesForUpgrade {
     return $processWasRunning
 }
 
-function Stop-AgentDockForUpgrade {
+function Stop-ACTOVOForUpgrade {
     param(
         [string] $BinaryPath,
         [ref] $ObservedRunning,
@@ -887,7 +887,7 @@ function Stop-AgentDockForUpgrade {
     )
     $processName = [IO.Path]::GetFileNameWithoutExtension($BinaryPath)
     if ([string]::IsNullOrWhiteSpace($processName)) {
-        throw "Unable to resolve AgentDock process name from path: $BinaryPath"
+        throw "Unable to resolve ACTOVO process name from path: $BinaryPath"
     }
     # PowerShell 5.1 accepts an omitted ref, but cannot bind an explicit null.
     $observationArguments = @{}
@@ -901,7 +901,7 @@ function Stop-CloudflaredForUpgrade {
     return Stop-ProcessesForUpgrade -ProcessName 'cloudflared' -BinaryPath $BinaryPath
 }
 
-function Stop-AgentDockTrayForUpgrade {
+function Stop-ACTOVOTrayForUpgrade {
     param(
         [string] $BinaryPath,
         [ref] $ObservedRunning,
@@ -913,7 +913,7 @@ function Stop-AgentDockTrayForUpgrade {
         @observationArguments -TimeoutMilliseconds $TimeoutMilliseconds
 }
 
-function Get-AgentDockGenerationDirectories {
+function Get-ACTOVOGenerationDirectories {
     param([string] $VersionsDirectory)
 
     if ([string]::IsNullOrWhiteSpace($VersionsDirectory) -or
@@ -926,7 +926,7 @@ function Get-AgentDockGenerationDirectories {
     } | ForEach-Object { $_.FullName })
 }
 
-function Stop-AgentDockManagedPortOwners {
+function Stop-ACTOVOManagedPortOwners {
     param(
         [ValidateRange(1, 65535)][int] $Port,
         [string] $StableCorePath,
@@ -968,7 +968,7 @@ function Stop-AgentDockManagedPortOwners {
             }
             Stop-Process -InputObject $process -Force -ErrorAction Stop
             if (-not $process.WaitForExit(5000)) {
-                throw "Unable to stop managed AgentDock port owner PID $ownerID at $ownerPath."
+                throw "Unable to stop managed ACTOVO port owner PID $ownerID at $ownerPath."
             }
         } finally {
             $process.Dispose()
@@ -976,7 +976,7 @@ function Stop-AgentDockManagedPortOwners {
     }
 }
 
-function Assert-AgentDockPortAvailable {
+function Assert-ACTOVOPortAvailable {
     param(
         [ValidateRange(1, 65535)][int] $Port,
         [ValidateRange(1, 10000)][int] $TimeoutMilliseconds = 3000
@@ -1020,10 +1020,10 @@ function Assert-AgentDockPortAvailable {
     } catch {
     }
     $ownerText = if ($ownerDetails.Count -gt 0) { $ownerDetails -join ' | ' } else { 'owner unavailable' }
-    throw "AgentDock cannot start because 127.0.0.1:$Port is already in use. $ownerText. Bind error: $lastError"
+    throw "ACTOVO cannot start because 127.0.0.1:$Port is already in use. $ownerText. Bind error: $lastError"
 }
 
-function Test-AgentDockTcpPortAvailable {
+function Test-ACTOVOTcpPortAvailable {
     param([int] $Port)
     if ($Port -lt 1 -or $Port -gt 65535) { return $false }
     $probe = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, $Port)
@@ -1038,10 +1038,10 @@ function Test-AgentDockTcpPortAvailable {
     }
 }
 
-function Resolve-AgentDockAvailablePort {
+function Resolve-ACTOVOAvailablePort {
     param([int] $PreferredPort)
-    if ((Test-AgentDockTcpPortAvailable -Port $PreferredPort) -and
-        (Test-AgentDockTcpPortAvailable -Port ($PreferredPort + 1))) {
+    if ((Test-ACTOVOTcpPortAvailable -Port $PreferredPort) -and
+        (Test-ACTOVOTcpPortAvailable -Port ($PreferredPort + 1))) {
         return $PreferredPort
     }
     foreach ($start in @(($PreferredPort + 1), 18765)) {
@@ -1049,8 +1049,8 @@ function Resolve-AgentDockAvailablePort {
         for ($offset = 0; $offset -lt 4000; $offset++) {
             $candidate = $base + $offset
             if ($candidate -gt 65534) { break }
-            if ((Test-AgentDockTcpPortAvailable -Port $candidate) -and
-                (Test-AgentDockTcpPortAvailable -Port ($candidate + 1))) {
+            if ((Test-ACTOVOTcpPortAvailable -Port $candidate) -and
+                (Test-ACTOVOTcpPortAvailable -Port ($candidate + 1))) {
                 Write-Host "Port $PreferredPort is unavailable on 127.0.0.1; switching to $candidate (admin $($candidate + 1))."
                 return $candidate
             }
@@ -1059,7 +1059,7 @@ function Resolve-AgentDockAvailablePort {
     return $PreferredPort
 }
 
-function Stop-AgentDockRuntimeForUpgrade {
+function Stop-ACTOVORuntimeForUpgrade {
     param(
         [string] $StableCorePath,
         [string] $StableTrayPath,
@@ -1092,14 +1092,14 @@ function Stop-AgentDockRuntimeForUpgrade {
     do {
         foreach ($target in $targets) {
             $remainingMilliseconds = 15000 - $stopwatch.ElapsedMilliseconds
-            if ($remainingMilliseconds -le 0) { throw 'Unable to stop the AgentDock runtime before the deadline.' }
+            if ($remainingMilliseconds -le 0) { throw 'Unable to stop the ACTOVO runtime before the deadline.' }
             $observationArguments = @{}
             if ($null -ne $target.Observed) { $observationArguments.ObservedRunning = $target.Observed }
             if ($target.IsCore) {
-                [void] (Stop-AgentDockForUpgrade -BinaryPath $target.Path `
+                [void] (Stop-ACTOVOForUpgrade -BinaryPath $target.Path `
                     @observationArguments -TimeoutMilliseconds $remainingMilliseconds)
             } else {
-                [void] (Stop-AgentDockTrayForUpgrade -BinaryPath $target.Path `
+                [void] (Stop-ACTOVOTrayForUpgrade -BinaryPath $target.Path `
                     @observationArguments -TimeoutMilliseconds $remainingMilliseconds)
             }
         }
@@ -1113,7 +1113,7 @@ function Stop-AgentDockRuntimeForUpgrade {
         }
         if (-not $remaining) { return }
     } while ($stopwatch.ElapsedMilliseconds -lt 15000)
-    throw 'Unable to stop the AgentDock runtime before the deadline.'
+    throw 'Unable to stop the ACTOVO runtime before the deadline.'
 }
 
 function Start-HiddenPowerShellScript {
@@ -1130,7 +1130,7 @@ function Start-HiddenPowerShellScript {
     Start-Process -FilePath 'powershell.exe' -ArgumentList $arguments -WindowStyle Hidden | Out-Null
 }
 
-function Start-AgentDockLauncher {
+function Start-ACTOVOLauncher {
     param([string] $LauncherPath)
     Start-HiddenPowerShellScript -ScriptPath $LauncherPath
 }
@@ -1140,11 +1140,11 @@ function Start-CloudflaredLauncher {
     Start-HiddenPowerShellScript -ScriptPath $LauncherPath
 }
 
-function Start-AgentDockTray {
+function Start-ACTOVOTray {
     param([string] $BinaryPath)
 
     if (-not (Test-Path -LiteralPath $BinaryPath -PathType Leaf)) {
-        throw "AgentDock tray was not found: $BinaryPath"
+        throw "ACTOVO tray was not found: $BinaryPath"
     }
     if ($InstallChannel -eq 'setup') {
         Invoke-SetupRuntimeProcess -FilePath $BinaryPath -Arguments '--background'
@@ -1206,7 +1206,7 @@ function Install-CloudflaredBinary {
     Move-Item -LiteralPath $stagedPath -Destination $DestinationBinary -Force
 }
 
-function Wait-AgentDockHealth {
+function Wait-ACTOVOHealth {
     param([int] $HealthPort)
 
     $healthUrl = "http://127.0.0.1:$HealthPort/healthz"
@@ -1221,7 +1221,7 @@ function Wait-AgentDockHealth {
         } catch {
         }
     } while ([DateTime]::UtcNow -lt $deadline)
-    throw "AgentDock was installed, but health check failed at $healthUrl"
+    throw "ACTOVO was installed, but health check failed at $healthUrl"
 }
 
 function Backup-FileState {
@@ -1302,7 +1302,7 @@ function Set-RunValue {
     }
 }
 
-function Test-AgentDockReleasePayloadPath {
+function Test-ACTOVOReleasePayloadPath {
     param([string] $Name)
 
     if (@(
@@ -1320,7 +1320,7 @@ function Test-AgentDockReleasePayloadPath {
         $Name.StartsWith('wsl-helper/', [StringComparison]::Ordinal)
 }
 
-function Expand-AgentDockReleaseArchive {
+function Expand-ACTOVOReleaseArchive {
     param(
         [Parameter(Mandatory = $true)][string] $ArchivePath,
         [Parameter(Mandatory = $true)][string] $DestinationPath
@@ -1415,7 +1415,7 @@ function Expand-AgentDockReleaseArchive {
                 throw "Release archive expanded content exceeds limits: $canonicalName"
             }
             $totalBytes += $length
-            $selected = (-not $isDirectory) -and (Test-AgentDockReleasePayloadPath -Name $canonicalName)
+            $selected = (-not $isDirectory) -and (Test-ACTOVOReleasePayloadPath -Name $canonicalName)
             if ($selected) { $selectedBytes += $length }
             $kinds.Add($canonicalName, $isDirectory)
             $records.Add([pscustomobject]@{
@@ -1586,7 +1586,7 @@ $taskState = [pscustomobject]@{
 Write-InstallResult `
     -Path $ResultFile `
     -Success $false `
-    -Message 'AgentDock installation is initializing.' `
+    -Message 'ACTOVO installation is initializing.' `
     -InstalledVersion $Version `
     -LocalMCPUrl "http://127.0.0.1:$Port/mcp" `
     -PublicMCPUrl '' `
@@ -1610,7 +1610,7 @@ try {
     if ([string]::IsNullOrWhiteSpace($userHome)) {
         throw 'Unable to resolve the current user profile directory.'
     }
-    $architecture = Get-AgentDockArchitecture
+    $architecture = Get-ACTOVOArchitecture
 } catch {
     Write-InstallResult `
         -Path $ResultFile `
@@ -1630,7 +1630,7 @@ try {
 
 $assetName = "actovo_windows_$architecture.zip"
 $releaseBaseUrl = ''
-$tempRoot = Join-Path ([IO.Path]::GetTempPath()) ("agentdock-install-" + [Guid]::NewGuid().ToString('N'))
+$tempRoot = Join-Path ([IO.Path]::GetTempPath()) ("actovo-install-" + [Guid]::NewGuid().ToString('N'))
 $archivePath = Join-Path $tempRoot $assetName
 $checksumPath = "$archivePath.sha256"
 $destinationBinary = Join-Path $InstallDir 'actovo-cli.exe'
@@ -1645,7 +1645,7 @@ $runtimeDir = Split-Path -Parent $InstallDir
 $versionsDir = Join-Path $runtimeDir 'versions'
 $activeVersionPath = Join-Path $runtimeDir 'active-version.json'
 $legacyManagerPath = Join-Path $runtimeDir 'installer\manage-windows.ps1'
-$launcherPath = Join-Path $runtimeDir 'start-agentdock.ps1'
+$launcherPath = Join-Path $runtimeDir 'start-actovo.ps1'
 $cloudflaredLauncherPath = Join-Path $runtimeDir 'start-cloudflared.ps1'
 $tokenPath = Join-Path $runtimeDir 'auth-token.dpapi'
 $oauthPasswordPath = Join-Path $runtimeDir 'oauth-password.dpapi'
@@ -1657,36 +1657,36 @@ $controlPanelSettingsPath = Join-Path $runtimeDir 'control-panel-settings.json'
 $tunnelModePath = Join-Path $runtimeDir 'cloudflared-mode.txt'
 $tunnelTokenPath = Join-Path $runtimeDir 'cloudflared-token.dpapi'
 $runtimeManifestPath = Join-Path $runtimeDir 'runtime.json'
-$runtimeAgentDockHome = [Environment]::GetEnvironmentVariable('ACTOVO_HOME', 'Process')
-$runtimeAgentDockDefaultDir = [Environment]::GetEnvironmentVariable('ACTOVO_DEFAULT_DIR', 'Process')
-if (([string]::IsNullOrWhiteSpace($runtimeAgentDockHome) -or [string]::IsNullOrWhiteSpace($runtimeAgentDockDefaultDir)) -and
+$runtimeACTOVOHome = [Environment]::GetEnvironmentVariable('ACTOVO_HOME', 'Process')
+$runtimeACTOVODefaultDir = [Environment]::GetEnvironmentVariable('ACTOVO_DEFAULT_DIR', 'Process')
+if (([string]::IsNullOrWhiteSpace($runtimeACTOVOHome) -or [string]::IsNullOrWhiteSpace($runtimeACTOVODefaultDir)) -and
     (Test-Path -LiteralPath $runtimeManifestPath -PathType Leaf)) {
     try {
         $existingRuntimeManifest = Get-Content -LiteralPath $runtimeManifestPath -Raw -Encoding UTF8 | ConvertFrom-Json
-        if ([string]::IsNullOrWhiteSpace($runtimeAgentDockHome) -and
-            $null -ne $existingRuntimeManifest.PSObject.Properties['agentdock_home']) {
-            $runtimeAgentDockHome = [string] $existingRuntimeManifest.agentdock_home
+        if ([string]::IsNullOrWhiteSpace($runtimeACTOVOHome) -and
+            $null -ne $existingRuntimeManifest.PSObject.Properties['actovo_home']) {
+            $runtimeACTOVOHome = [string] $existingRuntimeManifest.actovo_home
         }
-        if ([string]::IsNullOrWhiteSpace($runtimeAgentDockDefaultDir) -and
-            $null -ne $existingRuntimeManifest.PSObject.Properties['agentdock_default_dir']) {
-            $runtimeAgentDockDefaultDir = [string] $existingRuntimeManifest.agentdock_default_dir
+        if ([string]::IsNullOrWhiteSpace($runtimeACTOVODefaultDir) -and
+            $null -ne $existingRuntimeManifest.PSObject.Properties['actovo_default_dir']) {
+            $runtimeACTOVODefaultDir = [string] $existingRuntimeManifest.actovo_default_dir
         }
     } catch {
         # Runtime manifest validation later reports malformed state. Do not make path recovery
         # depend on a best-effort compatibility read here.
     }
 }
-if ([string]::IsNullOrWhiteSpace($runtimeAgentDockHome)) {
-    $runtimeAgentDockHome = Join-Path $userHome '.actovo'
+if ([string]::IsNullOrWhiteSpace($runtimeACTOVOHome)) {
+    $runtimeACTOVOHome = Join-Path $userHome '.actovo'
 }
-if ([string]::IsNullOrWhiteSpace($runtimeAgentDockDefaultDir)) {
-    $runtimeAgentDockDefaultDir = Join-Path $userHome 'ACTOVO'
+if ([string]::IsNullOrWhiteSpace($runtimeACTOVODefaultDir)) {
+    $runtimeACTOVODefaultDir = Join-Path $userHome 'ACTOVO'
 }
-if (-not [IO.Path]::IsPathRooted($runtimeAgentDockHome) -or -not [IO.Path]::IsPathRooted($runtimeAgentDockDefaultDir)) {
+if (-not [IO.Path]::IsPathRooted($runtimeACTOVOHome) -or -not [IO.Path]::IsPathRooted($runtimeACTOVODefaultDir)) {
     throw 'ACTOVO_HOME and ACTOVO_DEFAULT_DIR must resolve to absolute paths.'
 }
-$runtimeAgentDockHome = [IO.Path]::GetFullPath($runtimeAgentDockHome)
-$runtimeAgentDockDefaultDir = [IO.Path]::GetFullPath($runtimeAgentDockDefaultDir)
+$runtimeACTOVOHome = [IO.Path]::GetFullPath($runtimeACTOVOHome)
+$runtimeACTOVODefaultDir = [IO.Path]::GetFullPath($runtimeACTOVODefaultDir)
 $desktopVersionPath = Join-Path $runtimeDir 'desktop-version.txt'
 $quickTunnelUrlPath = Join-Path $runtimeDir 'quick-tunnel-url.txt'
 $cloudflaredStdoutLogPath = Join-Path $runtimeDir 'cloudflared.out.log'
@@ -1699,7 +1699,7 @@ $trayRunValueName = $TrayStartupValueName
 $processWasRunning = $false
 $trayProcessWasRunning = $false
 $cloudflaredProcessWasRunning = $false
-$agentDockStopAttempted = $false
+$actovoStopAttempted = $false
 $trayStopAttempted = $false
 $cloudflaredStopAttempted = $false
 $rollbackStateCaptured = $false
@@ -1731,7 +1731,7 @@ $preservedTailscaleOrigin = ''
 $managedRuntimeFiles = @(
     # Migration cleanup only: current payload no longer publishes or executes this compatibility script.
     @{ Path = $legacyManagerPath; Name = 'legacy-manage-windows.ps1' },
-    @{ Path = $launcherPath; Name = 'start-agentdock.ps1' },
+    @{ Path = $launcherPath; Name = 'start-actovo.ps1' },
     @{ Path = $cloudflaredLauncherPath; Name = 'start-cloudflared.ps1' },
     @{ Path = $tokenPath; Name = 'auth-token.dpapi' },
     @{ Path = $oauthPasswordPath; Name = 'oauth-password.dpapi' },
@@ -1757,8 +1757,8 @@ try {
         (Test-Path -LiteralPath $runtimeManifestPath -PathType Leaf) -or
         (Test-Path -LiteralPath $launcherPath -PathType Leaf)
     $taskUser = Get-CurrentTaskUser
-    $taskState = Get-AgentDockTaskState `
-        -AgentDockValueName $runValueName `
+    $taskState = Get-ACTOVOTaskState `
+        -ACTOVOValueName $runValueName `
         -CloudflaredValueName $cloudflaredRunValueName `
         -TrayValueName $trayRunValueName `
         -RuntimeRoot $runtimeDir `
@@ -1766,10 +1766,10 @@ try {
         -StableTrayPath $destinationTrayBinary `
         -LegacyLauncherPath $launcherPath
     if ($effectivePrivilegeMode -eq 'elevated' -and -not $taskState.Eligible) {
-        throw 'Elevated AgentDock mode requires the default Windows startup names.'
+        throw 'Elevated ACTOVO mode requires the default Windows startup names.'
     }
     if ($effectivePrivilegeMode -eq 'elevated' -and $taskState.Conflicting) {
-        throw 'The AgentDock scheduled task belongs to another installation root. Remove or repair that installation before enabling elevated mode here.'
+        throw 'The ACTOVO scheduled task belongs to another installation root. Remove or repair that installation before enabling elevated mode here.'
     }
 
     $existingPrivilegeMode = ''
@@ -1784,7 +1784,7 @@ try {
     if (-not $taskState.SchedulerAvailable -and
         ($effectivePrivilegeMode -eq 'elevated' -or $existingPrivilegeMode -eq 'elevated')) {
         $installErrorCode = 'task-scheduler-unavailable'
-        throw "Windows Task Scheduler is required to preserve administrator-enhanced AgentDock mode: $($taskState.SchedulerError)"
+        throw "Windows Task Scheduler is required to preserve administrator-enhanced ACTOVO mode: $($taskState.SchedulerError)"
     }
 
     # Setup never changes Tailscale account or routing state. Preserve its
@@ -1830,7 +1830,7 @@ try {
                 [StringComparison]::OrdinalIgnoreCase
             )) {
             $installErrorCode = 'setup-elevated-context'
-            throw "AgentDock Setup is running as $($taskUser.Name), but the signed-in desktop user is $($interactiveUser.Name). Start Setup normally under the signed-in account; it requests administrator approval only for scheduled-task operations."
+            throw "ACTOVO Setup is running as $($taskUser.Name), but the signed-in desktop user is $($interactiveUser.Name). Start Setup normally under the signed-in account; it requests administrator approval only for scheduled-task operations."
         }
     }
 
@@ -1838,7 +1838,7 @@ try {
     if (-not [string]::IsNullOrWhiteSpace($credentialOwnerSid) -and
         -not [string]::Equals($credentialOwnerSid, $taskUser.Sid, [StringComparison]::OrdinalIgnoreCase)) {
         $installErrorCode = 'credential-user-mismatch'
-        throw 'AgentDock credentials belong to a different Windows user. Run Setup from the original user account or perform a clean reinstall.'
+        throw 'ACTOVO credentials belong to a different Windows user. Run Setup from the original user account or perform a clean reinstall.'
     }
 
     # Setup is non-interactive. Resolve external Tunnel credentials only after confirming the
@@ -1873,13 +1873,13 @@ try {
 
     if (-not [string]::IsNullOrWhiteSpace($OfflineArchive)) {
         if (-not (Test-Path -LiteralPath $OfflineArchive -PathType Leaf)) {
-            throw "Offline AgentDock archive was not found: $OfflineArchive"
+            throw "Offline ACTOVO archive was not found: $OfflineArchive"
         }
         if ([string]::IsNullOrWhiteSpace($OfflineChecksumFile) -or
             -not (Test-Path -LiteralPath $OfflineChecksumFile -PathType Leaf)) {
-            throw "Offline AgentDock checksum file was not found: $OfflineChecksumFile"
+            throw "Offline ACTOVO checksum file was not found: $OfflineChecksumFile"
         }
-        Write-Host "Using bundled AgentDock payload: $OfflineArchive"
+        Write-Host "Using bundled ACTOVO payload: $OfflineArchive"
         $setupTiming.ReusedCachedPayload = $true
         Invoke-SetupMeasuredStage -Timing $setupTiming -Stage 'installer_staging' -Action {
             Copy-Item -LiteralPath $OfflineArchive -Destination $archivePath -Force
@@ -1903,7 +1903,7 @@ try {
 
     $extractDir = Join-Path $tempRoot 'extract'
     $archiveExtraction = Invoke-SetupMeasuredStage -Timing $setupTiming -Stage 'extract' -Action {
-        Expand-AgentDockReleaseArchive -ArchivePath $archivePath -DestinationPath $extractDir
+        Expand-ACTOVOReleaseArchive -ArchivePath $archivePath -DestinationPath $extractDir
     }
     Write-Host ("Validated {0} archive entries and streamed {1} required payload entries ({2} bytes)." -f `
         $archiveExtraction.entry_count, $archiveExtraction.selected_entry_count, $archiveExtraction.extracted_bytes)
@@ -1980,15 +1980,15 @@ try {
     # This catches architecture/runtime incompatibility while the previous installation is still intact.
     $preflightVersionOutput = @(& $sourceBinary version --json 2>&1)
     if ($LASTEXITCODE -ne 0) {
-        throw "AgentDock payload preflight failed with exit code $LASTEXITCODE."
+        throw "ACTOVO payload preflight failed with exit code $LASTEXITCODE."
     }
     try {
         $preflightVersionInfo = ($preflightVersionOutput | Out-String) | ConvertFrom-Json
     } catch {
-        throw "AgentDock payload preflight returned invalid version metadata: $($_.Exception.Message)"
+        throw "ACTOVO payload preflight returned invalid version metadata: $($_.Exception.Message)"
     }
     if ($null -eq $preflightVersionInfo -or [string]::IsNullOrWhiteSpace([string] $preflightVersionInfo.version)) {
-        throw 'AgentDock payload preflight did not return a version.'
+        throw 'ACTOVO payload preflight did not return a version.'
     }
 
     $payloadVersion = 'v' + ([string] $preflightVersionInfo.version).TrimStart('v')
@@ -1996,8 +1996,8 @@ try {
         if (!$ImportSource -or !$ImportSelection) { throw 'ImportSource and ImportSelection are both required.' }
         $migrator = Join-Path $extractDir 'actovo-migrate.exe'
         if (!(Test-Path -LiteralPath $migrator -PathType Leaf)) { throw 'The release payload does not contain actovo-migrate.exe.' }
-        $importArgs = @('import','--source',$ImportSource,'--destination',$runtimeAgentDockHome,'--selection',$ImportSelection,
-            '--port',"$Port",'--workspace',$runtimeAgentDockDefaultDir)
+        $importArgs = @('import','--source',$ImportSource,'--destination',$runtimeACTOVOHome,'--selection',$ImportSelection,
+            '--port',"$Port",'--workspace',$runtimeACTOVODefaultDir)
         if ($InstallChannel -eq 'setup') {
             Invoke-SetupRuntimeProcess -FilePath $migrator -Arguments (ConvertTo-NativeArguments $importArgs) -WaitForExit -PassThruOutput
         } else {
@@ -2007,7 +2007,7 @@ try {
     }
     $engineReadyOutput = & $sourceBinary install --engine-ready 2>$null
     if ($LASTEXITCODE -ne 0 -or ("$engineReadyOutput" -notlike '*actovo-installer-engine*')) {
-        throw 'Release archive does not contain an Installer Engine capable AgentDock binary.'
+        throw 'Release archive does not contain an Installer Engine capable ACTOVO binary.'
     }
     $generationBootstrapDirectory = Join-Path $versionsDir $payloadVersion
 
@@ -2019,12 +2019,12 @@ try {
     $pointerState = 'missing'
     $inspectJson = (& $sourceBinary install inspect --state-root $runtimeDir 2>$null | Out-String).Trim()
     if ($LASTEXITCODE -ne 0) {
-        throw 'AgentDock install inspect failed before reading the existing generation state.'
+        throw 'ACTOVO install inspect failed before reading the existing generation state.'
     }
     try {
         $installInspection = $inspectJson | ConvertFrom-Json
     } catch {
-        throw "AgentDock install inspect returned invalid JSON: $($_.Exception.Message)"
+        throw "ACTOVO install inspect returned invalid JSON: $($_.Exception.Message)"
     }
     $pointerState = [string] $installInspection.pointer_state
     if ($pointerState -eq 'invalid') {
@@ -2055,17 +2055,17 @@ try {
             $pointerState -ne 'committed' -or
             -not $sourceMatchesPointer) {
             $installErrorCode = 'stale-rollback-recovery-unsafe'
-            throw 'AgentDock found an incomplete OS adapter rollback, but the committed runtime does not match its recorded source version. Setup left the transaction untouched.'
+            throw 'ACTOVO found an incomplete OS adapter rollback, but the committed runtime does not match its recorded source version. Setup left the transaction untouched.'
         }
 
         if (-not (Test-Path -LiteralPath $runtimeManifestPath -PathType Leaf)) {
             $installErrorCode = 'stale-rollback-recovery-unsafe'
-            throw 'AgentDock cannot restart the previous runtime because its restored runtime manifest is missing.'
+            throw 'ACTOVO cannot restart the previous runtime because its restored runtime manifest is missing.'
         }
         # Stop the committed source through its native lifecycle, then remove only
         # a remaining listener that belongs to this installation. A foreign owner
         # is never killed and is reported by the port preflight below.
-        Write-Host 'Stopping managed AgentDock Core listeners before rollback recovery...'
+        Write-Host 'Stopping managed ACTOVO Core listeners before rollback recovery...'
         if ($InstallChannel -eq 'setup') {
             Invoke-SetupRuntimeProcess -FilePath $sourceBinary `
                 -Arguments (ConvertTo-NativeArguments -Values @('service', 'stop', '--runtime-root', $runtimeDir)) `
@@ -2074,15 +2074,15 @@ try {
             & $sourceBinary service stop --runtime-root $runtimeDir
             if ($LASTEXITCODE -ne 0) {
                 $installErrorCode = 'stale-rollback-recovery-failed'
-                throw "AgentDock could not stop the previous restored runtime (exit $LASTEXITCODE)."
+                throw "ACTOVO could not stop the previous restored runtime (exit $LASTEXITCODE)."
             }
         }
-        $recoveryGenerationDirectories = @(Get-AgentDockGenerationDirectories -VersionsDirectory $versionsDir)
-        Stop-AgentDockManagedPortOwners -Port $Port -StableCorePath $destinationBinary `
+        $recoveryGenerationDirectories = @(Get-ACTOVOGenerationDirectories -VersionsDirectory $versionsDir)
+        Stop-ACTOVOManagedPortOwners -Port $Port -StableCorePath $destinationBinary `
             -GenerationDirectories $recoveryGenerationDirectories
-        Assert-AgentDockPortAvailable -Port $Port
+        Assert-ACTOVOPortAvailable -Port $Port
 
-        Write-Host 'Starting the restored AgentDock runtime before confirming the previous rollback...'
+        Write-Host 'Starting the restored ACTOVO runtime before confirming the previous rollback...'
         if ($InstallChannel -eq 'setup') {
             Invoke-SetupRuntimeProcess -FilePath $sourceBinary `
                 -Arguments (ConvertTo-NativeArguments -Values @('service', 'start', '--runtime-root', $runtimeDir)) `
@@ -2091,11 +2091,11 @@ try {
             & $sourceBinary service start --runtime-root $runtimeDir
             if ($LASTEXITCODE -ne 0) {
                 $installErrorCode = 'stale-rollback-recovery-failed'
-                throw "AgentDock could not restart the previous restored runtime (exit $LASTEXITCODE)."
+                throw "ACTOVO could not restart the previous restored runtime (exit $LASTEXITCODE)."
             }
         }
 
-        Write-Host 'Confirming the healthy restored AgentDock runtime before Setup retries the upgrade...'
+        Write-Host 'Confirming the healthy restored ACTOVO runtime before Setup retries the upgrade...'
         $adapterRecoveryOutput = @(& $sourceBinary install abandon `
             --install-root $runtimeDir `
             --runtime-root $runtimeDir `
@@ -2105,26 +2105,26 @@ try {
         if ($adapterRecoveryExitCode -ne 0) {
             $installErrorCode = 'stale-rollback-recovery-failed'
             $adapterRecoveryText = (($adapterRecoveryOutput | Out-String).Trim())
-            throw "AgentDock could not confirm the previous restored runtime (exit $adapterRecoveryExitCode). $adapterRecoveryText"
+            throw "ACTOVO could not confirm the previous restored runtime (exit $adapterRecoveryExitCode). $adapterRecoveryText"
         }
 
         $reinspectJson = (& $sourceBinary install inspect --state-root $runtimeDir 2>$null | Out-String).Trim()
         if ($LASTEXITCODE -ne 0) {
             $installErrorCode = 'stale-rollback-recovery-failed'
-            throw 'AgentDock install inspect failed after confirming the previous restored runtime.'
+            throw 'ACTOVO install inspect failed after confirming the previous restored runtime.'
         }
         try {
             $installInspection = $reinspectJson | ConvertFrom-Json
         } catch {
             $installErrorCode = 'stale-rollback-recovery-failed'
-            throw "AgentDock install inspect returned invalid JSON after rollback confirmation: $($_.Exception.Message)"
+            throw "ACTOVO install inspect returned invalid JSON after rollback confirmation: $($_.Exception.Message)"
         }
         $pointerState = [string] $installInspection.pointer_state
         if ([string] $installInspection.state -ne 'rolled_back' -or
             [bool] $installInspection.requires_adapter_rollback_confirmation -or
             $pointerState -ne 'committed') {
             $installErrorCode = 'stale-rollback-recovery-failed'
-            throw 'AgentDock did not converge the previous failed rollback to a healthy rolled_back state. Setup left the runtime unchanged.'
+            throw 'ACTOVO did not converge the previous failed rollback to a healthy rolled_back state. Setup left the runtime unchanged.'
         }
         Write-Host 'Previous failed rollback was verified and closed; Setup can retry the upgrade.'
     }
@@ -2139,28 +2139,28 @@ try {
             Write-Host 'Incomplete installer generation pointer; Setup will let the Installer Engine recover.'
         } else {
             if (-not (Test-Path -LiteralPath $destinationBinary -PathType Leaf)) {
-                throw "AgentDock generation state is '$pointerState', but the stable recovery entry is missing: $destinationBinary"
+                throw "ACTOVO generation state is '$pointerState', but the stable recovery entry is missing: $destinationBinary"
             }
-            Write-Host "Resolving pending AgentDock generation transaction before Setup continues..."
+            Write-Host "Resolving pending ACTOVO generation transaction before Setup continues..."
             $recoveryOutput = @(& $destinationBinary version --json 2>&1)
             $recoveryExitCode = $LASTEXITCODE
             if ($recoveryExitCode -ne 0) {
                 $recoveryText = (($recoveryOutput | Out-String).Trim())
-                throw "AgentDock generation recovery failed with exit code $recoveryExitCode. $recoveryText"
+                throw "ACTOVO generation recovery failed with exit code $recoveryExitCode. $recoveryText"
             }
             # Re-inspect after the recovery action; Setup must not touch the generation until the pointer converges to committed.
             $reinspectJson = (& $sourceBinary install inspect --state-root $runtimeDir 2>$null | Out-String).Trim()
             if ($LASTEXITCODE -ne 0) {
-                throw 'AgentDock install inspect failed after generation recovery.'
+                throw 'ACTOVO install inspect failed after generation recovery.'
             }
             try {
                 $installInspection = $reinspectJson | ConvertFrom-Json
             } catch {
-                throw "AgentDock install inspect returned invalid JSON: $($_.Exception.Message)"
+                throw "ACTOVO install inspect returned invalid JSON: $($_.Exception.Message)"
             }
             $pointerState = [string] $installInspection.pointer_state
             if ($pointerState -ne 'committed') {
-                throw "AgentDock generation transaction is still '$pointerState'; Setup will not modify an unresolved generation."
+                throw "ACTOVO generation transaction is still '$pointerState'; Setup will not modify an unresolved generation."
             }
         }
     }
@@ -2177,11 +2177,11 @@ try {
         # Core/Tray have been replaced by shims. Probe both exact paths so retry never misses
         # a still-running legacy process just because active-version.json already exists.
         $processWasRunning =
-            (@(Get-AgentDockProcesses -BinaryPath $existingGenerationCore).Count -gt 0) -or
-            (@(Get-AgentDockProcesses -BinaryPath $destinationBinary).Count -gt 0)
+            (@(Get-ACTOVOProcesses -BinaryPath $existingGenerationCore).Count -gt 0) -or
+            (@(Get-ACTOVOProcesses -BinaryPath $destinationBinary).Count -gt 0)
         $trayProcessWasRunning =
-            (@(Get-AgentDockTrayProcesses -BinaryPath $existingGenerationTray).Count -gt 0) -or
-            (@(Get-AgentDockTrayProcesses -BinaryPath $destinationTrayBinary).Count -gt 0)
+            (@(Get-ACTOVOTrayProcesses -BinaryPath $existingGenerationTray).Count -gt 0) -or
+            (@(Get-ACTOVOTrayProcesses -BinaryPath $destinationTrayBinary).Count -gt 0)
     }
 
     # Setup upgrades and fresh installs share one Installer transaction. Do not pre-commit
@@ -2189,7 +2189,7 @@ try {
 
     New-Item -ItemType Directory -Path $InstallDir -Force | Out-Null
     if (-not $generationLayoutDetected) {
-        $processWasRunning = @(Get-AgentDockProcesses -BinaryPath $destinationBinary).Count -gt 0
+        $processWasRunning = @(Get-ACTOVOProcesses -BinaryPath $destinationBinary).Count -gt 0
     }
 
     # One-time pre-generation migration must establish a real known-good source before
@@ -2201,11 +2201,11 @@ try {
         $pointerState -eq 'missing') {
         if (-not (Test-Path -LiteralPath $destinationBinary -PathType Leaf) -or
             -not (Test-Path -LiteralPath $destinationTrayBinary -PathType Leaf)) {
-            throw 'Existing legacy AgentDock installation is incomplete; Core and Tray are required for generation migration.'
+            throw 'Existing legacy ACTOVO installation is incomplete; Core and Tray are required for generation migration.'
         }
         $legacyVersionOutput = @(& $destinationBinary version --json 2>&1)
         if ($LASTEXITCODE -ne 0) {
-            throw 'Unable to read the existing legacy AgentDock version before generation migration.'
+            throw 'Unable to read the existing legacy ACTOVO version before generation migration.'
         }
         try {
             $legacyVersionInfo = ($legacyVersionOutput | Out-String) | ConvertFrom-Json
@@ -2214,7 +2214,7 @@ try {
             }
             $legacyBootstrapVersion = 'v' + ([string] $legacyVersionInfo.version).TrimStart('v')
         } catch {
-            throw "Existing legacy AgentDock returned invalid version metadata: $($_.Exception.Message)"
+            throw "Existing legacy ACTOVO returned invalid version metadata: $($_.Exception.Message)"
         }
         $legacyBootstrapJson = (& $sourceBinary install prepare-windows-legacy `
             --install-root $runtimeDir `
@@ -2237,7 +2237,7 @@ try {
     }
     if ($effectivePrivilegeMode -eq 'elevated' -or $taskState.Exists) {
         $taskAction = if ($effectivePrivilegeMode -eq 'elevated') { 'prepare-elevated' } else { 'prepare-standard' }
-        $taskActionResult = Start-ElevatedAgentDockTaskAction `
+        $taskActionResult = Start-ElevatedACTOVOTaskAction `
             -Action $taskAction `
             -BackupDirectory $taskBackupDirectory `
             -AdminLauncherPath $sourceTrayBinary `
@@ -2250,10 +2250,10 @@ try {
                 # therefore continue safely without administrator-enhanced core mode.
                 $effectivePrivilegeMode = 'standard'
                 $installWarningCode = 'elevated-mode-fallback'
-                $installWarningMessage = 'Windows did not start the administrator approval request. AgentDock continued in standard user mode.'
+                $installWarningMessage = 'Windows did not start the administrator approval request. ACTOVO continued in standard user mode.'
                 Write-Warning "$installWarningMessage Details: $($taskActionResult.ErrorMessage)"
             } else {
-                throw "Administrator approval for AgentDock was not completed: $($taskActionResult.ErrorMessage)"
+                throw "Administrator approval for ACTOVO was not completed: $($taskActionResult.ErrorMessage)"
             }
         } else {
             # Once the elevated helper actually started, task state may have changed even if the helper
@@ -2262,23 +2262,23 @@ try {
             if (-not $taskActionResult.Succeeded) {
                 throw $taskActionResult.ErrorMessage
             }
-            Write-Host "Prepared AgentDock scheduled task transaction: $taskAction"
+            Write-Host "Prepared ACTOVO scheduled task transaction: $taskAction"
         }
     }
     $serviceStopStartedAt = [DateTime]::UtcNow
     $serviceStopWatch = [Diagnostics.Stopwatch]::StartNew()
     try {
-        $agentDockStopAttempted = $true
+        $actovoStopAttempted = $true
         $trayStopAttempted = $true
-        $stopGenerationDirectories = @(Get-AgentDockGenerationDirectories -VersionsDirectory $versionsDir)
+        $stopGenerationDirectories = @(Get-ACTOVOGenerationDirectories -VersionsDirectory $versionsDir)
         if ($generationLayoutDetected) {
             $stopGenerationDirectories += $existingGenerationDirectory
         }
-        Stop-AgentDockRuntimeForUpgrade -StableCorePath $destinationBinary -StableTrayPath $destinationTrayBinary `
+        Stop-ACTOVORuntimeForUpgrade -StableCorePath $destinationBinary -StableTrayPath $destinationTrayBinary `
             -GenerationDirectories $stopGenerationDirectories `
             -CoreWasRunning ([ref] $processWasRunning) -TrayWasRunning ([ref] $trayProcessWasRunning)
-        $Port = Resolve-AgentDockAvailablePort -PreferredPort $Port
-        Assert-AgentDockPortAvailable -Port $Port
+        $Port = Resolve-ACTOVOAvailablePort -PreferredPort $Port
+        Assert-ACTOVOPortAvailable -Port $Port
 
         # Stable entries remain the rollback boundary for both legacy bootstrap and same-version repair.
         # Preserve them before replacement even when active-version.json already exists.
@@ -2317,8 +2317,8 @@ try {
 
     Add-UserPath -Directory $InstallDir
 
-    $agentDockHome = $runtimeAgentDockHome
-    $workspace = $runtimeAgentDockDefaultDir
+    $actovoHome = $runtimeACTOVOHome
+    $workspace = $runtimeACTOVODefaultDir
     # The Installer Engine must observe and exclusively create a new Home before
     # initializing clean-install permissions. Precreating it here would erase that
     # evidence; an existing Home (even without policy.json) must remain untouched.
@@ -2335,7 +2335,7 @@ try {
         $tunnelStopOutput = @(& $existingGenerationCore tunnel stop --runtime-root $runtimeDir 2>&1)
         if ($LASTEXITCODE -ne 0) {
             $tunnelStopDetail = ($tunnelStopOutput | Out-String).Trim()
-            throw "Unable to stop the existing AgentDock Tunnel supervisor before update. $tunnelStopDetail"
+            throw "Unable to stop the existing ACTOVO Tunnel supervisor before update. $tunnelStopDetail"
         }
     }
 
@@ -2362,18 +2362,18 @@ try {
     if ($RegisterStartup) {
         New-Item -ItemType Directory -Path $runtimeDir -Force | Out-Null
 
-        $existingAuthToken = Read-ProtectedText -Path $tokenPath -Entropy 'agentdock.startup.v1'
+        $existingAuthToken = Read-ProtectedText -Path $tokenPath -Entropy 'actovo.startup.v1'
         if ([string]::IsNullOrWhiteSpace($AuthToken)) {
             $AuthToken = $existingAuthToken
         }
         if ([string]::IsNullOrWhiteSpace($AuthToken)) {
-            $AuthToken = New-AgentDockToken
+            $AuthToken = New-ACTOVOToken
         }
         if (-not [string]::Equals($AuthToken, $existingAuthToken, [StringComparison]::Ordinal)) {
             if ([string]::IsNullOrWhiteSpace($existingAuthToken)) {
                 Backup-UnreadableProtectedText -Path $tokenPath
             }
-            Write-ProtectedText -Path $tokenPath -Value $AuthToken -Entropy 'agentdock.startup.v1'
+            Write-ProtectedText -Path $tokenPath -Value $AuthToken -Entropy 'actovo.startup.v1'
         }
 
         $oauthCredentials = Initialize-OAuthCredentials `
@@ -2425,7 +2425,7 @@ try {
                     throw 'A fixed Cloudflare hostname requires a Tunnel Token.'
                 }
                 if (-not [string]::Equals($TunnelToken, $existingTunnelToken, [StringComparison]::Ordinal)) {
-                    Write-ProtectedText -Path $tunnelTokenPath -Value $TunnelToken -Entropy 'agentdock.cloudflare.tunnel.v1'
+                    Write-ProtectedText -Path $tunnelTokenPath -Value $TunnelToken -Entropy 'actovo.cloudflare.tunnel.v1'
                 }
             }
             Write-TextFile -Path $serverUrlPath -Value $ServerUrl
@@ -2454,7 +2454,7 @@ exit `$LASTEXITCODE
         if ($preserveTailscale) { $publicUrl = $preservedTailscaleOrigin }
         if ($effectivePrivilegeMode -eq 'elevated') {
             Remove-ItemProperty -LiteralPath $runKey -Name $runValueName -ErrorAction SilentlyContinue
-            Enable-AgentDockTask
+            Enable-ACTOVOTask
         } else {
             $startupCommand = "`"$destinationTrayBinary`" --start-core --runtime-root `"$runtimeDir`""
             Set-RunValue -RegistryPath $runKey -Name $runValueName -Value $startupCommand
@@ -2500,8 +2500,8 @@ exit `$LASTEXITCODE
             '--port', "$Port",
             '--tunnel-mode', $resolvedTunnelMode,
             '--privilege-mode', $effectivePrivilegeMode,
-            '--actovo-home', $runtimeAgentDockHome,
-            '--actovo-default-dir', $runtimeAgentDockDefaultDir,
+            '--actovo-home', $runtimeACTOVOHome,
+            '--actovo-default-dir', $runtimeACTOVODefaultDir,
             '--startup-value-name', $runValueName,
             '--tray-startup-value-name', $trayRunValueName,
             '--cloudflared-startup-value-name', $cloudflaredRunValueName,
@@ -2616,7 +2616,7 @@ exit `$LASTEXITCODE
         } elseif ($RegisterStartup) {
             Invoke-SetupMeasuredStage -Timing $setupTiming -Stage 'service_start' -Action {
                 if ($effectivePrivilegeMode -eq 'elevated') {
-                    Start-AgentDockTask -AgentDockBinary $destinationBinary -ExpectedUserSid $taskUser.Sid
+                    Start-ACTOVOTask -ACTOVOBinary $destinationBinary -ExpectedUserSid $taskUser.Sid
                 } elseif ($InstallChannel -eq 'setup') {
                     Invoke-SetupRuntimeProcess `
                         -FilePath $sourceBinary `
@@ -2625,12 +2625,12 @@ exit `$LASTEXITCODE
                 } else {
                     & $destinationBinary service start --runtime-root $runtimeDir
                     if ($LASTEXITCODE -ne 0) {
-                        throw "AgentDock native service start failed with exit code $LASTEXITCODE."
+                        throw "ACTOVO native service start failed with exit code $LASTEXITCODE."
                     }
                 }
             } | Out-Null
             Invoke-SetupMeasuredStage -Timing $setupTiming -Stage 'readiness_wait' -Action {
-                Wait-AgentDockHealth -HealthPort $Port
+                Wait-ACTOVOHealth -HealthPort $Port
             } | Out-Null
             $healthStatus = 'healthy'
 
@@ -2649,12 +2649,12 @@ exit `$LASTEXITCODE
                 } else {
                     & $destinationBinary service start --runtime-root $runtimeDir
                     if ($LASTEXITCODE -ne 0) {
-                        throw "AgentDock native service restart failed with exit code $LASTEXITCODE."
+                        throw "ACTOVO native service restart failed with exit code $LASTEXITCODE."
                     }
                 }
             } | Out-Null
             Invoke-SetupMeasuredStage -Timing $setupTiming -Stage 'readiness_wait' -Action {
-                Wait-AgentDockHealth -HealthPort $Port
+                Wait-ACTOVOHealth -HealthPort $Port
             } | Out-Null
             $healthStatus = 'healthy'
         }
@@ -2664,7 +2664,7 @@ exit `$LASTEXITCODE
             if ($enginePrepared -and -not $engineCommitted) {
                 $activationTrayBinary = Join-Path $generationBootstrapDirectory 'ACTOVO.exe'
             }
-            Start-AgentDockTray -BinaryPath $activationTrayBinary
+            Start-ACTOVOTray -BinaryPath $activationTrayBinary
         }
     } catch {
         if ($existingInstallDetected -or $effectivePrivilegeMode -ne 'standard') {
@@ -2672,7 +2672,7 @@ exit `$LASTEXITCODE
         }
 
         $healthStatus = 'deferred'
-        $activationWarningMessage = 'AgentDock was installed and startup was configured, but immediate runtime activation or verification did not complete. Start AgentDock from the Start menu or sign in again to retry.'
+        $activationWarningMessage = 'ACTOVO was installed and startup was configured, but immediate runtime activation or verification did not complete. Start ACTOVO from the Start menu or sign in again to retry.'
         if ([string]::IsNullOrWhiteSpace($installWarningMessage)) {
             $installWarningMessage = $activationWarningMessage
         } else {
@@ -2719,7 +2719,7 @@ exit `$LASTEXITCODE
         } catch {
             # Network/public readiness stays a soft dependency, but failure to schedule the local
             # Tunnel host is actionable. Keep Core committed and surface the degraded public state.
-            $tunnelWarningMessage = 'AgentDock was installed successfully, but public access could not be started in the background. Open the control panel or sign in again to retry.'
+            $tunnelWarningMessage = 'ACTOVO was installed successfully, but public access could not be started in the background. Open the control panel or sign in again to retry.'
             if ([string]::IsNullOrWhiteSpace($installWarningMessage)) {
                 $installWarningMessage = $tunnelWarningMessage
             } else {
@@ -2748,12 +2748,12 @@ exit `$LASTEXITCODE
     try {
         Write-SetupTimingSummary -Timing $setupTiming -RuntimeRoot $runtimeDir -InstallerTiming $engineTiming
     } catch {
-        Write-Warning "AgentDock installation completed, but the timing summary could not be written: $($_.Exception.Message)"
+        Write-Warning "ACTOVO installation completed, but the timing summary could not be written: $($_.Exception.Message)"
     }
     Write-InstallResult `
         -Path $ResultFile `
         -Success $true `
-        -Message 'AgentDock installation completed.' `
+        -Message 'ACTOVO installation completed.' `
         -InstalledVersion $Version `
         -LocalMCPUrl $localMCPUrl `
         -PublicMCPUrl $publicMCPUrl `
@@ -2764,7 +2764,7 @@ exit `$LASTEXITCODE
         -WarningCode $installWarningCode `
         -WarningMessage $installWarningMessage
 
-    Write-Host "AgentDock installed: $destinationBinary"
+    Write-Host "ACTOVO installed: $destinationBinary"
     Write-Host "Local MCP address: $localMCPUrl"
     Write-Host 'Open a new terminal if the updated user PATH is not visible yet.'
     if ($RegisterStartup) {
@@ -2772,14 +2772,14 @@ exit `$LASTEXITCODE
     }
     if ($resolvedTunnelMode -ne 'none') {
         Write-Host ''
-        Write-Host 'AgentDock public access configured'
+        Write-Host 'ACTOVO public access configured'
         Write-Host "Public mode: $resolvedTunnelMode"
         if (-not [string]::IsNullOrWhiteSpace($publicUrl)) {
             Write-Host "Public address: $publicUrl"
             Write-Host "MCP address: $publicUrl/mcp"
         } else {
             Write-Host 'Public access is starting in the background.'
-            Write-Host 'Open the AgentDock control panel to view the public address when it is ready.'
+            Write-Host 'Open the ACTOVO control panel to view the public address when it is ready.'
         }
         Write-Host "Bearer Token: $AuthToken"
         Write-Host "OAuth login password: $OAuthPassword"
@@ -2804,7 +2804,7 @@ exit `$LASTEXITCODE
     try {
         $rollbackCorePath = ''
         $rollbackTrayPath = ''
-        $rollbackGenerationDirectories = @(Get-AgentDockGenerationDirectories -VersionsDirectory $versionsDir)
+        $rollbackGenerationDirectories = @(Get-ACTOVOGenerationDirectories -VersionsDirectory $versionsDir)
         if ($generationLayoutDetected -or $enginePrepared) {
             $rollbackCorePath = $destinationBinary
             $rollbackTrayPath = $destinationTrayBinary
@@ -2813,13 +2813,13 @@ exit `$LASTEXITCODE
             if ($trayStopAttempted -or $stableFilesMayBeReplaced -or $trayStartupRegistrationChanged) {
                 $rollbackTrayPath = $destinationTrayBinary
             }
-            if ($agentDockStopAttempted -or $stableFilesMayBeReplaced -or $startupRegistrationChanged) {
+            if ($actovoStopAttempted -or $stableFilesMayBeReplaced -or $startupRegistrationChanged) {
                 $rollbackCorePath = $destinationBinary
             }
         }
         # Preserve the original running-state snapshot: target processes started
         # by this attempt must not become reasons to restart a failed fresh install.
-        Stop-AgentDockRuntimeForUpgrade -StableCorePath $rollbackCorePath -StableTrayPath $rollbackTrayPath `
+        Stop-ACTOVORuntimeForUpgrade -StableCorePath $rollbackCorePath -StableTrayPath $rollbackTrayPath `
             -GenerationDirectories $rollbackGenerationDirectories
         if ($cloudflaredStopAttempted -or $cloudflaredReplacementStarted -or $tunnelStartupRegistrationChanged) {
             [void] (Stop-CloudflaredForUpgrade -BinaryPath $cloudflaredBinary)
@@ -2892,7 +2892,7 @@ exit `$LASTEXITCODE
 
         if ($taskTransactionStarted -and -not $taskTransactionCommitted) {
             try {
-                $restoreTaskActionResult = Start-ElevatedAgentDockTaskAction `
+                $restoreTaskActionResult = Start-ElevatedACTOVOTaskAction `
                     -Action restore `
                     -BackupDirectory $taskBackupDirectory `
                     -AdminLauncherPath $sourceTrayBinary `
@@ -2900,7 +2900,7 @@ exit `$LASTEXITCODE
                     -RuntimeRoot $runtimeDir `
                     -TaskUser $taskUser
                 if (-not $restoreTaskActionResult.Started) {
-                    throw "Administrator approval for AgentDock rollback was not completed: $($restoreTaskActionResult.ErrorMessage)"
+                    throw "Administrator approval for ACTOVO rollback was not completed: $($restoreTaskActionResult.ErrorMessage)"
                 }
                 if (-not $restoreTaskActionResult.Succeeded) {
                     throw $restoreTaskActionResult.ErrorMessage
@@ -2916,19 +2916,19 @@ exit `$LASTEXITCODE
                     New-Item -ItemType Directory -Path $taskRecoveryPath -Force | Out-Null
                     $taskBackupStatePath = Join-Path $taskBackupDirectory 'state.json'
                     if (-not (Test-Path -LiteralPath $taskBackupStatePath -PathType Leaf)) {
-                        throw "AgentDock scheduled-task backup state is missing: $taskBackupStatePath"
+                        throw "ACTOVO scheduled-task backup state is missing: $taskBackupStatePath"
                     }
                     Copy-Item -LiteralPath $taskBackupStatePath -Destination $taskRecoveryPath -Force
                     $taskBackupXmlPath = Join-Path $taskBackupDirectory 'task.xml'
                     if (Test-Path -LiteralPath $taskBackupXmlPath -PathType Leaf) {
                         Copy-Item -LiteralPath $taskBackupXmlPath -Destination $taskRecoveryPath -Force
                     }
-                    Write-Warning "AgentDock scheduled-task recovery files were preserved at: $taskRecoveryPath"
+                    Write-Warning "ACTOVO scheduled-task recovery files were preserved at: $taskRecoveryPath"
                 } catch {
-                    Write-Warning "AgentDock could not preserve scheduled-task recovery files: $($_.Exception.Message)"
+                    Write-Warning "ACTOVO could not preserve scheduled-task recovery files: $($_.Exception.Message)"
                     $taskRecoveryPath = ''
                 }
-                Write-Warning "AgentDock scheduled-task rollback failed: $($taskRollbackError.Exception.Message)"
+                Write-Warning "ACTOVO scheduled-task rollback failed: $($taskRollbackError.Exception.Message)"
             }
         }
 
@@ -2937,12 +2937,12 @@ exit `$LASTEXITCODE
             $restoredManifest = Get-Content -LiteralPath $runtimeManifestPath -Raw -Encoding UTF8 | ConvertFrom-Json
             if ($restoredManifest.PSObject.Properties['port']) { $rollbackHealthPort = [int]$restoredManifest.port }
         }
-        $taskWillRestartAgentDock = $false
+        $taskWillRestartACTOVO = $false
         if ($taskRestored -and $taskState.WasRunning) {
-            Start-AgentDockTask -AgentDockBinary $sourceBinary -ExpectedUserSid $taskUser.Sid
-            $taskWillRestartAgentDock = $true
+            Start-ACTOVOTask -ACTOVOBinary $sourceBinary -ExpectedUserSid $taskUser.Sid
+            $taskWillRestartACTOVO = $true
         }
-        if ($processWasRunning -and -not $taskWillRestartAgentDock) {
+        if ($processWasRunning -and -not $taskWillRestartACTOVO) {
             if (Test-Path -LiteralPath $destinationBinary -PathType Leaf) {
                 # The Engine transaction has restored the committed source generation. Wait for the
                 # source Core to become healthy before confirming the outer adapter rollback.
@@ -2954,15 +2954,15 @@ exit `$LASTEXITCODE
                 } else {
                     & $sourceBinary service start --runtime-root $runtimeDir
                     if ($LASTEXITCODE -ne 0) {
-                        throw "AgentDock rollback service start failed with exit code $LASTEXITCODE."
+                        throw "ACTOVO rollback service start failed with exit code $LASTEXITCODE."
                     }
                 }
-                Wait-AgentDockHealth -HealthPort $rollbackHealthPort
+                Wait-ACTOVOHealth -HealthPort $rollbackHealthPort
             } elseif (Test-Path -LiteralPath $launcherPath -PathType Leaf) {
-                Start-AgentDockLauncher -LauncherPath $launcherPath
+                Start-ACTOVOLauncher -LauncherPath $launcherPath
             }
-        } elseif ($taskWillRestartAgentDock) {
-            Wait-AgentDockHealth -HealthPort $rollbackHealthPort
+        } elseif ($taskWillRestartACTOVO) {
+            Wait-ACTOVOHealth -HealthPort $rollbackHealthPort
         }
         if ($cloudflaredProcessWasRunning) {
             # Rollback success is anchored to the restored source Core + local health. Tunnel/public
@@ -2992,11 +2992,11 @@ exit `$LASTEXITCODE
             }
         }
         if ($trayProcessWasRunning -and (Test-Path -LiteralPath $destinationTrayBinary -PathType Leaf)) {
-            Start-AgentDockTray -BinaryPath $destinationTrayBinary
+            Start-ACTOVOTray -BinaryPath $destinationTrayBinary
         }
     } catch {
         $rollbackError = $_
-        Write-Warning "AgentDock rollback failed: $($_.Exception.Message)"
+        Write-Warning "ACTOVO rollback failed: $($_.Exception.Message)"
     }
 
     if (($enginePrepared -or $engineCommitted) -and (Test-Path -LiteralPath $sourceBinary -PathType Leaf)) {
@@ -3028,14 +3028,14 @@ exit `$LASTEXITCODE
     $resultErrorRecord = $installError
     if ($null -ne $taskRollbackError) {
         $resultErrorCode = 'elevated-task-rollback-failed'
-        $resultMessage = "AgentDock installation failed and the previous administrator-enhanced task could not be restored automatically. Original error: $($installError.Exception.Message) Rollback error: $($taskRollbackError.Exception.Message)"
+        $resultMessage = "ACTOVO installation failed and the previous administrator-enhanced task could not be restored automatically. Original error: $($installError.Exception.Message) Rollback error: $($taskRollbackError.Exception.Message)"
         if (-not [string]::IsNullOrWhiteSpace($taskRecoveryPath)) {
             $resultMessage += " Recovery files: $taskRecoveryPath"
         }
         $resultErrorRecord = $taskRollbackError
     } elseif ($null -ne $rollbackError) {
         $resultErrorCode = 'rollback-failed'
-        $resultMessage = "AgentDock installation failed and rollback did not complete. Original error: $($installError.Exception.Message) Rollback error: $($rollbackError.Exception.Message)"
+        $resultMessage = "ACTOVO installation failed and rollback did not complete. Original error: $($installError.Exception.Message) Rollback error: $($rollbackError.Exception.Message)"
         $resultErrorRecord = $rollbackError
     }
 
@@ -3048,7 +3048,7 @@ exit `$LASTEXITCODE
     try {
         Write-SetupTimingSummary -Timing $setupTiming -RuntimeRoot $runtimeDir -InstallerTiming $engineTiming
     } catch {
-        Write-Warning "AgentDock failure timing summary could not be written: $($_.Exception.Message)"
+        Write-Warning "ACTOVO failure timing summary could not be written: $($_.Exception.Message)"
     }
 
     Write-InstallResult `

@@ -14,7 +14,7 @@ $ProgressPreference = 'SilentlyContinue'
 $archive = (Resolve-Path -LiteralPath $ArchivePath).Path
 $checksum = (Resolve-Path -LiteralPath $ChecksumPath).Path
 $tempBase = if (-not [string]::IsNullOrWhiteSpace($env:RUNNER_TEMP)) { $env:RUNNER_TEMP } else { [IO.Path]::GetTempPath() }
-$testRoot = Join-Path $tempBase ('agentdock-legacy-migration-e2e-' + [Guid]::NewGuid().ToString('N'))
+$testRoot = Join-Path $tempBase ('actovo-legacy-migration-e2e-' + [Guid]::NewGuid().ToString('N'))
 $extractRoot = Join-Path $testRoot 'release'
 $runtimeRoot = Join-Path $testRoot 'runtime'
 $binRoot = Join-Path $runtimeRoot 'bin'
@@ -46,7 +46,7 @@ function Wait-NoDesktopRepairProcess {
     throw 'automatic desktop repair did not exit before the explicit migration E2E'
 }
 
-function Test-InternalAgentDockProcess {
+function Test-InternalACTOVOProcess {
     param(
         [Parameter(Mandatory = $true)]
         [string] $CommandMarker
@@ -74,7 +74,7 @@ Copy-Item (Join-Path $extractRoot 'manage-windows.ps1') (Join-Path $runtimeRoot 
 
 $versionOutput = (& $core --version | Out-String).Trim()
 if ([string]::IsNullOrWhiteSpace($Version)) {
-    if ($versionOutput -notmatch '^AgentDock(?: Workbench)? v(?<version>[0-9]+\.[0-9]+\.[0-9]+)') {
+    if ($versionOutput -notmatch '^ACTOVO(?: Workbench)? v(?<version>[0-9]+\.[0-9]+\.[0-9]+)') {
         throw "cannot derive Release version from: $versionOutput"
     }
     $Version = $Matches.version
@@ -83,18 +83,18 @@ if ([string]::IsNullOrWhiteSpace($Version)) {
 $manifest = [ordered]@{
     schema_version = 1
     install_root = $runtimeRoot
-    agentdock_home = $homeRoot
-    agentdock_default_dir = $defaultRoot
-    agentdock_binary = $core
+    actovo_home = $homeRoot
+    actovo_default_dir = $defaultRoot
+    actovo_binary = $core
     tray_binary = $tray
-    agentdock_launcher = ''
-    agentdock_task_name = ''
+    actovo_launcher = ''
+    actovo_task_name = ''
     privilege_mode = 'standard'
     cloudflared_binary = ''
     cloudflared_launcher = ''
-    startup_value_name = 'AgentDockLegacyMigrationE2E'
-    tray_startup_value_name = 'AgentDockTrayLegacyMigrationE2E'
-    cloudflared_startup_value_name = 'AgentDockCloudflaredLegacyMigrationE2E'
+    startup_value_name = 'ACTOVOLegacyMigrationE2E'
+    tray_startup_value_name = 'ACTOVOTrayLegacyMigrationE2E'
+    cloudflared_startup_value_name = 'ACTOVOCloudflaredLegacyMigrationE2E'
     host = '127.0.0.1'
     port = $port
     local_mcp_url = "http://127.0.0.1:$port/mcp"
@@ -117,7 +117,7 @@ $manifest = [ordered]@{
 
 $startupMigrationGuard = $null
 try {
-    if ($LASTEXITCODE -ne 0 -or $versionOutput -notmatch ("AgentDock(?: Workbench)? v" + [regex]::Escape($Version))) {
+    if ($LASTEXITCODE -ne 0 -or $versionOutput -notmatch ("ACTOVO(?: Workbench)? v" + [regex]::Escape($Version))) {
         throw "flat Core version mismatch: $versionOutput"
     }
 
@@ -136,7 +136,7 @@ try {
     }
     & $core service start --runtime-root $runtimeRoot
     if ($LASTEXITCODE -ne 0) {
-        $coreLog = Join-Path $runtimeRoot 'logs\agentdock.err.log'
+        $coreLog = Join-Path $runtimeRoot 'logs\actovo.err.log'
         if (Test-Path -LiteralPath $coreLog -PathType Leaf) {
             Write-Host '=== flat Core startup log ==='
             Get-Content -LiteralPath $coreLog -Raw -ErrorAction SilentlyContinue | Write-Host
@@ -185,7 +185,7 @@ try {
                     if ($active.state -ne 'committed' -or $active.active_version -ne "v$Version") {
                         continue
                     }
-                    if (Test-InternalAgentDockProcess -CommandMarker '__migrate-windows-legacy-layout') {
+                    if (Test-InternalACTOVOProcess -CommandMarker '__migrate-windows-legacy-layout') {
                         continue
                     }
                     if ((Get-FileHash -LiteralPath $core -Algorithm SHA256).Hash -ne $flatCoreHash -or
@@ -259,7 +259,7 @@ try {
             }
             $stableVersion = (& $core --version | Out-String).Trim()
             $lastCheckpoint = "stable Core version=$stableVersion exit=$LASTEXITCODE"
-            if ($LASTEXITCODE -ne 0 -or $stableVersion -notmatch ("AgentDock(?: Workbench)? v" + [regex]::Escape($Version))) {
+            if ($LASTEXITCODE -ne 0 -or $stableVersion -notmatch ("ACTOVO(?: Workbench)? v" + [regex]::Escape($Version))) {
                 continue
             }
             $health = Invoke-RestMethod -UseBasicParsing -Uri "http://127.0.0.1:$port/healthz" -TimeoutSec 2

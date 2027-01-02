@@ -148,8 +148,8 @@ func newScopedEnvTestRuntime(t *testing.T) *Runtime {
 	t.Helper()
 	root := t.TempDir()
 	cfg := config.Config{
-		AgentDockDefaultDir: root,
-		AgentDockHome:       filepath.Join(root, ".actovo"),
+		ACTOVODefaultDir: root,
+		ACTOVOHome:       filepath.Join(root, ".actovo"),
 	}
 	if err := cfg.Normalize(); err != nil {
 		t.Fatal(err)
@@ -355,7 +355,7 @@ func TestWorkspaceSkillDoesNotReceiveManagedDataDir(t *testing.T) {
 	runtime := newScopedEnvTestRuntime(t)
 	defer runtime.Close()
 
-	workspaceRoot := runtime.cfg.AgentDockDefaultDir
+	workspaceRoot := runtime.cfg.ACTOVODefaultDir
 	packageRoot := filepath.Join(workspaceRoot, ".agents", "skills", "workspace-skill")
 	if err := os.MkdirAll(packageRoot, 0o700); err != nil {
 		t.Fatal(err)
@@ -409,7 +409,7 @@ func TestExecCommandPreservesExistingSkillSelectors(t *testing.T) {
 		}
 		expected := root
 		if field == "skill_env" {
-			expected = rt.cfg.AgentDockDefaultDir
+			expected = rt.cfg.ACTOVODefaultDir
 		}
 		if !sameExistingTestPath(fmt.Sprint(result["workdir"]), expected) {
 			t.Fatalf("selector %s changed cwd semantics: %#v", field, result)

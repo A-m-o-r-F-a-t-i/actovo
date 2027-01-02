@@ -250,7 +250,7 @@ func TestOAuthDynamicRegistrationAuthorizationCodeAndRefreshFlow(t *testing.T) {
 	}
 	assertAuthorizedAccessToken(t, cfg, store, refreshed.AccessToken)
 	wrongResourceConfig := cfg
-	wrongResourceConfig.OAuthServerURL = "https://other-agentdock.example"
+	wrongResourceConfig.OAuthServerURL = "https://other-actovo.example"
 	wrongResourceRequest := httptest.NewRequest(http.MethodPost, "/mcp", nil)
 	wrongResourceRequest.Header.Set("Authorization", "Bearer "+refreshed.AccessToken)
 	if authorizedOAuth(wrongResourceRequest, wrongResourceConfig, store) {
@@ -650,7 +650,7 @@ func oauthTestConfig(t *testing.T) config.Config {
 	t.Helper()
 	cfg := testConfig(t)
 	cfg.OAuthEnabled = true
-	cfg.OAuthServerURL = "https://agentdock.example"
+	cfg.OAuthServerURL = "https://actovo.example"
 	return cfg
 }
 

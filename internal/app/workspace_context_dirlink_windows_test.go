@@ -20,7 +20,7 @@ func TestReadFileRejectsWindowsWorkspaceAliases(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(outside, "marker.txt"), []byte("outside"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	createWorkspaceDirectoryLinkForTest(t, outside, filepath.Join(r.cfg.AgentDockDefaultDir, "outside-alias"))
+	createWorkspaceDirectoryLinkForTest(t, outside, filepath.Join(r.cfg.ACTOVODefaultDir, "outside-alias"))
 	for name, path := range map[string]string{
 		"ADS": "marker.txt:alternate", "UNC": `\\workspace-denied.invalid\share\marker.txt`,
 		"Junction": filepath.Join("outside-alias", "marker.txt"),

@@ -133,11 +133,11 @@ func runStatusControl(ctx context.Context, args []string, stdout, stderr io.Writ
 
 func runTaskControl(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 	if len(args) == 0 {
-		return controlErrorf(controlExitInvalid, "用法：agentdock task <create|list|show|steps|calls|follow|checkpoint|block|resume|final-review|complete|cancel|pin|unpin|tags|archive|unarchive|trash|restore|rename|delete|export> ...")
+		return controlErrorf(controlExitInvalid, "用法：actovo task <create|list|show|steps|calls|follow|checkpoint|block|resume|final-review|complete|cancel|pin|unpin|tags|archive|unarchive|trash|restore|rename|delete|export> ...")
 	}
 	action := strings.ToLower(args[0])
 	var raw controlOptions
-	flags := newControlFlagSet("agentdock task "+action, stderr, &raw)
+	flags := newControlFlagSet("actovo task "+action, stderr, &raw)
 	status := flags.String("status", "", "状态筛选、checkpoint 状态或 final-review 状态")
 	view := flags.String("view", "", "任务视图：active、archived、trash 或 all")
 	search := flags.String("search", "", "搜索标题、目标或摘要")
@@ -202,7 +202,7 @@ func runTaskControl(ctx context.Context, args []string, stdout, stderr io.Writer
 	}
 	if action == "create" {
 		if len(positionals) != 0 || strings.TrimSpace(*title) == "" || strings.TrimSpace(*goal) == "" || len(conditions) == 0 {
-			return controlErrorf(controlExitInvalid, "用法：agentdock task create --title <标题> --goal <目标> --condition <条件> [--task-step id=title]")
+			return controlErrorf(controlExitInvalid, "用法：actovo task create --title <标题> --goal <目标> --condition <条件> [--task-step id=title]")
 		}
 		parsedSteps, parseErr := parseTaskSteps(steps)
 		if parseErr != nil {
@@ -397,11 +397,11 @@ func runTaskControl(ctx context.Context, args []string, stdout, stderr io.Writer
 
 func runActivityControl(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 	if len(args) == 0 {
-		return controlErrorf(controlExitInvalid, "用法：agentdock activity <list|watch|export> ...")
+		return controlErrorf(controlExitInvalid, "用法：actovo activity <list|watch|export> ...")
 	}
 	action := strings.ToLower(args[0])
 	var raw controlOptions
-	flags := newControlFlagSet("agentdock activity "+action, stderr, &raw)
+	flags := newControlFlagSet("actovo activity "+action, stderr, &raw)
 	limit := flags.Int("limit", 100, "最大返回数量")
 	after := flags.Int64("after", 0, "从指定序号之后读取")
 	before := flags.Int64("before", 0, "读取指定序号之前的记录")
@@ -463,14 +463,14 @@ func runActivityControl(ctx context.Context, args []string, stdout, stderr io.Wr
 
 func runWorkspaceControl(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 	if len(args) == 0 {
-		return controlErrorf(controlExitInvalid, "用法：agentdock workspace <list|show|status|create|register|update|validate|resolve> ...")
+		return controlErrorf(controlExitInvalid, "用法：actovo workspace <list|show|status|create|register|update|validate|resolve> ...")
 	}
 	action := strings.ToLower(args[0])
 	if action == "register" {
 		action = "create"
 	}
 	var raw controlOptions
-	flags := newControlFlagSet("agentdock workspace "+action, stderr, &raw)
+	flags := newControlFlagSet("actovo workspace "+action, stderr, &raw)
 	name := flags.String("name", "", "工作区显示名称")
 	kind := flags.String("kind", "", "工作区类型：repository 或 directory")
 	runtimeName := flags.String("runtime", "", "运行时：windows、unix 或 wsl")
@@ -612,11 +612,11 @@ func runPluginControl(ctx context.Context, args []string, stdout, stderr io.Writ
 
 func runNamedReadControl(ctx context.Context, noun, route string, args []string, stdout, stderr io.Writer) error {
 	if len(args) == 0 {
-		return controlErrorf(controlExitInvalid, "用法：agentdock %s <list|show|status%s> ...", noun, map[bool]string{true: "|test"}[noun == "plugin"])
+		return controlErrorf(controlExitInvalid, "用法：actovo %s <list|show|status%s> ...", noun, map[bool]string{true: "|test"}[noun == "plugin"])
 	}
 	action := strings.ToLower(args[0])
 	var raw controlOptions
-	flags := newControlFlagSet("agentdock "+noun+" "+action, stderr, &raw)
+	flags := newControlFlagSet("actovo "+noun+" "+action, stderr, &raw)
 	if err := flags.Parse(args[1:]); err != nil {
 		return controlWrap(controlExitInvalid, "解析 "+noun+" 参数失败", err)
 	}
