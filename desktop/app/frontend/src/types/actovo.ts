@@ -2,6 +2,114 @@ export type PrimaryRoute = 'tasks' | 'undo' | 'extensions' | 'devices' | 'connec
 
 export type ExtensionSection = 'plugins' | 'skills' | 'mcp' | 'agents' | 'cua';
 
+export type SearchScope = 'all' | 'settings' | 'records' | 'extensions' | 'commands';
+
+export interface ToolchainItem {
+  name: string;
+  available: boolean;
+  path?: string;
+}
+
+export interface ToolchainStatus {
+  items: Record<string, ToolchainItem>;
+}
+
+export interface ToolchainInstallResult {
+  tool: string;
+  installed: boolean;
+  output: string;
+  error?: string;
+  status: ToolchainStatus;
+}
+
+export interface PluginDefinition {
+  name: string;
+  version: string;
+  description?: string;
+  enabled: boolean;
+  heavy?: boolean;
+  skills?: string[];
+  mcp_servers?: string[];
+  source?: {
+    type?: string;
+    ref?: string;
+    catalog?: string;
+    catalog_item?: string;
+    adapter?: string;
+  };
+}
+
+export interface PluginReview {
+  valid: boolean;
+  name?: string;
+  version?: string;
+  description?: string;
+  review_token?: string;
+  skills?: Array<{ name: string; description?: string; path?: string }>;
+  mcp?: Array<{ name: string; description?: string; transport?: string; command?: string; url?: string }>;
+  unsupported?: string[];
+  warnings?: string[];
+  executables?: string[];
+  issues?: string[];
+  compatibility?: {
+    detected_format?: string;
+    adapter?: string;
+    warnings?: string[];
+    unsupported?: string[];
+  };
+}
+
+export interface PluginCatalogEntry {
+  name: string;
+  description?: string;
+  version?: string;
+  category?: string;
+  adapter: string;
+  catalog: string;
+  unsupported?: string[];
+  warnings?: string[];
+}
+
+export interface PluginCatalog {
+  name: string;
+  adapter: string;
+  source: string;
+  entries: PluginCatalogEntry[];
+}
+
+export interface SkillInventoryItem {
+  skill: string;
+  name?: string;
+  description?: string;
+  active_version?: string;
+  enabled: boolean;
+  bundled?: boolean;
+  plugin?: string;
+}
+
+export interface MCPServerItem {
+  name: string;
+  description?: string;
+  transport?: string;
+  url?: string;
+  command?: string;
+  args?: string[];
+  status?: string;
+  tool_count?: number;
+  enabled: boolean;
+  plugin?: string;
+  last_error_code?: string;
+  tool_load_error?: string;
+}
+
+export interface ACPProfileItem {
+  id: string;
+  kind: string;
+  command: string;
+  args?: string[];
+  enabled: boolean;
+}
+
 export type DeviceMode = 'tasks' | 'graph' | 'recall';
 export type RecallSection = 'library' | 'tasks' | 'inbox' | 'host';
 

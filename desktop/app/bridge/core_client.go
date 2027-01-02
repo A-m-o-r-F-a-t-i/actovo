@@ -44,8 +44,9 @@ type HealthSnapshot struct {
 
 // CoreClient 负责向本机 ACTOVO Core 发起带超时保护的 HTTP 请求。
 type CoreClient struct {
-	state  RuntimeState
-	client *http.Client
+	state      RuntimeState
+	client     *http.Client
+	longClient *http.Client
 }
 
 /**
@@ -54,13 +55,19 @@ type CoreClient struct {
  * 返回值：可复用的 CoreClient 实例。
  */
 func NewCoreClient(state RuntimeState) *CoreClient {
+	noRedirect := func(*http.Request, []*http.Request) error {
+		return http.ErrUseLastResponse
+	}
 	return &CoreClient{
 		state: state,
 		client: &http.Client{
-			Timeout: 8 * time.Second,
-			CheckRedirect: func(*http.Request, []*http.Request) error {
-				return http.ErrUseLastResponse
-			},
+			Timeout:       8 * time.Second,
+			CheckRedirect: noRedirect,
+		},
+		// 扩展市场拉取、Git 克隆、压缩包安装与首次连接 MCP 耗时较长，独立放宽至 120s。
+		longClient: &http.Client{
+			Timeout:       120 * time.Second,
+			CheckRedirect: noRedirect,
 		},
 	}
 }
@@ -160,7 +167,14 @@ func (c *CoreClient) Request(ctx context.Context, method, path, bodyJSON string)
 		if token := c.bearerToken(); token != "" {
 			req.Header.Set("Authorization", "Bearer "+token)
 		}
-		return c.client.Do(req)
+		httpClient := c.client
+		cleanPath := strings.TrimSuffix(path, "/")
+		if strings.EqualFold(method, http.MethodPost) &&
+			(cleanPath == "/internal/runtime/plugins" || cleanPath == "/internal/runtime/skills" || cleanPath == "/internal/runtime/mcp") &&
+			c.longClient != nil {
+			httpClient = c.longClient
+		}
+		return httpClient.Do(req)
 	}
 	origin := c.state.LocalOrigin
 	if c.state.AdminPort > 0 && c.state.AdminPort != c.state.ListenPort &&

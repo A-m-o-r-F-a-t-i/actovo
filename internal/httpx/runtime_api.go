@@ -56,6 +56,7 @@ func registerRuntimeAPI(mux *http.ServeMux, runtime runtimeapi.Runtime, cfg conf
 	mux.HandleFunc("/internal/runtime/activity/", h)
 	mux.HandleFunc("/internal/runtime/mcp", h)
 	mux.HandleFunc("/internal/runtime/mcp/", h)
+	mux.HandleFunc("/internal/runtime/agents", h)
 }
 
 func runtimeAPIHandler(runtime runtimeapi.Runtime, cfg config.Config, oauthStore *auth.OAuthStore) http.HandlerFunc {
@@ -110,7 +111,11 @@ func runtimeAPIHandler(runtime runtimeapi.Runtime, cfg config.Config, oauthStore
 			writeRuntimeAPIError(w, http.StatusBadRequest, "INVALID_ARGUMENT", "failed to read runtime request body")
 			return
 		}
-		ctx, cancel := context.WithTimeout(r.Context(), 8*time.Second)
+		timeout := 8 * time.Second
+		if r.Method == http.MethodPost && (managementPath == "/internal/runtime/plugins" || managementPath == "/internal/runtime/skills" || managementPath == "/internal/runtime/mcp") {
+			timeout = 120 * time.Second
+		}
+		ctx, cancel := context.WithTimeout(r.Context(), timeout)
 		defer cancel()
 		result, err := runtimeapi.Dispatch(ctx, runtime, runtimeapi.Request{
 			Method: r.Method,

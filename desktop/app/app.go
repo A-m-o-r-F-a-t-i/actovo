@@ -288,6 +288,43 @@ func (a *App) SetAutostart(enabled bool) (bridge.ServiceStatus, error) {
 	return bridge.SetAutostart(ctx, a.state, enabled)
 }
 
+// SelectExtensionArchive 打开系统文件选择器，选择本地插件或 Skill 压缩包。
+func (a *App) SelectExtensionArchive() (string, error) {
+	if a.ctx == nil {
+		return "", fmt.Errorf("应用尚未就绪")
+	}
+	return runtime.OpenFileDialog(a.ctx, runtime.OpenDialogOptions{
+		Title: "选择扩展压缩包",
+		Filters: []runtime.FileFilter{
+			{DisplayName: "扩展压缩包 (*.zip;*.tar.gz;*.tgz)", Pattern: "*.zip;*.tar.gz;*.tgz"},
+		},
+	})
+}
+
+// SelectExtensionDirectory 打开系统目录选择器，选择本地插件或 Skill 目录。
+func (a *App) SelectExtensionDirectory() (string, error) {
+	if a.ctx == nil {
+		return "", fmt.Errorf("应用尚未就绪")
+	}
+	return runtime.OpenDirectoryDialog(a.ctx, runtime.OpenDialogOptions{
+		Title: "选择扩展目录",
+	})
+}
+
+// DetectLocalToolchains 探测本机 git、uvx、npx、node、python、codex、claude 的可用性。
+func (a *App) DetectLocalToolchains() bridge.ToolchainStatus {
+	return bridge.DetectLocalToolchains()
+}
+
+// InstallLocalToolchain 执行内嵌脚本自动安装 CUA 所需的本机运行依赖。
+func (a *App) InstallLocalToolchain(tool string) bridge.ToolchainInstallResult {
+	ctx := a.ctx
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	return bridge.InstallLocalToolchain(ctx, tool)
+}
+
 // QuitApp 完全退出 ACTOVO 桌面进程及其内置托盘。
 func (a *App) QuitApp() {
 	if a.ctx != nil {

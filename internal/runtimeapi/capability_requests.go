@@ -10,8 +10,12 @@ import (
 )
 
 type runtimeSkillManageRequest struct {
-	Action string `json:"action"`
-	Skill  string `json:"skill"`
+	Action    string `json:"action"`
+	Skill     string `json:"skill"`
+	Source    string `json:"source,omitempty"`
+	Version   string `json:"version,omitempty"`
+	Activate  *bool  `json:"activate,omitempty"`
+	PurgeData *bool  `json:"purge_data,omitempty"`
 }
 
 func decodeRuntimeSkillRequest(body []byte) (map[string]any, error) {
@@ -29,19 +33,52 @@ func decodeRuntimeSkillRequest(body []byte) (map[string]any, error) {
 		return nil, runtimeCapabilityRequestError("INVALID_SKILL_REQUEST", "request body must contain exactly one JSON value")
 	}
 	action := strings.ToLower(strings.TrimSpace(request.Action))
-	if action != "enable" && action != "disable" {
-		return nil, runtimeCapabilityRequestError("SKILL_ACTION_UNSUPPORTED", "Runtime API only supports enable or disable for standalone Skills")
+	args := map[string]any{"action": action}
+	switch action {
+	case "validate", "install":
+		if strings.TrimSpace(request.Source) == "" {
+			return nil, runtimeCapabilityRequestError("SKILL_SOURCE_REQUIRED", "Skill source path or URL is required")
+		}
+		args["source"] = strings.TrimSpace(request.Source)
+		if strings.TrimSpace(request.Version) != "" {
+			args["version"] = strings.TrimSpace(request.Version)
+		}
+		if action == "install" && request.Activate != nil {
+			args["activate"] = *request.Activate
+		}
+	case "enable", "disable", "uninstall":
+		if strings.TrimSpace(request.Skill) == "" {
+			return nil, runtimeCapabilityRequestError("SKILL_NAME_REQUIRED", "Skill name is required")
+		}
+		args["skill"] = strings.TrimSpace(request.Skill)
+		if action == "uninstall" {
+			if strings.TrimSpace(request.Version) != "" {
+				args["version"] = strings.TrimSpace(request.Version)
+			}
+			if request.PurgeData != nil {
+				args["purge_data"] = *request.PurgeData
+			}
+		}
+	default:
+		return nil, runtimeCapabilityRequestError("SKILL_ACTION_UNSUPPORTED", "Skill action is not available through the Runtime API")
 	}
-	if strings.TrimSpace(request.Skill) == "" {
-		return nil, runtimeCapabilityRequestError("SKILL_NAME_REQUIRED", "Skill name is required")
-	}
-	return map[string]any{"action": action, "skill": request.Skill}, nil
+	return args, nil
 }
 
 type runtimePluginManageRequest struct {
 	Action                string `json:"action"`
 	Name                  string `json:"name"`
 	Source                string `json:"source"`
+	SourceType            string `json:"source_type,omitempty"`
+	SourceAdapter         string `json:"source_adapter,omitempty"`
+	SourceVersion         string `json:"source_version,omitempty"`
+	GitRef                string `json:"git_ref,omitempty"`
+	GitCommit             string `json:"git_commit,omitempty"`
+	Subdir                string `json:"subdir,omitempty"`
+	SHA256                string `json:"sha256,omitempty"`
+	Catalog               string `json:"catalog,omitempty"`
+	CatalogItem           string `json:"catalog_item,omitempty"`
+	Enabled               *bool  `json:"enabled,omitempty"`
 	ReviewToken           string `json:"review_token,omitempty"`
 	MemberType            string `json:"member_type"`
 	Member                string `json:"member"`
@@ -50,7 +87,7 @@ type runtimePluginManageRequest struct {
 }
 
 var runtimePluginManageActions = map[string]bool{
-	"validate": true, "install": true, "update": true,
+	"catalog": true, "validate": true, "install": true, "update": true,
 	"remove": true, "enable": true, "disable": true,
 	"member_enable": true, "member_disable": true,
 	"heavy_enable": true, "heavy_disable": true,
@@ -76,9 +113,14 @@ func decodeRuntimePluginRequest(body []byte) (map[string]any, error) {
 	}
 	args := map[string]any{"action": action}
 	switch action {
+	case "catalog":
+		if strings.TrimSpace(request.Source) == "" {
+			return nil, runtimeCapabilityRequestError("PLUGIN_SOURCE_REQUIRED", "plugin catalog source is required")
+		}
+		args["source"] = request.Source
 	case "validate", "install":
 		if strings.TrimSpace(request.Source) == "" {
-			return nil, runtimeCapabilityRequestError("PLUGIN_SOURCE_REQUIRED", "plugin directory or ZIP source is required")
+			return nil, runtimeCapabilityRequestError("PLUGIN_SOURCE_REQUIRED", "plugin directory, archive, Git, or catalog source is required")
 		}
 		args["source"] = request.Source
 	case "update":
@@ -86,7 +128,7 @@ func decodeRuntimePluginRequest(body []byte) (map[string]any, error) {
 			return nil, runtimeCapabilityRequestError("PLUGIN_NAME_REQUIRED", "plugin name is required for update")
 		}
 		if strings.TrimSpace(request.Source) == "" {
-			return nil, runtimeCapabilityRequestError("PLUGIN_SOURCE_REQUIRED", "plugin directory or ZIP source is required")
+			return nil, runtimeCapabilityRequestError("PLUGIN_SOURCE_REQUIRED", "plugin directory, archive, Git, or catalog source is required")
 		}
 		args["name"] = request.Name
 		args["source"] = request.Source
@@ -102,6 +144,26 @@ func decodeRuntimePluginRequest(body []byte) (map[string]any, error) {
 			return nil, runtimeCapabilityRequestError("PLUGIN_NAME_REQUIRED", "plugin name is required")
 		}
 		args["name"] = request.Name
+	}
+	if action == "catalog" || action == "validate" || action == "install" || action == "update" {
+		for key, value := range map[string]string{
+			"source_type":    request.SourceType,
+			"source_adapter": request.SourceAdapter,
+			"source_version": request.SourceVersion,
+			"git_ref":        request.GitRef,
+			"git_commit":     request.GitCommit,
+			"subdir":         request.Subdir,
+			"sha256":         request.SHA256,
+			"catalog":        request.Catalog,
+			"catalog_item":   request.CatalogItem,
+		} {
+			if strings.TrimSpace(value) != "" {
+				args[key] = strings.TrimSpace(value)
+			}
+		}
+	}
+	if request.Enabled != nil && (action == "install" || action == "update") {
+		args["enabled"] = *request.Enabled
 	}
 	if (action == "install" || action == "update") && request.ReviewToken != "" {
 		args["review_token"] = request.ReviewToken

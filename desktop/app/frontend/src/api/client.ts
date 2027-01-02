@@ -1,4 +1,13 @@
-import type { CoreResponse, HealthSnapshot, RuntimeState, ServiceStatus, TunnelStatus, UIPreferences } from '../types/actovo';
+import type {
+  CoreResponse,
+  HealthSnapshot,
+  RuntimeState,
+  ServiceStatus,
+  ToolchainInstallResult,
+  ToolchainStatus,
+  TunnelStatus,
+  UIPreferences,
+} from '../types/actovo';
 import { version } from '../../package.json';
 
 export const desktopVersion = version;
@@ -26,6 +35,10 @@ interface WailsAppBindings {
   GetServiceStatus: () => Promise<ServiceStatus>;
   ControlService: (action: 'start' | 'restart' | 'stop') => Promise<HealthSnapshot>;
   SetAutostart: (enabled: boolean) => Promise<ServiceStatus>;
+  SelectExtensionArchive: () => Promise<string>;
+  SelectExtensionDirectory: () => Promise<string>;
+  DetectLocalToolchains: () => Promise<ToolchainStatus>;
+  InstallLocalToolchain: (tool: string) => Promise<ToolchainInstallResult>;
   CoreRequest: (method: string, path: string, bodyJSON: string) => Promise<CoreResponse>;
   ControlTunnel: (action: 'status' | 'start' | 'stop', provider: string, options: FRPOptions) => Promise<TunnelStatus>;
   CopyText: (text: string) => Promise<void>;
@@ -153,6 +166,47 @@ export const desktopApi = {
     const app = bindings();
     if (!app) throw new Error('浏览器预览模式无法修改开机自启动');
     return app.SetAutostart(enabled);
+  },
+
+  async selectExtensionArchive(): Promise<string> {
+    const app = bindings();
+    if (!app) throw new Error('请在 ACTOVO 桌面应用中选择压缩包');
+    return app.SelectExtensionArchive();
+  },
+
+  async selectExtensionDirectory(): Promise<string> {
+    const app = bindings();
+    if (!app) throw new Error('请在 ACTOVO 桌面应用中选择本地目录');
+    return app.SelectExtensionDirectory();
+  },
+
+  async detectLocalToolchains(): Promise<ToolchainStatus> {
+    const app = bindings();
+    if (!app) return { items: {} };
+    return app.DetectLocalToolchains();
+  },
+
+  async installLocalToolchain(tool: string): Promise<ToolchainInstallResult> {
+    const app = bindings();
+    if (!app) {
+      return {
+        tool,
+        installed: false,
+        output: '',
+        error: '请在 ACTOVO 桌面应用中自动安装本机依赖',
+        status: { items: {} },
+      };
+    }
+    return app.InstallLocalToolchain(tool);
+  },
+
+  openURL(url: string): void {
+    const app = bindings();
+    if (app) {
+      void app.OpenURL(url);
+      return;
+    }
+    window.open(url, '_blank', 'noopener,noreferrer');
   },
 
   async coreRequest(method: string, path: string, body?: unknown): Promise<CoreResponse> {

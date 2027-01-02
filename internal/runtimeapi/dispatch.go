@@ -109,6 +109,15 @@ func Dispatch(ctx context.Context, runtime Runtime, request Request) (map[string
 		}
 		result, err := runtime.RuntimeMCPServer(ctx, name)
 		return map[string]any(result), err
+	case path == "/internal/runtime/agents":
+		reader, ok := runtime.(interface {
+			RuntimeAgents(context.Context) (app.Result, error)
+		})
+		if !ok {
+			return nil, &app.ToolError{Code: "NOT_FOUND", Message: "agents route is unavailable", Category: "not_found"}
+		}
+		result, err := reader.RuntimeAgents(ctx)
+		return map[string]any(result), err
 	case path == "/internal/runtime/plugins" && method == http.MethodPost:
 		args, err := decodeRuntimePluginRequest(request.Body)
 		if err != nil {

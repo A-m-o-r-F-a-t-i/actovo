@@ -66,7 +66,9 @@ export function AppTopBar() {
   const goForward = useAppStore((s) => s.goForward);
   const toggleSidebar = useAppStore((s) => s.toggleSidebar);
   const sidebarCollapsed = useAppStore((s) => s.prefs.sidebar_collapsed);
+  const commandPaletteOpen = useAppStore((s) => s.commandPaletteOpen);
   const setCommandPaletteOpen = useAppStore((s) => s.setCommandPaletteOpen);
+  const openCommandPalette = useAppStore((s) => s.openCommandPalette);
   const navigate = useAppStore((s) => s.navigate);
   const setSettingsSection = useAppStore((s) => s.setSettingsSection);
 
@@ -147,17 +149,17 @@ export function AppTopBar() {
         </div>
       </div>
 
-      {/* 中间全局搜索触发器 */}
+      {/* 中间通用搜索触发器 */}
       <button
         type="button"
-        onClick={() => setCommandPaletteOpen(true)}
-        className="mx-3 hidden h-7 w-64 items-center justify-between rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-2.5 text-[12px] text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] md:flex wails-no-drag"
+        onClick={() => (commandPaletteOpen ? setCommandPaletteOpen(false) : openCommandPalette('all'))}
+        className="mx-3 hidden h-7 w-72 items-center justify-between rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-2.5 text-[12px] text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] md:flex wails-no-drag"
       >
-        <span className="flex items-center gap-1.5">
-          <Search size={13} strokeWidth={1.75} />
-          搜索页面或命令…
+        <span className="flex items-center gap-1.5 truncate">
+          <Search size={13} strokeWidth={1.75} className="shrink-0" />
+          <span className="truncate">搜索设置、记录、扩展或命令…</span>
         </span>
-        <kbd className="rounded bg-[var(--bg-selected)] px-1.5 py-0.5 text-[10px] text-[var(--text-secondary)]">
+        <kbd className="shrink-0 rounded bg-[var(--bg-selected)] px-1.5 py-0.5 text-[10px] text-[var(--text-secondary)]">
           Ctrl K
         </kbd>
       </button>

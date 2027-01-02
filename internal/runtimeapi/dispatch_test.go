@@ -235,8 +235,13 @@ func TestDispatchKeepsRouteSpecificValidationErrors(t *testing.T) {
 		},
 		{
 			name: "Skill unsupported action",
-			req:  Request{Method: "POST", Path: "/internal/runtime/skills", Body: []byte(`{"action":"install","skill":"demo"}`)},
+			req:  Request{Method: "POST", Path: "/internal/runtime/skills", Body: []byte(`{"action":"rollback","skill":"demo"}`)},
 			code: "SKILL_ACTION_UNSUPPORTED",
+		},
+		{
+			name: "Skill install missing source",
+			req:  Request{Method: "POST", Path: "/internal/runtime/skills", Body: []byte(`{"action":"install","skill":"demo"}`)},
+			code: "SKILL_SOURCE_REQUIRED",
 		},
 		{
 			name: "plugin unknown field",
@@ -285,5 +290,44 @@ func TestDispatchSkillRefQueryUsesExactRuntimeReference(t *testing.T) {
 	}
 	if runtime.skillTarget != "demo-skill" {
 		t.Fatalf("legacy Skill target = %q", runtime.skillTarget)
+	}
+}
+
+func TestDispatchPluginCatalogAndSkillInstallArgs(t *testing.T) {
+	runtime := &runtimeStub{}
+	_, err := Dispatch(context.Background(), runtime, Request{
+		Method: "POST",
+		Path:   "/internal/runtime/plugins",
+		Body:   []byte(`{"action":"catalog","source":"https://github.com/openai/plugins","catalog":"openai","source_type":"catalog","source_adapter":"openai"}`),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantCatalog := map[string]any{
+		"action":         "catalog",
+		"source":         "https://github.com/openai/plugins",
+		"catalog":        "openai",
+		"source_type":    "catalog",
+		"source_adapter": "openai",
+	}
+	if !reflect.DeepEqual(runtime.pluginArgs, wantCatalog) {
+		t.Fatalf("catalog plugin args = %#v, want %#v", runtime.pluginArgs, wantCatalog)
+	}
+
+	_, err = Dispatch(context.Background(), runtime, Request{
+		Method: "POST",
+		Path:   "/internal/runtime/skills",
+		Body:   []byte(`{"action":"install","source":"C:\\tmp\\demo.zip","activate":false}`),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantSkill := map[string]any{
+		"action":   "install",
+		"source":   `C:\tmp\demo.zip`,
+		"activate": false,
+	}
+	if !reflect.DeepEqual(runtime.skillArgs, wantSkill) {
+		t.Fatalf("install skill args = %#v, want %#v", runtime.skillArgs, wantSkill)
 	}
 }

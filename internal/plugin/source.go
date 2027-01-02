@@ -4,6 +4,7 @@ import (
 	"archive/tar"
 	"archive/zip"
 	"bufio"
+	"compress/gzip"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -100,7 +101,7 @@ func inferPluginSourceType(ref string) string {
 		return "local"
 	}
 	lower := strings.ToLower(ref)
-	if strings.HasSuffix(lower, ".zip") {
+	if strings.HasSuffix(lower, ".zip") || strings.HasSuffix(lower, ".tar.gz") || strings.HasSuffix(lower, ".tgz") {
 		return "archive"
 	}
 	return "git"
@@ -438,7 +439,7 @@ func (m *Store) stageArchiveSource(ctx context.Context, request SourceRequest) (
 		return stagedPluginSource{}, err
 	}
 	cleanup := func() { _ = os.RemoveAll(temp) }
-	archivePath := filepath.Join(temp, "plugin.zip")
+	archivePath := filepath.Join(temp, "plugin.archive")
 
 	var input io.ReadCloser
 	sourceRef := request.Ref
@@ -529,9 +530,17 @@ func (m *Store) stageArchiveSource(ctx context.Context, request SourceRequest) (
 		cleanup()
 		return stagedPluginSource{}, err
 	}
-	if err := extractPluginZip(archivePath, extracted); err != nil {
+	lowerSource := strings.ToLower(sourceRef)
+	isTarGz := strings.HasSuffix(lowerSource, ".tar.gz") || strings.HasSuffix(lowerSource, ".tgz") || hasGzipMagic(archivePath)
+	var extractErr error
+	if isTarGz {
+		extractErr = extractPluginTarGz(archivePath, extracted)
+	} else {
+		extractErr = extractPluginZip(archivePath, extracted)
+	}
+	if extractErr != nil {
 		cleanup()
-		return stagedPluginSource{}, pluginError("PLUGIN_SOURCE_INVALID", "source.archive.extract", err)
+		return stagedPluginSource{}, pluginError("PLUGIN_SOURCE_INVALID", "source.archive.extract", extractErr)
 	}
 	root, err := selectPluginSourceRoot(extracted, request.Subdir)
 	if err != nil {
@@ -543,6 +552,31 @@ func (m *Store) stageArchiveSource(ctx context.Context, request SourceRequest) (
 		Source:  Source{Type: "archive", Ref: sourceRef, Revision: resolved, Subdir: request.Subdir, Adapter: request.Adapter},
 		Cleanup: cleanup,
 	}, nil
+}
+
+func hasGzipMagic(path string) bool {
+	file, err := os.Open(path)
+	if err != nil {
+		return false
+	}
+	defer file.Close()
+	var header [2]byte
+	n, err := io.ReadFull(file, header[:])
+	return err == nil && n == 2 && header[0] == 0x1f && header[1] == 0x8b
+}
+
+func extractPluginTarGz(path, destination string) error {
+	file, err := os.Open(path)
+	if err != nil {
+		return err
+	}
+	defer file.Close()
+	gz, err := gzip.NewReader(file)
+	if err != nil {
+		return err
+	}
+	defer gz.Close()
+	return extractPluginTar(gz, destination)
 }
 
 func extractPluginZip(path, destination string) error {

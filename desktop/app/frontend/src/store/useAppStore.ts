@@ -9,6 +9,7 @@ import type {
   RecallSection,
   RouteSnapshot,
   RuntimeState,
+  SearchScope,
   ServiceStatus,
   SettingsSection,
   TimelineEventItem,
@@ -59,6 +60,8 @@ interface AppStore {
   fileEditsOnly: boolean;
   selectedCall: TimelineEventItem | null;
   commandPaletteOpen: boolean;
+  commandPaletteScope: SearchScope;
+  highlightedSettingKey: string | null;
 
   history: RouteSnapshot[];
   historyIndex: number;
@@ -84,6 +87,9 @@ interface AppStore {
   setSelectedCall: (call: TimelineEventItem | null) => void;
   toggleSidebar: () => void;
   setCommandPaletteOpen: (open: boolean) => void;
+  setCommandPaletteScope: (scope: SearchScope) => void;
+  openCommandPalette: (scope?: SearchScope) => void;
+  setHighlightedSettingKey: (key: string | null) => void;
 
   goBack: () => void;
   goForward: () => void;
@@ -126,6 +132,8 @@ export const useAppStore = create<AppStore>((set, get) => ({
   fileEditsOnly: false,
   selectedCall: null,
   commandPaletteOpen: false,
+  commandPaletteScope: 'all',
+  highlightedSettingKey: null,
 
   history: [initialRoute],
   historyIndex: 0,
@@ -224,6 +232,13 @@ export const useAppStore = create<AppStore>((set, get) => ({
     void get().updatePrefs({ sidebar_collapsed: next });
   },
   setCommandPaletteOpen: (commandPaletteOpen) => set({ commandPaletteOpen }),
+  setCommandPaletteScope: (commandPaletteScope) => set({ commandPaletteScope }),
+  openCommandPalette: (scope) =>
+    set((s) => ({
+      commandPaletteOpen: true,
+      commandPaletteScope: scope ?? s.commandPaletteScope,
+    })),
+  setHighlightedSettingKey: (highlightedSettingKey) => set({ highlightedSettingKey }),
 
   goBack: () => {
     const { historyIndex, history } = get();

@@ -235,6 +235,26 @@ func (r *Runtime) runtimeMCPManage(ctx context.Context, args map[string]any) (Re
 	return result, nil
 }
 
+func (r *Runtime) RuntimeAgents(_ context.Context) (Result, error) {
+	profiles := make([]map[string]any, 0, len(r.cfg.ACPProfiles))
+	for _, profile := range r.cfg.ACPProfiles {
+		profiles = append(profiles, map[string]any{
+			"id":      profile.ID,
+			"kind":    profile.Kind,
+			"command": profile.Command,
+			"args":    profile.Args,
+			"enabled": profile.Enabled,
+		})
+	}
+	return Result{
+		"ok":              true,
+		"source":          runtimeAPISource,
+		"enabled":         r.cfg.ACPEnabled,
+		"default_profile": r.cfg.ACPDefaultProfile,
+		"profiles":        profiles,
+	}, nil
+}
+
 func (r *Runtime) RuntimeCompletionNotifications(ctx context.Context, limit int) (Result, error) {
 	if !activity.IsLocalManagement(ctx) {
 		return nil, activity.ErrConversationOwner

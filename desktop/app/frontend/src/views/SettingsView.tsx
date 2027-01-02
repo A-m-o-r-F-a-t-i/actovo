@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { desktopVersion } from '../api/client';
 import { useAppStore } from '../store/useAppStore';
@@ -35,16 +36,25 @@ const GROUPS: Array<{ title: string; items: Array<{ id: SettingsSection; label: 
 ];
 
 function SettingRow({
+  settingKey,
+  highlighted = false,
   label,
   description,
   control,
 }: {
+  settingKey?: string;
+  highlighted?: boolean;
   label: string;
   description?: string;
   control: React.ReactNode;
 }) {
   return (
-    <div className="flex items-center justify-between gap-6 border-b border-[var(--border-subtle)] py-4">
+    <div
+      data-setting-key={settingKey}
+      className={`flex items-center justify-between gap-6 border-b border-[var(--border-subtle)] px-2 py-4 transition-colors ${
+        highlighted ? 'rounded-[8px] bg-[var(--bg-selected)] ring-1 ring-[var(--accent-action)]' : ''
+      }`}
+    >
       <div className="min-w-0">
         <div className="text-[14px] text-[var(--text-primary)]">{label}</div>
         {description && (
@@ -102,6 +112,18 @@ export function SettingsView() {
   const refreshHealth = useAppStore((s) => s.refreshHealth);
   const setAutostart = useAppStore((s) => s.setAutostart);
   const controlService = useAppStore((s) => s.controlService);
+  const highlightedSettingKey = useAppStore((s) => s.highlightedSettingKey);
+  const setHighlightedSettingKey = useAppStore((s) => s.setHighlightedSettingKey);
+
+  useEffect(() => {
+    if (!highlightedSettingKey) return;
+    const node = document.querySelector(`[data-setting-key="${highlightedSettingKey}"]`);
+    if (node instanceof HTMLElement) {
+      node.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+    const timer = window.setTimeout(() => setHighlightedSettingKey(null), 2200);
+    return () => window.clearTimeout(timer);
+  }, [highlightedSettingKey, section, setHighlightedSettingKey]);
 
   const sectionLabel =
     GROUPS.flatMap((g) => g.items).find((item) => item.id === section)?.label ?? '常规';
@@ -170,6 +192,8 @@ export function SettingsView() {
             {section === 'general' && (
               <>
                 <SettingRow
+                  settingKey="general.language"
+                  highlighted={highlightedSettingKey === 'general.language'}
                   label="界面语言"
                   control={
                     <select
@@ -188,6 +212,8 @@ export function SettingsView() {
                   }
                 />
                 <SettingRow
+                  settingKey="general.autostart"
+                  highlighted={highlightedSettingKey === 'general.autostart'}
                   label="开机自启动"
                   description={
                     serviceError
@@ -208,6 +234,8 @@ export function SettingsView() {
                   }
                 />
                 <SettingRow
+                  settingKey="general.default-page"
+                  highlighted={highlightedSettingKey === 'general.default-page'}
                   label="默认启动页面"
                   description="启动 ACTOVO 时打开的首屏"
                   control={<span className="text-[13px] text-[var(--text-secondary)]">任务</span>}
@@ -218,6 +246,8 @@ export function SettingsView() {
             {section === 'appearance' && (
               <>
                 <SettingRow
+                  settingKey="appearance.theme"
+                  highlighted={highlightedSettingKey === 'appearance.theme'}
                   label="主题"
                   description="纯中性炭黑深色与暖白浅色"
                   control={
@@ -237,6 +267,8 @@ export function SettingsView() {
                   }
                 />
                 <SettingRow
+                  settingKey="appearance.density"
+                  highlighted={highlightedSettingKey === 'appearance.density'}
                   label="界面密度"
                   description="控制执行消息集折叠组头高度（60 / 52）"
                   control={
@@ -259,6 +291,8 @@ export function SettingsView() {
 
             {section === 'test-features' && (
               <SettingRow
+                settingKey="test-features.goal-mode"
+                highlighted={highlightedSettingKey === 'test-features.goal-mode'}
                 label="显示目标模式"
                 description="默认关闭；开启后仅在获准且处于运行中的任务输入区显示目标模式开关"
                 control={
@@ -279,6 +313,8 @@ export function SettingsView() {
                   </div>
                 )}
                 <SettingRow
+                  settingKey="runtime.status"
+                  highlighted={highlightedSettingKey === 'runtime.status'}
                   label="Core 服务状态"
                   description={health.error ?? (health.reachable ? `延迟 ${health.latency_ms} ms` : '等待本机 Core 启动')}
                   control={
@@ -292,6 +328,8 @@ export function SettingsView() {
                   }
                 />
                 <SettingRow
+                  settingKey="runtime.origin"
+                  highlighted={highlightedSettingKey === 'runtime.origin'}
                   label="本机监听地址"
                   control={
                     <code className="font-mono text-[13px] text-[var(--text-secondary)]">
@@ -300,6 +338,8 @@ export function SettingsView() {
                   }
                 />
                 <SettingRow
+                  settingKey="runtime.config-path"
+                  highlighted={highlightedSettingKey === 'runtime.config-path'}
                   label="配置文件路径"
                   control={
                     <code className="font-mono text-[12px] text-[var(--text-secondary)]">
@@ -308,6 +348,8 @@ export function SettingsView() {
                   }
                 />
                 <SettingRow
+                  settingKey="runtime.root"
+                  highlighted={highlightedSettingKey === 'runtime.root'}
                   label="运行时目录"
                   control={
                     <code className="font-mono text-[12px] text-[var(--text-secondary)]">
@@ -321,21 +363,29 @@ export function SettingsView() {
             {section === 'permissions' && (
               <>
                 <SettingRow
+                  settingKey="permissions.no-wipe-root"
+                  highlighted={highlightedSettingKey === 'permissions.no-wipe-root'}
                   label="禁止清空整盘或系统根目录"
                   description="系统破坏硬保护（本机安全默认）"
                   control={<span className="text-[12px] text-[var(--accent-action)]">已启用</span>}
                 />
                 <SettingRow
+                  settingKey="permissions.no-format"
+                  highlighted={highlightedSettingKey === 'permissions.no-format'}
                   label="禁止格式化系统或启动分区"
                   description="系统破坏硬保护（本机安全默认）"
                   control={<span className="text-[12px] text-[var(--accent-action)]">已启用</span>}
                 />
                 <SettingRow
+                  settingKey="permissions.no-raw-disk"
+                  highlighted={highlightedSettingKey === 'permissions.no-raw-disk'}
                   label="禁止覆写原始块设备"
                   description="系统破坏硬保护（本机安全默认）"
                   control={<span className="text-[12px] text-[var(--accent-action)]">已启用</span>}
                 />
                 <SettingRow
+                  settingKey="permissions.no-bulk-system"
+                  highlighted={highlightedSettingKey === 'permissions.no-bulk-system'}
                   label="禁止批量破坏系统关键目录"
                   description="系统破坏硬保护（本机安全默认）"
                   control={<span className="text-[12px] text-[var(--accent-action)]">已启用</span>}
@@ -346,10 +396,14 @@ export function SettingsView() {
             {section === 'about' && (
               <>
                 <SettingRow
+                  settingKey="about.name"
+                  highlighted={highlightedSettingKey === 'about.name'}
                   label="产品名称"
                   control={<span className="text-[13px] text-[var(--text-primary)]">ACTOVO</span>}
                 />
                 <SettingRow
+                  settingKey="about.version"
+                  highlighted={highlightedSettingKey === 'about.version'}
                   label="版本"
                   control={
                     <span className="font-mono text-[13px] text-[var(--text-secondary)]">
@@ -358,6 +412,8 @@ export function SettingsView() {
                   }
                 />
                 <SettingRow
+                  settingKey="about.platform"
+                  highlighted={highlightedSettingKey === 'about.platform'}
                   label="平台"
                   control={
                     <span className="font-mono text-[13px] text-[var(--text-secondary)]">
@@ -366,6 +422,8 @@ export function SettingsView() {
                   }
                 />
                 <SettingRow
+                  settingKey="about.stack"
+                  highlighted={highlightedSettingKey === 'about.stack'}
                   label="架构"
                   control={
                     <span className="text-[13px] text-[var(--text-secondary)]">

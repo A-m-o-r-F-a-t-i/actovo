@@ -1,7 +1,9 @@
 package plugin
 
 import (
+	"archive/tar"
 	"archive/zip"
+	"compress/gzip"
 	"os"
 	"path/filepath"
 	"testing"
@@ -60,5 +62,55 @@ func TestSecurityZIPCannotFollowPreexistingExternalDirectory(t *testing.T) {
 				t.Error("extraction wrote outside its destination")
 			}
 		})
+	}
+}
+
+func securityTarGz(t *testing.T, name string, content string) string {
+	t.Helper()
+	file, err := os.Create(filepath.Join(t.TempDir(), "fixture.tar.gz"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	gz := gzip.NewWriter(file)
+	tw := tar.NewWriter(gz)
+	hdr := &tar.Header{Name: name, Mode: 0o600, Size: int64(len(content)), Typeflag: tar.TypeReg}
+	if err := tw.WriteHeader(hdr); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := tw.Write([]byte(content)); err != nil {
+		t.Fatal(err)
+	}
+	if err := tw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := gz.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := file.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return file.Name()
+}
+
+func TestExtractPluginTarGzNormalAndTraversal(t *testing.T) {
+	if got := inferPluginSourceType("plugin.tar.gz"); got != "archive" {
+		t.Fatalf("inferPluginSourceType(.tar.gz) = %q, want archive", got)
+	}
+	if got := inferPluginSourceType("plugin.tgz"); got != "archive" {
+		t.Fatalf("inferPluginSourceType(.tgz) = %q, want archive", got)
+	}
+
+	okArchive := securityTarGz(t, "plugin.json", `{"name":"demo"}`)
+	dest := t.TempDir()
+	if err := extractPluginTarGz(okArchive, dest); err != nil {
+		t.Fatalf("extractPluginTarGz valid archive failed: %v", err)
+	}
+	if data, err := os.ReadFile(filepath.Join(dest, "plugin.json")); err != nil || string(data) != `{"name":"demo"}` {
+		t.Fatalf("extracted content mismatch: %q %v", string(data), err)
+	}
+
+	badArchive := securityTarGz(t, "../escape.txt", "nope")
+	if err := extractPluginTarGz(badArchive, t.TempDir()); err == nil {
+		t.Fatal("extractPluginTarGz accepted path traversal entry")
 	}
 }
