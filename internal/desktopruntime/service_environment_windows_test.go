@@ -283,3 +283,32 @@ func TestPlatformPrepareCoreEnvironmentRecoversCorruptGeneratedCredentialsConsis
 		t.Fatalf("ACTOVO_SERVER_URL = %q", got)
 	}
 }
+
+func TestSyncConfigTomlPortUpdatesServerPort(t *testing.T) {
+	home := t.TempDir()
+	configPath := filepath.Join(home, "config.toml")
+	service := agentconfig.FileService{Path: configPath}
+	initial := agentconfig.DefaultFileSettings()
+	initial.Server.Port = 8765
+	if _, err := service.Save(t.Context(), initial, 0); err != nil {
+		t.Fatal(err)
+	}
+	syncConfigTomlPort(home, 9077)
+	reloaded, err := service.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if reloaded.Server.Port != 9077 {
+		t.Fatalf("config.toml server.port = %d, want 9077", reloaded.Server.Port)
+	}
+	// 端口已一致时不应重复递增 revision。
+	prevRev := reloaded.Revision
+	syncConfigTomlPort(home, 9077)
+	again, err := service.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if again.Revision != prevRev {
+		t.Fatalf("config.toml revision changed unexpectedly: got %d, want %d", again.Revision, prevRev)
+	}
+}

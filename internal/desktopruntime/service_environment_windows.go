@@ -3,6 +3,7 @@
 package desktopruntime
 
 import (
+	"context"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -117,6 +118,7 @@ func platformPrepareCoreEnvironment(runtimeRoot string) error {
 	}
 	if path := strings.TrimSpace(manifest.ACTOVOHome); path != "" {
 		managed["ACTOVO_HOME"] = filepath.Clean(path)
+		syncConfigTomlPort(filepath.Clean(path), settings.Port)
 	}
 	for name, value := range optionEnvironment {
 		managed[name] = value
@@ -175,6 +177,23 @@ func platformPrepareCoreEnvironment(runtimeRoot string) error {
 		}
 	}
 	return nil
+}
+
+func syncConfigTomlPort(actovoHome string, port int) {
+	if actovoHome == "" || port < 1 || port > 65535 {
+		return
+	}
+	configPath := filepath.Join(actovoHome, "config.toml")
+	if _, err := os.Stat(configPath); err != nil {
+		return
+	}
+	service := agentconfig.FileService{Path: configPath}
+	settings, err := service.Load()
+	if err != nil || settings.Server.Port == port {
+		return
+	}
+	settings.Server.Port = port
+	_, _ = service.Save(context.Background(), settings, settings.Revision)
 }
 
 func loadControlPanelSettings(runtimeRoot string, fallbackPort int) (controlPanelSettings, error) {
