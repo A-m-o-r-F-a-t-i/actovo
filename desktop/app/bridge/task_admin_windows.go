@@ -56,13 +56,13 @@ func MaybeRunTaskAdmin(args []string) (int, bool) {
 		if runtimeRoot == "" {
 			runtimeRoot = ResolveRuntimeRoot()
 		}
-		return runRuntimeCLICommand(runtimeRoot, "service", "start"), true
+		return runRuntimeCLICommand(runtimeRoot, "service", "start", "--runtime-root", runtimeRoot), true
 	}
 	if runtimeRoot, ok := parseFlagWithValue(args, "--start-tunnel", "--runtime-root"); ok {
 		if runtimeRoot == "" {
 			runtimeRoot = ResolveRuntimeRoot()
 		}
-		return runRuntimeCLICommand(runtimeRoot, "tunnel", "start"), true
+		return runRuntimeCLICommand(runtimeRoot, "tunnel", "start", "--runtime-root", runtimeRoot), true
 	}
 	hasFlag := false
 	for _, arg := range args {
@@ -447,7 +447,7 @@ func parseFlagWithValue(args []string, triggerFlag, valueFlag string) (string, b
 	return "", true
 }
 
-func runRuntimeCLICommand(runtimeRoot string, subArgs ...string) int {
+func runRuntimeCLICommand(runtimeRoot string, args ...string) int {
 	if runtimeRoot == "" {
 		fmt.Fprintln(os.Stderr, "missing --runtime-root")
 		return 2
@@ -459,7 +459,6 @@ func runRuntimeCLICommand(runtimeRoot string, subArgs ...string) int {
 	}
 	workDir := filepath.Join(os.Getenv("USERPROFILE"), "ACTOVO")
 	_ = os.MkdirAll(workDir, 0o755)
-	args := append(append([]string{}, subArgs...), "--runtime-root", runtimeRoot)
 	cmd := exec.Command(binary, args...)
 	cmd.Dir = workDir
 	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: 0x08000000}
@@ -479,7 +478,7 @@ func runCoreTask(runtimeRoot string) int {
 		fmt.Fprintln(os.Stderr, "missing --runtime-root for --run-core-task")
 		return 2
 	}
-	return runRuntimeCLICommand(runtimeRoot, "service", "launch-core")
+	return runRuntimeCLICommand(runtimeRoot, "service", "launch-core", "--runtime-root", runtimeRoot)
 }
 
 func createElevatedTask(req taskAdminRequest) error {
