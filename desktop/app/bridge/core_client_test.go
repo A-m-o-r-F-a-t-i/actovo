@@ -202,3 +202,33 @@ func TestCoreClientUsesSeparateAdminListener(t *testing.T) {
 		t.Fatal("Core 未确认只读状态时急停被标为成功")
 	}
 }
+
+func TestCoreClientPrefersConfigAuthTokenFileOverRuntimeFallback(t *testing.T) {
+	t.Setenv("ACTOVO_AUTH_TOKEN", "")
+	coreHome := t.TempDir()
+	runtimeRoot := t.TempDir()
+
+	credDir := filepath.Join(coreHome, "credentials")
+	if err := os.MkdirAll(credDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(credDir, "custom-bearer"), []byte("config-token-value\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	configPath := filepath.Join(coreHome, "config.toml")
+	if err := os.WriteFile(configPath, []byte("[server]\nauth_token_file = 'credentials\\custom-bearer'\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(runtimeRoot, "auth-token"), []byte("stale-runtime-token\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	client := NewCoreClient(RuntimeState{
+		CoreHome:    coreHome,
+		ConfigPath:  configPath,
+		RuntimeRoot: runtimeRoot,
+	})
+	if got := client.bearerToken(); got != "config-token-value" {
+		t.Fatalf("bearerToken() = %q, want %q", got, "config-token-value")
+	}
+}

@@ -381,11 +381,20 @@ func extractPluginTar(input io.Reader, destination string) error {
 		if files > maxPluginArchiveFiles {
 			return fmt.Errorf("Plugin archive exceeds %d entries", maxPluginArchiveFiles)
 		}
-		archivePath := filepath.FromSlash(strings.ReplaceAll(strings.TrimSpace(header.Name), "\\", "/"))
+		if header.Typeflag == tar.TypeXHeader || header.Typeflag == tar.TypeXGlobalHeader {
+			continue
+		}
+		normalizedName := strings.ReplaceAll(strings.TrimSpace(header.Name), "\\", "/")
+		archivePath := filepath.FromSlash(normalizedName)
+		if header.Typeflag == tar.TypeDir && filepath.Clean(archivePath) == "." {
+			continue
+		}
+		normalizedName = strings.TrimPrefix(normalizedName, "./")
+		archivePath = filepath.FromSlash(normalizedName)
 		if !filepath.IsLocal(archivePath) || filepath.Clean(archivePath) == "." {
 			return fmt.Errorf("archive path %q is not local", header.Name)
 		}
-		relative, err := cleanPluginRelativePath(header.Name)
+		relative, err := cleanPluginRelativePath(normalizedName)
 		if err != nil {
 			return fmt.Errorf("archive path %q: %w", header.Name, err)
 		}
@@ -394,8 +403,6 @@ func extractPluginTar(input io.Reader, destination string) error {
 		}
 		target := filepath.Clean(archivePath)
 		switch header.Typeflag {
-		case tar.TypeXHeader, tar.TypeXGlobalHeader:
-			continue
 		case tar.TypeDir:
 			if err := handle.MkdirAll(target, 0o700); err != nil {
 				return err

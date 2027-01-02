@@ -109,8 +109,45 @@ func TestExtractPluginTarGzNormalAndTraversal(t *testing.T) {
 		t.Fatalf("extracted content mismatch: %q %v", string(data), err)
 	}
 
-	badArchive := securityTarGz(t, "../escape.txt", "nope")
-	if err := extractPluginTarGz(badArchive, t.TempDir()); err == nil {
-		t.Fatal("extractPluginTarGz accepted path traversal entry")
+	// 兼容标准 tar -czf pkg.tar.gz -C src . 生成的 ./ 根目录条目与 ./ 前缀。
+	dotArchive := filepath.Join(t.TempDir(), "dot.tar.gz")
+	f, err := os.Create(dotArchive)
+	if err != nil {
+		t.Fatal(err)
+	}
+	gz := gzip.NewWriter(f)
+	tw := tar.NewWriter(gz)
+	if err := tw.WriteHeader(&tar.Header{Name: "./", Mode: 0o700, Typeflag: tar.TypeDir}); err != nil {
+		t.Fatal(err)
+	}
+	body := []byte(`{"name":"dot-demo"}`)
+	if err := tw.WriteHeader(&tar.Header{Name: "./plugin.json", Mode: 0o600, Size: int64(len(body)), Typeflag: tar.TypeReg}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := tw.Write(body); err != nil {
+		t.Fatal(err)
+	}
+	if err := tw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := gz.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.Close(); err != nil {
+		t.Fatal(err)
+	}
+	dotDest := t.TempDir()
+	if err := extractPluginTarGz(dotArchive, dotDest); err != nil {
+		t.Fatalf("extractPluginTarGz ./ archive failed: %v", err)
+	}
+	if data, err := os.ReadFile(filepath.Join(dotDest, "plugin.json")); err != nil || string(data) != `{"name":"dot-demo"}` {
+		t.Fatalf("extracted ./ content mismatch: %q %v", string(data), err)
+	}
+
+	for _, badName := range []string{"../escape.txt", "./../escape.txt"} {
+		badArchive := securityTarGz(t, badName, "nope")
+		if err := extractPluginTarGz(badArchive, t.TempDir()); err == nil {
+			t.Fatalf("extractPluginTarGz accepted path traversal entry %q", badName)
+		}
 	}
 }

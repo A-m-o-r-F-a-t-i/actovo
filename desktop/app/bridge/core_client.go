@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 )
@@ -76,7 +77,46 @@ func (c *CoreClient) bearerToken() string {
 	if env := strings.TrimSpace(os.Getenv("ACTOVO_AUTH_TOKEN")); env != "" {
 		return env
 	}
+	if token := readCoreHomeBearerToken(c.state.CoreHome, c.state.ConfigPath); token != "" {
+		return token
+	}
 	return readPlatformBearerToken(c.state.RuntimeRoot)
+}
+
+func readCoreHomeBearerToken(coreHome, configPath string) string {
+	tokenRel := filepath.Join("credentials", "mcp-bearer")
+	if strings.TrimSpace(configPath) != "" {
+		if raw, err := os.ReadFile(configPath); err == nil {
+			for _, line := range strings.Split(string(raw), "\n") {
+				trimmed := strings.TrimSpace(line)
+				if !strings.HasPrefix(trimmed, "auth_token_file") {
+					continue
+				}
+				key, value, ok := strings.Cut(trimmed, "=")
+				if !ok || strings.TrimSpace(key) != "auth_token_file" {
+					continue
+				}
+				value = strings.TrimSpace(value)
+				value = strings.Trim(value, `"'`)
+				if value != "" {
+					tokenRel = value
+				}
+				break
+			}
+		}
+	}
+	tokenPath := tokenRel
+	if !filepath.IsAbs(tokenPath) {
+		if strings.TrimSpace(coreHome) == "" {
+			return ""
+		}
+		tokenPath = filepath.Join(coreHome, tokenPath)
+	}
+	raw, err := os.ReadFile(tokenPath)
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(string(raw))
 }
 
 /**
