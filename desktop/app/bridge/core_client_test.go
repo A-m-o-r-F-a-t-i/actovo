@@ -127,6 +127,47 @@ func TestTunnelControlUsesInstalledRuntimeCommands(t *testing.T) {
 			t.Fatal("预期拒绝替换运行中的隧道")
 		}
 	})
+	t.Run("regenerate existing cloudflare quick tunnel", func(t *testing.T) {
+		var calls []string
+		run := func(action string, options ...string) ([]byte, error) {
+			calls = append(calls, strings.Join(append([]string{action}, options...), " "))
+			switch len(calls) {
+			case 1:
+				return []byte(`{"provider":"cloudflare","mode":"quick","running":true,"ready":true,"public_url":"https://old.trycloudflare.com"}`), nil
+			case 2:
+				return nil, nil
+			default:
+				return []byte(`{"provider":"cloudflare","mode":"quick","running":true,"ready":true,"public_url":"https://new.trycloudflare.com"}`), nil
+			}
+		}
+		status, err := controlTunnel("windows", "regenerate", "cloudflare", run)
+		if err != nil || status.PublicURL != "https://new.trycloudflare.com" {
+			t.Fatalf("重新生成 CF 临时地址失败: %+v, %v", status, err)
+		}
+		if got := strings.Join(calls, "; "); got != "status; regenerate; status" {
+			t.Fatalf("重新生成命令错误: %s", got)
+		}
+	})
+	t.Run("regenerate configures quick tunnel when inactive", func(t *testing.T) {
+		var calls []string
+		run := func(action string, options ...string) ([]byte, error) {
+			calls = append(calls, strings.Join(append([]string{action}, options...), " "))
+			switch len(calls) {
+			case 1:
+				return []byte(`{"provider":"none","mode":"local"}`), nil
+			case 2:
+				return nil, nil
+			default:
+				return []byte(`{"provider":"cloudflare","mode":"quick","running":true,"ready":false}`), nil
+			}
+		}
+		if _, err := controlTunnel("windows", "regenerate", "cloudflare", run); err != nil {
+			t.Fatalf("非 quick 模式 regenerate 失败: %v", err)
+		}
+		if got := strings.Join(calls, "; "); got != "status; configure --provider cloudflare --mode quick; status" {
+			t.Fatalf("非 quick 模式 regenerate 命令错误: %s", got)
+		}
+	})
 }
 
 func TestCoreClientUsesSeparateAdminListener(t *testing.T) {

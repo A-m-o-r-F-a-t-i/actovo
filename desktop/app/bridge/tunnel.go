@@ -115,6 +115,19 @@ func controlTunnel(platform, action, provider string, run func(string, ...string
 		if err != nil {
 			return TunnelStatus{}, err
 		}
+	case "regenerate":
+		current, err := status()
+		if err != nil {
+			return TunnelStatus{}, err
+		}
+		if current.Provider != "cloudflare" || current.Mode != "quick" {
+			_, err = run("configure", "--provider", "cloudflare", "--mode", "quick")
+		} else {
+			_, err = run("regenerate")
+		}
+		if err != nil {
+			return TunnelStatus{}, err
+		}
 	case "stop":
 		if _, err := run("stop"); err != nil {
 			return TunnelStatus{}, err
@@ -123,4 +136,68 @@ func controlTunnel(platform, action, provider string, run func(string, ...string
 		return TunnelStatus{}, fmt.Errorf("未知的隧道操作")
 	}
 	return status()
+}
+
+/**
+ * ConfigureNamedCloudflareTunnel 使用临时 token 文件配置并启动 Cloudflare 固定域名隧道。
+ * 参数 ctx：取消上下文。
+ * 参数 state：本机运行时状态。
+ * 参数 serverURL：固定公网 HTTPS Origin。
+ * 参数 token：Cloudflare Tunnel Token。
+ * 返回值：配置完成后的最新隧道状态。
+ */
+func ConfigureNamedCloudflareTunnel(ctx context.Context, state RuntimeState, serverURL, token string) (TunnelStatus, error) {
+	serverURL = strings.TrimSpace(serverURL)
+	token = strings.TrimSpace(token)
+	if !strings.HasPrefix(strings.ToLower(serverURL), "https://") {
+		return TunnelStatus{}, fmt.Errorf("固定公网域名必须以 https:// 开头")
+	}
+	if token == "" {
+		return TunnelStatus{}, fmt.Errorf("请填写 Cloudflare Tunnel Token")
+	}
+	binary, err := runtimeCLI(state)
+	if err != nil {
+		return TunnelStatus{}, err
+	}
+	tmpFile, err := os.CreateTemp("", "actovo-cf-token-*")
+	if err != nil {
+		return TunnelStatus{}, err
+	}
+	tmpPath := tmpFile.Name()
+	defer os.Remove(tmpPath)
+	if err := tmpFile.Chmod(0o600); err != nil {
+		_ = tmpFile.Close()
+		return TunnelStatus{}, err
+	}
+	if _, err := tmpFile.WriteString(token); err != nil {
+		_ = tmpFile.Close()
+		return TunnelStatus{}, err
+	}
+	if err := tmpFile.Close(); err != nil {
+		return TunnelStatus{}, err
+	}
+
+	opCtx, cancel := context.WithTimeout(ctx, 2*time.Minute)
+	defer cancel()
+	run := func(args ...string) ([]byte, error) {
+		cmd := exec.CommandContext(opCtx, binary, args...)
+		hideTunnelWindow(cmd)
+		out, runErr := cmd.Output()
+		if opCtx.Err() != nil {
+			return nil, opCtx.Err()
+		}
+		if exit, ok := runErr.(*exec.ExitError); ok && len(exit.Stderr) > 0 {
+			return nil, fmt.Errorf("%s", strings.TrimSpace(string(exit.Stderr)))
+		}
+		return out, runErr
+	}
+	if _, err := run("tunnel", "configure", "--runtime-root", state.RuntimeRoot, "--provider", "cloudflare", "--mode", "named", "--server-url", serverURL, "--token-file", tmpPath); err != nil {
+		return TunnelStatus{}, err
+	}
+	var current TunnelStatus
+	out, err := run("tunnel", "status", "--runtime-root", state.RuntimeRoot)
+	if err == nil {
+		err = json.Unmarshal(out, &current)
+	}
+	return current, err
 }

@@ -28,6 +28,8 @@ const SUB_TITLES: Record<string, string> = {
   cua: 'CUA',
   graph: '连接图',
   recall: 'Recall',
+  'public-access': '公网地址与隧道',
+  oauth: 'OAuth 授权与配对',
   'chatgpt-web': 'ChatGPT Web',
   'claude-web': 'Claude Web',
   'gemini-web': 'Gemini Web',

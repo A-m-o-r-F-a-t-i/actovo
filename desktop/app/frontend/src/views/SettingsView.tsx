@@ -113,6 +113,7 @@ export function SettingsView() {
   const setAutostart = useAppStore((s) => s.setAutostart);
   const controlService = useAppStore((s) => s.controlService);
   const navigate = useAppStore((s) => s.navigate);
+  const setConnectClient = useAppStore((s) => s.setConnectClient);
   const highlightedSettingKey = useAppStore((s) => s.highlightedSettingKey);
   const setHighlightedSettingKey = useAppStore((s) => s.setHighlightedSettingKey);
 
@@ -610,7 +611,10 @@ export function SettingsView() {
                 <div className="mt-4">
                   <button
                     type="button"
-                    onClick={() => navigate('connect')}
+                    onClick={() => {
+                      navigate('connect');
+                      setConnectClient('oauth');
+                    }}
                     className="h-8 rounded-[8px] bg-[var(--accent-action)] px-3.5 text-[12px] font-medium text-white"
                   >
                     前往 MCP 接入与配对
@@ -661,7 +665,10 @@ export function SettingsView() {
                   control={
                     <button
                       type="button"
-                      onClick={() => navigate('connect')}
+                      onClick={() => {
+                        navigate('connect');
+                        setConnectClient('public-access');
+                      }}
                       className="h-8 rounded-[8px] bg-[var(--accent-action)] px-3 text-[12px] font-medium text-white"
                     >
                       前往配置公网隧道

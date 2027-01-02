@@ -203,7 +203,7 @@ func (a *App) ControlTunnel(action, provider string, frp bridge.FRPOptions) (bri
 			a.frp.Stop()
 			a.frp = nil
 			return bridge.TunnelStatus{Provider: "frp", Mode: "custom"}, nil
-		case "start":
+		case "start", "regenerate":
 			current := a.frp.Status(ctx)
 			if current.Running {
 				return current, fmt.Errorf("请先停止当前运行的隧道")
@@ -226,6 +226,20 @@ func (a *App) ControlTunnel(action, provider string, frp bridge.FRPOptions) (bri
 		return a.frp.Status(ctx), nil
 	}
 	return bridge.ControlTunnel(ctx, a.state, action, provider)
+}
+
+// ConfigureNamedCloudflareTunnel 配置并启动 Cloudflare 固定域名隧道。
+func (a *App) ConfigureNamedCloudflareTunnel(serverURL, token string) (bridge.TunnelStatus, error) {
+	ctx := a.ctx
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	a.tunnelMu.Lock()
+	defer a.tunnelMu.Unlock()
+	if a.frp != nil && a.frp.Status(ctx).Running {
+		return bridge.TunnelStatus{}, fmt.Errorf("请先停止当前运行的 FRP 隧道")
+	}
+	return bridge.ConfigureNamedCloudflareTunnel(ctx, a.state, serverURL, token)
 }
 
 // RevealInFileManager 在系统文件管理器中定位本机文件。

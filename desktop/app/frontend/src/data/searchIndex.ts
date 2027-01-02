@@ -237,6 +237,8 @@ export const SEARCH_PAGE_COMMANDS: SearchCommandEntry[] = [
   { id: 'go-devices', label: '设备互联与 Recall · 任务', group: '导航', keywords: ['device', '设备', '任务'], primary: 'devices', deviceMode: 'tasks' },
   { id: 'go-devices-graph', label: '设备互联与 Recall · 连接图', group: '导航', keywords: ['graph', '连接图', '拓扑'], primary: 'devices', deviceMode: 'graph' },
   { id: 'go-devices-recall', label: '设备互联与 Recall · 知识库', group: '导航', keywords: ['recall', '知识库', '记忆'], primary: 'devices', deviceMode: 'recall' },
+  { id: 'go-connect-public', label: 'MCP 接入 · 公网地址与隧道', group: '接入', keywords: ['公网', '隧道', 'tunnel', 'cloudflare', 'cf', '临时地址', 'tailscale', 'frp'], primary: 'connect', connectClient: 'public-access' },
+  { id: 'go-connect-oauth', label: 'MCP 接入 · OAuth 授权与配对', group: '接入', keywords: ['oauth', '配对码', '会话', '授权', '吊销'], primary: 'connect', connectClient: 'oauth' },
   { id: 'go-connect-codex', label: 'MCP 接入 · Codex', group: '接入', keywords: ['connect', 'codex', 'mcp'], primary: 'connect', connectClient: 'codex' },
   { id: 'go-connect-claude-code', label: 'MCP 接入 · Claude Code', group: '接入', keywords: ['connect', 'claude', 'mcp'], primary: 'connect', connectClient: 'claude-code' },
   { id: 'go-connect-cursor', label: 'MCP 接入 · Cursor', group: '接入', keywords: ['connect', 'cursor', 'mcp'], primary: 'connect', connectClient: 'cursor' },

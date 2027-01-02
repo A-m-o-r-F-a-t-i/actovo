@@ -114,6 +114,8 @@ export type DeviceMode = 'tasks' | 'graph' | 'recall';
 export type RecallSection = 'library' | 'tasks' | 'inbox' | 'host';
 
 export type ConnectClient =
+  | 'public-access'
+  | 'oauth'
   | 'chatgpt-web'
   | 'claude-web'
   | 'gemini-web'

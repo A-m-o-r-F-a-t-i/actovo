@@ -100,7 +100,7 @@ const initialRoute: RouteSnapshot = {
   extensionSection: 'plugins',
   deviceMode: 'tasks',
   recallSection: 'library',
-  connectClient: 'codex',
+  connectClient: 'public-access',
   settingsSection: 'general',
   conversationId: null,
 };
@@ -124,7 +124,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
   extensionSection: 'plugins',
   deviceMode: 'tasks',
   recallSection: 'library',
-  connectClient: 'codex',
+  connectClient: 'public-access',
   settingsSection: 'general',
 
   activeConversationId: null,
