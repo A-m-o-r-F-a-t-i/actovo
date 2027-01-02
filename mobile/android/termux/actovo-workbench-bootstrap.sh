@@ -32,8 +32,8 @@ fi
   printf '%s\n' 'Shared storage is unavailable. Run termux-setup-storage, grant access, then rerun bootstrap.' >&2
   exit 1
 }
-WORKSPACE="$HOME/storage/shared/Documents/AgentDock/Workspaces"
-ARTIFACTS="$HOME/storage/shared/Documents/AgentDock/Artifacts"
+WORKSPACE="$HOME/storage/shared/Documents/ACTOVO/Workspaces"
+ARTIFACTS="$HOME/storage/shared/Documents/ACTOVO/Artifacts"
 mkdir -p "$WORKSPACE" "$ARTIFACTS"
 mkdir -p "$HOME/.termux/tasker" "$HOME/.actovo-workbench/bundle"
 install -m 0600 "$MODULE" "$HOME/.termux/tasker/actovo_workbench.py"

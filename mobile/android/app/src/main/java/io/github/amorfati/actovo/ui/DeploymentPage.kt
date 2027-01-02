@@ -40,7 +40,7 @@ fun DeploymentPage(state: WorkbenchUiState, model: WorkbenchViewModel, modifier:
     var baseDelay by rememberSaveable { mutableStateOf("30") }
     var maxDelay by rememberSaveable { mutableStateOf("900") }
     var failures by rememberSaveable { mutableStateOf("3") }
-    var workspaceRoot by rememberSaveable { mutableStateOf("/data/data/com.termux/files/home/storage/shared/Documents/AgentDock/Workspaces") }
+    var workspaceRoot by rememberSaveable { mutableStateOf("/data/data/com.termux/files/home/storage/shared/Documents/ACTOVO/Workspaces") }
     var adoptedPath by rememberSaveable { mutableStateOf("") }
     var targetOperation by rememberSaveable { mutableStateOf("") }
     var confirmation by remember { mutableStateOf<DeploymentConfirmation?>(null) }

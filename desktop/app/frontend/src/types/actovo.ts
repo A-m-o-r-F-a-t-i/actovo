@@ -116,6 +116,14 @@ export interface HealthSnapshot {
   error?: string;
 }
 
+export interface ServiceStatus {
+  running: boolean;
+  healthy: boolean;
+  startup_enabled: boolean;
+  supported: boolean;
+  error?: string;
+}
+
 export interface UIPreferences {
   theme: 'dark' | 'light' | 'system';
   density: 'comfortable' | 'compact';

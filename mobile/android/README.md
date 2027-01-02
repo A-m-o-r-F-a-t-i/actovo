@@ -1,6 +1,6 @@
 # ACTOVO for Android
 
-This directory contains the native Kotlin + Jetpack Compose Android Workbench. It is a controller and productized bridge for an **external** Termux installation and an AgentDock Core running in a verified Debian PRoot. It does not embed Termux, a root filesystem, Chromium, the Go Core, ADB, root, Shizuku, accessibility automation, or vendor-specific keepalive hacks.
+This directory contains the native Kotlin + Jetpack Compose Android Workbench. The release APK bundles the Android-role ARM64 Go Core (`actovo-core-arm64.tgz`) and includes an optional Shizuku execution backend. Local Core execution still runs inside an **external** Termux installation with a verified Debian PRoot; the APK does not embed Termux, a root filesystem, Chromium, ADB, root, accessibility automation, or vendor-specific keepalive hacks.
 
 The Android UI consumes the same server-authoritative Core HTTP/SSE contracts as the desktop Workbench. Installation and lifecycle requests are sent through Termux `RUN_COMMAND` to a fixed, user-installed bridge script. Existing nodes are discovery-only until the user explicitly adopts or changes them.
 
@@ -8,8 +8,8 @@ The Android UI consumes the same server-authoritative Core HTTP/SSE contracts as
 
 - Android settings, credentials, pending bridge operations and transfer caches remain in the APK's private Android data directory. Export files are written only to a URI selected through Android's document picker.
 - Core binaries, conversations, tasks, execution records, identities, logs, transactions, rollback data and runtime `scratch`/`cache` remain under Termux-private `~/.actovo-workbench/node`.
-- User projects live under `~/storage/shared/Documents/AgentDock/Workspaces` by default. A configured workspace must resolve below Termux shared storage so Android file managers can access it.
-- User-facing build artifacts live under `~/storage/shared/Documents/AgentDock/Artifacts`. They are separated from project sources and survive private-runtime cleanup or uninstall.
+- User projects live under `~/storage/shared/Documents/ACTOVO/Workspaces` by default. A configured workspace must resolve below Termux shared storage so Android file managers can access it.
+- User-facing build artifacts live under `~/storage/shared/Documents/ACTOVO/Artifacts`. They are separated from project sources and survive private-runtime cleanup or uninstall.
 - Shizuku commands receive per-session temporary directories below `/data/local/tmp/actovo-workbench`; terminal sessions remove their directory and stale abandoned directories are reclaimed after 24 hours.
 
 The APK reclaims only its own interrupted export and project-transfer cache files after 24 hours. The bridge rotates the Core log at 8 MiB, bounds retained diagnostics, reclaims terminal transaction records and private temporary files, and removes inactive private `scratch`/`cache` entries after seven days. Failed installation transactions are eligible for deletion only when they are older than seven days, remain before the version-switch phase, and still match an explicit cleanup preview.

@@ -23,7 +23,7 @@ type TunnelStatus struct {
 
 // ControlTunnel 通过安装包自带的 CLI 管理隧道，允许 Core 在配置变更时重启。
 func ControlTunnel(ctx context.Context, state RuntimeState, action, provider string) (TunnelStatus, error) {
-	binary, err := tunnelCLI(state)
+	binary, err := runtimeCLI(state)
 	if err != nil {
 		return TunnelStatus{}, err
 	}
@@ -49,7 +49,7 @@ func ControlTunnel(ctx context.Context, state RuntimeState, action, provider str
 	return controlTunnel(state.Platform, action, provider, run)
 }
 
-func tunnelCLI(state RuntimeState) (string, error) {
+func runtimeCLI(state RuntimeState) (string, error) {
 	binary := filepath.Join(state.RuntimeRoot, "bin", "actovo-cli.exe")
 	switch state.Platform {
 	case "windows":

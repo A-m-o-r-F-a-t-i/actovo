@@ -35,7 +35,7 @@ func StartFRPTunnel(state RuntimeState, options FRPOptions) (*FRPTunnel, error) 
 	if err != nil {
 		return nil, err
 	}
-	binary, err := tunnelCLI(state)
+	binary, err := runtimeCLI(state)
 	if err != nil {
 		return nil, err
 	}

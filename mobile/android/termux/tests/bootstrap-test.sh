@@ -80,8 +80,8 @@ for scenario in fresh installed dirty-config config-failure install-failure list
       grep -Fxq 'allow-external-apps=true' "$HOME/.termux/termux.properties"
       grep -Fxq '# existing preference' "$HOME/.termux/termux.properties"
       [[ -x "$HOME/.termux/tasker/actovo-workbench" ]]
-      [[ -d "$HOME/storage/shared/Documents/AgentDock/Workspaces" ]]
-      [[ -d "$HOME/storage/shared/Documents/AgentDock/Artifacts" ]]
+      [[ -d "$HOME/storage/shared/Documents/ACTOVO/Workspaces" ]]
+      [[ -d "$HOME/storage/shared/Documents/ACTOVO/Artifacts" ]]
       cmp "$tmp/bundle with spaces/actovo-core-arm64.tar.gz" "$HOME/.actovo-workbench/bundle/actovo-core-arm64.tar.gz"
       [[ "$(stat -c '%a' "$HOME/.actovo-workbench/bundle/actovo-core-arm64.tar.gz")" == 600 ]]
       grep -Fq 'Termux bridge, Debian PRoot and the APK-bundled Android Core are ready.' "$CASE_DIR/output"

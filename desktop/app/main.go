@@ -44,7 +44,7 @@ func main() {
 		MinWidth:          960,
 		MinHeight:         640,
 		Frameless:         true,
-		HideWindowOnClose: goruntime.GOOS == "darwin" && !statusWindow,
+		HideWindowOnClose: (goruntime.GOOS == "darwin" || goruntime.GOOS == "windows") && !statusWindow,
 		StartHidden:       startHidden,
 		BackgroundColour:  &options.RGBA{R: 24, G: 24, B: 24, A: 255},
 		AssetServer: &assetserver.Options{

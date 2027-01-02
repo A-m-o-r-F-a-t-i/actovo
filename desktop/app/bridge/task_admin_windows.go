@@ -52,6 +52,18 @@ func MaybeRunTaskAdmin(args []string) (int, bool) {
 	if runtimeRoot, ok := parseFlagWithValue(args, "--run-core-task", "--runtime-root"); ok {
 		return runCoreTask(runtimeRoot), true
 	}
+	if runtimeRoot, ok := parseFlagWithValue(args, "--start-core", "--runtime-root"); ok {
+		if runtimeRoot == "" {
+			runtimeRoot = ResolveRuntimeRoot()
+		}
+		return runRuntimeCLICommand(runtimeRoot, "service", "start"), true
+	}
+	if runtimeRoot, ok := parseFlagWithValue(args, "--start-tunnel", "--runtime-root"); ok {
+		if runtimeRoot == "" {
+			runtimeRoot = ResolveRuntimeRoot()
+		}
+		return runRuntimeCLICommand(runtimeRoot, "tunnel", "start"), true
+	}
 	hasFlag := false
 	for _, arg := range args {
 		if strings.EqualFold(arg, "--task-admin") {
@@ -435,9 +447,9 @@ func parseFlagWithValue(args []string, triggerFlag, valueFlag string) (string, b
 	return "", true
 }
 
-func runCoreTask(runtimeRoot string) int {
+func runRuntimeCLICommand(runtimeRoot string, subArgs ...string) int {
 	if runtimeRoot == "" {
-		fmt.Fprintln(os.Stderr, "missing --runtime-root for --run-core-task")
+		fmt.Fprintln(os.Stderr, "missing --runtime-root")
 		return 2
 	}
 	binary := filepath.Join(runtimeRoot, "bin", "actovo-cli.exe")
@@ -447,7 +459,8 @@ func runCoreTask(runtimeRoot string) int {
 	}
 	workDir := filepath.Join(os.Getenv("USERPROFILE"), "ACTOVO")
 	_ = os.MkdirAll(workDir, 0o755)
-	cmd := exec.Command(binary, "service", "launch-core", "--runtime-root", runtimeRoot)
+	args := append(append([]string{}, subArgs...), "--runtime-root", runtimeRoot)
+	cmd := exec.Command(binary, args...)
 	cmd.Dir = workDir
 	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: 0x08000000}
 	if err := cmd.Run(); err != nil {
@@ -459,6 +472,14 @@ func runCoreTask(runtimeRoot string) int {
 		return 1
 	}
 	return 0
+}
+
+func runCoreTask(runtimeRoot string) int {
+	if runtimeRoot == "" {
+		fmt.Fprintln(os.Stderr, "missing --runtime-root for --run-core-task")
+		return 2
+	}
+	return runRuntimeCLICommand(runtimeRoot, "service", "launch-core")
 }
 
 func createElevatedTask(req taskAdminRequest) error {

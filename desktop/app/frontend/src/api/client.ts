@@ -1,4 +1,4 @@
-import type { CoreResponse, HealthSnapshot, RuntimeState, TunnelStatus, UIPreferences } from '../types/actovo';
+import type { CoreResponse, HealthSnapshot, RuntimeState, ServiceStatus, TunnelStatus, UIPreferences } from '../types/actovo';
 import { version } from '../../package.json';
 
 export const desktopVersion = version;
@@ -23,6 +23,9 @@ interface WailsAppBindings {
   GetUIPreferences: () => Promise<UIPreferences>;
   SaveUIPreferences: (prefs: UIPreferences) => Promise<UIPreferences>;
   CheckCoreHealth: () => Promise<HealthSnapshot>;
+  GetServiceStatus: () => Promise<ServiceStatus>;
+  ControlService: (action: 'start' | 'restart' | 'stop') => Promise<HealthSnapshot>;
+  SetAutostart: (enabled: boolean) => Promise<ServiceStatus>;
   CoreRequest: (method: string, path: string, bodyJSON: string) => Promise<CoreResponse>;
   ControlTunnel: (action: 'status' | 'start' | 'stop', provider: string, options: FRPOptions) => Promise<TunnelStatus>;
   CopyText: (text: string) => Promise<void>;
@@ -34,6 +37,7 @@ interface WailsAppBindings {
   WindowMinimise: () => Promise<void>;
   WindowToggleMaximise: () => Promise<void>;
   WindowClose: () => Promise<void>;
+  QuitApp: () => Promise<void>;
   IsStatusWindow: () => Promise<boolean>;
   OpenCompanionWindow: () => Promise<void>;
 }
@@ -44,6 +48,9 @@ declare global {
       main?: {
         App?: WailsAppBindings;
       };
+    };
+    runtime?: {
+      EventsOn?: (eventName: string, callback: (...data: unknown[]) => void) => () => void;
     };
   }
 }
@@ -124,6 +131,30 @@ export const desktopApi = {
     };
   },
 
+  async getServiceStatus(): Promise<ServiceStatus> {
+    const app = bindings();
+    if (app) return app.GetServiceStatus();
+    return {
+      running: false,
+      healthy: false,
+      startup_enabled: false,
+      supported: false,
+      error: '浏览器预览模式不支持管理本机服务',
+    };
+  },
+
+  async controlService(action: 'start' | 'restart' | 'stop'): Promise<HealthSnapshot> {
+    const app = bindings();
+    if (!app) throw new Error('浏览器预览模式无法管理本机 Core');
+    return app.ControlService(action);
+  },
+
+  async setAutostart(enabled: boolean): Promise<ServiceStatus> {
+    const app = bindings();
+    if (!app) throw new Error('浏览器预览模式无法修改开机自启动');
+    return app.SetAutostart(enabled);
+  },
+
   async coreRequest(method: string, path: string, body?: unknown): Promise<CoreResponse> {
     const app = bindings();
     const payload = body === undefined ? '' : JSON.stringify(body);
@@ -181,5 +212,9 @@ export const desktopApi = {
 
   close(): void {
     bindings()?.WindowClose();
+  },
+
+  quit(): void {
+    bindings()?.QuitApp();
   },
 };

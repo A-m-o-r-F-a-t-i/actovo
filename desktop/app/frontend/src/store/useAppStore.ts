@@ -9,6 +9,7 @@ import type {
   RecallSection,
   RouteSnapshot,
   RuntimeState,
+  ServiceStatus,
   SettingsSection,
   TimelineEventItem,
   UIPreferences,
@@ -41,6 +42,9 @@ interface AppStore {
   initialized: boolean;
   runtime: RuntimeState | null;
   health: HealthSnapshot;
+  serviceStatus: ServiceStatus | null;
+  serviceBusy: boolean;
+  serviceError: string;
   prefs: UIPreferences;
 
   primary: PrimaryRoute;
@@ -61,6 +65,9 @@ interface AppStore {
 
   bootstrap: () => Promise<void>;
   refreshHealth: () => Promise<void>;
+  refreshServiceStatus: () => Promise<void>;
+  setAutostart: (enabled: boolean) => Promise<void>;
+  controlService: (action: 'start' | 'restart' | 'stop') => Promise<void>;
   updatePrefs: (patch: Partial<UIPreferences>) => Promise<void>;
 
   navigate: (primary: PrimaryRoute) => void;
@@ -95,6 +102,9 @@ export const useAppStore = create<AppStore>((set, get) => ({
   initialized: false,
   runtime: null,
   health: { reachable: false, status: 'offline', version: desktopVersion, latency_ms: 0 },
+  serviceStatus: null,
+  serviceBusy: false,
+  serviceError: '',
   prefs: {
     theme: 'dark',
     density: 'comfortable',
@@ -120,18 +130,56 @@ export const useAppStore = create<AppStore>((set, get) => ({
   historyIndex: 0,
 
   bootstrap: async () => {
-    const [runtime, prefs, health] = await Promise.all([
+    const [runtime, prefs, health, serviceStatus] = await Promise.all([
       desktopApi.getRuntimeState(),
       desktopApi.getUIPreferences(),
       desktopApi.checkCoreHealth(),
+      desktopApi.getServiceStatus(),
     ]);
     applyThemeToDocument(prefs.theme);
-    set({ initialized: true, runtime, prefs, health });
+    set({ initialized: true, runtime, prefs, health, serviceStatus });
   },
 
   refreshHealth: async () => {
     const health = await desktopApi.checkCoreHealth();
     set({ health });
+  },
+
+  refreshServiceStatus: async () => {
+    const serviceStatus = await desktopApi.getServiceStatus();
+    set({ serviceStatus });
+  },
+
+  setAutostart: async (enabled) => {
+    set({ serviceBusy: true, serviceError: '' });
+    try {
+      const serviceStatus = await desktopApi.setAutostart(enabled);
+      set({ serviceStatus });
+    } catch (err) {
+      set({ serviceError: err instanceof Error ? err.message : String(err) });
+      const serviceStatus = await desktopApi.getServiceStatus();
+      set({ serviceStatus });
+    } finally {
+      set({ serviceBusy: false });
+    }
+  },
+
+  controlService: async (action) => {
+    set({ serviceBusy: true, serviceError: '' });
+    try {
+      const health = await desktopApi.controlService(action);
+      const serviceStatus = await desktopApi.getServiceStatus();
+      set({ health, serviceStatus });
+    } catch (err) {
+      set({ serviceError: err instanceof Error ? err.message : String(err) });
+      const [health, serviceStatus] = await Promise.all([
+        desktopApi.checkCoreHealth(),
+        desktopApi.getServiceStatus(),
+      ]);
+      set({ health, serviceStatus });
+    } finally {
+      set({ serviceBusy: false });
+    }
   },
 
   updatePrefs: async (patch) => {

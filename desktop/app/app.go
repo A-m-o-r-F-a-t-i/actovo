@@ -6,10 +6,9 @@ import (
 	"log"
 	"os"
 	"os/exec"
-	"path/filepath"
 	goruntime "runtime"
-	"strings"
 	"sync"
+	"time"
 
 	"github.com/A-m-o-r-F-a-t-i/actovo-desktop/bridge"
 	"github.com/wailsapp/wails/v2/pkg/runtime"
@@ -48,27 +47,29 @@ func (a *App) startup(ctx context.Context) {
 		return
 	}
 	startMenuBar(a)
-	if goruntime.GOOS != "windows" {
+	startTray(a)
+	go a.ensureCoreRunning(ctx)
+}
+
+func (a *App) ensureCoreRunning(ctx context.Context) {
+	health := a.core.CheckHealth(ctx)
+	if health.Reachable {
 		return
 	}
-	tray := filepath.Join(a.state.RuntimeRoot, "bin", "ACTOVO.exe")
-	if executable, err := os.Executable(); err == nil && strings.EqualFold(executable, tray) {
-		return
+	startCtx, cancel := context.WithTimeout(ctx, 45*time.Second)
+	defer cancel()
+	if err := bridge.ControlService(startCtx, a.state, "start"); err != nil {
+		log.Printf("自动启动 ACTOVO Core 失败：%v", err)
 	}
-	if _, err := os.Stat(tray); err != nil {
-		return
+	if a.ctx != nil {
+		runtime.EventsEmit(a.ctx, "core:health-changed")
 	}
-	command := exec.Command(tray, "--notification-tray")
-	if err := command.Start(); err != nil {
-		log.Printf("无法启动 ACTOVO 托盘：%v", err)
-		return
-	}
-	go func() { _ = command.Wait() }()
 }
 
 func (a *App) shutdown(context.Context) {
 	if !a.statusWindow {
 		stopMenuBar()
+		stopTray()
 	}
 	a.goal.Close()
 	a.tunnelMu.Lock()
@@ -83,10 +84,8 @@ func (a *App) showWindow() {
 		return
 	}
 	runtime.WindowUnminimise(a.ctx)
+	runtime.WindowShow(a.ctx)
 	runtime.Show(a.ctx)
-	if goruntime.GOOS == "darwin" {
-		runtime.WindowShow(a.ctx)
-	}
 }
 
 // StartGoalMode 绑定指定的本机任务及已打开的 ChatGPT 标签页。
@@ -239,10 +238,49 @@ func (a *App) WindowToggleMaximise() {
 	}
 }
 
-// WindowClose 关闭主窗口。
+// GetServiceStatus 查询本机 Core 服务及开机自启动状态。
+func (a *App) GetServiceStatus() bridge.ServiceStatus {
+	ctx := a.ctx
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	return bridge.GetServiceStatus(ctx, a.state)
+}
+
+// ControlService 启动、停止或重启本机 Core，并通知前端刷新健康状态。
+func (a *App) ControlService(action string) (bridge.HealthSnapshot, error) {
+	ctx := a.ctx
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	err := bridge.ControlService(ctx, a.state, action)
+	health := a.core.CheckHealth(ctx)
+	if a.ctx != nil {
+		runtime.EventsEmit(a.ctx, "core:health-changed")
+	}
+	return health, err
+}
+
+// SetAutostart 更新系统开机自启动设置并返回最新服务状态。
+func (a *App) SetAutostart(enabled bool) (bridge.ServiceStatus, error) {
+	ctx := a.ctx
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	return bridge.SetAutostart(ctx, a.state, enabled)
+}
+
+// QuitApp 完全退出 ACTOVO 桌面进程及其内置托盘。
+func (a *App) QuitApp() {
+	if a.ctx != nil {
+		runtime.Quit(a.ctx)
+	}
+}
+
+// WindowClose 关闭主窗口；在桌面主窗口下隐藏到托盘/菜单栏而非直接退出。
 func (a *App) WindowClose() {
 	if a.ctx != nil {
-		if goruntime.GOOS == "darwin" && !a.statusWindow {
+		if (goruntime.GOOS == "darwin" || goruntime.GOOS == "windows") && !a.statusWindow {
 			runtime.WindowHide(a.ctx)
 			return
 		}

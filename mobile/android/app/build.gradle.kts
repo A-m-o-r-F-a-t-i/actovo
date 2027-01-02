@@ -32,6 +32,9 @@ android {
         targetSdk = 37
         versionCode = androidVersionCode
         versionName = productVersion
+        ndk {
+            abiFilters += "arm64-v8a"
+        }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         testInstrumentationRunnerArguments["clearPackageData"] = "true"
         vectorDrawables.useSupportLibrary = true

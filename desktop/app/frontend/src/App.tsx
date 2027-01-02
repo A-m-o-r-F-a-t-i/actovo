@@ -18,6 +18,7 @@ export default function App({ statusWindow }: { statusWindow: boolean }) {
   const primary = useAppStore((s) => s.primary);
   const bootstrap = useAppStore((s) => s.bootstrap);
   const refreshHealth = useAppStore((s) => s.refreshHealth);
+  const refreshServiceStatus = useAppStore((s) => s.refreshServiceStatus);
   const health = useAppStore((s) => s.health);
   const setCommandPaletteOpen = useAppStore((s) => s.setCommandPaletteOpen);
   const toggleSidebar = useAppStore((s) => s.toggleSidebar);
@@ -73,8 +74,15 @@ export default function App({ statusWindow }: { statusWindow: boolean }) {
   useEffect(() => {
     void bootstrap();
     const timer = window.setInterval(() => void refreshHealth(), 10000);
-    return () => window.clearInterval(timer);
-  }, [bootstrap, refreshHealth]);
+    const unsubscribe = window.runtime?.EventsOn?.('core:health-changed', () => {
+      void refreshHealth();
+      void refreshServiceStatus();
+    });
+    return () => {
+      window.clearInterval(timer);
+      unsubscribe?.();
+    };
+  }, [bootstrap, refreshHealth, refreshServiceStatus]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {

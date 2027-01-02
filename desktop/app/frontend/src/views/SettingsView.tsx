@@ -60,10 +60,12 @@ function Toggle({
   checked,
   onChange,
   label,
+  disabled = false,
 }: {
   checked: boolean;
   onChange: (next: boolean) => void;
   label: string;
+  disabled?: boolean;
 }) {
   return (
     <button
@@ -71,8 +73,9 @@ function Toggle({
       role="switch"
       aria-checked={checked}
       aria-label={label}
+      disabled={disabled}
       onClick={() => onChange(!checked)}
-      className={`relative h-6 w-11 rounded-full transition-colors ${
+      className={`relative h-6 w-11 rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
         checked ? 'bg-[var(--accent-action)]' : 'bg-[var(--bg-selected)]'
       }`}
     >
@@ -93,7 +96,12 @@ export function SettingsView() {
   const updatePrefs = useAppStore((s) => s.updatePrefs);
   const runtime = useAppStore((s) => s.runtime);
   const health = useAppStore((s) => s.health);
+  const serviceStatus = useAppStore((s) => s.serviceStatus);
+  const serviceBusy = useAppStore((s) => s.serviceBusy);
+  const serviceError = useAppStore((s) => s.serviceError);
   const refreshHealth = useAppStore((s) => s.refreshHealth);
+  const setAutostart = useAppStore((s) => s.setAutostart);
+  const controlService = useAppStore((s) => s.controlService);
 
   const sectionLabel =
     GROUPS.flatMap((g) => g.items).find((item) => item.id === section)?.label ?? '常规';
@@ -137,14 +145,24 @@ export function SettingsView() {
           <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-4">
             <h1 className="text-[20px] font-semibold text-[var(--text-primary)]">{sectionLabel}</h1>
             {section === 'runtime' && (
-              <button
-                type="button"
-                onClick={() => void refreshHealth()}
-                className="flex h-8 items-center gap-1.5 rounded-[8px] border border-[var(--border-subtle)] px-3 text-[12px] text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
-              >
-                <RefreshCw size={13} />
-                检测状态
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={serviceBusy}
+                  onClick={() => void controlService(health.reachable ? 'restart' : 'start')}
+                  className="flex h-8 items-center gap-1.5 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3 text-[12px] text-[var(--text-primary)] hover:bg-[var(--bg-hover)] disabled:opacity-50"
+                >
+                  {serviceBusy ? '处理中…' : health.reachable ? '重启 Core' : '启动 Core'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void refreshHealth()}
+                  className="flex h-8 items-center gap-1.5 rounded-[8px] border border-[var(--border-subtle)] px-3 text-[12px] text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
+                >
+                  <RefreshCw size={13} />
+                  检测状态
+                </button>
+              </div>
             )}
           </div>
 
@@ -167,6 +185,26 @@ export function SettingsView() {
                       <option value="en">English</option>
                       <option value="system">跟随系统</option>
                     </select>
+                  }
+                />
+                <SettingRow
+                  label="开机自启动"
+                  description={
+                    serviceError
+                      ? serviceError
+                      : runtime?.platform === 'darwin'
+                        ? '请在系统设置 → 登录项中管理'
+                        : serviceStatus?.supported
+                          ? '登录系统时自动在后台启动 ACTOVO Core 与托盘'
+                          : serviceStatus?.error || '未检测到支持的本机服务安装'
+                  }
+                  control={
+                    <Toggle
+                      label="开机自启动"
+                      checked={serviceStatus?.startup_enabled ?? false}
+                      disabled={serviceBusy || !serviceStatus?.supported}
+                      onChange={(next) => void setAutostart(next)}
+                    />
                   }
                 />
                 <SettingRow
@@ -235,6 +273,11 @@ export function SettingsView() {
 
             {section === 'runtime' && (
               <>
+                {serviceError && (
+                  <div className="mt-3 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-4 py-2.5 text-[12px] text-[var(--status-warn)]">
+                    {serviceError}
+                  </div>
+                )}
                 <SettingRow
                   label="Core 服务状态"
                   description={health.error ?? (health.reachable ? `延迟 ${health.latency_ms} ms` : '等待本机 Core 启动')}
