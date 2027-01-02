@@ -154,7 +154,7 @@ func OutputSchema(name string) (map[string]any, bool) {
 	default:
 		return nil, false
 	}
-	props["observe_after_ms"] = intProp("Recommended yield_time_ms for write_stdin with empty chars. The server returns early when the process exits.")
+	props["observe_after_ms"] = intProp("Recommended wait_ms for the next session_observe status call. The server returns early when the process exits.")
 	if name == ToolExecCommand {
 		return toolcontract.OutputObject(props, "session_id", "status"), true
 	}

@@ -164,9 +164,6 @@ func (r *Runtime) executePrepared(ctx context.Context, p *preparedExecution) (re
 		outputErr = r.validateExecutionResult(p, result)
 		p.outputFailure = outputFailureFromError(outputErr)
 	}
-	if p.spec.Name == "workspace_context" && err == nil && outputErr == nil && !resultReportsFailure(result) {
-		r.saveWorkspaceContextTitle(ctx, p)
-	}
 	if err == nil && outputErr == nil && p.spec.Name == "actovo_context" && p.contextShared {
 		// Compact only after the complete canonical Context has passed binding
 		// coordination and output validation. The reference is a projection of

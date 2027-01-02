@@ -33,7 +33,7 @@ func contextToolSpecs() []ToolSpec {
 		Handler:     ctxToolHandler((*Runtime).actovoContextTool),
 	}, {
 		Name: "workspace_context", DefaultVisible: true, Contract: workspaceContextToolContract, Title: "Workspace context",
-		Description: "Read device state, workspace AGENTS.md and Skills, or select an authorized workspace by workspace_id or path. On the first call in a conversation, supply conversation_title. Use continue_tool_result for retained details and reuse the delivered context_revision.",
+		Description: "Read device state, workspace AGENTS.md and Skills, or select an authorized workspace by workspace_id or path. Use continue_tool_result for retained details and reuse the delivered context_revision.",
 		Handler:     ctxToolHandler((*Runtime).workspaceContextTool),
 	}}
 }
